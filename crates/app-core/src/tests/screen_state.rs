@@ -56,6 +56,8 @@ const HELD: &[Mode] = &[
     Mode::RespecTalentsConfirm,
     Mode::ExtractPick,
     Mode::ExtractConfirm,
+    Mode::FieldRoutineAlly,
+    Mode::FieldRoutineCell,
 ];
 
 /// Modes that open on a bare `go` and may also be handed state.
@@ -99,6 +101,8 @@ fn a_state_names_a_mode_whose_row_holds_state() {
         a_sample(Mode::RespecTalentsConfirm),
         a_sample(Mode::ExtractPick),
         a_sample(Mode::ExtractConfirm),
+        a_sample(Mode::FieldRoutineAlly),
+        a_sample(Mode::FieldRoutineCell),
     ];
     for state in states {
         let mode = state.mode().expect("a held state names its screen");

@@ -792,7 +792,7 @@ pub fn draw(app: &mut App, fx: &mut Fx, painter: &Painter, reveal: bool, shortcu
         Mode::FieldRoutineCell => {
             match (
                 app.game().and_then(|g| g.frame_map()),
-                app.run.as_ref().and_then(|run| run.field_cursor),
+                app.field_routine().and_then(|s| s.cursor),
             ) {
                 (Some(view), Some(cursor)) => draw_frame_map_cursor(
                     &view,
@@ -1113,7 +1113,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
     let manifest_tab = app.manifest_tab();
     let manifest_is_own = app.manifest_is_own();
     let level_up_reopenable = app.level_up_reopenable();
-    let pending_field_routine = app.run.as_ref().and_then(|run| run.pending_field_routine);
+    let field_routine = app.field_routine().map(|s| s.index);
     let pending_downed_program = app
         .run
         .as_ref()
@@ -1851,7 +1851,9 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         ),
         Mode::FieldRoutine => draw_field_routine(game, selected, refusal, painter, m),
         Mode::FieldRoutineAlly => {
-            draw_field_routine_ally(game, pending_field_routine, selected, refusal, painter, m)
+            if let Some(index) = field_routine {
+                draw_field_routine_ally(game, index, selected, refusal, painter, m)
+            }
         }
         Mode::RoutineTarget => draw_routine_target(game, selected, refusal, painter, m),
         Mode::Routines => {

@@ -66,8 +66,6 @@ fn dirty_the_run(app: &mut App) {
 /// The per-screen state the player leaves half-filled, every field set to
 /// something a fresh run never starts at.
 fn dirty_the_screens(run: &mut Run) {
-    run.pending_field_routine = Some(1);
-    run.field_cursor = Some((1, 1));
     run.pending_manifest = Some(Entity::PLACEHOLDER);
     run.manifest_tab = ManifestTab::Score;
     run.manifest_origin = ManifestOrigin::Menu;
@@ -172,8 +170,6 @@ fn dirty_the_screens(run: &mut Run) {
 }
 
 fn assert_screens_start_clean(run: &Run) {
-    assert_eq!(run.pending_field_routine, None);
-    assert_eq!(run.field_cursor, None);
     assert_eq!(run.pending_manifest, None);
     assert_eq!(run.manifest_tab, ManifestTab::default());
     assert_eq!(run.manifest_origin, ManifestOrigin::default());

@@ -22,7 +22,7 @@ pub(crate) mod dispatch;
 mod ending;
 pub(crate) mod excavate;
 mod extraction;
-mod field;
+pub mod field;
 pub(crate) mod floor_hands;
 pub mod fuse;
 pub(crate) mod game_menu;

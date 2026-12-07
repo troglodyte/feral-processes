@@ -121,16 +121,6 @@ pub struct Run {
     /// more: a fight the player did not open hands-off is a fight they can
     /// lose a companion in before they have read the board.
     pub tactical_auto: bool,
-    /// The index into `Game::field_routines` picked in `Mode::FieldRoutine`,
-    /// awaiting a target from `Mode::FieldRoutineAlly` before
-    /// `Game::run_field_routine` is called. `None` outside that wait — a
-    /// routine needing no ally runs straight from `Mode::FieldRoutine` and
-    /// never sets this.
-    pub pending_field_routine: Option<usize>,
-    /// Where the cell cursor is aimed in `Mode::FieldRoutineCell`, in frame
-    /// coordinates. `None` outside that mode — a routine needing no cell
-    /// never sets it, and Esc and a committed jump both clear it.
-    pub field_cursor: Option<(i32, i32)>,
     /// Whose stat sheet `Mode::Manifest` is showing — the player, a program
     /// you own, or the wild one `Mode::InspectDirection` just found.
     pub pending_manifest: Option<Entity>,
@@ -517,8 +507,6 @@ impl Run {
             pending_tactical_emulate: None,
             tactical_carry: 0.0,
             tactical_auto: false,
-            pending_field_routine: None,
-            field_cursor: None,
             pending_manifest: None,
             manifest_tab: ManifestTab::default(),
             pending_structure_manifest: None,

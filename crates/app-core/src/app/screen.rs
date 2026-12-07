@@ -7,9 +7,9 @@
 //! until it has a row; most share one with their kin.
 
 use crate::{
-    App, BreedScreen, DepotFilterScreen, DevelopScreen, ExtractScreen, FuseScreen,
-    MachineRecipeScreen, Mode, RefactorScreen, RenameScreen, RigToolScreen, RoutinesScreen,
-    SiphonScreen, SpliceRigScreen,
+    App, BreedScreen, DepotFilterScreen, DevelopScreen, ExtractScreen, FieldRoutineScreen,
+    FuseScreen, MachineRecipeScreen, Mode, RefactorScreen, RenameScreen, RigToolScreen,
+    RoutinesScreen, SiphonScreen, SpliceRigScreen,
 };
 
 /// The data a screen holds while it is open. A mode that holds nothing is
@@ -32,6 +32,7 @@ pub enum ScreenState {
     Refactor(RefactorScreen),
     Develop(DevelopScreen),
     Extract(ExtractScreen),
+    FieldRoutine(FieldRoutineScreen),
 }
 
 impl ScreenState {
@@ -51,6 +52,7 @@ impl ScreenState {
             ScreenState::Refactor(_) => Some(Mode::RefactorItem),
             ScreenState::Develop(s) => Some(s.mode()),
             ScreenState::Extract(s) => Some(s.mode()),
+            ScreenState::FieldRoutine(s) => Some(s.mode()),
         }
     }
 }
@@ -189,6 +191,7 @@ held! {
     Refactor(RefactorScreen): refactor;
     Develop(DevelopScreen): develop;
     Extract(ExtractScreen): extract;
+    FieldRoutine(FieldRoutineScreen): field_routine;
 }
 
 held_mut! {
@@ -202,6 +205,7 @@ held_mut! {
     Routines(RoutinesScreen): routines_mut;
     Develop(DevelopScreen): develop_mut;
     Extract(ExtractScreen): extract_mut;
+    FieldRoutine(FieldRoutineScreen): field_routine_mut;
 }
 
 impl App {
@@ -342,11 +346,12 @@ pub fn screen(mode: Mode) -> Screen {
         | Mode::ArenaLoad
         | Mode::ArenaPick
         | Mode::ArenaResult => OWN,
-        Mode::FrameMap
-        | Mode::WorldMap
-        | Mode::FieldRoutineCell
-        | Mode::SpritePicker
-        | Mode::SpriteEditor => Screen {
+        Mode::FieldRoutineCell => Screen {
+            banner: true,
+            holds_state: true,
+            ..OWN
+        },
+        Mode::FrameMap | Mode::WorldMap | Mode::SpritePicker | Mode::SpriteEditor => Screen {
             banner: true,
             ..OWN
         },
@@ -426,6 +431,7 @@ pub fn screen(mode: Mode) -> Screen {
             ..MAP
         },
         Mode::RenamePet
+        | Mode::FieldRoutineAlly
         | Mode::RefactorItem
         | Mode::DevelopProgram
         | Mode::ExtractPick
@@ -525,7 +531,6 @@ pub fn screen(mode: Mode) -> Screen {
         | Mode::Fuse
         | Mode::RoutineTarget
         | Mode::FieldRoutine
-        | Mode::FieldRoutineAlly
         | Mode::Excavate
         | Mode::ExcavateBrush
         | Mode::FarmRecipe

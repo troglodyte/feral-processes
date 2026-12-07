@@ -73,6 +73,7 @@ const HELD: &[Mode] = &[
     Mode::CraftQuantity,
     Mode::Compiling,
     Mode::WorkOrderQuantity,
+    Mode::Transfer,
 ];
 
 /// Modes that open on a bare `go` and may also be handed state.

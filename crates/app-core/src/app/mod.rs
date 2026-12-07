@@ -73,7 +73,7 @@ pub(crate) mod tactical;
 pub(crate) mod telemetry;
 mod tools;
 pub(crate) mod trade;
-mod transfer;
+pub mod transfer;
 pub(crate) mod travel;
 mod wall_box;
 mod world_map;

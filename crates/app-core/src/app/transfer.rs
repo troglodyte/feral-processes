@@ -5,6 +5,36 @@
 use crate::run::game_of;
 use crate::*;
 
+/// What the transfer picker holds: the offer snapshotted when it opened
+/// (one entry per item, then the carriers), the signed amount asked of each
+/// (**negative puts in, positive takes out**), the two shared put ceilings
+/// and which door the basket spends through.
+///
+/// Snapshotted rather than re-derived per keypress, the opposite of the
+/// trade screen: the amounts are indexed into the rows, so re-deriving opens
+/// a gap where the two lengths disagree. Nothing ticks while a menu is open,
+/// so the snapshot cannot go stale — the commit is the first tick.
+///
+/// `i64` rather than a pair of `u32`s: one signed number is what makes a
+/// row's two ends one axis the arrows walk along, and it is wide enough
+/// that a magnitude clamped against a modded Depot's `u32` capacity cannot
+/// overflow.
+#[derive(Clone, Debug)]
+pub struct TransferScreen {
+    pub rows: Vec<TransferEntry>,
+    pub amounts: Vec<i64>,
+    /// Room left across the adjacent Depots, shared across the rows (see
+    /// `put_available`). **`None` is "no Depot beside you"; `Some(0)` is "a
+    /// Depot with nothing left"** — never infer the `None` from a zero, or
+    /// the screen claims the base is full beside an Extractor.
+    pub room: Option<u32>,
+    /// Free slots across the adjacent Quarantine Racks, `room`'s counterpart
+    /// on the carrier axis. A plain `u32`: the screen says nothing about
+    /// racks that a zero could be mistaken for.
+    pub rack_room: u32,
+    pub source: TransferSource,
+}
+
 impl App {
     /// Snapshots the offer and opens the picker with every row at zero.
     ///
@@ -28,15 +58,14 @@ impl App {
             .map(TransferEntry::Item)
             .chain(carriers.into_iter().map(TransferEntry::Carrier))
             .collect();
-        if let Some(run) = &mut self.run {
-            run.basket_amounts = vec![0; entries.len()];
-            run.basket_rows = entries;
-            run.basket_room = room;
-            run.basket_rack_room = rack_room;
-            run.transfer_source = source;
-        }
         self.menu_selected = 0;
-        self.go(Mode::Transfer);
+        self.enter(ScreenState::Transfer(TransferScreen {
+            amounts: vec![0; entries.len()],
+            rows: entries,
+            room,
+            rack_room,
+            source,
+        }));
     }
 
     /// Opens the picker on one structure's shelves, or on the pack's downed
@@ -78,10 +107,10 @@ impl App {
     /// always empty there — `Game::take_from_outpost` only ever sees a
     /// take.
     pub(crate) fn commit_transfer(&mut self) {
-        if let Some(run) = &mut self.run {
-            let basket = run.basket_request();
+        if let (Some(screen), Some(run)) = (self.place.transfer(), &mut self.run) {
+            let basket = screen.basket_request();
             if !basket.is_empty() {
-                match run.transfer_source {
+                match screen.source {
                     TransferSource::Base(at) => {
                         run.game.transfer_items_at(at, &basket);
                     }

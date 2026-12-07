@@ -433,7 +433,7 @@ fn settle_adopts_only_an_unambiguous_page() {
     assert_eq!(app.hub_at(), Some((Hub::Inventory, 2, 0)));
 
     let mut app = test_app(41063);
-    app.set_mode_for_test(Mode::Transfer);
+    app.open_for_test(Mode::Transfer);
     app.settle_hub();
     assert_eq!(app.hub_at(), None);
 }

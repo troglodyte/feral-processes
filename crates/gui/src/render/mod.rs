@@ -1246,14 +1246,15 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
     // The name is resolved here rather than in the renderer, because a
     // carrier row has no `ItemId` to look one up by: its label is the
     // engine's own sentence, and the table is a table of *names* either way.
-    let transfer_entries: Vec<(String, i64, u32, u32)> = match app.mode() {
-        Mode::Transfer => app
-            .run
+    let transfer = app.transfer().cloned();
+    let transfer_entries: Vec<(String, i64, u32, u32)> = match (&transfer, app.game()) {
+        (Some(screen), Some(game)) => screen
+            .rows
             .iter()
-            .flat_map(|run| {
-                run.basket_rows.iter().enumerate().map(move |(row, entry)| {
-                    let amount = run.basket_amounts.get(row).copied().unwrap_or(0);
-                    let game = &run.game;
+            .enumerate()
+            .map(|(row, entry)| {
+                {
+                    let amount = screen.amounts.get(row).copied().unwrap_or(0);
                     match entry {
                         TransferEntry::Item(r) => (
                             game.item_name(&r.item).to_string(),
@@ -1271,12 +1272,12 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
                             u32::from(c.racked),
                         ),
                     }
-                })
+                }
             })
             .collect(),
         _ => Vec::new(),
     };
-    let basket_room = app.run.as_ref().and_then(|run| run.basket_room);
+    let basket_room = transfer.as_ref().and_then(|screen| screen.room);
     // The wagon's view, and each row's basket cell beside it. Taken here for
     // `transfer_entries`' reason — `App::caravan_ceiling` takes `&self`, so
     // it cannot run once `game` below holds `app.game_mut()` — and computed
@@ -1599,7 +1600,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         }
         Mode::Transfer => draw_transfer(
             &transfer_entries,
-            run.basket_room,
+            basket_room,
             selected,
             refusal,
             painter,

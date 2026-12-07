@@ -11,7 +11,7 @@ use crate::{
     DepotFilterScreen, DevelopScreen, DownedScreen, EquipSwapScreen, EraseScreen, ExtractScreen,
     FieldRoutineScreen, FuseScreen, ItemActionScreen, ItemDescribeScreen, MachineRecipeScreen,
     ModCopyScreen, Mode, RefactorScreen, RefitCopyScreen, RenameScreen, RigToolScreen,
-    RoutinesScreen, SiphonScreen, SpliceRigScreen, TradeScreen, WorkOrderScreen,
+    RoutinesScreen, SiphonScreen, SpliceRigScreen, TradeScreen, TransferScreen, WorkOrderScreen,
 };
 
 /// The data a screen holds while it is open. A mode that holds nothing is
@@ -47,6 +47,7 @@ pub enum ScreenState {
     CraftQuantity(CraftQuantityScreen),
     Compiling(CompilingScreen),
     WorkOrder(WorkOrderScreen),
+    Transfer(TransferScreen),
 }
 
 impl ScreenState {
@@ -79,6 +80,7 @@ impl ScreenState {
             ScreenState::CraftQuantity(_) => Some(Mode::CraftQuantity),
             ScreenState::Compiling(_) => Some(Mode::Compiling),
             ScreenState::WorkOrder(_) => Some(Mode::WorkOrderQuantity),
+            ScreenState::Transfer(_) => Some(Mode::Transfer),
         }
     }
 }
@@ -236,6 +238,7 @@ held! {
     CraftQuantity(CraftQuantityScreen): craft_quantity;
     Compiling(CompilingScreen): compiling;
     WorkOrder(WorkOrderScreen): work_order;
+    Transfer(TransferScreen): transfer;
 }
 
 held_mut! {
@@ -256,6 +259,7 @@ held_mut! {
     CraftQuantity(CraftQuantityScreen): craft_quantity_mut;
     Compiling(CompilingScreen): compiling_mut;
     WorkOrder(WorkOrderScreen): work_order_mut;
+    Transfer(TransferScreen): transfer_mut;
 }
 
 impl App {
@@ -459,11 +463,12 @@ pub fn screen(mode: Mode) -> Screen {
             popup_parent: Some(Mode::WeaponBuild),
             ..MAP
         },
-        Mode::Transfer
-        | Mode::Caravan
-        | Mode::SettlementMarket
-        | Mode::RouteCargo
-        | Mode::AllocateStats => Screen {
+        Mode::Transfer => Screen {
+            modified_arrows: true,
+            holds_state: true,
+            ..MAP
+        },
+        Mode::Caravan | Mode::SettlementMarket | Mode::RouteCargo | Mode::AllocateStats => Screen {
             modified_arrows: true,
             ..MAP
         },

@@ -89,6 +89,7 @@ pub use app::tactical::tactical_items_visible;
 pub use app::telemetry::append_records;
 pub use app::trade::TradeScreen;
 pub use app::trade::{TradeVisible, trade_sellable, trade_visible};
+pub use app::transfer::TransferScreen;
 pub use feral_processes_engine::ProgramRole;
 pub use text_field::TextField;
 

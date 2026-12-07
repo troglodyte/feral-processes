@@ -352,7 +352,6 @@ impl App {
     /// Clears what the open page keeps on `App`, so a reopened page never
     /// shows the last structure's rows.
     pub(crate) fn drop_page_state(&mut self) {
-        self.clear_basket();
         if let Some(run) = &mut self.run {
             run.pending_plot = None;
             run.pending_structure_manifest = None;

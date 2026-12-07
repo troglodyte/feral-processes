@@ -1072,7 +1072,7 @@ fn escaping_the_picker_files_nothing_and_spends_nothing() {
         "precondition: the picker is actually up before Esc is asked to leave it"
     );
     app.handle_key(GameKey::Esc);
-    assert!(app.pending_build.is_none());
+    assert!(app.run.as_mut().unwrap().pending_build.is_none());
     assert!(
         app.game_mut().unwrap().adjacent_build_site(1, 0).is_none(),
         "escaping files nothing"
@@ -1191,7 +1191,7 @@ fn upgrading_a_structure_asks_which_program_to_spend() {
         Mode::BuildProgram,
         "the picker is the confirm step"
     );
-    match app.pending_build {
+    match app.run.as_mut().unwrap().pending_build {
         Some(PendingBuild::Upgrade { to_tier, .. }) => {
             assert_eq!(to_tier, 2, "Mk1 upgrades to Mk2 — current tier + 1")
         }
@@ -1216,7 +1216,7 @@ fn escaping_the_upgrade_picker_files_nothing_and_spends_nothing() {
         "precondition: the picker is actually up before Esc is asked to leave it"
     );
     app.handle_key(GameKey::Esc);
-    assert!(app.pending_build.is_none());
+    assert!(app.run.as_mut().unwrap().pending_build.is_none());
     assert_eq!(
         app.game_mut().unwrap().owned_pets().len(),
         2,
@@ -1710,7 +1710,10 @@ fn a_deploy_category_opens_its_structures_and_esc_walks_back_up() {
     let BuildRow::Structure(i) = inner.rows[0] else {
         unreachable!()
     };
-    assert_eq!(app.pending_structure.as_deref(), Some(&*inner.defs[i].id));
+    assert_eq!(
+        app.run.as_mut().unwrap().pending_structure.as_deref(),
+        Some(&*inner.defs[i].id)
+    );
 }
 
 fn a_downed_record() -> feral_processes_engine::items::DownedProgram {

@@ -2921,26 +2921,10 @@ pub struct App {
     /// back" work.
     pub help_stack: Vec<String>,
     pub quit: bool,
-    /// Which structure *kind* `Mode::BuildDirection` is about to place. Public
-    /// because that screen names it: the build menu's row is off screen by
-    /// then, so a renderer without this can only draw an anonymous compass.
-    pub pending_structure: Option<String>,
     /// The category `Mode::Build` has open, or `None` on its top level.
     /// Cleared whenever the Deploy tab is entered, so the menu never reopens
     /// inside a category the player left by some other door.
     pub build_category: Option<feral_processes_engine::structures::StructureCategory>,
-    /// Which item `Mode::TrapDirection` is about to place — `pending_structure`'s
-    /// shape one verb over. Cleared by the commit and by Esc alike, so a
-    /// cancelled placement leaves nothing behind to be spent later.
-    pub pending_trap: Option<ItemId>,
-    /// The order awaiting a program pick on `Mode::BuildProgram` — see
-    /// `PendingBuild`. `None` on every other screen, and cleared the moment
-    /// the picker resolves it, Esc included: nothing about this is a "last
-    /// build" memory, it exists only while that one screen is up.
-    pub pending_build: Option<PendingBuild>,
-    /// Which structure `Mode::StructureAssign` is setting standing orders on
-    /// — the row that was highlighted on the roster.
-    pending_post_structure: Option<Entity>,
     /// Which screen opened the screen that is up, if one did — where
     /// `App::close_screen` sends Esc. `None` for a screen reached straight
     /// from the map, and cleared the moment the map is reached again.
@@ -2980,9 +2964,6 @@ pub struct App {
     /// current screen's rows (`menu_selected`). The renderer draws the
     /// highlight on this half alone, so there is never a second one to read.
     pub hub_on_rail: bool,
-    /// The Home picked for demolition, awaiting `Mode::RemoveConfirm` (see
-    /// `Game::remove_structure`).
-    pending_remove_structure: Option<Entity>,
     /// Which of the log's two channels the map's pane shows. Cycled with `F`;
     /// see `LogFilter`.
     pub log_filter: LogFilter,

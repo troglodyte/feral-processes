@@ -196,7 +196,7 @@ impl App {
     /// the question `Game::set_standing_job` refuses on, asked here so the
     /// screen cannot list a row the engine would reject.
     pub fn staffing(&mut self) -> Option<Staffing> {
-        let structure = self.pending_post_structure?;
+        let structure = self.run.as_ref()?.pending_post_structure?;
         let row = self
             .game_mut()
             .map(|g| g.structure_report())
@@ -238,7 +238,7 @@ impl App {
             self.leave_staffing();
             return;
         }
-        let Some(structure) = self.pending_post_structure else {
+        let Some(structure) = self.run.as_ref().and_then(|run| run.pending_post_structure) else {
             self.mode = Mode::Structures;
             return;
         };
@@ -270,7 +270,10 @@ impl App {
     /// by entity rather than by a remembered index because the roster is
     /// rebuilt from `Game::structure_report` on the way back in.
     fn leave_staffing(&mut self) {
-        let structure = self.pending_post_structure.take();
+        let structure = self
+            .run
+            .as_mut()
+            .and_then(|run| run.pending_post_structure.take());
         self.mode = Mode::Structures;
         let Some(structure) = structure else { return };
         if let Some(row) = self
@@ -348,7 +351,9 @@ impl App {
                     // Underground the direction prompt stays, so the
                     // engine's own refusal is what the player reads.
                     None => {
-                        self.pending_structure = Some(id.clone());
+                        if let Some(run) = &mut self.run {
+                            run.pending_structure = Some(id.clone());
+                        }
                         self.mode = Mode::BuildDirection;
                     }
                 }
@@ -358,7 +363,9 @@ impl App {
 
     pub(crate) fn handle_build_direction_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.pending_structure = None;
+            if let Some(run) = &mut self.run {
+                run.pending_structure = None;
+            }
             self.close_screen();
             return;
         }
@@ -370,7 +377,11 @@ impl App {
             _ => None,
         };
         let Some((dx, dy)) = dir else { return };
-        let Some(id) = self.pending_structure.take() else {
+        let Some(id) = self
+            .run
+            .as_mut()
+            .and_then(|run| run.pending_structure.take())
+        else {
             self.mode = Mode::Playing;
             return;
         };
@@ -400,11 +411,13 @@ impl App {
             self.mode = Mode::Playing;
             return;
         }
-        self.pending_build = Some(PendingBuild::Deploy {
-            structure: id,
-            dx,
-            dy,
-        });
+        if let Some(run) = &mut self.run {
+            run.pending_build = Some(PendingBuild::Deploy {
+                structure: id,
+                dx,
+                dy,
+            });
+        }
         self.mode = Mode::BuildProgram;
     }
 
@@ -419,11 +432,13 @@ impl App {
     /// undo, because nothing has happened yet.
     pub(crate) fn handle_build_program_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.pending_build = None;
+            if let Some(run) = &mut self.run {
+                run.pending_build = None;
+            }
             self.close_screen();
             return;
         }
-        let Some(pending) = self.pending_build.clone() else {
+        let Some(pending) = self.run.as_ref().and_then(|run| run.pending_build.clone()) else {
             self.mode = Mode::Playing;
             return;
         };
@@ -470,7 +485,9 @@ impl App {
             PendingBuild::Rebuild { site } => game.commit_rebuild_program(site, chosen),
         };
         self.report(outcome);
-        self.pending_build = None;
+        if let Some(run) = &mut self.run {
+            run.pending_build = None;
+        }
         self.mode = Mode::Playing;
     }
 
@@ -558,7 +575,11 @@ impl App {
     pub fn pending_build_kind(
         &mut self,
     ) -> Option<feral_processes_engine::structures::StructureId> {
-        match self.pending_build.clone()? {
+        match self
+            .run
+            .as_ref()
+            .and_then(|run| run.pending_build.clone())?
+        {
             PendingBuild::Deploy { structure, .. } => Some(structure),
             PendingBuild::Upgrade { structure, .. } => {
                 game_of(&self.run)?.structure_kind(structure)
@@ -576,7 +597,9 @@ impl App {
     /// tile. `handle_build_direction_key`'s exact shape one verb over.
     pub(crate) fn handle_trap_direction_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.pending_trap = None;
+            if let Some(run) = &mut self.run {
+                run.pending_trap = None;
+            }
             self.close_screen();
             return;
         }
@@ -588,7 +611,7 @@ impl App {
             _ => None,
         };
         let Some((dx, dy)) = dir else { return };
-        let Some(item) = self.pending_trap.take() else {
+        let Some(item) = self.run.as_mut().and_then(|run| run.pending_trap.take()) else {
             self.mode = Mode::Playing;
             return;
         };
@@ -648,7 +671,9 @@ impl App {
     /// asks first, off the same `is_home` field for every way in.
     pub(crate) fn demolish_found(&mut self, found: EntityView) {
         if found.is_home {
-            self.pending_remove_structure = Some(found.entity);
+            if let Some(run) = &mut self.run {
+                run.pending_remove_structure = Some(found.entity);
+            }
             self.mode = Mode::RemoveConfirm;
             return;
         }
@@ -689,22 +714,30 @@ impl App {
         };
         // `Game::upgrade_structure`'s own `let next = tier + 1;` for the
         // very machine this points at.
-        self.pending_build = Some(PendingBuild::Upgrade {
-            structure: found.entity,
-            to_tier: tier + 1,
-        });
+        if let Some(run) = &mut self.run {
+            run.pending_build = Some(PendingBuild::Upgrade {
+                structure: found.entity,
+                to_tier: tier + 1,
+            });
+        }
         self.mode = Mode::BuildProgram;
     }
 
     pub(crate) fn handle_remove_confirm_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.pending_remove_structure = None;
+            if let Some(run) = &mut self.run {
+                run.pending_remove_structure = None;
+            }
             self.close_screen();
             return;
         }
         match self.yes_no(key) {
             Some(true) => {
-                if let Some(structure) = self.pending_remove_structure.take() {
+                if let Some(structure) = self
+                    .run
+                    .as_mut()
+                    .and_then(|run| run.pending_remove_structure.take())
+                {
                     let Some(game) = game_of_mut(&mut self.run) else {
                         return;
                     };
@@ -714,7 +747,9 @@ impl App {
                 self.mode = Mode::Playing;
             }
             Some(false) => {
-                self.pending_remove_structure = None;
+                if let Some(run) = &mut self.run {
+                    run.pending_remove_structure = None;
+                }
                 self.mode = Mode::Playing;
             }
             _ => {}

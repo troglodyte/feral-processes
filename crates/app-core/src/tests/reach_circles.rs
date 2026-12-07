@@ -49,7 +49,7 @@ fn deploying_a_shield_previews_four_circles() {
     let mut app = app_beside_a_shield(6102);
     let (px, py) = app.game().unwrap().field_pos().unwrap();
     app.mode = Mode::BuildDirection;
-    app.pending_structure = Some("shield".into());
+    app.run.as_mut().unwrap().pending_structure = Some("shield".into());
 
     let mut anchors: Vec<_> = app
         .reach_circles()
@@ -64,7 +64,7 @@ fn deploying_a_shield_previews_four_circles() {
     want.sort();
     assert_eq!(anchors, want);
 
-    app.pending_structure = Some("depot".into());
+    app.run.as_mut().unwrap().pending_structure = Some("depot".into());
     assert!(app.reach_circles().is_empty(), "a depot has no circle");
 }
 
@@ -189,7 +189,7 @@ fn hovering_a_patch_node_shows_a_patch_circle() {
 fn deploy_preview_of_a_patch_node_shows_radius_4() {
     let mut app = app_beside_a_patch_node(6112);
     app.mode = Mode::BuildDirection;
-    app.pending_structure = Some("patch_node".into());
+    app.run.as_mut().unwrap().pending_structure = Some("patch_node".into());
 
     let circles = app.reach_circles();
 

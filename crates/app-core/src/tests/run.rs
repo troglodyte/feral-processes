@@ -86,6 +86,14 @@ fn dirty_the_screens(run: &mut Run) {
             body: Vec::new(),
         });
     run.ending_page = 1;
+    run.pending_structure = Some("wall".into());
+    run.pending_trap = Some(ItemId::from("core_fragment"));
+    run.pending_build = Some(PendingBuild::Upgrade {
+        structure: Entity::PLACEHOLDER,
+        to_tier: 2,
+    });
+    run.pending_post_structure = Some(Entity::PLACEHOLDER);
+    run.pending_remove_structure = Some(Entity::PLACEHOLDER);
 }
 
 fn assert_screens_start_clean(run: &Run) {
@@ -121,6 +129,11 @@ fn assert_screens_start_clean(run: &Run) {
     assert!(run.pending_perk_report.is_none());
     assert!(run.ending_screens.is_empty());
     assert_eq!(run.ending_page, 0);
+    assert_eq!(run.pending_structure, None);
+    assert_eq!(run.pending_trap, None);
+    assert!(run.pending_build.is_none());
+    assert_eq!(run.pending_post_structure, None);
+    assert_eq!(run.pending_remove_structure, None);
 }
 
 #[test]

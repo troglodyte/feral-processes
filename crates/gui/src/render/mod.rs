@@ -1005,7 +1005,10 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
     let level_up_reopenable = app.level_up_reopenable();
     let pending_field_routine = app.run.as_ref().and_then(|run| run.pending_field_routine);
     let pending_downed_program = app.pending_downed_program_index;
-    let pending_structure = app.pending_structure.clone();
+    let pending_structure = app
+        .run
+        .as_ref()
+        .and_then(|run| run.pending_structure.clone());
     let build_category = app.build_category;
     let pending_item = app.pending_inventory_item.clone();
     let mod_copy = app.mod_copy.clone();

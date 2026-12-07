@@ -2,7 +2,7 @@
 //! as a preview while the player picks where to deploy, and the next tier's
 //! circle while a Shield's or Patch Node's Info tab is the page shown.
 
-use crate::run::{game_of, game_of_mut};
+use crate::run::game_of_mut;
 use crate::*;
 
 /// How a circle is drawn: the solid hover look, or a faint preview edge.
@@ -87,8 +87,11 @@ impl App {
     }
 
     fn deploy_previews(&mut self) -> Vec<ReachCircle> {
-        let (Some(kind), Some(game)) = (self.pending_structure.as_deref(), game_of(&self.run))
-        else {
+        let Some(run) = &self.run else {
+            return Vec::new();
+        };
+        let game = &run.game;
+        let Some(kind) = run.pending_structure.as_deref() else {
             return Vec::new();
         };
         let (Some((radius, kind)), Some((px, py))) = (

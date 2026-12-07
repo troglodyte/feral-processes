@@ -378,7 +378,9 @@ impl App {
             return;
         }
         if idx.map(|i| actions[i]) == Some('p') {
-            self.pending_trap = Some(copy.item.clone());
+            if let Some(run) = &mut self.run {
+                run.pending_trap = Some(copy.item.clone());
+            }
             self.pending_inventory_item = None;
             self.status_line = None;
             self.mode = Mode::TrapDirection;

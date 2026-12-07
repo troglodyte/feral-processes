@@ -256,7 +256,9 @@ impl App {
                 self.mode = Mode::FarmRecipe;
             }
             StructurePage::Rebuild => {
-                self.pending_build = Some(PendingBuild::Rebuild { site: entity });
+                if let Some(run) = &mut self.run {
+                    run.pending_build = Some(PendingBuild::Rebuild { site: entity });
+                }
                 self.mode = Mode::BuildProgram;
             }
             StructurePage::Build => self.mode = Mode::RoutineBuild,
@@ -367,8 +369,10 @@ impl App {
         }
         self.drop_routine_craft_state();
         self.drop_gear_craft_state();
-        if matches!(self.pending_build, Some(PendingBuild::Rebuild { .. })) {
-            self.pending_build = None;
+        if let Some(run) = &mut self.run
+            && matches!(run.pending_build, Some(PendingBuild::Rebuild { .. }))
+        {
+            run.pending_build = None;
         }
     }
 }

@@ -325,7 +325,9 @@ impl App {
         let Some(target) = roster.target_of(roster.rows[idx]) else {
             return;
         };
-        self.pending_post_structure = Some(target.entity);
+        if let Some(run) = &mut self.run {
+            run.pending_post_structure = Some(target.entity);
+        }
         self.mode = Mode::StructureAssign;
     }
 

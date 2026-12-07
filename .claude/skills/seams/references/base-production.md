@@ -278,7 +278,7 @@
   fall through the hub's rule only on a multi-screen page and strand the
   rail on the rest, and the Depot filter beside it must keep the same pair
   (`+` allows, `-` denies). Shift/Ctrl+Left/Right still reach the basket —
-  the hub never reads them, and `App::handle_key`'s fold still lists
+  the hub never reads them, and `Screen::modified_arrows` still names
   `Transfer` — and keep their direction: Left toward `you`, the take end.
   `plus_takes_out_and_minus_puts_in` is the pin. `[A]` writes the
   take ceiling over **every** row, clearing a pending give: that is what "take
@@ -310,7 +310,7 @@
   is still the census that stops an over-wide row being drawn off the panel in
   silence, and it measures the header too.
 
-- **A modifier is four `GameKey` variants, and `App::handle_key`'s fold is
+- **A modifier is four `GameKey` variants, and `Screen::modified_arrows` is
   the list of screens allowed to see one.** `ShiftLeft`/`ShiftRight` is a
   **target** (an end of the row, idempotent under key repeat);
   `CtrlLeft`/`CtrlRight` is a **step** that halves the gap to that end,
@@ -318,10 +318,9 @@
   `with_modifiers` promotes the **horizontal** arrows alone. **The trap is
   that every other key handler ends in `_ => {}`**, so a modified arrow
   reaching them is a dead key nothing catches: `App::handle_key` folds them
-  back to bare `Left`/`Right` for every mode the condition above the dispatch
-  does not name — `Mode::Transfer`, `Mode::Caravan` and `Mode::CraftQuantity`
-  — and never in the renderer, since what a modifier means belongs beside the
-  mode that decides it. **Miss the name and the new screen's four modified
+  back to bare `Left`/`Right` for every mode whose `screen` row does not set
+  `modified_arrows` — and never in the renderer, since what a modifier means belongs beside the
+  mode that decides it. **Miss the row's flag and the new screen's four modified
   arrows are plain steps**, which is a feel bug no test of that screen's own
   handler can see.
 

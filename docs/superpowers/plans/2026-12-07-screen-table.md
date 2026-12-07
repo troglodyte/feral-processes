@@ -8,7 +8,7 @@ No gameplay, schema or save-format change: every phase is a refactor, and existi
 Each phase fits one context, ends green, and lands as its own patch release. Stop and `/clear` between them.
 Tick the box here in the phase's last commit.
 
-- [ ] 1. The table
+- [x] 1. The table
 - [ ] 2. The door, and the structure pages
 - [ ] 3. Program screens
 - [ ] 4. Pack, trade and craft
@@ -48,8 +48,8 @@ On `App`, from phase 2:
 Files: app-core `lib.rs`, new `app/screen.rs`, `app/input.rs`, `app/list_filter.rs`; gui `render/mod.rs`, `render/tests/`.
 
 1. Declare `Mode` (178 variants) through a small `macro_rules!` that keeps doc comments and generates `Mode::ALL`. Delete the census's `ALL_MODES`.
-2. Add `screen()`. Replace with reads of it, deleting each list: `Mode::is_battle`'s match (keep the method and its tactical comment), `needs_status_banner`, the Shift/Ctrl fold list, `is_filter_home`, `opening_row`'s fixed rows, `base_popup_parent`.
-3. Make three `match`es exhaustive: `draw`'s outer match (its `_` becomes the modes whose `under` is the map), `draw_mode_overlay`'s two fallbacks. Its `_ if hub_frame.is_some()` guard stays; the final `_ => {}` becomes a list of the modes that deliberately draw nothing.
+2. Add `screen()`. Replace with reads of it, deleting each list: `Mode::is_battle`'s match (keep the method and its tactical comment), `needs_status_banner`, the Shift/Ctrl fold list, `is_filter_home`, `opening_row`'s fixed rows (the dynamic ones, `History`, `ExcavateBrush`, `FarmRecipe`, stay in `App::opening_row`; `opens_on` carries only the fixed `1`s), `base_popup_parent`.
+3. Make three `match`es exhaustive (done; the `_ if hub_frame.is_some()` guard cannot count toward exhaustiveness, so the overlay's final arm lists every mode no explicit arm draws, in three commented groups, and the outer `Under::Map` arm `debug_assert`s the table agrees): `draw`'s outer match (its `_` becomes the modes whose `under` is the map), `draw_mode_overlay`'s two fallbacks. Its `_ if hub_frame.is_some()` guard stays; the final `_ => {}` becomes a list of the modes that deliberately draw nothing.
 
 Leave `keeps_highlight` and `filter_lives`: they are pairs, and 0007's.
 

@@ -86,27 +86,242 @@ const MAP: Screen = Screen {
 
 pub fn screen(mode: Mode) -> Screen {
     match mode {
-        Mode::MainMenu | Mode::Achievements | Mode::GameplayOptions | Mode::AudioOptions | Mode::GraphicsOptions | Mode::SpriteOptions | Mode::ManualOptions | Mode::QuitRunConfirm | Mode::LoadGame | Mode::SaveAction | Mode::GameOver | Mode::ArenaBuilder | Mode::ArenaLoad | Mode::ArenaPick | Mode::ArenaResult => OWN,
-        Mode::FrameMap | Mode::WorldMap | Mode::FieldRoutineCell | Mode::SpritePicker | Mode::SpriteEditor => Screen { banner: true, ..OWN },
-        Mode::CreateCharacter => Screen { modified_arrows: true, ..OWN },
-        Mode::Battle => Screen { battle: true, banner: true, ..OWN },
-        Mode::BattleResult => Screen { battle: true, banner: true, ..OWN },
-        Mode::BattleTarget | Mode::BattleItem | Mode::BattleSpecial | Mode::BattleAlly | Mode::BattleEmulate => Screen { battle: true, under: Under::Battle, ..OWN },
-        Mode::QuitAppConfirm => Screen { under: Under::MainMenu, ..OWN },
-        Mode::ArenaSave => Screen { under: Under::ArenaBuilder, ..OWN },
-        Mode::TacticalBattle | Mode::TacticalAim | Mode::Notification | Mode::LevelUp | Mode::PerkBought | Mode::Ending => Screen { banner: true, ..MAP },
-        Mode::DevItemPicker | Mode::Inventory | Mode::EquipSwap | Mode::TradeAction | Mode::StackMarket | Mode::Craft | Mode::PutDown | Mode::TacticalItem => Screen { filter_home: true, ..MAP },
-        Mode::WeaponBuildPick => Screen { filter_home: true, popup_parent: Some(Mode::WeaponBuild), ..MAP },
-        Mode::Transfer | Mode::Caravan | Mode::SettlementMarket | Mode::RouteCargo | Mode::AllocateStats => Screen { modified_arrows: true, ..MAP },
-        Mode::CraftQuantity => Screen { modified_arrows: true, popup_parent: Some(Mode::Craft), ..MAP },
-        Mode::TradeProgramConfirm | Mode::RespecPerksConfirm | Mode::RespecTalentsConfirm | Mode::ExtractConfirm => Screen { opens_on: 1, ..MAP },
-        Mode::WorkOrderPick | Mode::WorkOrderQuantity => Screen { popup_parent: Some(Mode::WorkOrders), ..MAP },
-        Mode::StructureAssign => Screen { popup_parent: Some(Mode::Structures), ..MAP },
-        Mode::MachineRecipeConfirm => Screen { popup_parent: Some(Mode::MachineRecipe), ..MAP },
-        Mode::RoutineBuildPick | Mode::RoutineBuildName => Screen { popup_parent: Some(Mode::RoutineBuild), ..MAP },
-        Mode::WeaponBuildName => Screen { popup_parent: Some(Mode::WeaponBuild), ..MAP },
-        Mode::Compiling => Screen { popup_parent: Some(Mode::Craft), ..MAP },
-        Mode::BreedSecond | Mode::BreedConfirm => Screen { popup_parent: Some(Mode::Breed), ..MAP },
-        Mode::Playing | Mode::TacticalRoutine | Mode::TacticalEmulate | Mode::TacticalResult | Mode::DepotFilter | Mode::RigTool | Mode::MachineRecipe | Mode::SpliceRig | Mode::Build | Mode::BuildDirection | Mode::BuildProgram | Mode::PinSubject | Mode::PinPrisoner | Mode::Siphon | Mode::RoutineBuild | Mode::BuiltRoutines | Mode::WeaponBuild | Mode::WeaponSalvage | Mode::DevConsole | Mode::DevZonePicker | Mode::WorkOrders | Mode::BaseStaff | Mode::RemoveConfirm | Mode::RemoveDirection | Mode::TrapDirection | Mode::InspectDirection | Mode::Manifest | Mode::Dossier | Mode::StructureManifest | Mode::CellDescribe | Mode::Settlement | Mode::SettlementBoard | Mode::OutpostVisit | Mode::OutpostPost | Mode::OutpostName | Mode::PhaseKeys | Mode::InventoryItemAction | Mode::ModCopy | Mode::RefitCopy | Mode::ModPickAffix | Mode::ItemDescribe | Mode::EraseQuantity | Mode::DownedPrograms | Mode::Tools | Mode::Companion | Mode::CompanionEquip | Mode::CompanionMemories | Mode::Fuse | Mode::FuseSecond | Mode::FuseName | Mode::Breed | Mode::RenamePet | Mode::RoutineTarget | Mode::Routines | Mode::RoutineInstall | Mode::FieldRoutine | Mode::FieldRoutineAlly | Mode::Excavate | Mode::ExcavateBrush | Mode::FarmRecipe | Mode::Stockpile | Mode::WallBox | Mode::Refactor | Mode::RefactorItem | Mode::Develop | Mode::DevelopProgram | Mode::Extract | Mode::ExtractPick | Mode::Trade | Mode::TradeQuantity | Mode::Dispatch | Mode::SortieSquad | Mode::Perks | Mode::Research | Mode::RoutineResearch | Mode::AffixResearch | Mode::WeaponResearch | Mode::ContractsHeld | Mode::Contracts | Mode::Alerts | Mode::History | Mode::Compass | Mode::Structures | Mode::BaseOutput | Mode::BaseOverview | Mode::PartyPrograms | Mode::PartyRoutines | Mode::PartyMember | Mode::StaffWellbeing | Mode::StaffCoverage | Mode::StaffDiscontent | Mode::BaseMachines | Mode::BasePower | Mode::BaseStock | Mode::SiteStatus | Mode::SiteGoods | Mode::SiteRoutes | Mode::SiteJobs | Mode::SiteLog | Mode::OutpostStatus | Mode::OutpostCrew | Mode::OutpostStock | Mode::CaravanSchedule | Mode::RoutesInFlight | Mode::BuildOrders | Mode::DigOrders | Mode::FloorOrders | Mode::Recipes | Mode::Help | Mode::HelpPage | Mode::BasinExitConfirm | Mode::Escaped | Mode::ManifestIntro => MAP,
+        Mode::MainMenu
+        | Mode::Achievements
+        | Mode::GameplayOptions
+        | Mode::AudioOptions
+        | Mode::GraphicsOptions
+        | Mode::SpriteOptions
+        | Mode::ManualOptions
+        | Mode::QuitRunConfirm
+        | Mode::LoadGame
+        | Mode::SaveAction
+        | Mode::GameOver
+        | Mode::ArenaBuilder
+        | Mode::ArenaLoad
+        | Mode::ArenaPick
+        | Mode::ArenaResult => OWN,
+        Mode::FrameMap
+        | Mode::WorldMap
+        | Mode::FieldRoutineCell
+        | Mode::SpritePicker
+        | Mode::SpriteEditor => Screen {
+            banner: true,
+            ..OWN
+        },
+        Mode::CreateCharacter => Screen {
+            modified_arrows: true,
+            ..OWN
+        },
+        Mode::Battle => Screen {
+            battle: true,
+            banner: true,
+            ..OWN
+        },
+        Mode::BattleResult => Screen {
+            battle: true,
+            banner: true,
+            ..OWN
+        },
+        Mode::BattleTarget
+        | Mode::BattleItem
+        | Mode::BattleSpecial
+        | Mode::BattleAlly
+        | Mode::BattleEmulate => Screen {
+            battle: true,
+            under: Under::Battle,
+            ..OWN
+        },
+        Mode::QuitAppConfirm => Screen {
+            under: Under::MainMenu,
+            ..OWN
+        },
+        Mode::ArenaSave => Screen {
+            under: Under::ArenaBuilder,
+            ..OWN
+        },
+        Mode::TacticalBattle
+        | Mode::TacticalAim
+        | Mode::Notification
+        | Mode::LevelUp
+        | Mode::PerkBought
+        | Mode::Ending => Screen {
+            banner: true,
+            ..MAP
+        },
+        Mode::DevItemPicker
+        | Mode::Inventory
+        | Mode::EquipSwap
+        | Mode::TradeAction
+        | Mode::StackMarket
+        | Mode::Craft
+        | Mode::PutDown
+        | Mode::TacticalItem => Screen {
+            filter_home: true,
+            ..MAP
+        },
+        Mode::WeaponBuildPick => Screen {
+            filter_home: true,
+            popup_parent: Some(Mode::WeaponBuild),
+            ..MAP
+        },
+        Mode::Transfer
+        | Mode::Caravan
+        | Mode::SettlementMarket
+        | Mode::RouteCargo
+        | Mode::AllocateStats => Screen {
+            modified_arrows: true,
+            ..MAP
+        },
+        Mode::CraftQuantity => Screen {
+            modified_arrows: true,
+            popup_parent: Some(Mode::Craft),
+            ..MAP
+        },
+        Mode::TradeProgramConfirm
+        | Mode::RespecPerksConfirm
+        | Mode::RespecTalentsConfirm
+        | Mode::ExtractConfirm => Screen { opens_on: 1, ..MAP },
+        Mode::WorkOrderPick | Mode::WorkOrderQuantity => Screen {
+            popup_parent: Some(Mode::WorkOrders),
+            ..MAP
+        },
+        Mode::StructureAssign => Screen {
+            popup_parent: Some(Mode::Structures),
+            ..MAP
+        },
+        Mode::MachineRecipeConfirm => Screen {
+            popup_parent: Some(Mode::MachineRecipe),
+            ..MAP
+        },
+        Mode::RoutineBuildPick | Mode::RoutineBuildName => Screen {
+            popup_parent: Some(Mode::RoutineBuild),
+            ..MAP
+        },
+        Mode::WeaponBuildName => Screen {
+            popup_parent: Some(Mode::WeaponBuild),
+            ..MAP
+        },
+        Mode::Compiling => Screen {
+            popup_parent: Some(Mode::Craft),
+            ..MAP
+        },
+        Mode::BreedSecond | Mode::BreedConfirm => Screen {
+            popup_parent: Some(Mode::Breed),
+            ..MAP
+        },
+        Mode::Playing
+        | Mode::TacticalRoutine
+        | Mode::TacticalEmulate
+        | Mode::TacticalResult
+        | Mode::DepotFilter
+        | Mode::RigTool
+        | Mode::MachineRecipe
+        | Mode::SpliceRig
+        | Mode::Build
+        | Mode::BuildDirection
+        | Mode::BuildProgram
+        | Mode::PinSubject
+        | Mode::PinPrisoner
+        | Mode::Siphon
+        | Mode::RoutineBuild
+        | Mode::BuiltRoutines
+        | Mode::WeaponBuild
+        | Mode::WeaponSalvage
+        | Mode::DevConsole
+        | Mode::DevZonePicker
+        | Mode::WorkOrders
+        | Mode::BaseStaff
+        | Mode::RemoveConfirm
+        | Mode::RemoveDirection
+        | Mode::TrapDirection
+        | Mode::InspectDirection
+        | Mode::Manifest
+        | Mode::Dossier
+        | Mode::StructureManifest
+        | Mode::CellDescribe
+        | Mode::Settlement
+        | Mode::SettlementBoard
+        | Mode::OutpostVisit
+        | Mode::OutpostPost
+        | Mode::OutpostName
+        | Mode::PhaseKeys
+        | Mode::InventoryItemAction
+        | Mode::ModCopy
+        | Mode::RefitCopy
+        | Mode::ModPickAffix
+        | Mode::ItemDescribe
+        | Mode::EraseQuantity
+        | Mode::DownedPrograms
+        | Mode::Tools
+        | Mode::Companion
+        | Mode::CompanionEquip
+        | Mode::CompanionMemories
+        | Mode::Fuse
+        | Mode::FuseSecond
+        | Mode::FuseName
+        | Mode::Breed
+        | Mode::RenamePet
+        | Mode::RoutineTarget
+        | Mode::Routines
+        | Mode::RoutineInstall
+        | Mode::FieldRoutine
+        | Mode::FieldRoutineAlly
+        | Mode::Excavate
+        | Mode::ExcavateBrush
+        | Mode::FarmRecipe
+        | Mode::Stockpile
+        | Mode::WallBox
+        | Mode::Refactor
+        | Mode::RefactorItem
+        | Mode::Develop
+        | Mode::DevelopProgram
+        | Mode::Extract
+        | Mode::ExtractPick
+        | Mode::Trade
+        | Mode::TradeQuantity
+        | Mode::Dispatch
+        | Mode::SortieSquad
+        | Mode::Perks
+        | Mode::Research
+        | Mode::RoutineResearch
+        | Mode::AffixResearch
+        | Mode::WeaponResearch
+        | Mode::ContractsHeld
+        | Mode::Contracts
+        | Mode::Alerts
+        | Mode::History
+        | Mode::Compass
+        | Mode::Structures
+        | Mode::BaseOutput
+        | Mode::BaseOverview
+        | Mode::PartyPrograms
+        | Mode::PartyRoutines
+        | Mode::PartyMember
+        | Mode::StaffWellbeing
+        | Mode::StaffCoverage
+        | Mode::StaffDiscontent
+        | Mode::BaseMachines
+        | Mode::BasePower
+        | Mode::BaseStock
+        | Mode::SiteStatus
+        | Mode::SiteGoods
+        | Mode::SiteRoutes
+        | Mode::SiteJobs
+        | Mode::SiteLog
+        | Mode::OutpostStatus
+        | Mode::OutpostCrew
+        | Mode::OutpostStock
+        | Mode::CaravanSchedule
+        | Mode::RoutesInFlight
+        | Mode::BuildOrders
+        | Mode::DigOrders
+        | Mode::FloorOrders
+        | Mode::Recipes
+        | Mode::Help
+        | Mode::HelpPage
+        | Mode::BasinExitConfirm
+        | Mode::Escaped
+        | Mode::ManifestIntro => MAP,
     }
 }

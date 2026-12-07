@@ -10,9 +10,9 @@ use crate::paint::{Color, GRAY, Painter, Rect, TextRun, WHITE};
 use crate::text::{Metrics, map_cell, ui_metrics};
 use feral_processes_app_core::{
     App, ArenaRow, BattlePane, Direction, GearInspect, MENU_SCAN_RADIUS, Mode, PointerHit,
-    Staffing, SwapChoice, SwapRow, TradeChoice, TransferEntry,
-    equip_preview_tag, equip_swap_rows, inventory_item_actions, item_fusion_note, menu_shortcut,
-    qty_column, screen, stat_summary,
+    Staffing, SwapChoice, SwapRow, TradeChoice, TransferEntry, Under, equip_preview_tag,
+    equip_swap_rows, inventory_item_actions, item_fusion_note, menu_shortcut, qty_column, screen,
+    stat_summary,
 };
 use feral_processes_engine::components::{GlyphColor, MachineStatus, Rarity, TaskKind};
 use feral_processes_engine::items::{EquipmentSlot, GearCopy, ItemId, QualityBand, quality_band};
@@ -865,7 +865,151 @@ pub fn draw(app: &mut App, fx: &mut Fx, painter: &Painter, reveal: bool, shortcu
         // the editor's canvas off `App` itself.
         Mode::SpritePicker => draw_sprite_picker(app, painter, &m),
         Mode::SpriteEditor => draw_sprite_editor(app, painter, &m),
-        _ => {
+        // Every mode `screen` says draws over the map: the map itself, and the
+        // popups that go in front of it. Listed rather than `_` so a new mode
+        // has to choose a painter here, and `Under::Map` says it chose this one.
+        Mode::Playing
+        | Mode::TacticalBattle
+        | Mode::TacticalRoutine
+        | Mode::TacticalItem
+        | Mode::TacticalEmulate
+        | Mode::TacticalAim
+        | Mode::TacticalResult
+        | Mode::Transfer
+        | Mode::DepotFilter
+        | Mode::RigTool
+        | Mode::MachineRecipe
+        | Mode::MachineRecipeConfirm
+        | Mode::SpliceRig
+        | Mode::Build
+        | Mode::BuildDirection
+        | Mode::BuildProgram
+        | Mode::PinSubject
+        | Mode::PinPrisoner
+        | Mode::Siphon
+        | Mode::RoutineBuild
+        | Mode::RoutineBuildPick
+        | Mode::RoutineBuildName
+        | Mode::BuiltRoutines
+        | Mode::WeaponBuild
+        | Mode::WeaponBuildPick
+        | Mode::WeaponBuildName
+        | Mode::WeaponSalvage
+        | Mode::DevConsole
+        | Mode::DevItemPicker
+        | Mode::DevZonePicker
+        | Mode::Craft
+        | Mode::CraftQuantity
+        | Mode::Compiling
+        | Mode::WorkOrders
+        | Mode::WorkOrderPick
+        | Mode::WorkOrderQuantity
+        | Mode::BaseStaff
+        | Mode::RemoveConfirm
+        | Mode::RemoveDirection
+        | Mode::TrapDirection
+        | Mode::InspectDirection
+        | Mode::Manifest
+        | Mode::Dossier
+        | Mode::StructureManifest
+        | Mode::CellDescribe
+        | Mode::Settlement
+        | Mode::SettlementMarket
+        | Mode::SettlementBoard
+        | Mode::OutpostVisit
+        | Mode::OutpostPost
+        | Mode::OutpostName
+        | Mode::Inventory
+        | Mode::PhaseKeys
+        | Mode::EquipSwap
+        | Mode::InventoryItemAction
+        | Mode::ModCopy
+        | Mode::RefitCopy
+        | Mode::ModPickAffix
+        | Mode::ItemDescribe
+        | Mode::EraseQuantity
+        | Mode::DownedPrograms
+        | Mode::Tools
+        | Mode::Companion
+        | Mode::CompanionEquip
+        | Mode::CompanionMemories
+        | Mode::Fuse
+        | Mode::FuseSecond
+        | Mode::FuseName
+        | Mode::Breed
+        | Mode::BreedSecond
+        | Mode::BreedConfirm
+        | Mode::RenamePet
+        | Mode::RoutineTarget
+        | Mode::Routines
+        | Mode::RoutineInstall
+        | Mode::FieldRoutine
+        | Mode::FieldRoutineAlly
+        | Mode::Excavate
+        | Mode::ExcavateBrush
+        | Mode::FarmRecipe
+        | Mode::Stockpile
+        | Mode::WallBox
+        | Mode::PutDown
+        | Mode::Refactor
+        | Mode::RefactorItem
+        | Mode::Develop
+        | Mode::DevelopProgram
+        | Mode::Extract
+        | Mode::ExtractPick
+        | Mode::ExtractConfirm
+        | Mode::Trade
+        | Mode::TradeAction
+        | Mode::TradeQuantity
+        | Mode::StackMarket
+        | Mode::Caravan
+        | Mode::Dispatch
+        | Mode::SortieSquad
+        | Mode::RouteCargo
+        | Mode::TradeProgramConfirm
+        | Mode::Perks
+        | Mode::RespecPerksConfirm
+        | Mode::RespecTalentsConfirm
+        | Mode::Research
+        | Mode::RoutineResearch
+        | Mode::AffixResearch
+        | Mode::WeaponResearch
+        | Mode::ContractsHeld
+        | Mode::Contracts
+        | Mode::Alerts
+        | Mode::History
+        | Mode::Compass
+        | Mode::Structures
+        | Mode::StructureAssign
+        | Mode::BaseOutput
+        | Mode::BaseOverview
+        | Mode::PartyPrograms
+        | Mode::PartyRoutines
+        | Mode::PartyMember
+        | Mode::StaffWellbeing
+        | Mode::StaffCoverage
+        | Mode::StaffDiscontent
+        | Mode::BaseMachines
+        | Mode::BasePower
+        | Mode::BaseStock
+        | Mode::SiteStatus
+        | Mode::SiteGoods
+        | Mode::SiteRoutes
+        | Mode::SiteJobs
+        | Mode::SiteLog
+        | Mode::OutpostStatus
+        | Mode::OutpostCrew
+        | Mode::OutpostStock
+        | Mode::CaravanSchedule
+        | Mode::RoutesInFlight
+        | Mode::BuildOrders
+        | Mode::DigOrders
+        | Mode::FloorOrders
+        | Mode::Recipes
+        | Mode::AllocateStats
+        | Mode::BasinExitConfirm
+        | Mode::ManifestIntro => {
+            debug_assert_eq!(screen(app.mode).under, Under::Map);
             // The map is the one surface that is not a popup and still has
             // somewhere to put a refusal: its own log pane. So it takes the
             // message when it *is* the screen, and `None` when one of the
@@ -1228,7 +1372,9 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
     // The frame the current mode sits in, and the one under a popup child,
     // taken off the `App` for the reason the rows above are.
     let hub_frame = base_report::HubFrame::of(app, app.mode);
-    let popup_parent = screen(app.mode).popup_parent.and_then(|p| base_report::HubFrame::of(app, p));
+    let popup_parent = screen(app.mode)
+        .popup_parent
+        .and_then(|p| base_report::HubFrame::of(app, p));
     let on_rail = app.hub_on_rail;
     let craft_at_bench = app.craft_at_bench();
     let breeding_bay = app.breeding_bay();
@@ -1874,7 +2020,100 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
             }
         }
         Mode::BasinExitConfirm => ending::draw_basin_exit_confirm(selected, refusal, painter, m),
-        _ => {}
+        // Drawn by the outer match's own arms, which reach here only as a
+        // fallback with nothing to draw over the map.
+        Mode::MainMenu
+        | Mode::CreateCharacter
+        | Mode::LoadGame
+        | Mode::SaveAction
+        | Mode::Battle
+        | Mode::BattleTarget
+        | Mode::BattleItem
+        | Mode::BattleSpecial
+        | Mode::BattleAlly
+        | Mode::BattleEmulate
+        | Mode::BattleResult
+        | Mode::FrameMap
+        | Mode::FieldRoutineCell
+        | Mode::WorldMap
+        | Mode::Achievements
+        | Mode::GameplayOptions
+        | Mode::AudioOptions
+        | Mode::GraphicsOptions
+        | Mode::SpriteOptions
+        | Mode::ManualOptions
+        | Mode::QuitRunConfirm
+        | Mode::QuitAppConfirm
+        | Mode::GameOver
+        | Mode::Help
+        | Mode::HelpPage
+        | Mode::Notification
+        | Mode::LevelUp
+        | Mode::PerkBought
+        | Mode::Ending
+        | Mode::Escaped
+        | Mode::ArenaBuilder
+        | Mode::ArenaLoad
+        | Mode::ArenaSave
+        | Mode::ArenaPick
+        | Mode::ArenaResult
+        | Mode::SpritePicker
+        | Mode::SpriteEditor
+        // The map itself, or a prompt on it with no popup of its own.
+        | Mode::Playing
+        | Mode::TacticalBattle
+        | Mode::TacticalAim
+        | Mode::Excavate
+        | Mode::Stockpile
+        | Mode::WallBox
+        // Pages of a hub, which the `hub_frame` arm above draws; this arm is
+        // what is left once the frame is gone. `DownedPrograms` also lands
+        // here when it has no program picked.
+        | Mode::RoutineBuild
+        | Mode::BuiltRoutines
+        | Mode::WeaponBuild
+        | Mode::WeaponSalvage
+        | Mode::WorkOrders
+        | Mode::BaseStaff
+        | Mode::Inventory
+        | Mode::PhaseKeys
+        | Mode::DownedPrograms
+        | Mode::Tools
+        | Mode::Companion
+        | Mode::Caravan
+        | Mode::Dispatch
+        | Mode::Perks
+        | Mode::ContractsHeld
+        | Mode::Contracts
+        | Mode::Alerts
+        | Mode::Structures
+        | Mode::BaseOutput
+        | Mode::BaseOverview
+        | Mode::PartyPrograms
+        | Mode::PartyRoutines
+        | Mode::PartyMember
+        | Mode::StaffWellbeing
+        | Mode::StaffCoverage
+        | Mode::StaffDiscontent
+        | Mode::BaseMachines
+        | Mode::BasePower
+        | Mode::BaseStock
+        | Mode::SiteStatus
+        | Mode::SiteGoods
+        | Mode::SiteRoutes
+        | Mode::SiteJobs
+        | Mode::SiteLog
+        | Mode::OutpostStatus
+        | Mode::OutpostCrew
+        | Mode::OutpostStock
+        | Mode::CaravanSchedule
+        | Mode::RoutesInFlight
+        | Mode::BuildOrders
+        | Mode::DigOrders
+        | Mode::FloorOrders
+        | Mode::Recipes
+        | Mode::ManifestIntro
+        => {}
     }
 }
 

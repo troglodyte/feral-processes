@@ -167,8 +167,8 @@
   vanishes out of an empty purse. **One tick for the whole commit.** The two
   ceilings mirror the transfer picker — `caravan_sell_available` per row and
   static, `caravan_budget` one budget minus the *other* rows — and an offer
-  clamps to `0..=1`. **`Mode::Caravan` is named in the modifier fold at
-  `app/input.rs`**, or Shift and Ctrl are folded to bare arrows and silently
+  clamps to `0..=1`. **`Mode::Caravan` has `modified_arrows` in `screen`'s
+  table (`app/screen.rs`)**, or Shift and Ctrl are folded to bare arrows and silently
   become plain steps. **Right increases and Left decreases** here: the picker's
   inversion is for a signed row and does not apply. `[A]` fills the sell rows
   only.

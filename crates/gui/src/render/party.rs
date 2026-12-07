@@ -3,7 +3,7 @@
 use super::inventory::equipped_row;
 use super::popup::*;
 use super::*;
-use feral_processes_app_core::ProgramRole;
+use feral_processes_app_core::{FuseScreen, ProgramRole};
 
 /// The roster's keys, as the hub's keybar names them.
 ///
@@ -48,19 +48,18 @@ fn roster_note() -> String {
 /// module on it.
 pub(super) fn draw_companion_equip(
     game: &mut Game,
-    program: Option<Entity>,
+    program: Entity,
     selected: usize,
     refusal: Option<&str>,
     painter: &Painter,
     m: &Metrics,
 ) {
-    let name = program.and_then(|p| {
-        game.owned_pets()
-            .into_iter()
-            .find(|row| row.entity == p)
-            .map(|row| row.name)
-    });
-    let (Some(program), Some(name)) = (program, name) else {
+    let name = game
+        .owned_pets()
+        .into_iter()
+        .find(|row| row.entity == program)
+        .map(|row| row.name);
+    let Some(name) = name else {
         draw_popup(
             "Program gear",
             PopupSize::Small,
@@ -112,19 +111,18 @@ pub(super) fn draw_companion_equip(
 /// holds that the last row can be scrolled to.
 pub(super) fn draw_companion_memories(
     game: &mut Game,
-    program: Option<Entity>,
+    program: Entity,
     selected: usize,
     refusal: Option<&str>,
     painter: &Painter,
     m: &Metrics,
 ) {
-    let name = program.and_then(|p| {
-        game.owned_pets()
-            .into_iter()
-            .find(|row| row.entity == p)
-            .map(|row| row.name)
-    });
-    let (Some(program), Some(name)) = (program, name) else {
+    let name = game
+        .owned_pets()
+        .into_iter()
+        .find(|row| row.entity == program)
+        .map(|row| row.name);
+    let Some(name) = name else {
         draw_popup(
             "Memories",
             PopupSize::Small,
@@ -546,13 +544,12 @@ pub(super) fn draw_fuse_menu(
 
 pub(super) fn draw_fuse_second_menu(
     game: &mut Game,
-    first: Option<Entity>,
+    first: Entity,
     selected: usize,
     refusal: Option<&str>,
     painter: &Painter,
     m: &Metrics,
 ) {
-    let Some(first) = first else { return };
     let pets = game.owned_pets();
     let first_label = pets
         .iter()
@@ -577,16 +574,20 @@ pub(super) fn draw_fuse_second_menu(
 /// Blank and Enter keeps the default species name.
 pub(super) fn draw_fuse_name_menu(
     game: &mut Game,
-    first: Option<Entity>,
-    second: Option<Entity>,
-    name_input: &str,
+    fuse: &FuseScreen,
     refusal: Option<&str>,
     painter: &Painter,
     m: &Metrics,
 ) {
-    let (Some(first), Some(second)) = (first, second) else {
+    let FuseScreen {
+        first,
+        second: Some(second),
+        name: name_input,
+    } = fuse
+    else {
         return;
     };
+    let (first, second) = (*first, *second);
     let pets = game.owned_pets();
     let label_of = |e: Entity| {
         pets.iter()
@@ -648,15 +649,12 @@ fn rename_help() -> [String; 2] {
 /// when the player has emptied it — which is what clears the name.
 pub(super) fn draw_rename_menu(
     game: &mut Game,
-    target: Option<Entity>,
+    target: Entity,
     name_input: &str,
     refusal: Option<&str>,
     painter: &Painter,
     m: &Metrics,
 ) {
-    let Some(target) = target else {
-        return;
-    };
     let pets = game.owned_pets();
     let subject = pets
         .iter()
@@ -728,15 +726,12 @@ pub(super) fn draw_refactor(
 /// line instead.
 pub(super) fn draw_refactor_item(
     game: &mut Game,
-    target: Option<Entity>,
+    target: Entity,
     selected: usize,
     refusal: Option<&str>,
     painter: &Painter,
     m: &Metrics,
 ) {
-    let Some(target) = target else {
-        return;
-    };
     let subject = game
         .owned_pets()
         .into_iter()

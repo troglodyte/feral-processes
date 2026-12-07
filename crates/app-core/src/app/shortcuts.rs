@@ -248,7 +248,7 @@ impl App {
     /// (a name, a filter), so this is `None` there and the key passes
     /// through.
     pub fn shortcut_area(&self) -> Option<ShortcutArea> {
-        match self.mode {
+        match self.mode() {
             Mode::Playing => {
                 let game = self.game()?;
                 Some(if game.is_underground() {

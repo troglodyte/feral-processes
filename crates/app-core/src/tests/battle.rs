@@ -53,7 +53,7 @@ fn battling_app_with(setup: impl Fn(&mut App)) -> App {
             .game()
             .and_then(|g| g.battle_view())
             .is_some_and(|v| v.groups.len() == 1);
-        if app.mode == Mode::Battle && single_group {
+        if app.mode() == Mode::Battle && single_group {
             let _ = app.take_sounds();
             // The opening narration is scrolling in, and a key pressed
             // during that skips rather than acting. Drain it so a caller's
@@ -167,7 +167,7 @@ fn r_resolves_the_fight_and_opens_the_results_with_nothing_unrevealed() {
 
     app.handle_key(GameKey::Char('R'));
 
-    assert_eq!(app.mode, Mode::BattleResult, "{:?}", app.status_line);
+    assert_eq!(app.mode(), Mode::BattleResult, "{:?}", app.status_line);
     assert!(
         !app.is_revealing(),
         "[R] should have released every line at once"
@@ -186,7 +186,7 @@ fn a_stalled_resolve_stays_on_the_roster_and_says_so() {
 
     app.handle_key(GameKey::Char('R'));
 
-    assert_eq!(app.mode, Mode::Battle);
+    assert_eq!(app.mode(), Mode::Battle);
     assert_eq!(
         app.status_line,
         Some("Couldn't settle it — finish by hand.".to_string())
@@ -242,7 +242,7 @@ fn battle_action_keys_come_from_the_engine_with_only_the_party_commands_case_sen
         // sound of its own and neither refuses nor ends the fight.
         let acted = !app.take_sounds().is_empty()
             || app.status_line.is_some()
-            || app.mode != Mode::Battle
+            || app.mode() != Mode::Battle
             || app.is_revealing();
         assert!(
             acted,
@@ -263,7 +263,7 @@ fn lowercase_r_is_not_bound_on_the_group_roster() {
 
     app.handle_key(GameKey::Char('r'));
 
-    assert_eq!(app.mode, Mode::Battle);
+    assert_eq!(app.mode(), Mode::Battle);
     assert!(app.status_line.is_none());
     assert!(
         !app.is_revealing(),
@@ -442,7 +442,7 @@ fn releasing_a_reveal_without_the_skip_gesture_stays_silent() {
 fn a_refused_jack_out_still_earns_a_swing_cue_from_the_reveal() {
     let mut app = battling_app();
     app.handle_key(GameKey::Char('J'));
-    if app.mode != Mode::Battle {
+    if app.mode() != Mode::Battle {
         // The escape succeeded outright — a different, valid outcome this
         // seed can roll — so there is no retaliation round to check.
         return;
@@ -473,12 +473,12 @@ fn all_attack_with_one_group_resolves_without_opening_the_target_picker() {
     app.handle_key(GameKey::Char('A'));
 
     assert_ne!(
-        app.mode,
+        app.mode(),
         Mode::BattleTarget,
         "one group means no choice, so all-attack shouldn't open the picker"
     );
     assert!(
-        app.run.as_mut().unwrap().pending_battle_action.is_none(),
+        app.battle_pick().is_none(),
         "nothing should be left pending once the round resolved"
     );
 }
@@ -490,9 +490,9 @@ fn all_defend_resolves_the_round() {
     let mut app = battling_app();
     app.handle_key(GameKey::Char('D'));
     assert!(
-        matches!(app.mode, Mode::Battle | Mode::Playing | Mode::GameOver),
+        matches!(app.mode(), Mode::Battle | Mode::Playing | Mode::GameOver),
         "all-defend plans every slot, so the round should have resolved; got {:?}",
-        app.mode
+        app.mode()
     );
 }
 
@@ -503,15 +503,15 @@ fn a_targeted_action_stops_to_ask_which_group() {
     let mut app = battling_app();
     app.handle_key(GameKey::Char('a'));
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::BattleTarget,
         "Attack needs a target, so it should open the group picker"
     );
 
     // Esc backs out without spending the round.
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Battle);
-    assert!(app.run.as_mut().unwrap().pending_battle_action.is_none());
+    assert_eq!(app.mode(), Mode::Battle);
+    assert!(app.battle_pick().is_none());
 }
 
 /// Every action the engine offers must lead somewhere that can actually
@@ -535,7 +535,7 @@ fn every_offered_action_reaches_a_state_that_can_complete_it() {
         let mut app = battling_app();
         app.handle_key(GameKey::Char(option.key));
         assert_ne!(
-            app.mode,
+            app.mode(),
             Mode::Inventory,
             "[{}] dead-ends in the map inventory, which refuses to act mid-battle",
             option.key
@@ -544,7 +544,7 @@ fn every_offered_action_reaches_a_state_that_can_complete_it() {
         // that belongs to the battle flow.
         assert!(
             matches!(
-                app.mode,
+                app.mode(),
                 Mode::Battle
                     | Mode::BattleTarget
                     | Mode::BattleItem
@@ -555,7 +555,7 @@ fn every_offered_action_reaches_a_state_that_can_complete_it() {
             ),
             "[{}] left the app in {:?}, which isn't part of the battle flow",
             option.key,
-            app.mode
+            app.mode()
         );
     }
 }
@@ -648,20 +648,17 @@ fn an_unavailable_routine_is_refused_instead_of_opening_the_target_picker() {
         .position(|o| o.unavailable.is_some())
         .expect("with no Breach Kits the player's Decompile row should be greyed");
 
-    app.mode = Mode::BattleSpecial;
-    app.run.as_mut().unwrap().pending_battle_action = Some(ActionKind::Special);
-    app.run.as_mut().unwrap().pending_special_ability = None;
+    app.set_mode_for_test(Mode::BattleSpecial);
     app.menu_selected = idx;
     app.handle_key(GameKey::Enter);
 
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::BattleSpecial,
         "an unavailable routine should leave the player on the picker it was refused from"
     );
-    assert_eq!(
-        app.run.as_mut().unwrap().pending_special_ability,
-        None,
+    assert!(
+        app.battle_pick().is_none(),
         "nothing was chosen, so nothing should be pending"
     );
     assert!(
@@ -675,47 +672,71 @@ fn an_unavailable_routine_is_refused_instead_of_opening_the_target_picker() {
 #[test]
 fn esc_from_the_target_picker_steps_back_to_the_ability_picker() {
     let mut app = battling_app();
-    app.mode = Mode::BattleTarget;
-    app.run.as_mut().unwrap().pending_battle_action = Some(ActionKind::Special);
-    app.run.as_mut().unwrap().pending_special_ability = Some(1);
+    app.enter(ScreenState::BattlePick(BattlePickScreen::Target(
+        TargetAim::Ability(1),
+    )));
 
     app.handle_key(GameKey::Esc);
 
-    assert_eq!(app.mode, Mode::BattleSpecial);
-    assert_eq!(
-        app.run.as_mut().unwrap().pending_special_ability,
-        None,
+    assert_eq!(app.mode(), Mode::BattleSpecial);
+    assert!(
+        app.battle_pick().is_none(),
         "the ability is re-picked on the way back, not kept"
-    );
-    assert_eq!(
-        app.run.as_mut().unwrap().pending_battle_action,
-        Some(ActionKind::Special),
-        "the action itself is still pending — only its ability was undone"
     );
 
     // A second Esc leaves the Special flow entirely.
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Battle);
-    assert_eq!(app.run.as_mut().unwrap().pending_battle_action, None);
+    assert_eq!(app.mode(), Mode::Battle);
+}
+
+/// The party-wide attack has no ability to step back to: Esc is the roster.
+#[test]
+fn esc_from_the_all_attack_picker_returns_to_the_roster() {
+    let mut app = battling_app();
+    app.enter(ScreenState::BattlePick(BattlePickScreen::Target(
+        TargetAim::Party,
+    )));
+    assert_eq!(app.battle_target_title(), "Pick a target");
+
+    app.handle_key(GameKey::Esc);
+
+    assert_eq!(app.mode(), Mode::Battle);
+    assert!(app.battle_pick().is_none());
+}
+
+/// The title names what is being aimed, read off the picker's own state.
+#[test]
+fn the_target_picker_titles_the_action_it_aims() {
+    let mut app = battling_app();
+    app.handle_key(GameKey::Char('a'));
+    assert_eq!(app.mode(), Mode::BattleTarget);
+    assert_eq!(app.battle_target_title(), "Pick a target (attack)");
+}
+
+/// A committed pick leaves nothing behind to commit again.
+#[test]
+fn committing_a_target_drops_the_picker_so_a_second_enter_cannot_spend_twice() {
+    let mut app = battling_app();
+    app.handle_key(GameKey::Char('a'));
+    assert_eq!(app.mode(), Mode::BattleTarget);
+    app.menu_selected = 0;
+    app.handle_key(GameKey::Enter);
+    assert!(app.battle_pick().is_none());
+    assert!(app.mode().is_battle(), "never through a non-battle mode");
 }
 
 /// The ally picker is the other second step, and backs out the same way.
 #[test]
 fn esc_from_the_ally_picker_steps_back_to_the_ability_picker() {
     let mut app = battling_app();
-    app.mode = Mode::BattleAlly;
-    app.run.as_mut().unwrap().pending_battle_action = Some(ActionKind::Special);
-    app.run.as_mut().unwrap().pending_special_ability = Some(0);
+    app.enter(ScreenState::BattlePick(BattlePickScreen::Ally {
+        ability: 0,
+    }));
 
     app.handle_key(GameKey::Esc);
 
-    assert_eq!(app.mode, Mode::BattleSpecial);
-    assert_eq!(app.run.as_mut().unwrap().pending_special_ability, None);
-    assert_eq!(
-        app.run.as_mut().unwrap().pending_battle_action,
-        Some(ActionKind::Special),
-        "only the ability was undone, not the whole action"
-    );
+    assert_eq!(app.mode(), Mode::BattleSpecial);
+    assert!(app.battle_pick().is_none());
 }
 
 /// Choosing Emulate from the ability picker opens its own image picker
@@ -729,13 +750,15 @@ fn choosing_emulate_opens_the_image_picker() {
         .position(|o| o.name == "Emulate")
         .expect("the fixture installed Emulate");
 
-    app.mode = Mode::BattleSpecial;
-    app.run.as_mut().unwrap().pending_battle_action = Some(ActionKind::Special);
+    app.set_mode_for_test(Mode::BattleSpecial);
     app.menu_selected = idx;
     app.handle_key(GameKey::Enter);
 
-    assert_eq!(app.mode, Mode::BattleEmulate);
-    assert_eq!(app.run.as_mut().unwrap().pending_special_ability, Some(idx));
+    assert_eq!(app.mode(), Mode::BattleEmulate);
+    assert_eq!(
+        app.battle_pick(),
+        Some(&BattlePickScreen::Emulate { ability: idx })
+    );
 }
 
 /// The image picker's rows are `Game::emulation_options()`, and a lowercase
@@ -754,20 +777,20 @@ fn a_lowercase_letter_invokes_the_image_it_names() {
         .iter()
         .position(|o| o.name == "Emulate")
         .expect("the fixture installed Emulate");
-    app.mode = Mode::BattleEmulate;
-    app.run.as_mut().unwrap().pending_battle_action = Some(ActionKind::Special);
-    app.run.as_mut().unwrap().pending_special_ability = Some(ability_idx);
+    app.enter(ScreenState::BattlePick(BattlePickScreen::Emulate {
+        ability: ability_idx,
+    }));
     let row = 9; // `Char('a')`, the first row past the nine digit rows.
     let chosen = app.game().unwrap().emulation_options()[row].species.clone();
 
     app.handle_key(GameKey::Char('a'));
 
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::Battle,
         "committing an action returns to the roster, same as any other Special"
     );
-    assert_eq!(app.run.as_mut().unwrap().pending_special_ability, None);
+    assert!(app.battle_pick().is_none());
     // Only reachable while `components::Emulation` is present — the row
     // both proves the invocation landed and doubles as
     // `revert_is_only_offered_while_emulating`'s positive half.
@@ -805,22 +828,33 @@ fn battle_pickers_take_digits_and_letters() {
         .position(|o| o.unavailable.is_none() && o.index != 0)
         .or_else(|| options.iter().position(|o| o.unavailable.is_none()))
         .expect("an installed routine is on offer");
-    app.mode = Mode::BattleSpecial;
-    app.run.as_mut().unwrap().pending_battle_action = Some(ActionKind::Special);
+    app.set_mode_for_test(Mode::BattleSpecial);
     app.handle_key(GameKey::Char(menu_shortcut(idx)));
-    assert_eq!(
-        app.run.as_mut().unwrap().pending_special_ability,
-        Some(options[idx].index),
+    assert_ne!(
+        app.mode(),
+        Mode::BattleSpecial,
         "the special picker takes its row's digit"
     );
+    if let Some(
+        BattlePickScreen::Ally { ability }
+        | BattlePickScreen::Emulate { ability }
+        | BattlePickScreen::Target(TargetAim::Ability(ability)),
+    ) = app.battle_pick()
+    {
+        assert_eq!(*ability, options[idx].index, "the ability rides along");
+    }
 
     // Ally: a digit commits and leaves the picker.
     let mut app = battling_app();
-    app.mode = Mode::BattleAlly;
-    app.run.as_mut().unwrap().pending_battle_action = Some(ActionKind::Special);
-    app.run.as_mut().unwrap().pending_special_ability = Some(0);
+    app.enter(ScreenState::BattlePick(BattlePickScreen::Ally {
+        ability: 0,
+    }));
     app.handle_key(GameKey::Char('1'));
-    assert_ne!(app.mode, Mode::BattleAlly, "the ally picker takes a digit");
+    assert_ne!(
+        app.mode(),
+        Mode::BattleAlly,
+        "the ally picker takes a digit"
+    );
 
     // Item: `2` picks row 1 when the kit has one, else `1` picks row 0.
     let mut app = battling_app();
@@ -839,7 +873,7 @@ fn battle_pickers_take_digits_and_letters() {
     };
     let before = held(&app);
     app.handle_key(GameKey::Char('u'));
-    assert_eq!(app.mode, Mode::BattleItem);
+    assert_eq!(app.mode(), Mode::BattleItem);
     app.handle_key(GameKey::Char(menu_shortcut(row)));
     assert_eq!(held(&app), before - 1, "the item picker takes a digit");
 
@@ -847,9 +881,9 @@ fn battle_pickers_take_digits_and_letters() {
     for key in ['a', '1'] {
         let mut app = battling_app();
         app.handle_key(GameKey::Char('a'));
-        assert_eq!(app.mode, Mode::BattleTarget);
+        assert_eq!(app.mode(), Mode::BattleTarget);
         app.handle_key(GameKey::Char(key));
-        assert_ne!(app.mode, Mode::BattleTarget, "[{key}] picks group 0");
+        assert_ne!(app.mode(), Mode::BattleTarget, "[{key}] picks group 0");
     }
 
     // Emulate: a digit and a letter row, with enough images for both.
@@ -860,9 +894,9 @@ fn battle_pickers_take_digits_and_letters() {
             .iter()
             .position(|o| o.name == "Emulate")
             .expect("the fixture installed Emulate");
-        app.mode = Mode::BattleEmulate;
-        app.run.as_mut().unwrap().pending_battle_action = Some(ActionKind::Special);
-        app.run.as_mut().unwrap().pending_special_ability = Some(ability);
+        app.enter(ScreenState::BattlePick(BattlePickScreen::Emulate {
+            ability,
+        }));
         let chosen = app.game().unwrap().emulation_options()[row].species.clone();
         app.handle_key(GameKey::Char(key));
         let name = app.game().unwrap().species_name(&chosen).to_string();
@@ -888,19 +922,14 @@ fn esc_from_the_image_picker_steps_back_to_the_ability_picker_spending_nothing()
         .iter()
         .position(|o| o.name == "Emulate")
         .expect("the fixture installed Emulate");
-    app.mode = Mode::BattleEmulate;
-    app.run.as_mut().unwrap().pending_battle_action = Some(ActionKind::Special);
-    app.run.as_mut().unwrap().pending_special_ability = Some(idx);
+    app.enter(ScreenState::BattlePick(BattlePickScreen::Emulate {
+        ability: idx,
+    }));
 
     app.handle_key(GameKey::Esc);
 
-    assert_eq!(app.mode, Mode::BattleSpecial);
-    assert_eq!(app.run.as_mut().unwrap().pending_special_ability, None);
-    assert_eq!(
-        app.run.as_mut().unwrap().pending_battle_action,
-        Some(ActionKind::Special),
-        "only the ability was undone, not the whole action"
-    );
+    assert_eq!(app.mode(), Mode::BattleSpecial);
+    assert!(app.battle_pick().is_none());
     assert!(
         !app.game()
             .unwrap()
@@ -959,16 +988,15 @@ fn every_battle_screen_counts_as_being_in_a_battle() {
 #[test]
 fn a_failed_commit_still_returns_to_the_roster() {
     let mut app = battling_app();
-    app.mode = Mode::BattleAlly;
-    // The state each picker leaves behind before it commits.
-    app.run.as_mut().unwrap().pending_battle_action = None;
-    app.run.as_mut().unwrap().pending_special_ability = None;
+    app.enter(ScreenState::BattlePick(BattlePickScreen::Ally {
+        ability: 0,
+    }));
     app.game_mut().unwrap().battle_flee();
 
     app.commit_battle_action(0, BattleAction::Defend);
 
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::Battle,
         "the ally picker must not be left on screen after a failed commit"
     );
@@ -999,11 +1027,11 @@ fn using_an_item_in_battle_spends_it_and_costs_the_round() {
     assert!(before > 0, "the starting kit should hold a consumable");
 
     app.handle_key(GameKey::Char('u'));
-    assert_eq!(app.mode, Mode::BattleItem);
+    assert_eq!(app.mode(), Mode::BattleItem);
     app.handle_key(GameKey::Char('1'));
 
     assert!(
-        app.run.as_mut().unwrap().pending_battle_action.is_none(),
+        app.battle_pick().is_none(),
         "the pending action should have been consumed, not left dangling"
     );
     assert_eq!(
@@ -1012,10 +1040,10 @@ fn using_an_item_in_battle_spends_it_and_costs_the_round() {
         "exactly one {target:?} should have been spent"
     );
     assert!(
-        matches!(app.mode, Mode::Battle | Mode::Playing | Mode::GameOver),
+        matches!(app.mode(), Mode::Battle | Mode::Playing | Mode::GameOver),
         "the only slot was planned, so the round should have resolved straight \
          back into planning; got {:?}",
-        app.mode
+        app.mode()
     );
 }
 
@@ -1041,7 +1069,7 @@ fn shift_t_in_the_item_picker_throws_rather_than_picking_a_row() {
     let round = app.game().unwrap().battle_view().unwrap().round;
 
     app.handle_key(GameKey::Char('u'));
-    assert_eq!(app.mode, Mode::BattleItem);
+    assert_eq!(app.mode(), Mode::BattleItem);
     app.handle_key(GameKey::Char('T'));
 
     assert_eq!(held(&app), before - 1, "the highlighted row was not thrown");
@@ -1057,12 +1085,12 @@ fn shift_t_in_the_item_picker_throws_rather_than_picking_a_row() {
         "throwing resolved the round"
     );
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::Battle,
         "the picker should close back onto the roster, as Esc does"
     );
     assert!(
-        app.run.as_mut().unwrap().pending_battle_action.is_none(),
+        app.battle_pick().is_none(),
         "a pending UseItem left dangling would strand the next picker"
     );
 }
@@ -1080,10 +1108,10 @@ fn completing_every_slot_resolves_the_round_without_a_narration_page() {
     app.handle_key(GameKey::Char('d'));
 
     assert!(
-        matches!(app.mode, Mode::Battle | Mode::Playing | Mode::GameOver),
+        matches!(app.mode(), Mode::Battle | Mode::Playing | Mode::GameOver),
         "the only slot was planned, so the round should have resolved straight \
          back into planning; got {:?}",
-        app.mode
+        app.mode()
     );
 }
 
@@ -1109,8 +1137,8 @@ fn pressing_special_with_nothing_installed_does_nothing() {
 
     app.handle_key(GameKey::Char('s'));
 
-    assert_eq!(app.mode, Mode::Battle, "no picker should have opened");
-    assert!(app.run.as_mut().unwrap().pending_battle_action.is_none());
+    assert_eq!(app.mode(), Mode::Battle, "no picker should have opened");
+    assert!(app.battle_pick().is_none());
 }
 
 /// The reveal must be driven by an injected delta, never a wall clock —
@@ -1193,14 +1221,15 @@ fn a_key_pressed_mid_reveal_skips_instead_of_acting() {
     let mut app = battling_app();
     app.restart_reveal();
     app.advance_reveal(0.0);
-    let mode_before = app.mode;
+    let mode_before = app.mode();
     assert!(app.is_revealing(), "the fixture left nothing to reveal");
 
     app.handle_key(GameKey::Esc);
 
     assert!(!app.is_revealing(), "the key did not finish the reveal");
     assert_eq!(
-        app.mode, mode_before,
+        app.mode(),
+        mode_before,
         "the skip key was acted on as well as skipping"
     );
 }
@@ -1224,14 +1253,13 @@ fn a_key_pressed_while_map_news_scrolls_in_still_acts() {
     // rest rolls `REST_AMBUSH_CHANCE`, so `r` stopped being a one-line
     // action the moment that shipped.
     app.handle_key(GameKey::Char('e'));
-    assert_eq!(app.mode, Mode::Playing, "the fixture left the map");
+    assert_eq!(app.mode(), Mode::Playing, "the fixture left the map");
     app.advance_reveal(0.0);
 
     app.handle_key(GameKey::Char('x'));
 
-    assert_eq!(
-        app.mode,
-        Mode::InspectDirection,
+    assert!(
+        matches!(app.direction(), Some(DirectionScreen::Inspect)),
         "the key was eaten by the map log's reveal"
     );
 }
@@ -1264,7 +1292,7 @@ fn escaped_app() -> App {
     let mut app = battling_app();
     app.advance_reveal(1_000.0);
     for _ in 0..200 {
-        if app.mode == Mode::Playing {
+        if app.mode() == Mode::Playing {
             return app;
         }
         app.handle_key(GameKey::Char('j'));
@@ -1282,7 +1310,7 @@ fn a_key_pressed_after_the_reveal_acts_normally() {
     app.handle_key(GameKey::Char('j'));
 
     assert!(
-        !app.take_sounds().is_empty() || app.mode != Mode::Battle,
+        !app.take_sounds().is_empty() || app.mode() != Mode::Battle,
         "jacking out did nothing once the reveal was done"
     );
 }
@@ -1373,7 +1401,7 @@ fn a_finished_fight_holds_the_battle_screen_rather_than_dropping_to_the_map() {
     let app = app_with_a_finished_fight();
 
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::BattleResult,
         "the fight ended straight onto the map instead of stopping to report"
     );
@@ -1397,11 +1425,11 @@ fn the_results_arrive_while_the_battle_screen_is_still_up() {
 fn a_key_leaves_the_finished_battle_screen_for_the_map() {
     let mut app = app_with_a_finished_fight();
     app.finish_reveal();
-    assert_eq!(app.mode, Mode::BattleResult);
+    assert_eq!(app.mode(), Mode::BattleResult);
 
     app.handle_key(GameKey::Char(' '));
 
-    assert_eq!(app.mode, Mode::Playing, "the page did not dismiss");
+    assert_eq!(app.mode(), Mode::Playing, "the page did not dismiss");
 }
 
 /// The final round's blow-by-blow is what the results screen opens with —
@@ -1431,7 +1459,7 @@ fn leaving_the_results_screen_drops_the_blows_but_keeps_the_results() {
     app.finish_reveal();
 
     app.handle_key(GameKey::Char(' '));
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 
     let log = app
         .game()
@@ -1464,14 +1492,14 @@ fn a_key_pressed_while_the_results_scroll_skips_rather_than_leaving() {
     app.handle_key(GameKey::Char(' '));
 
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::BattleResult,
         "the page dismissed on the key that should have released the narration"
     );
     assert!(!app.is_revealing(), "the key did not finish the reveal");
 
     app.handle_key(GameKey::Char(' '));
-    assert_eq!(app.mode, Mode::Playing, "the second key did not dismiss");
+    assert_eq!(app.mode(), Mode::Playing, "the second key did not dismiss");
 }
 
 /// The battle screen stays up on a finished fight, so `App::battle_view`
@@ -1504,7 +1532,7 @@ fn the_closing_roster_does_not_leak_onto_the_map() {
     let mut app = app_with_a_finished_fight();
     app.finish_reveal();
     app.handle_key(GameKey::Char(' '));
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 
     assert!(
         app.battle_view().is_none(),
@@ -1694,7 +1722,7 @@ fn attack_plans_only_the_active_slot_when_a_companion_is_in_the_party() {
             .game()
             .and_then(|g| g.battle_view())
             .is_some_and(|v| v.groups.len() == 1);
-        if candidate.mode == Mode::Battle && single_group {
+        if candidate.mode() == Mode::Battle && single_group {
             let _ = candidate.take_sounds();
             candidate.finish_reveal();
             app = Some(candidate);
@@ -1711,14 +1739,14 @@ fn attack_plans_only_the_active_slot_when_a_companion_is_in_the_party() {
 
     app.handle_key(GameKey::Char('a'));
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::BattleTarget,
         "attack always asks which group, even when there is only one"
     );
     app.handle_key(GameKey::Char('a')); // group A
 
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::Battle,
         "one slot's attack must not resolve the round"
     );
@@ -1754,7 +1782,7 @@ fn a_full_party_is_asked_slot_by_slot_and_only_then_resolves() {
                 _ => GameKey::Up,
             },
         );
-        if candidate.mode == Mode::Battle {
+        if candidate.mode() == Mode::Battle {
             let _ = candidate.take_sounds();
             candidate.finish_reveal();
             app = Some(candidate);
@@ -1770,7 +1798,7 @@ fn a_full_party_is_asked_slot_by_slot_and_only_then_resolves() {
             "slot {slot} should be the one being asked"
         );
         app.handle_key(GameKey::Char('a'));
-        assert_eq!(app.mode, Mode::BattleTarget, "slot {slot} picks a group");
+        assert_eq!(app.mode(), Mode::BattleTarget, "slot {slot} picks a group");
         app.handle_key(GameKey::Char('a'));
     }
 }
@@ -1792,7 +1820,7 @@ fn shift_t_taunts_without_spending_the_slots_action() {
 
     app.handle_key(GameKey::Char('T'));
 
-    assert_eq!(app.mode, Mode::Battle, "'T' must not open a picker");
+    assert_eq!(app.mode(), Mode::Battle, "'T' must not open a picker");
     let game = app.game().unwrap();
     assert_eq!(
         game.battle_active_slot(),
@@ -1951,12 +1979,12 @@ fn a_new_round_snaps_the_pane_back_to_the_newest_line() {
 #[test]
 fn an_arrow_on_the_results_page_scrolls_instead_of_dismissing_it() {
     let mut app = battling_app();
-    while app.mode == Mode::Battle {
+    while app.mode() == Mode::Battle {
         app.handle_key(GameKey::Char('A'));
         app.advance_reveal(1_000.0);
     }
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::BattleResult,
         "the fixture never finished the fight"
     );
@@ -1964,7 +1992,7 @@ fn an_arrow_on_the_results_page_scrolls_instead_of_dismissing_it() {
     app.handle_key(GameKey::Up);
 
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::BattleResult,
         "an arrow dismissed the results"
     );
@@ -1973,7 +2001,7 @@ fn an_arrow_on_the_results_page_scrolls_instead_of_dismissing_it() {
 #[test]
 fn any_other_key_still_dismisses_the_results_page() {
     let mut app = battling_app();
-    while app.mode == Mode::Battle {
+    while app.mode() == Mode::Battle {
         app.handle_key(GameKey::Char('A'));
         app.advance_reveal(1_000.0);
     }
@@ -1981,7 +2009,7 @@ fn any_other_key_still_dismisses_the_results_page() {
     app.handle_key(GameKey::Enter);
 
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::Playing,
         "the results page stopped being dismissable"
     );
@@ -2035,7 +2063,7 @@ fn impacts_battle_with(min: usize) -> App {
             let _ = app.take_pending_impacts();
             return app;
         }
-        assert!(app.mode.is_battle(), "fight ended before {min} impacts");
+        assert!(app.mode().is_battle(), "fight ended before {min} impacts");
         app.finish_reveal();
     }
     panic!("no round carried {min} impacts");
@@ -2096,7 +2124,7 @@ fn releasing_a_reveal_without_the_skip_gesture_releases_no_impacts() {
 #[test]
 fn no_impacts_are_released_outside_a_battle_mode() {
     let mut app = impacts_battle();
-    app.mode = Mode::Playing;
+    app.set_mode_for_test(Mode::Playing);
     app.advance_reveal(1_000.0);
     app.skip_reveal();
     assert!(app.take_pending_impacts().is_empty());
@@ -2110,10 +2138,10 @@ fn impacts_queued_in_the_frame_a_fight_ends_do_not_survive_it() {
         !app.run.as_ref().unwrap().pending_impacts.is_empty(),
         "nothing queued to go stale"
     );
-    app.mode = Mode::Playing;
+    app.set_mode_for_test(Mode::Playing);
     assert!(app.take_pending_impacts().is_empty());
 
-    app.mode = Mode::Battle;
+    app.set_mode_for_test(Mode::Battle);
     assert!(
         app.take_pending_impacts().is_empty(),
         "a stale impact reached the next fight"

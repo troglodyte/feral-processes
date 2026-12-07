@@ -8,18 +8,44 @@
 use crate::*;
 use feral_processes_engine::breeding::BreedRefusal;
 
+/// What the breeding pages hold: the bay a sheet or the `[c]` hub named
+/// (`None` on the base report, where the engine picks one), and the parents
+/// picked so far. A child page holds its parent's picks, so Esc steps back
+/// with them still in place.
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct BreedScreen {
+    pub bay: Option<Entity>,
+    pub first: Option<Entity>,
+    pub second: Option<Entity>,
+}
+
+impl BreedScreen {
+    /// Opens on a bay's first page.
+    pub fn at_bay(bay: Entity) -> Self {
+        Self {
+            bay: Some(bay),
+            ..Self::default()
+        }
+    }
+
+    pub fn mode(&self) -> Mode {
+        match (self.first, self.second) {
+            (None, _) => Mode::Breed,
+            (Some(_), None) => Mode::BreedSecond,
+            (Some(_), Some(_)) => Mode::BreedConfirm,
+        }
+    }
+}
+
 impl App {
     /// The bay this breeding is for: the one a sheet or the `[c]` hub named,
     /// else, on the base report, the bay the engine picks for it.
     pub fn breeding_bay(&self) -> Option<Entity> {
-        self.run
-            .as_ref()
-            .and_then(|run| run.pending_breed_bay)
-            .or_else(|| {
-                self.hub_for(Mode::Breed)
-                    .and(self.game())
-                    .and_then(|g| g.base_breeding_bay())
-            })
+        self.place.breed().and_then(|s| s.bay).or_else(|| {
+            self.hub_for(Mode::Breed)
+                .and(self.game())
+                .and_then(|g| g.base_breeding_bay())
+        })
     }
 
     /// Picks the first parent from the whole roster, as fusion does: the
@@ -48,52 +74,52 @@ impl App {
             return;
         }
         if let Some(parent) = self.pick_parent(key, None) {
-            if let Some(run) = &mut self.run {
-                run.pending_breed_first = Some(parent);
-            }
-            self.mode = Mode::BreedSecond;
+            let bay = self.place.breed().and_then(|s| s.bay);
+            self.enter(ScreenState::Breed(BreedScreen {
+                bay,
+                first: Some(parent),
+                second: None,
+            }));
         }
     }
 
     /// Picks the second parent. Esc steps back to re-pick the first.
     pub(crate) fn handle_breed_second_key(&mut self, key: GameKey) {
-        let Some(first) = self.run.as_ref().and_then(|run| run.pending_breed_first) else {
-            self.leave_breeding();
+        let Some(first) = self.place.breed().and_then(|s| s.first) else {
             return;
         };
         if key == GameKey::Esc {
-            if let Some(run) = &mut self.run {
-                run.pending_breed_first = None;
+            if let Some(screen) = self.place.breed_mut() {
+                screen.first = None;
             }
+            self.place.resync();
             self.status_line = None;
-            self.mode = Mode::Breed;
             return;
         }
-        if let Some(parent) = self.pick_parent(key, Some(first)) {
-            if let Some(run) = &mut self.run {
-                run.pending_breed_second = Some(parent);
-            }
-            self.mode = Mode::BreedConfirm;
+        if let Some(parent) = self.pick_parent(key, Some(first))
+            && let Some(screen) = self.place.breed_mut()
+        {
+            screen.second = Some(parent);
+            self.place.resync();
         }
     }
 
     /// Enter runs the breeding. Esc steps back to re-pick the second parent.
     pub(crate) fn handle_breed_confirm_key(&mut self, key: GameKey) {
-        let (Some(bay), Some(first), Some(second)) = (
-            self.breeding_bay(),
-            self.run.as_ref().and_then(|run| run.pending_breed_first),
-            self.run.as_ref().and_then(|run| run.pending_breed_second),
-        ) else {
+        let Some((first, second)) = self.place.breed().and_then(|s| s.first.zip(s.second)) else {
+            return;
+        };
+        let Some(bay) = self.breeding_bay() else {
             self.leave_breeding();
             return;
         };
         match key {
             GameKey::Esc => {
-                if let Some(run) = &mut self.run {
-                    run.pending_breed_second = None;
+                if let Some(screen) = self.place.breed_mut() {
+                    screen.second = None;
                 }
+                self.place.resync();
                 self.status_line = None;
-                self.mode = Mode::BreedSecond;
             }
             GameKey::Enter => {
                 let Some(game) = self.game_mut() else { return };
@@ -137,11 +163,6 @@ impl App {
     /// hatching. On the base report, back to its Breed page, which shows the
     /// same. Outside both (no bay left standing), back to the map.
     fn leave_breeding(&mut self) {
-        if let Some(run) = &mut self.run {
-            run.pending_breed_bay = None;
-            run.pending_breed_first = None;
-            run.pending_breed_second = None;
-        }
         if let Some(bay) = self.held_structure() {
             self.enter_structure_page(bay, StructurePage::Info);
         } else if let Some((hub, page, _)) = self.hub_for(Mode::Breed) {

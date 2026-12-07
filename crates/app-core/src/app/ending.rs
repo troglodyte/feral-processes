@@ -1,6 +1,15 @@
 //! The Basin Exit's confirmation and the ending pages that follow it.
 
 use crate::*;
+use feral_processes_engine::story::EndingScreen;
+
+/// `Mode::Ending`: the pages, fetched once at the escape, and the one on
+/// show.
+#[derive(Clone, Debug)]
+pub struct EndingPages {
+    pub screens: Vec<EndingScreen>,
+    pub page: usize,
+}
 
 impl App {
     /// Takes the engine's "stepped onto the exit" flag and, if it was set,
@@ -16,7 +25,7 @@ impl App {
             self.end_walk();
             self.status_line = None;
             self.menu_selected = 0;
-            self.mode = Mode::BasinExitConfirm;
+            self.go(Mode::BasinExitConfirm);
         }
         asked
     }
@@ -25,32 +34,30 @@ impl App {
     /// row-selector shape of every other yes/no popup.
     pub(crate) fn handle_basin_exit_confirm_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.mode = Mode::Playing;
+            self.go(Mode::Playing);
             return;
         }
         match self.yes_no(key) {
             Some(true) => self.escape_basin(),
-            Some(false) => self.mode = Mode::Playing,
+            Some(false) => self.go(Mode::Playing),
             _ => {}
         }
     }
 
-    /// The one writer of `ending_screens`. A refusal (the engine re-checks
+    /// The one opener of the ending pages. A refusal (the engine re-checks
     /// the gate) lands on the map's status line.
     fn escape_basin(&mut self) {
-        let Some(run) = &mut self.run else { return };
-        let game = &mut run.game;
+        let Some(game) = self.game_mut() else { return };
         match game.escape_basin() {
             Ok(()) => {
-                run.ending_screens = game.ending_screens();
-                run.ending_page = 0;
+                let screens = game.ending_screens();
                 self.bank_run_score();
                 self.seal_run();
-                self.mode = Mode::Ending;
+                self.enter(ScreenState::Ending(EndingPages { screens, page: 0 }));
             }
             Err(why) => {
                 self.status_line = Some(why);
-                self.mode = Mode::Playing;
+                self.go(Mode::Playing);
             }
         }
     }
@@ -60,35 +67,29 @@ impl App {
     pub(crate) fn handle_ending_key(&mut self, key: GameKey) {
         match key {
             GameKey::Enter | GameKey::Right => {
-                let Some(run) = &mut self.run else { return };
-                if run.ending_page + 1 < run.ending_screens.len() {
-                    run.ending_page += 1;
+                let Some(ending) = self.place.ending_mut() else {
+                    return;
+                };
+                if ending.page + 1 < ending.screens.len() {
+                    ending.page += 1;
                 } else {
-                    self.close_ending();
+                    self.go(Mode::Escaped);
                 }
             }
             GameKey::Left => {
-                if let Some(run) = &mut self.run {
-                    run.ending_page = run.ending_page.saturating_sub(1);
+                if let Some(ending) = self.place.ending_mut() {
+                    ending.page = ending.page.saturating_sub(1);
                 }
             }
-            GameKey::Esc => self.close_ending(),
+            GameKey::Esc => self.go(Mode::Escaped),
             _ => {}
         }
-    }
-
-    fn close_ending(&mut self) {
-        if let Some(run) = &mut self.run {
-            run.ending_screens.clear();
-            run.ending_page = 0;
-        }
-        self.mode = Mode::Escaped;
     }
 
     /// Enter or Esc leaves the score card for the map.
     pub(crate) fn handle_escaped_key(&mut self, key: GameKey) {
         if matches!(key, GameKey::Enter | GameKey::Esc) {
-            self.mode = Mode::Playing;
+            self.go(Mode::Playing);
             // The escape's own achievement is waiting in the queue.
             self.show_next_notification();
         }

@@ -23,7 +23,7 @@ fn stocked_app(seed: u32) -> App {
 fn filtered_craft(seed: u32) -> (App, ItemId, usize) {
     let mut app = stocked_app(seed);
     open_command(&mut app, "Compile an item");
-    assert_eq!(app.mode, Mode::Craft);
+    assert_eq!(app.mode(), Mode::Craft);
     let game = app.game().unwrap();
     let recipes = craft_list(false, game);
     let last = recipes.last().unwrap().result.clone();
@@ -45,10 +45,10 @@ fn enter_picks_the_filtered_recipe_and_the_quantity_page_returns_to_it() {
     let filter = app.filter_text().to_owned();
     app.menu_selected = pos;
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::CraftQuantity);
-    assert_eq!(app.run.as_mut().unwrap().pending_craft, Some(last));
+    assert_eq!(app.mode(), Mode::CraftQuantity);
+    assert_eq!(app.craft_quantity().map(|s| s.result.clone()), Some(last));
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Craft);
+    assert_eq!(app.mode(), Mode::Craft);
     assert_eq!(app.filter_text(), filter);
     assert_eq!(app.menu_selected, pos);
 }
@@ -57,7 +57,7 @@ fn enter_picks_the_filtered_recipe_and_the_quantity_page_returns_to_it() {
 fn esc_clears_the_compile_filter_before_closing() {
     let (mut app, _, _) = filtered_craft(1402);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Craft);
+    assert_eq!(app.mode(), Mode::Craft);
     assert!(!app.filter_applied());
     assert!(!app.hub_on_rail);
     app.handle_key(GameKey::Esc);
@@ -70,8 +70,8 @@ fn a_compile_filter_with_no_rows_picks_nothing() {
     open_command(&mut app, "Compile an item");
     type_text(&mut app, "qqq");
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::Craft);
-    assert!(app.run.as_mut().unwrap().pending_craft.is_none());
+    assert_eq!(app.mode(), Mode::Craft);
+    assert!(app.craft_quantity().is_none());
 }
 
 fn put_down_app(seed: u32) -> App {
@@ -80,7 +80,7 @@ fn put_down_app(seed: u32) -> App {
     stand_in_base_at(&mut app, 3, 3);
     give_player_items(&mut app, &[("core_fragment", 2), ("power_cell", 2)]);
     app.handle_key(GameKey::Char('y'));
-    assert_eq!(app.mode, Mode::PutDown);
+    assert_eq!(app.mode(), Mode::PutDown);
     app
 }
 
@@ -96,7 +96,7 @@ fn put_down_sets_down_the_filtered_row() {
     assert!(shown.iter().any(|r| r.label == last.label));
     app.menu_selected = shown.iter().position(|r| r.label == last.label).unwrap();
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::Playing, "{:?}", app.status_line);
+    assert_eq!(app.mode(), Mode::Playing, "{:?}", app.status_line);
     let floor = app.game().unwrap().floor_items();
     assert_eq!(floor.len(), 1);
     assert!(
@@ -112,9 +112,9 @@ fn esc_clears_the_put_down_filter_before_closing() {
     let mut app = put_down_app(1412);
     type_text(&mut app, "q");
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::PutDown);
+    assert_eq!(app.mode(), Mode::PutDown);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 }
 
 #[test]
@@ -132,7 +132,7 @@ fn the_tactical_item_picker_spends_the_filtered_row() {
     let last = items.last().unwrap().clone();
     let name = typeable(game.item_name(&last));
     app.handle_key(GameKey::Char('U'));
-    assert_eq!(app.mode, Mode::TacticalItem);
+    assert_eq!(app.mode(), Mode::TacticalItem);
     type_text(&mut app, &name);
     let game = app.game().unwrap();
     let visible = tactical_items_visible(game, app.filter_text());
@@ -149,7 +149,7 @@ fn the_tactical_item_picker_spends_the_filtered_row() {
     };
     let before: Vec<u32> = items.iter().map(|i| held(&app, i)).collect();
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::TacticalBattle);
+    assert_eq!(app.mode(), Mode::TacticalBattle);
     for (i, id) in items.iter().enumerate() {
         let want = if *id == last {
             before[i] - 1
@@ -167,7 +167,7 @@ fn esc_clears_the_item_filter_before_leaving() {
     app.handle_key(GameKey::Char('U'));
     type_text(&mut app, "q");
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::TacticalItem);
+    assert_eq!(app.mode(), Mode::TacticalItem);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::TacticalBattle);
+    assert_eq!(app.mode(), Mode::TacticalBattle);
 }

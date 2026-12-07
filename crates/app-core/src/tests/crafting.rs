@@ -20,7 +20,7 @@ use crate::*;
 /// raise it are the ones this just spent. Dismissed here rather than asserted
 /// against: which notice is waiting is not what any caller of this is about.
 pub(crate) fn drain_compile(app: &mut App) {
-    assert_eq!(app.mode, Mode::Compiling, "nothing is compiling to drain");
+    assert_eq!(app.mode(), Mode::Compiling, "nothing is compiling to drain");
     // The hub page the compile was opened from, read while it is held.
     let home = if app.hub_for(Mode::Craft).is_some() {
         Mode::Craft
@@ -28,10 +28,10 @@ pub(crate) fn drain_compile(app: &mut App) {
         Mode::Playing
     };
     app.advance_compile(3600.0);
-    while app.mode == Mode::Notification {
+    while app.mode() == Mode::Notification {
         app.handle_key(GameKey::Esc);
     }
-    assert_eq!(app.mode, home, "a drained compile should have gone home");
+    assert_eq!(app.mode(), home, "a drained compile should have gone home");
 }
 
 /// An app with a base founded and enough material to compile a batch.
@@ -51,7 +51,19 @@ fn open_compile_of(app: &mut App, item: &str) {
         .position(|r| r.result == ItemId::from(item))
         .unwrap_or_else(|| panic!("{item} should be compilable in this fixture"));
     pick_row(app, idx);
-    assert_eq!(app.mode, Mode::CraftQuantity, "a recipe should be pending");
+    assert_eq!(
+        app.mode(),
+        Mode::CraftQuantity,
+        "a recipe should be pending"
+    );
+}
+
+/// What the quantity page is offering: an empty buffer reads as one.
+fn quantity_on_the_page(app: &App) -> u32 {
+    app.craft_quantity()
+        .expect("the quantity page is open")
+        .input
+        .value()
 }
 
 /// Opens Compile and picks the first recipe, leaving the app on the
@@ -59,7 +71,11 @@ fn open_compile_of(app: &mut App, item: &str) {
 fn open_quantity_page(app: &mut App) {
     open_command(app, "Compile an item");
     pick_row(app, 0);
-    assert_eq!(app.mode, Mode::CraftQuantity, "a recipe should be pending");
+    assert_eq!(
+        app.mode(),
+        Mode::CraftQuantity,
+        "a recipe should be pending"
+    );
 }
 
 /// The toggle is the page's, and it does not outlive the page.
@@ -72,23 +88,29 @@ fn careful_compiling_toggles_on_the_quantity_page_and_never_leaks() {
     let mut app = test_app(700);
     open_quantity_page(&mut app);
     assert!(
-        !app.run.as_mut().unwrap().careful_craft,
+        !app.craft_quantity().is_some_and(|s| s.careful),
         "a page opens uncareful"
     );
 
     app.handle_key(GameKey::Char('c'));
-    assert!(app.run.as_mut().unwrap().careful_craft, "[C] turns it on");
+    assert!(
+        app.craft_quantity().is_some_and(|s| s.careful),
+        "[C] turns it on"
+    );
     app.handle_key(GameKey::Char('c'));
-    assert!(!app.run.as_mut().unwrap().careful_craft, "and off again");
+    assert!(
+        !app.craft_quantity().is_some_and(|s| s.careful),
+        "and off again"
+    );
 
     app.handle_key(GameKey::Char('c'));
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Craft);
+    assert_eq!(app.mode(), Mode::Craft);
     app.handle_key(GameKey::Esc);
     assert!(app.hub_on_rail, "Esc on the Compile tab goes to the rail");
     open_quantity_page(&mut app);
     assert!(
-        !app.run.as_mut().unwrap().careful_craft,
+        !app.craft_quantity().is_some_and(|s| s.careful),
         "the next compile starts from the same place the last one did"
     );
 }
@@ -158,20 +180,20 @@ fn every_commit_path_charges_the_careful_price() {
 fn arrows_step_the_compile_quantity() {
     let mut app = test_app(700);
     open_quantity_page(&mut app);
-    assert_eq!(app.craft_quantity(), 1, "a page opens on one");
+    assert_eq!(quantity_on_the_page(&app), 1, "a page opens on one");
 
     app.handle_key(GameKey::Right);
     app.handle_key(GameKey::Right);
-    assert_eq!(app.craft_quantity(), 3, "Right increases");
+    assert_eq!(quantity_on_the_page(&app), 3, "Right increases");
 
     app.handle_key(GameKey::Left);
-    assert_eq!(app.craft_quantity(), 2, "Left decreases");
+    assert_eq!(quantity_on_the_page(&app), 2, "Left decreases");
 
     for _ in 0..5 {
         app.handle_key(GameKey::Left);
     }
     assert_eq!(
-        app.craft_quantity(),
+        quantity_on_the_page(&app),
         0,
         "and stops at zero rather than wrapping"
     );
@@ -194,20 +216,20 @@ fn shift_and_ctrl_reach_the_max_affordable_compile() {
     assert!(max >= 4, "the fixture should afford a batch worth halving");
 
     app.handle_key(GameKey::ShiftRight);
-    assert_eq!(app.craft_quantity(), max, "Shift lands on the end");
+    assert_eq!(quantity_on_the_page(&app), max, "Shift lands on the end");
 
     app.handle_key(GameKey::ShiftLeft);
-    assert_eq!(app.craft_quantity(), 0, "and on the other one");
+    assert_eq!(quantity_on_the_page(&app), 0, "and on the other one");
 
     app.handle_key(GameKey::CtrlRight);
     assert_eq!(
-        app.craft_quantity(),
+        quantity_on_the_page(&app),
         max.div_ceil(2),
         "Ctrl closes half the gap to it"
     );
     app.handle_key(GameKey::CtrlLeft);
     assert_eq!(
-        app.craft_quantity(),
+        quantity_on_the_page(&app),
         max.div_ceil(2) / 2,
         "and half the gap back to zero"
     );
@@ -224,10 +246,18 @@ fn an_arrow_and_a_typed_batch_are_the_same_quantity() {
     // the thirteen this used to type is now a refusal rather than a batch.
     app.handle_key(GameKey::Char('0'));
     app.handle_key(GameKey::Char('5'));
-    assert_eq!(app.craft_quantity(), 5, "digits still type a quantity");
+    assert_eq!(
+        quantity_on_the_page(&app),
+        5,
+        "digits still type a quantity"
+    );
 
     app.handle_key(GameKey::Right);
-    assert_eq!(app.craft_quantity(), 6, "and an arrow steps what was typed");
+    assert_eq!(
+        quantity_on_the_page(&app),
+        6,
+        "and an arrow steps what was typed"
+    );
 
     let before = held(&app, "ice_breaker");
     app.handle_key(GameKey::Enter);
@@ -251,7 +281,7 @@ fn committing_a_craft_opens_the_compiling_screen_rather_than_finishing_at_once()
     app.handle_key(GameKey::Enter);
 
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::Compiling,
         "a committed batch should open the compiling screen"
     );
@@ -274,7 +304,7 @@ fn a_key_during_compiling_aborts_and_returns_to_the_compile_tab() {
     let mut app = stocked_app(711);
     open_compile_of(&mut app, "ice_breaker");
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::Compiling);
+    assert_eq!(app.mode(), Mode::Compiling);
     // A tick or two in, but nowhere near finished. Sized in whole seconds
     // because the bar runs at the world's own rate: a tenth
     // of a second buys no tick at all, so the abort would be tested against
@@ -283,7 +313,7 @@ fn a_key_during_compiling_aborts_and_returns_to_the_compile_tab() {
 
     app.handle_key(GameKey::Char('q'));
 
-    assert_eq!(app.mode, Mode::Craft, "any key aborts back to the tab");
+    assert_eq!(app.mode(), Mode::Craft, "any key aborts back to the tab");
     assert!(app.hub_at().is_some());
     assert!(
         !app.game().unwrap().hand_craft_in_progress(),
@@ -304,14 +334,13 @@ fn a_compile_fills_at_the_selected_world_speed() {
         app.handle_key(GameKey::Enter);
         app.advance_compile(0.5);
         assert_eq!(
-            app.mode,
+            app.mode(),
             Mode::Compiling,
             "the batch should still be running"
         );
-        app.run
-            .as_ref()
+        app.compiling()
             .unwrap()
-            .compile_progress
+            .progress
             .as_ref()
             .unwrap()
             .ticks_done
@@ -340,7 +369,11 @@ fn advancing_to_completion_returns_to_the_compile_tab_and_reports_the_outcome() 
 
     drain_compile(&mut app);
 
-    assert_eq!(app.mode, Mode::Craft, "back on the tab it was opened from");
+    assert_eq!(
+        app.mode(),
+        Mode::Craft,
+        "back on the tab it was opened from"
+    );
     assert!(app.hub_at().is_some());
     assert_eq!(
         held(&app, "ice_breaker"),
@@ -382,7 +415,7 @@ fn a_compile_advances_the_world_at_the_idle_tick_rate() {
     // so what this measures is the pace and not a batch running out.
     app.handle_key(GameKey::Char('5'));
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::Compiling, "the batch should have armed");
+    assert_eq!(app.mode(), Mode::Compiling, "the batch should have armed");
     let before = app.game().unwrap().current_tick();
 
     app.advance_compile(1.0);
@@ -462,13 +495,13 @@ fn a_run_that_ends_mid_compile_still_gets_its_defeat_cue() {
 
     open_compile_of(&mut app, "ice_breaker");
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::Compiling, "the batch should have armed");
+    assert_eq!(app.mode(), Mode::Compiling, "the batch should have armed");
     let _ = app.take_sounds();
 
     app.advance_compile(3600.0);
 
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::GameOver,
         "the first tick should end the run"
     );
@@ -490,7 +523,7 @@ fn stocked_app_at_power(seed: u32, power: f32) -> App {
     save::save_to_file(&path, &data).unwrap();
     app.set_game_for_test(Game::load(&path, &test_assets_dir()).ok());
     let _ = std::fs::remove_file(&path);
-    app.mode = Mode::Playing;
+    app.set_mode_for_test(Mode::Playing);
     app
 }
 
@@ -514,7 +547,7 @@ fn compiling_the_most_with_a_flat_reserve_names_power_not_materials() {
     let said = app.status_line.clone().unwrap_or_default();
     assert!(said.contains("Power"), "should name the reserve: {said:?}");
     assert!(!said.contains("resources"), "and not the pack: {said:?}");
-    assert_eq!(app.mode, Mode::Craft, "refused back onto the Compile tab");
+    assert_eq!(app.mode(), Mode::Craft, "refused back onto the Compile tab");
 }
 
 /// The four gear recipes that name a Workbench (weapons are designed, not
@@ -542,12 +575,12 @@ fn app_at_a_stocked_bench(seed: u32) -> App {
 fn open_bench_compile(app: &mut App) {
     app.handle_key(GameKey::Char('c'));
     for _ in 0..12 {
-        if app.mode == Mode::Craft {
+        if app.mode() == Mode::Craft {
             break;
         }
         app.handle_key(GameKey::Tab);
     }
-    assert_eq!(app.mode, Mode::Craft, "the tabs reach the Compile page");
+    assert_eq!(app.mode(), Mode::Craft, "the tabs reach the Compile page");
     app.handle_key(GameKey::Right);
 }
 
@@ -594,7 +627,7 @@ fn the_bench_page_lists_the_bench_recipes_too() {
 fn compile_off_the_bench_is_the_production_pages_tab() {
     let mut app = stocked_app(712);
     open_command(&mut app, "Compile an item");
-    assert_eq!(app.mode, Mode::Craft);
+    assert_eq!(app.mode(), Mode::Craft);
     assert!(app.held_structure().is_none());
     assert!(!app.craft_at_bench(), "the field list, not the bench's");
     assert_eq!(app.hub_page(), Some(&HubPageKey::Named("Production")));
@@ -606,16 +639,16 @@ fn compiling_from_the_bench_page_returns_to_the_page_not_the_map() {
     open_bench_compile(&mut app);
     let row = picks_in_bench_list(&app, "packet_buffer");
     pick_row(&mut app, row);
-    assert_eq!(app.mode, Mode::CraftQuantity);
-    assert_eq!(base_popup_parent(Mode::CraftQuantity), Some(Mode::Craft));
+    assert_eq!(app.mode(), Mode::CraftQuantity);
+    assert_eq!(screen(Mode::CraftQuantity).popup_parent, Some(Mode::Craft));
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::Compiling);
-    assert_eq!(base_popup_parent(Mode::Compiling), Some(Mode::Craft));
+    assert_eq!(app.mode(), Mode::Compiling);
+    assert_eq!(screen(Mode::Compiling).popup_parent, Some(Mode::Craft));
     app.advance_compile(3600.0);
-    while app.mode == Mode::Notification {
+    while app.mode() == Mode::Notification {
         app.handle_key(GameKey::Esc);
     }
-    assert_eq!(app.mode, Mode::Craft);
+    assert_eq!(app.mode(), Mode::Craft);
     assert!(app.held_structure().is_some(), "the hub stays open");
 }
 
@@ -626,9 +659,9 @@ fn aborting_a_bench_compile_returns_to_the_page() {
     let row = picks_in_bench_list(&app, "packet_buffer");
     pick_row(&mut app, row);
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::Compiling);
+    assert_eq!(app.mode(), Mode::Compiling);
     app.handle_key(GameKey::Char('x'));
-    assert_eq!(app.mode, Mode::Craft);
+    assert_eq!(app.mode(), Mode::Craft);
     assert!(app.held_structure().is_some());
 }
 
@@ -643,14 +676,18 @@ fn losing_the_bench_mid_compile_aborts_the_batch() {
     pick_row(&mut app, row);
     app.handle_key(GameKey::Char('3'));
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::Compiling);
+    assert_eq!(app.mode(), Mode::Compiling);
     assert!(app.game().unwrap().hand_craft_in_progress());
 
     let bench = app.held_structure().unwrap();
     app.game_mut().unwrap().remove_structure(bench).unwrap();
     app.advance_compile(1.0);
 
-    assert_ne!(app.mode, Mode::Compiling, "the hub closed under the batch");
+    assert_ne!(
+        app.mode(),
+        Mode::Compiling,
+        "the hub closed under the batch"
+    );
     assert!(
         !app.game().unwrap().hand_craft_in_progress(),
         "leaving Compiling must disarm the batch and refund the unit in flight"
@@ -666,7 +703,7 @@ fn a_zero_or_refused_bench_compile_returns_to_the_page() {
     pick_row(&mut app, row);
     app.handle_key(GameKey::Char('0'));
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::Craft);
+    assert_eq!(app.mode(), Mode::Craft);
     assert!(app.held_structure().is_some());
 
     // No material: the engine refuses to arm the batch.
@@ -675,7 +712,7 @@ fn a_zero_or_refused_bench_compile_returns_to_the_page() {
     let row = picks_in_bench_list(&app, "packet_buffer");
     pick_row(&mut app, row);
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::Craft);
+    assert_eq!(app.mode(), Mode::Craft);
     assert!(app.held_structure().is_some());
 }
 
@@ -695,7 +732,7 @@ fn at_packet_buffer_quantity(seed: u32, quantity: &str) -> App {
 fn ordering_missing_with_nothing_missing_is_refused_on_the_page() {
     let mut app = at_packet_buffer_quantity(720, "1");
     app.handle_key(GameKey::Char('o'));
-    assert_eq!(app.mode, Mode::CraftQuantity);
+    assert_eq!(app.mode(), Mode::CraftQuantity);
     assert_eq!(app.status_line.as_deref(), Some("Nothing is missing."));
     assert!(app.game().unwrap().work_orders().is_empty());
 }
@@ -704,7 +741,7 @@ fn ordering_missing_with_nothing_missing_is_refused_on_the_page() {
 fn ordering_what_the_base_cannot_make_names_it_and_files_nothing() {
     let mut app = at_packet_buffer_quantity(721, "9999");
     app.handle_key(GameKey::Char('O'));
-    assert_eq!(app.mode, Mode::CraftQuantity);
+    assert_eq!(app.mode(), Mode::CraftQuantity);
     let line = app.status_line.clone().expect("the refusal is shown");
     assert!(line.starts_with("Can't order "), "got: {line}");
     assert!(app.game().unwrap().work_orders().is_empty());

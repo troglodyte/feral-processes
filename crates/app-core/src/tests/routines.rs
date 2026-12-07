@@ -6,17 +6,17 @@ use feral_processes_engine::abilities::FALLBACK_ABILITY_ID;
 fn the_routines_page_opens_the_routine_target_picker_and_esc_backs_all_the_way_out() {
     let mut app = test_app(61);
     open_via_menu(&mut app, 'p', "Install a routine");
-    assert_eq!(app.mode, Mode::RoutineTarget);
+    assert_eq!(app.mode(), Mode::RoutineTarget);
     pick_row(&mut app, 0); // "You"
-    assert_eq!(app.mode, Mode::Routines);
+    assert_eq!(app.mode(), Mode::Routines);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::RoutineTarget);
+    assert_eq!(app.mode(), Mode::RoutineTarget);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::PartyRoutines);
+    assert_eq!(app.mode(), Mode::PartyRoutines);
     app.handle_key(GameKey::Esc);
     assert!(app.hub_on_rail);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 }
 
 #[test]
@@ -28,7 +28,11 @@ fn picking_a_filled_slot_uninstalls_and_picking_an_empty_one_opens_the_install_l
     open_via_menu(&mut app, 'p', "Install a routine");
     pick_row(&mut app, 0); // You
     pick_row(&mut app, 1);
-    assert_eq!(app.mode, Mode::Routines, "uninstalling stays on the panel");
+    assert_eq!(
+        app.mode(),
+        Mode::Routines,
+        "uninstalling stays on the panel"
+    );
     let game = app.game_mut().unwrap();
     // `routine_holders()[0]` is the player by construction (see
     // `Game::routine_holders`) — `Game::player_entity` is `pub(crate)`, so
@@ -40,7 +44,7 @@ fn picking_a_filled_slot_uninstalls_and_picking_an_empty_one_opens_the_install_l
     );
 
     pick_row(&mut app, 1); // now an empty slot
-    assert_eq!(app.mode, Mode::RoutineInstall);
+    assert_eq!(app.mode(), Mode::RoutineInstall);
 }
 
 /// The other row on that panel is not a choice: `decompile` is welded into
@@ -53,7 +57,7 @@ fn picking_the_decompile_slot_refuses_and_leaves_it_installed() {
     pick_row(&mut app, 0); // You
     pick_row(&mut app, 0); // slot 1 — decompile
 
-    assert_eq!(app.mode, Mode::Routines, "the refusal stays on the panel");
+    assert_eq!(app.mode(), Mode::Routines, "the refusal stays on the panel");
     let refusal = app
         .status_line
         .clone()
@@ -82,16 +86,16 @@ fn extracting_from_a_program_with_two_routines_salvages_the_picked_one() {
     let mut app = app_owning_a_program_and_an_extractor(64, &[FALLBACK_ABILITY_ID, "sandbox"]);
     open_via_menu(&mut app, 'p', "Extract a routine");
     pick_row(&mut app, 0);
-    assert_eq!(app.mode, Mode::ExtractPick);
+    assert_eq!(app.mode(), Mode::ExtractPick);
     let offered = {
-        let program = app.run.as_ref().unwrap().pending_extract_program.unwrap();
+        let program = app.extract().unwrap().program;
         app.game().unwrap().extractable_routines(program)
     };
     assert_eq!(offered.len(), 2, "both routines should be on offer");
 
     let before = app.game_mut().unwrap().owned_pets().len();
     pick_row(&mut app, 1);
-    assert_eq!(app.mode, Mode::ExtractConfirm);
+    assert_eq!(app.mode(), Mode::ExtractConfirm);
     app.handle_key(GameKey::Char('y'));
     assert_eq!(
         app.status_line, None,
@@ -109,11 +113,11 @@ fn extracting_from_a_program_with_two_routines_salvages_the_picked_one() {
 fn the_extract_flow_requires_confirmation_before_the_program_is_destroyed() {
     let mut app = app_owning_a_program_and_an_extractor(63, &[FALLBACK_ABILITY_ID]);
     open_via_menu(&mut app, 'p', "Extract a routine");
-    assert_eq!(app.mode, Mode::Extract);
+    assert_eq!(app.mode(), Mode::Extract);
     pick_row(&mut app, 0);
-    assert_eq!(app.mode, Mode::ExtractPick);
+    assert_eq!(app.mode(), Mode::ExtractPick);
     pick_row(&mut app, 0);
-    assert_eq!(app.mode, Mode::ExtractConfirm);
+    assert_eq!(app.mode(), Mode::ExtractConfirm);
 
     let before = app.game_mut().unwrap().owned_pets().len();
     app.handle_key(GameKey::Esc);
@@ -127,21 +131,21 @@ fn the_extract_flow_requires_confirmation_before_the_program_is_destroyed() {
     // Playing, five Escs to fully unwind. Asserting each step is what makes the following
     // re-entry meaningful — driven from anywhere but `Playing` it would be
     // swallowed by that mode's own numbered-menu handler and prove nothing.
-    assert_eq!(app.mode, Mode::ExtractPick);
+    assert_eq!(app.mode(), Mode::ExtractPick);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Extract);
+    assert_eq!(app.mode(), Mode::Extract);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::PartyRoutines);
+    assert_eq!(app.mode(), Mode::PartyRoutines);
     app.handle_key(GameKey::Esc);
     assert!(app.hub_on_rail);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 
     open_via_menu(&mut app, 'p', "Extract a routine");
     pick_row(&mut app, 0);
     pick_row(&mut app, 0);
     app.handle_key(GameKey::Char('y'));
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     assert_eq!(
         app.game_mut().unwrap().owned_pets().len(),
         before - 1,
@@ -155,7 +159,7 @@ fn on_the_extract_confirm(seed: u32) -> App {
     open_via_menu(&mut app, 'p', "Extract a routine");
     pick_row(&mut app, 0);
     pick_row(&mut app, 0);
-    assert_eq!(app.mode, Mode::ExtractConfirm);
+    assert_eq!(app.mode(), Mode::ExtractConfirm);
     app
 }
 
@@ -169,7 +173,7 @@ fn the_extract_confirm_opens_on_no_and_enter_backs_out() {
 
     app.handle_key(GameKey::Enter);
 
-    assert_eq!(app.mode, Mode::ExtractPick);
+    assert_eq!(app.mode(), Mode::ExtractPick);
     assert_eq!(app.game_mut().unwrap().owned_pets().len(), before);
 }
 
@@ -181,7 +185,7 @@ fn up_then_enter_extracts() {
     app.handle_key(GameKey::Up);
     app.handle_key(GameKey::Enter);
 
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     assert_eq!(app.game_mut().unwrap().owned_pets().len(), before - 1);
 }
 
@@ -194,11 +198,11 @@ fn an_unrelated_key_leaves_the_extract_confirm_open() {
 
     app.handle_key(GameKey::Char('k'));
 
-    assert_eq!(app.mode, Mode::ExtractConfirm);
+    assert_eq!(app.mode(), Mode::ExtractConfirm);
     assert_eq!(app.game_mut().unwrap().owned_pets().len(), before);
 
     app.handle_key(GameKey::Char('n'));
-    assert_eq!(app.mode, Mode::ExtractPick);
+    assert_eq!(app.mode(), Mode::ExtractPick);
 }
 
 /// Extract is reached by two Enters; a digit from key repeat must not answer
@@ -212,6 +216,49 @@ fn a_digit_leaves_the_extract_confirm_open() {
     app.handle_key(GameKey::Char('1'));
     app.handle_key(GameKey::Char('2'));
 
-    assert_eq!(app.mode, Mode::ExtractConfirm);
+    assert_eq!(app.mode(), Mode::ExtractConfirm);
     assert_eq!(app.game_mut().unwrap().owned_pets().len(), before);
+}
+
+/// A child page holds its parent's pick, so Esc from the install list lands
+/// on the same holder's panel rather than the holder picker.
+#[test]
+fn esc_from_the_install_list_returns_to_the_same_holders_panel() {
+    let mut app = app_with_player_routines(65, &["decompile", "sandbox"], 100.0);
+    open_via_menu(&mut app, 'p', "Install a routine");
+    pick_row(&mut app, 0);
+    let holder = app.routines().unwrap().holder;
+    pick_row(&mut app, 1);
+    pick_row(&mut app, 1);
+    assert_eq!(app.mode(), Mode::RoutineInstall);
+
+    app.handle_key(GameKey::Esc);
+
+    assert_eq!(app.mode(), Mode::Routines);
+    assert_eq!(app.routines().map(|s| s.holder), Some(holder));
+    app.handle_key(GameKey::Esc);
+    assert_eq!(app.mode(), Mode::RoutineTarget);
+    assert!(app.routines().is_none(), "the holder is forgotten with it");
+}
+
+/// Declining the confirm goes back to the routine pick with the program
+/// still held, and the pick itself is forgotten.
+#[test]
+fn declining_an_extraction_keeps_the_program_and_drops_the_routine() {
+    let mut app = app_owning_a_program_and_an_extractor(66, &[FALLBACK_ABILITY_ID, "sandbox"]);
+    open_via_menu(&mut app, 'p', "Extract a routine");
+    pick_row(&mut app, 0);
+    let program = app.extract().unwrap().program;
+    pick_row(&mut app, 1);
+    assert_eq!(app.mode(), Mode::ExtractConfirm);
+    assert_eq!(app.extract().unwrap().index, Some(1));
+
+    app.handle_key(GameKey::Char('n'));
+
+    assert_eq!(app.mode(), Mode::ExtractPick);
+    let held = app.extract().unwrap();
+    assert_eq!((held.program, held.index), (program, None));
+    app.handle_key(GameKey::Esc);
+    assert_eq!(app.mode(), Mode::Extract);
+    assert!(app.extract().is_none());
 }

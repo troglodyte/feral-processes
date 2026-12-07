@@ -357,18 +357,17 @@ pub(super) fn build_cost_label(cost: &[String]) -> String {
 /// for.
 pub(crate) fn draw_build_direction(
     game: &mut Game,
-    pending: Option<&str>,
+    pending: &str,
     refusal: Option<&str>,
     painter: &Painter,
     m: &Metrics,
 ) {
     // Picked out of the same list `handle_build_key` indexed, so the screen
     // cannot describe a structure the handler wouldn't deploy.
-    let def = pending.and_then(|id| {
-        game.buildable_structure_defs()
-            .into_iter()
-            .find(|d| d.id == id)
-    });
+    let def = game
+        .buildable_structure_defs()
+        .into_iter()
+        .find(|d| d.id == pending);
     let rows = match def {
         Some(def) => {
             let status = game.player_status();

@@ -20,24 +20,21 @@ fn inspect_opens_from_the_swap_picker_and_esc_returns_to_it() {
     open_hub_screen(&mut app, Mode::Inventory);
     app.menu_selected = 0;
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::EquipSwap, "row 1 is the weapon slot");
+    assert_eq!(app.mode(), Mode::EquipSwap, "row 1 is the weapon slot");
 
     app.handle_key(GameKey::Char('I'));
 
-    assert_eq!(app.mode, Mode::ItemDescribe);
+    assert_eq!(app.mode(), Mode::ItemDescribe);
     let inspect = app
-        .run
-        .as_mut()
-        .unwrap()
-        .pending_inspect
-        .clone()
+        .item_describe()
+        .map(|s| s.inspect.clone())
         .expect("the page has a subject");
     assert_eq!(inspect.copy, gear(&ItemId::from("crash_handler"), 0));
     assert_eq!(inspect.from, Mode::EquipSwap);
 
     app.handle_key(GameKey::Esc);
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::EquipSwap,
         "Esc goes back to the picker it was opened from, not out to cargo"
     );
@@ -56,18 +53,13 @@ fn inspect_opens_straight_from_the_cargo_list() {
 
     app.handle_key(GameKey::Char('I'));
 
-    assert_eq!(app.mode, Mode::ItemDescribe);
+    assert_eq!(app.mode(), Mode::ItemDescribe);
     assert_eq!(
-        app.run
-            .as_mut()
-            .unwrap()
-            .pending_inspect
-            .as_ref()
-            .map(|i| i.copy.item.clone()),
+        app.item_describe().map(|s| s.inspect.copy.item.clone()),
         Some(ItemId::from("crash_handler"))
     );
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Inventory);
+    assert_eq!(app.mode(), Mode::Inventory);
 }
 
 /// An equipment slot row names what is *worn*, which is the copy the
@@ -80,14 +72,9 @@ fn inspect_on_a_slot_row_reads_what_is_worn() {
 
     app.handle_key(GameKey::Char('I'));
 
-    assert_eq!(app.mode, Mode::ItemDescribe);
+    assert_eq!(app.mode(), Mode::ItemDescribe);
     assert_eq!(
-        app.run
-            .as_mut()
-            .unwrap()
-            .pending_inspect
-            .as_ref()
-            .map(|i| i.copy.item.clone()),
+        app.item_describe().map(|s| s.inspect.copy.item.clone()),
         Some(ItemId::from("crash_handler")),
         "the slot row is about the weapon in it"
     );
@@ -103,7 +90,7 @@ fn inspect_on_an_empty_slot_says_so() {
 
     app.handle_key(GameKey::Char('I'));
 
-    assert_eq!(app.mode, Mode::Inventory, "no page for an empty slot");
+    assert_eq!(app.mode(), Mode::Inventory, "no page for an empty slot");
     assert!(
         app.status_line.is_some(),
         "and a silent no-op reads as broken"
@@ -117,20 +104,18 @@ fn inspect_on_an_empty_slot_says_so() {
 fn inspect_from_a_programs_slots_measures_it_for_that_program() {
     let mut app = app_with_companions_and_cargo(944, 1, &[("crash_handler", 1)]);
     let program = app.game_mut().unwrap().owned_pets()[0].entity;
-    app.run.as_mut().unwrap().pending_equip_program = Some(program);
-    app.mode = Mode::CompanionEquip;
+    app.enter(ScreenState::CompanionEquip(CompanionEquipScreen {
+        program,
+    }));
     app.menu_selected = 0;
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::EquipSwap);
+    assert_eq!(app.mode(), Mode::EquipSwap);
 
     app.handle_key(GameKey::Char('I'));
 
     let inspect = app
-        .run
-        .as_mut()
-        .unwrap()
-        .pending_inspect
-        .clone()
+        .item_describe()
+        .map(|s| s.inspect.clone())
         .expect("the page has a subject");
     assert_eq!(
         inspect.wearer,
@@ -138,7 +123,12 @@ fn inspect_from_a_programs_slots_measures_it_for_that_program() {
         "the picker was opened for a program, so the page is about that program"
     );
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::EquipSwap);
+    assert_eq!(app.mode(), Mode::EquipSwap);
+    assert_eq!(
+        app.equip_swap().and_then(|s| s.target),
+        Some(program),
+        "the look brought the picker back for the same program"
+    );
 }
 
 /// The row that empties a slot names no item, so there is nothing to open
@@ -149,14 +139,14 @@ fn the_unequip_row_has_nothing_to_inspect() {
     open_hub_screen(&mut app, Mode::Inventory);
     app.menu_selected = 0;
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::EquipSwap);
+    assert_eq!(app.mode(), Mode::EquipSwap);
     // Nothing in cargo fits, so the only row is the unequip one.
     app.menu_selected = 0;
 
     app.handle_key(GameKey::Char('I'));
 
-    assert_eq!(app.mode, Mode::EquipSwap, "the picker stays open");
-    assert!(app.run.as_mut().unwrap().pending_inspect.is_none());
+    assert_eq!(app.mode(), Mode::EquipSwap, "the picker stays open");
+    assert!(app.item_describe().is_none());
 }
 
 /// A trader's shelves name gear the player does not own yet, which is
@@ -164,27 +154,22 @@ fn the_unequip_row_has_nothing_to_inspect() {
 #[test]
 fn inspect_opens_from_a_traders_shelf() {
     let mut app = app_at_a_trading_post(946, &[("crash_handler", 1)]);
-    app.mode = Mode::Trade;
+    app.set_mode_for_test(Mode::Trade);
     app.menu_selected = 0;
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::TradeAction);
+    assert_eq!(app.mode(), Mode::TradeAction);
     // The player's own cargo is sold first, so row 1 is the Crash Handler.
     app.menu_selected = 0;
 
     app.handle_key(GameKey::Char('I'));
 
-    assert_eq!(app.mode, Mode::ItemDescribe);
+    assert_eq!(app.mode(), Mode::ItemDescribe);
     assert_eq!(
-        app.run
-            .as_mut()
-            .unwrap()
-            .pending_inspect
-            .as_ref()
-            .map(|i| i.copy.item.clone()),
+        app.item_describe().map(|s| s.inspect.copy.item.clone()),
         Some(ItemId::from("crash_handler"))
     );
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::TradeAction);
+    assert_eq!(app.mode(), Mode::TradeAction);
 }
 
 /// `[d]` from the item-action page lands on the same page, so there is one
@@ -192,19 +177,14 @@ fn inspect_opens_from_a_traders_shelf() {
 #[test]
 fn describe_and_inspect_are_the_same_page() {
     let mut app = test_app(947);
-    app.run.as_mut().unwrap().pending_inventory_item =
-        Some(gear(&ItemId::from(ids::CORE_FRAGMENT), 0));
-    app.mode = Mode::InventoryItemAction;
+    open_item_action(&mut app, gear(&ItemId::from(ids::CORE_FRAGMENT), 0));
 
     app.handle_key(GameKey::Char('d'));
 
-    assert_eq!(app.mode, Mode::ItemDescribe);
+    assert_eq!(app.mode(), Mode::ItemDescribe);
     let inspect = app
-        .run
-        .as_mut()
-        .unwrap()
-        .pending_inspect
-        .clone()
+        .item_describe()
+        .map(|s| s.inspect.clone())
         .expect("the page has a subject");
     assert_eq!(inspect.copy.item, ItemId::from(ids::CORE_FRAGMENT));
     assert_eq!(inspect.from, Mode::InventoryItemAction);
@@ -216,29 +196,32 @@ fn describe_and_inspect_are_the_same_page() {
 fn inspect_on_a_programs_slot_row_reads_what_that_program_wears() {
     let mut app = app_with_companions_and_cargo(948, 1, &[("crash_handler", 1)]);
     let program = app.game_mut().unwrap().owned_pets()[0].entity;
-    app.run.as_mut().unwrap().pending_equip_program = Some(program);
-    app.mode = Mode::CompanionEquip;
+    app.enter(ScreenState::CompanionEquip(CompanionEquipScreen {
+        program,
+    }));
     app.menu_selected = 0;
     // Put the weapon on the program, so the slot row has something in it.
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::EquipSwap);
+    assert_eq!(app.mode(), Mode::EquipSwap);
     pick_row(&mut app, 0);
-    assert_eq!(app.mode, Mode::CompanionEquip);
+    assert_eq!(app.mode(), Mode::CompanionEquip);
 
     app.handle_key(GameKey::Char('I'));
 
-    assert_eq!(app.mode, Mode::ItemDescribe);
+    assert_eq!(app.mode(), Mode::ItemDescribe);
     let inspect = app
-        .run
-        .as_mut()
-        .unwrap()
-        .pending_inspect
-        .clone()
+        .item_describe()
+        .map(|s| s.inspect.clone())
         .expect("the page has a subject");
     assert_eq!(inspect.copy.item, ItemId::from("crash_handler"));
     assert_eq!(inspect.wearer, Some(program), "priced for the program");
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::CompanionEquip);
+    assert_eq!(app.mode(), Mode::CompanionEquip);
+    assert_eq!(
+        app.companion_equip().map(|s| s.program),
+        Some(program),
+        "the slots page comes back about the same program"
+    );
 }
 
 /// The rating rides the **view**, not a second `Game::copy_power` call in

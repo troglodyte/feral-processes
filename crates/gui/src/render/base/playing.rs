@@ -58,20 +58,10 @@ pub(crate) fn draw_playing_base(
     // `Mode::Excavate` and its brush picker, which is what keeps the cursor
     // off the map the rest of the time without the renderer having to know
     // the mode's rules.
-    let plan = app
-        .run
-        .as_ref()
-        .and_then(|run| run.excavate_cursor)
-        .filter(|_| {
-            matches!(
-                app.mode,
-                Mode::Excavate | Mode::ExcavateBrush | Mode::Stockpile | Mode::WallBox
-            )
-        })
-        .map(|cursor| PlanCursor {
-            cursor,
-            anchor: app.run.as_ref().and_then(|run| run.excavate_anchor),
-        });
+    let plan = app.box_screen().map(|s| PlanCursor {
+        cursor: s.cursor,
+        anchor: s.anchor,
+    });
     // Before the `game` borrow, `plan`'s rule. No mode gate needed: a walk
     // is only ever set on `Mode::Playing`, and any key that leaves the map
     // ends it.
@@ -137,7 +127,7 @@ pub(crate) fn draw_playing_base(
         target: app.tactical_target_cell(),
     };
     let reach_circles = app.reach_circles();
-    let mode = app.mode;
+    let mode = app.mode();
     // A finished tactical fight's results are a popup over the board it was
     // fought on, and `TacticalBattle` went with the fight — so on that
     // screen the board is the copy the engine kept, and it counts as a

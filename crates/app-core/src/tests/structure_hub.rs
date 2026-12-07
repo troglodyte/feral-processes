@@ -18,7 +18,7 @@ fn c_beside_a_depot_opens_on_its_inventory_with_the_cursor_on_the_rail() {
     let mut app = app_beside_depots(2601, 1, 0, &[("power_cell", 3)]);
     let before = tick(&app);
     app.handle_key(GameKey::Char('c'));
-    assert_eq!(app.mode, Mode::Transfer);
+    assert_eq!(app.mode(), Mode::Transfer);
     assert!(app.hub_on_rail, "c opens on the rail, as b and i do");
     assert_eq!(app.hub_at(), Some((Hub::Inventory, 3, 0)));
     assert_eq!(held_beside(&app).name, "Depot");
@@ -29,17 +29,17 @@ fn c_beside_a_depot_opens_on_its_inventory_with_the_cursor_on_the_rail() {
 fn a_structures_pages_are_its_tabs_and_tab_walks_them() {
     let mut app = app_between_a_depot_and_a_machine(2609);
     app.handle_key(GameKey::Char('c'));
-    assert_eq!(app.mode, Mode::Transfer);
+    assert_eq!(app.mode(), Mode::Transfer);
     app.handle_key(GameKey::Tab);
-    assert_eq!(app.mode, Mode::MachineRecipe, "Tab is the next page");
+    assert_eq!(app.mode(), Mode::MachineRecipe, "Tab is the next page");
     assert!(app.hub_on_rail);
     app.handle_key(GameKey::ShiftTab);
-    assert_eq!(app.mode, Mode::Transfer);
+    assert_eq!(app.mode(), Mode::Transfer);
     app.handle_key(GameKey::Right);
     assert!(!app.hub_on_rail, "Right enters the page");
     app.handle_key(GameKey::Left);
     assert!(app.hub_on_rail, "Left off a one-screen page is the rail");
-    assert_eq!(app.mode, Mode::Transfer);
+    assert_eq!(app.mode(), Mode::Transfer);
 }
 
 #[test]
@@ -49,11 +49,15 @@ fn brackets_walk_the_structures_clockwise() {
     app.handle_key(GameKey::Char('c'));
     assert_eq!(held_beside(&app).dir, (1, 0));
     let machine = held_beside(&app).entity;
-    assert_eq!(app.mode, Mode::Transfer);
+    assert_eq!(app.mode(), Mode::Transfer);
 
     app.handle_key(GameKey::Char(']'));
     assert_eq!(held_beside(&app).dir, (-1, 0));
-    assert_eq!(app.mode, Mode::Transfer, "the depot opens on its first tab");
+    assert_eq!(
+        app.mode(),
+        Mode::Transfer,
+        "the depot opens on its first tab"
+    );
 
     app.handle_key(GameKey::Char('['));
     assert_eq!(held_beside(&app).entity, machine);
@@ -64,9 +68,9 @@ fn turning_to_a_structure_without_the_tab_opens_its_first() {
     let mut app = app_between_a_depot_and_a_machine(2603);
     app.handle_key(GameKey::Char('c'));
     app.handle_key(GameKey::Tab);
-    assert_eq!(app.mode, Mode::MachineRecipe, "the machine's second tab");
+    assert_eq!(app.mode(), Mode::MachineRecipe, "the machine's second tab");
     app.handle_key(GameKey::Char(']'));
-    assert_eq!(app.mode, Mode::Transfer, "the depot has no recipe tab");
+    assert_eq!(app.mode(), Mode::Transfer, "the depot has no recipe tab");
 }
 
 #[test]
@@ -76,14 +80,14 @@ fn turning_to_a_structure_with_the_tab_keeps_it() {
     while !held_beside(&app).name.starts_with("Depot") {
         app.handle_key(GameKey::Char(']'));
     }
-    while app.mode != Mode::DepotFilter {
+    while app.mode() != Mode::DepotFilter {
         app.handle_key(GameKey::Tab);
     }
     let first = held_beside(&app).entity;
     app.handle_key(GameKey::Char(']'));
     assert_ne!(held_beside(&app).entity, first);
     assert!(held_beside(&app).name.starts_with("Depot"));
-    assert_eq!(app.mode, Mode::DepotFilter, "the tab came along");
+    assert_eq!(app.mode(), Mode::DepotFilter, "the tab came along");
 }
 
 #[test]
@@ -110,9 +114,9 @@ fn esc_goes_page_then_rail_then_map() {
     open_structure_page(&mut app);
     app.handle_key(GameKey::Esc);
     assert!(app.hub_on_rail);
-    assert_eq!(app.mode, Mode::Transfer);
+    assert_eq!(app.mode(), Mode::Transfer);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     assert!(app.held_structure().is_none());
 }
 
@@ -123,24 +127,24 @@ fn plus_and_minus_on_inventory_move_stock_and_left_is_the_rail() {
     app.handle_key(GameKey::Char('+'));
     app.handle_key(GameKey::Char('+'));
     assert!(
-        app.run.as_mut().unwrap().basket_amounts.contains(&-2),
+        app.transfer().unwrap().amounts.contains(&-2),
         "+ puts a unit into the depot"
     );
     app.handle_key(GameKey::Char('-'));
     assert!(
-        app.run.as_mut().unwrap().basket_amounts.contains(&-1),
+        app.transfer().unwrap().amounts.contains(&-1),
         "- takes one back"
     );
     app.handle_key(GameKey::Char('='));
     assert!(
-        app.run.as_mut().unwrap().basket_amounts.contains(&-2),
+        app.transfer().unwrap().amounts.contains(&-2),
         "= is + without Shift"
     );
-    let staged = app.run.as_mut().unwrap().basket_amounts.clone();
+    let staged = app.transfer().unwrap().amounts.clone();
     app.handle_key(GameKey::Left);
     assert!(app.hub_on_rail, "Left goes to the rail");
     assert_eq!(
-        app.run.as_mut().unwrap().basket_amounts,
+        app.transfer().unwrap().amounts,
         staged,
         "and moves no stock"
     );
@@ -164,7 +168,7 @@ fn walking_away_drops_the_entry_and_the_hold_falls_to_you() {
     stand_in_base_at(&mut app, 9, 9);
     app.settle_hub();
     assert_eq!(app.hub_page(), Some(&HubPageKey::Named("You")));
-    assert_eq!(app.mode, Mode::Inventory);
+    assert_eq!(app.mode(), Mode::Inventory);
     assert!(app.held_structure().is_none());
 }
 
@@ -178,11 +182,11 @@ fn losing_the_current_structure_steps_to_the_next() {
     // it, not on a hand-called `settle_hub`.
     app.handle_key(GameKey::Char('z'));
     assert_eq!(held_beside(&app).name, "Depot", "the depot remains");
-    assert_eq!(app.mode, Mode::Transfer);
+    assert_eq!(app.mode(), Mode::Transfer);
     let depot = held_beside(&app).entity;
     assert!(
         matches!(
-            app.run.as_mut().unwrap().transfer_source,
+            app.transfer().unwrap().source,
             TransferSource::Base(TransferAt::Structure(e)) if e == depot
         ),
         "the successor's page is open on the depot, not the lost machine"
@@ -207,7 +211,11 @@ fn losing_the_last_entry_of_the_section_steps_to_the_previous_one() {
 fn a_page_whose_structure_is_gone_leaves_for_you_instead_of_keeping_the_last_page() {
     let mut app = app_beside_a_teardown_rig_holding(2610, Vec::new());
     app.handle_key(GameKey::Char('c'));
-    assert_eq!(app.mode, Mode::RigTool, "precondition: the Tool page is up");
+    assert_eq!(
+        app.mode(),
+        Mode::RigTool,
+        "precondition: the Tool page is up"
+    );
     let rig = held_beside(&app).entity;
     app.game_mut().unwrap().remove_structure(rig).unwrap();
 
@@ -215,7 +223,7 @@ fn a_page_whose_structure_is_gone_leaves_for_you_instead_of_keeping_the_last_pag
 
     assert_eq!(app.hub_page(), Some(&HubPageKey::Named("You")));
     assert!(app.held_structure().is_none());
-    assert!(app.run.as_mut().unwrap().rig_tool.is_none());
+    assert!(app.rig_tool().is_none());
 }
 
 /// Opens the hub, removes the structure under it and re-enters its `page`.
@@ -246,7 +254,7 @@ fn a_recipe_page_whose_machine_is_gone_leaves_for_you() {
     );
     assert_eq!(app.hub_page(), Some(&HubPageKey::Named("You")));
     assert!(app.held_structure().is_none());
-    assert!(app.run.as_ref().unwrap().machine_recipe.is_none());
+    assert!(app.machine_recipe().is_none());
 }
 
 #[test]
@@ -257,31 +265,19 @@ fn a_basket_left_by_a_turn_is_discarded() {
     app.handle_key(GameKey::Char(']'));
     app.handle_key(GameKey::Char('+'));
     assert!(
-        app.run
-            .as_mut()
-            .unwrap()
-            .basket_amounts
-            .iter()
-            .any(|n| *n != 0),
+        app.transfer().unwrap().amounts.iter().any(|n| *n != 0),
         "something staged"
     );
     app.handle_key(GameKey::Char('['));
     app.handle_key(GameKey::Char(']'));
-    assert!(
-        app.run
-            .as_mut()
-            .unwrap()
-            .basket_amounts
-            .iter()
-            .all(|n| *n == 0)
-    );
+    assert!(app.transfer().unwrap().amounts.iter().all(|n| *n == 0));
 }
 
 #[test]
 fn i_beside_a_structure_opens_on_it_and_elsewhere_on_its_last_page() {
     let mut app = app_between_a_depot_and_a_machine(2616);
     app.handle_key(GameKey::Char('i'));
-    assert_eq!(app.mode, Mode::Transfer);
+    assert_eq!(app.mode(), Mode::Transfer);
     assert!(app.hub_on_rail);
     let first = app
         .held_structure()
@@ -307,7 +303,7 @@ fn c_with_nothing_beside_refuses_as_it_always_has() {
     let mut app = test_app(2618);
     let before = tick(&app);
     app.handle_key(GameKey::Char('c'));
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     assert!(app.held_structure().is_none());
     assert_eq!(tick(&app), before);
 }
@@ -328,7 +324,7 @@ fn c_beside_the_home_with_a_downed_program_opens_the_pack_only_transfer() {
 
     app.handle_key(GameKey::Char('c'));
 
-    assert_eq!(app.mode, Mode::Transfer);
+    assert_eq!(app.mode(), Mode::Transfer);
     assert!(app.held_structure().is_none(), "no structure entry is held");
 }
 
@@ -338,7 +334,7 @@ fn c_beside_the_home_with_nothing_downed_refuses() {
     stand_in_base_at(&mut app, 1, 0);
     app.handle_key(GameKey::Char('c'));
 
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     let said = app
         .game()
         .unwrap()

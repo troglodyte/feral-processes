@@ -45,7 +45,7 @@ pub(crate) fn app_wearing_weapon(
 
     app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
-    app.mode = Mode::Playing;
+    app.set_mode_for_test(Mode::Playing);
     app
 }
 
@@ -82,7 +82,7 @@ pub(crate) fn app_carrying_affixed_gear(seed: u32, item: &str, affix: &str, zone
 
     app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
-    app.mode = Mode::Playing;
+    app.set_mode_for_test(Mode::Playing);
     app
 }
 
@@ -311,7 +311,7 @@ pub(crate) fn app_beside_depots(seed: u32, depots: i32, filled: u32, pack: &[(&s
     save::save_to_file(&path, &data).unwrap();
 
     app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
-    app.mode = Mode::Playing;
+    app.set_mode_for_test(Mode::Playing);
     app
 }
 
@@ -382,7 +382,7 @@ pub(crate) fn app_beside_a_rebuild_site(seed: u32, depot: bool) -> App {
     }
     save::save_to_file(&path, &data).unwrap();
     app.set_game_for_test(Some(Game::load(&path, &test_assets_dir()).unwrap()));
-    app.mode = Mode::Playing;
+    app.set_mode_for_test(Mode::Playing);
     app
 }
 
@@ -399,7 +399,7 @@ pub(crate) fn app_beside_two_rebuild_sites(seed: u32) -> App {
     data.build_sites.push(second);
     save::save_to_file(&path, &data).unwrap();
     app.set_game_for_test(Some(Game::load(&path, &test_assets_dir()).unwrap()));
-    app.mode = Mode::Playing;
+    app.set_mode_for_test(Mode::Playing);
     app
 }
 
@@ -585,7 +585,7 @@ pub(crate) fn app_beside_stocked_machines(seed: u32, stock: &[(&str, u32)]) -> A
     save::save_to_file(&path, &data).unwrap();
 
     app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
-    app.mode = Mode::Playing;
+    app.set_mode_for_test(Mode::Playing);
     app
 }
 
@@ -812,7 +812,7 @@ pub(crate) fn app_with_a_breeding_bay(seed: u32, seeds: u32, first_resting: bool
     save::save_to_file(&path, &data).unwrap();
     app.set_game_for_test(Game::load(&path, &assets_dir).ok());
     let _ = std::fs::remove_file(&path);
-    app.mode = Mode::Playing;
+    app.set_mode_for_test(Mode::Playing);
     app
 }
 
@@ -826,8 +826,9 @@ pub(crate) fn open_the_bay_sheet(app: &mut App) -> Entity {
         .find(|s| s.label == "Breeding Bay")
         .expect("the fixture builds a bay")
         .entity;
-    app.run.as_mut().unwrap().pending_structure_manifest = Some(bay);
-    app.mode = Mode::StructureManifest;
+    app.enter(ScreenState::StructureManifest(StructureManifestScreen {
+        structure: bay,
+    }));
     bay
 }
 
@@ -871,7 +872,7 @@ pub(crate) fn app_beside_a_machine_west_and_a_depot_east(seed: u32) -> App {
     });
     save::save_to_file(&path, &data).unwrap();
     app.set_game_for_test(Some(Game::load(&path, &test_assets_dir()).unwrap()));
-    app.mode = Mode::Playing;
+    app.set_mode_for_test(Mode::Playing);
     app
 }
 
@@ -909,7 +910,7 @@ pub(crate) fn app_between_a_depot_and_a_machine(seed: u32) -> App {
     });
     save::save_to_file(&path, &data).unwrap();
     app.set_game_for_test(Some(Game::load(&path, &test_assets_dir()).unwrap()));
-    app.mode = Mode::Playing;
+    app.set_mode_for_test(Mode::Playing);
     app
 }
 
@@ -947,7 +948,7 @@ pub(crate) fn app_beside_a_machine_and_two_depots(seed: u32) -> App {
     });
     save::save_to_file(&path, &data).unwrap();
     app.set_game_for_test(Some(Game::load(&path, &test_assets_dir()).unwrap()));
-    app.mode = Mode::Playing;
+    app.set_mode_for_test(Mode::Playing);
     app
 }
 
@@ -968,7 +969,7 @@ pub(crate) fn app_beside_a_set_machine_holding_output(seed: u32) -> App {
     factory.stock_output = vec![(ItemId::from("bytecode_block"), 3)];
     save::save_to_file(&path, &data).unwrap();
     app.set_game_for_test(Some(Game::load(&path, &test_assets_dir()).unwrap()));
-    app.mode = Mode::Playing;
+    app.set_mode_for_test(Mode::Playing);
     app
 }
 
@@ -1012,7 +1013,7 @@ pub(crate) fn app_beside_a_machine(seed: u32, kind: &str, recipe: Option<&str>) 
 
     app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
-    app.mode = Mode::Playing;
+    app.set_mode_for_test(Mode::Playing);
     app
 }
 

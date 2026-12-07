@@ -8,27 +8,11 @@ use super::*;
 
 pub(super) fn draw_settlement(
     game: &mut Game,
-    key: Option<SettlementKey>,
+    key: SettlementKey,
     refusal: Option<&str>,
     painter: &Painter,
     m: &Metrics,
 ) {
-    // `Run::pending_settlement` is set from either door the instant the
-    // screen opens — the bump's drain, or `Game::settlement_key` off an
-    // examined entity — so `None` here is not a state a player can reach by
-    // playing; it is the same "the subject is gone" shape every other
-    // popup in this file falls back to rather than assuming its argument.
-    let Some(key) = key else {
-        draw_popup(
-            "Settlement",
-            PopupSize::Small,
-            &[text_row("Nothing to report.")],
-            refusal,
-            painter,
-            m,
-        );
-        return;
-    };
     let view = game.settlement_report(key);
     let rows = settlement_page_rows(&view);
     draw_popup("Settlement", PopupSize::Large, &rows, refusal, painter, m);

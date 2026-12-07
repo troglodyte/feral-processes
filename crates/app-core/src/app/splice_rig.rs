@@ -35,39 +35,38 @@ impl App {
     /// Opens the screen, the hub's Splice page. The implants are the
     /// player's own, so the page needs no rig handle.
     pub(crate) fn open_splice_rig(&mut self) {
-        let Some(run) = &mut self.run else {
+        let Some(run) = &self.run else {
             return;
         };
-        run.splice_rig = Some(SpliceRigScreen {
-            view: run.game.implant_view(),
+        let view = run.game.implant_view();
+        self.enter(ScreenState::SpliceRig(SpliceRigScreen {
+            view,
             confirm: None,
-        });
+        }));
         self.menu_selected = 0;
-        self.mode = Mode::SpliceRig;
     }
 
     fn refresh_splice_rig(&mut self) {
-        let Some(run) = &mut self.run else {
+        let Some(run) = &self.run else {
             return;
         };
-        if let Some(screen) = run.splice_rig.as_mut() {
+        if let Some(screen) = self.place.splice_rig_mut() {
             screen.view = run.game.implant_view();
             screen.confirm = None;
         }
-        let rows = run.splice_rig.as_ref().map_or(0, SpliceRigScreen::rows);
+        let rows = self.place.splice_rig().map_or(0, SpliceRigScreen::rows);
         self.menu_selected = self.menu_selected.min(rows.saturating_sub(1));
     }
 
     pub(crate) fn handle_splice_rig_key(&mut self, key: GameKey) {
-        let Some(screen) = self.run.as_ref().and_then(|run| run.splice_rig.as_ref()) else {
+        let Some(screen) = self.place.splice_rig() else {
             return;
         };
         if let Some(item) = screen.confirm.clone() {
             match key {
                 GameKey::Char('Y') => self.install_splice_item(&item),
                 GameKey::Esc | GameKey::Char('N') => {
-                    if let Some(screen) = self.run.as_mut().and_then(|run| run.splice_rig.as_mut())
-                    {
+                    if let Some(screen) = self.place.splice_rig_mut() {
                         screen.confirm = None;
                     }
                 }
@@ -108,11 +107,7 @@ impl App {
     }
 
     fn selected_splice_row(&self) -> Option<SpliceRow> {
-        let view = &self
-            .run
-            .as_ref()
-            .and_then(|run| run.splice_rig.as_ref())?
-            .view;
+        let view = &self.place.splice_rig()?.view;
         let at = self.menu_selected;
         match view.installed.get(at) {
             Some(row) => Some(SpliceRow::Installed(row.id.clone())),
@@ -127,7 +122,7 @@ impl App {
     /// cap. The question is only for the player's own sake: the engine
     /// allows it either way.
     fn begin_splice_install(&mut self, item: ItemId) {
-        let Some(screen) = self.run.as_mut().and_then(|run| run.splice_rig.as_mut()) else {
+        let Some(screen) = self.place.splice_rig_mut() else {
             return;
         };
         let load = screen

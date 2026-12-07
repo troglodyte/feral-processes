@@ -24,17 +24,13 @@ fn program(species: &str, condition: u8, rarity: Rarity, level: u32) -> DownedPr
 fn pressing_uppercase_d_opens_the_downed_programs_screen_from_the_pack() {
     let mut app = test_app(9000);
     open_hub_screen(&mut app, Mode::Inventory);
-    assert_eq!(app.mode, Mode::Inventory);
+    assert_eq!(app.mode(), Mode::Inventory);
 
     app.handle_key(GameKey::Char('D'));
 
-    assert_eq!(app.mode, Mode::DownedPrograms);
+    assert_eq!(app.mode(), Mode::DownedPrograms);
     assert!(
-        app.run
-            .as_mut()
-            .unwrap()
-            .pending_downed_program_index
-            .is_none(),
+        app.downed().map(|s| s.program).is_none(),
         "opening the screen lands on the list, not a program's tool page"
     );
 }
@@ -48,17 +44,17 @@ fn pressing_uppercase_d_opens_the_downed_programs_screen_from_the_pack() {
 fn lowercase_d_does_nothing_in_the_pack() {
     let mut app = app_on_inventory_with_many_items(9001);
     open_hub_screen(&mut app, Mode::Inventory);
-    assert_eq!(app.mode, Mode::Inventory);
+    assert_eq!(app.mode(), Mode::Inventory);
 
     app.handle_key(GameKey::Char('d'));
 
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::Inventory,
         "lowercase d must neither open the downed programs screen nor pick a row"
     );
     assert_eq!(app.filter_text(), "d", "the letter is filter text");
-    assert_eq!(app.run.as_mut().unwrap().pending_inventory_item, None);
+    assert!(app.item_action().is_none());
 }
 
 /// The store is a top-level screen, not a pocket of the pack: a body downs
@@ -69,17 +65,17 @@ fn lowercase_d_does_nothing_in_the_pack() {
 fn pressing_uppercase_d_on_the_map_opens_the_downed_programs_screen() {
     let mut app =
         app_holding_downed_programs(9010, vec![program("scrapper", 70, Rarity::Gold, 20)]);
-    assert_eq!(app.mode, Mode::Playing, "test premise: standing on the map");
+    assert_eq!(
+        app.mode(),
+        Mode::Playing,
+        "test premise: standing on the map"
+    );
 
     app.handle_key(GameKey::Char('D'));
 
-    assert_eq!(app.mode, Mode::DownedPrograms);
+    assert_eq!(app.mode(), Mode::DownedPrograms);
     assert!(
-        app.run
-            .as_mut()
-            .unwrap()
-            .pending_downed_program_index
-            .is_none(),
+        app.downed().map(|s| s.program).is_none(),
         "opening the screen lands on the list, not a program's tool page"
     );
 }
@@ -101,7 +97,7 @@ fn the_store_opens_underground() {
 
     app.handle_key(GameKey::Char('D'));
 
-    assert_eq!(app.mode, Mode::DownedPrograms);
+    assert_eq!(app.mode(), Mode::DownedPrograms);
 }
 
 #[test]
@@ -109,13 +105,13 @@ fn esc_from_the_map_route_steps_to_the_rail_and_then_out_to_the_map() {
     let mut app =
         app_holding_downed_programs(9012, vec![program("scrapper", 70, Rarity::Gold, 20)]);
     app.handle_key(GameKey::Char('D'));
-    assert_eq!(app.mode, Mode::DownedPrograms);
+    assert_eq!(app.mode(), Mode::DownedPrograms);
 
     app.handle_key(GameKey::Esc);
     assert!(app.hub_on_rail);
     app.handle_key(GameKey::Esc);
 
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 }
 
 /// Both doors land on the same page, in it, so Esc means the same from
@@ -127,11 +123,11 @@ fn esc_from_the_pack_route_steps_to_the_rail_and_then_out_to_the_map() {
     app.handle_key(GameKey::Char('D'));
 
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::DownedPrograms);
+    assert_eq!(app.mode(), Mode::DownedPrograms);
     assert!(app.hub_on_rail);
 
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 }
 
 #[test]
@@ -146,13 +142,9 @@ fn an_out_of_range_row_is_ignored_on_an_empty_store() {
 
     pick_row(&mut app, 0);
 
-    assert_eq!(app.mode, Mode::DownedPrograms, "the list page holds");
+    assert_eq!(app.mode(), Mode::DownedPrograms, "the list page holds");
     assert!(
-        app.run
-            .as_mut()
-            .unwrap()
-            .pending_downed_program_index
-            .is_none(),
+        app.downed().map(|s| s.program).is_none(),
         "there was no row 1 to pick"
     );
 }
@@ -163,30 +155,26 @@ fn picking_a_row_opens_the_tool_page_and_esc_backs_out_to_the_list() {
         app_holding_downed_programs(9004, vec![program("scrapper", 70, Rarity::Gold, 20)]);
     open_hub_screen(&mut app, Mode::Inventory);
     app.handle_key(GameKey::Char('D'));
-    assert_eq!(app.mode, Mode::DownedPrograms);
+    assert_eq!(app.mode(), Mode::DownedPrograms);
 
     pick_row(&mut app, 0);
 
     assert_eq!(
-        app.run.as_mut().unwrap().pending_downed_program_index,
+        app.downed().map(|s| s.program),
         Some(0),
         "the first row names index 0 in Game::downed_program_rows"
     );
-    assert_eq!(app.mode, Mode::DownedPrograms, "still the same Mode");
+    assert_eq!(app.mode(), Mode::DownedPrograms, "still the same Mode");
 
     app.handle_key(GameKey::Esc);
 
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::DownedPrograms,
         "Esc backs out one page, not out of the screen"
     );
     assert!(
-        app.run
-            .as_mut()
-            .unwrap()
-            .pending_downed_program_index
-            .is_none(),
+        app.downed().map(|s| s.program).is_none(),
         "and forgets which program was picked, or the next visit reopens its tool page"
     );
 }
@@ -198,10 +186,7 @@ fn picking_a_tool_extracts_the_program_and_returns_to_the_list() {
     open_hub_screen(&mut app, Mode::Inventory);
     app.handle_key(GameKey::Char('D'));
     pick_row(&mut app, 0);
-    assert_eq!(
-        app.run.as_mut().unwrap().pending_downed_program_index,
-        Some(0)
-    );
+    assert_eq!(app.downed().map(|s| s.program), Some(0));
     let game = app.game().unwrap();
     assert_eq!(
         game.installed_tools()
@@ -215,16 +200,12 @@ fn picking_a_tool_extracts_the_program_and_returns_to_the_list() {
     pick_row(&mut app, 0);
 
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::DownedPrograms,
         "extracting returns to the list, not out of the screen"
     );
     assert!(
-        app.run
-            .as_mut()
-            .unwrap()
-            .pending_downed_program_index
-            .is_none(),
+        app.downed().map(|s| s.program).is_none(),
         "the tool page for a now-extracted program is gone"
     );
     assert!(
@@ -251,7 +232,7 @@ fn app_beside_a_rig_holding(n: u32) -> App {
     let mut app = app_beside_a_teardown_rig_holding(9100, held);
     open_hub_screen(&mut app, Mode::Inventory);
     app.handle_key(GameKey::Char('D'));
-    assert_eq!(app.mode, Mode::DownedPrograms);
+    assert_eq!(app.mode(), Mode::DownedPrograms);
     app
 }
 /// The rig is fed by the base now, so this screen has exactly one verb: a
@@ -265,22 +246,15 @@ fn the_screen_is_the_players_own_hands_and_a_row_pays_the_pack() {
 
     app.handle_key(GameKey::Char('Q'));
     assert!(
-        app.run
-            .as_mut()
-            .unwrap()
-            .pending_downed_program_index
-            .is_none(),
+        app.downed().map(|s| s.program).is_none(),
         "`Q` is unbound on the list page, and must not pick a row there"
     );
 
     pick_row(&mut app, 0);
-    assert_eq!(
-        app.run.as_mut().unwrap().pending_downed_program_index,
-        Some(0)
-    );
+    assert_eq!(app.downed().map(|s| s.program), Some(0));
     app.handle_key(GameKey::Char('L'));
     assert_eq!(
-        app.run.as_mut().unwrap().pending_downed_program_index,
+        app.downed().map(|s| s.program),
         Some(0),
         "`L` is unbound on the tool page, and must not pick a tool row there"
     );
@@ -322,24 +296,21 @@ fn c_beside_a_rig_opens_the_tool_holder() {
     let mut app = app_beside_a_rig_holding(1);
     app.handle_key(GameKey::Esc);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 
     open_structure_page(&mut app);
 
-    assert_eq!(app.mode, Mode::RigTool);
+    assert_eq!(app.mode(), Mode::RigTool);
     assert!(
-        app.run.as_mut().unwrap().rig_tool.is_some(),
+        app.rig_tool().is_some(),
         "the screen carries the rig it opened"
     );
 
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::RigTool, "Esc goes to the rail first");
+    assert_eq!(app.mode(), Mode::RigTool, "Esc goes to the rail first");
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
-    assert!(
-        app.run.as_mut().unwrap().rig_tool.is_none(),
-        "and drops it on the way out"
-    );
+    assert_eq!(app.mode(), Mode::Playing);
+    assert!(app.rig_tool().is_none(), "and drops it on the way out");
 }
 
 /// The hub follows the party: out of the rig's reach its entry goes.
@@ -349,12 +320,12 @@ fn the_tool_holder_closes_when_the_party_leaves_the_rig() {
     app.handle_key(GameKey::Esc);
     app.handle_key(GameKey::Esc);
     open_structure_page(&mut app);
-    assert_eq!(app.mode, Mode::RigTool);
+    assert_eq!(app.mode(), Mode::RigTool);
 
     stand_in_base_at(&mut app, 9, 9);
     app.settle_hub();
 
     assert_eq!(app.hub_page(), Some(&HubPageKey::Named("You")));
-    assert!(app.run.as_mut().unwrap().rig_tool.is_none());
+    assert!(app.rig_tool().is_none());
     assert!(app.held_structure().is_none());
 }

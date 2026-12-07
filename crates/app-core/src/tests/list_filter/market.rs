@@ -10,7 +10,7 @@ use feral_processes_engine::StackMarketView;
 fn open(credits: u32) -> App {
     let mut app = app_at_a_market(credits);
     app.handle_key(GameKey::Char('t'));
-    assert_eq!(app.mode, Mode::StackMarket);
+    assert_eq!(app.mode(), Mode::StackMarket);
     app
 }
 
@@ -78,19 +78,10 @@ fn shift_sell_and_inspect_use_the_filtered_cargo_row() {
     app.menu_selected = pos;
 
     app.handle_key(GameKey::Char('I'));
-    assert_eq!(app.mode, Mode::ItemDescribe);
-    assert_eq!(
-        app.run
-            .as_mut()
-            .unwrap()
-            .pending_inspect
-            .as_ref()
-            .unwrap()
-            .copy,
-        last.copy
-    );
+    assert_eq!(app.mode(), Mode::ItemDescribe);
+    assert_eq!(app.item_describe().unwrap().inspect.copy, last.copy);
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::StackMarket);
+    assert_eq!(app.mode(), Mode::StackMarket);
     assert_eq!(app.menu_selected, pos, "filter and highlight come back");
 
     app.handle_key(GameKey::Char('S'));
@@ -110,7 +101,7 @@ fn a_filter_with_no_rows_does_nothing() {
     for key in [GameKey::Enter, GameKey::Char('S'), GameKey::Char('I')] {
         app.handle_key(key);
     }
-    assert_eq!(app.mode, Mode::StackMarket);
+    assert_eq!(app.mode(), Mode::StackMarket);
     assert_eq!(view(&mut app), before);
 }
 
@@ -119,9 +110,9 @@ fn esc_clears_the_filter_then_walks_on() {
     let mut app = open(0);
     type_text(&mut app, "q");
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::StackMarket);
+    assert_eq!(app.mode(), Mode::StackMarket);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 }
 
 #[test]

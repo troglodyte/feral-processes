@@ -23,12 +23,12 @@ fn console_app(seed: u32) -> App {
 #[test]
 fn the_console_stays_shut_without_the_dev_flag() {
     let mut app = test_app(1);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 
     app.handle_key(GameKey::Char(DEV_CONSOLE_KEY));
 
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::Playing,
         "the console must be unreachable in a build a player is running"
     );
@@ -39,10 +39,10 @@ fn the_console_opens_from_the_map_and_esc_returns() {
     let mut app = console_app(2);
 
     app.handle_key(GameKey::Char(DEV_CONSOLE_KEY));
-    assert_eq!(app.mode, Mode::DevConsole);
+    assert_eq!(app.mode(), Mode::DevConsole);
 
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 }
 
 /// Firing a trigger leaves the console standing. Every use of this thing is
@@ -55,7 +55,7 @@ fn firing_a_trigger_leaves_the_console_open() {
 
     app.handle_key(GameKey::Enter);
 
-    assert_eq!(app.mode, Mode::DevConsole);
+    assert_eq!(app.mode(), Mode::DevConsole);
 }
 
 /// The renderer draws `rows[i].label` and the handler dispatches
@@ -264,7 +264,7 @@ fn the_free_build_row_toggles_and_its_label_shows_the_state() {
 
     assert!(app.game().unwrap().dev_free_build());
     assert!(app.dev_row_label(row).ends_with("(on)"));
-    assert_eq!(app.mode, Mode::DevConsole);
+    assert_eq!(app.mode(), Mode::DevConsole);
     assert!(app.status_line.is_some(), "a toggle has to say what it did");
 
     fire_row_again(&mut app);
@@ -316,11 +316,11 @@ mod pickers {
     fn the_item_row_opens_the_picker_and_esc_returns_to_the_keypad() {
         let mut app = console_app(11);
         open_item_picker(&mut app);
-        assert_eq!(app.mode, Mode::DevItemPicker);
+        assert_eq!(app.mode(), Mode::DevItemPicker);
 
         app.handle_key(GameKey::Esc);
 
-        assert_eq!(app.mode, Mode::DevConsole);
+        assert_eq!(app.mode(), Mode::DevConsole);
     }
 
     #[test]
@@ -331,7 +331,7 @@ mod pickers {
 
         app.handle_key(GameKey::Enter);
 
-        assert_eq!(app.mode, Mode::DevItemPicker);
+        assert_eq!(app.mode(), Mode::DevItemPicker);
         let now = app
             .game()
             .unwrap()
@@ -398,7 +398,7 @@ mod pickers {
         }
 
         assert_eq!(app.menu_selected, total - 1);
-        assert_eq!(app.mode, Mode::DevItemPicker);
+        assert_eq!(app.mode(), Mode::DevItemPicker);
     }
 
     #[test]
@@ -420,12 +420,12 @@ mod pickers {
         let mut app = console_app(14);
         let targets = app.game().unwrap().dev_warp_targets();
         fire_row(&mut app, DevAction::WarpZone);
-        assert_eq!(app.mode, Mode::DevZonePicker);
+        assert_eq!(app.mode(), Mode::DevZonePicker);
         assert_eq!(app.dev_zone_rows()[0], targets[0]);
 
         app.handle_key(GameKey::Enter);
 
-        assert_ne!(app.mode, Mode::DevZonePicker, "a pick closes the picker");
+        assert_ne!(app.mode(), Mode::DevZonePicker, "a pick closes the picker");
         assert_eq!(
             app.game().unwrap().dev_warp_targets()[0],
             targets[0] + 1,
@@ -438,11 +438,11 @@ mod pickers {
     fn a_refused_warp_is_said_and_leaves_the_picker_open() {
         let mut app = crate::tests::battle::battling_app();
         app.enable_dev_console_for_test();
-        app.mode = Mode::DevZonePicker;
+        app.set_mode_for_test(Mode::DevZonePicker);
 
         app.handle_key(GameKey::Enter);
 
-        assert_eq!(app.mode, Mode::DevZonePicker);
+        assert_eq!(app.mode(), Mode::DevZonePicker);
         assert!(app.status_line.as_deref().unwrap().contains("battle"));
     }
 
@@ -451,7 +451,7 @@ mod pickers {
         let mut app = console_app(16);
         fire_row(&mut app, DevAction::WarpZone);
         app.handle_key(GameKey::Esc);
-        assert_eq!(app.mode, Mode::DevConsole);
+        assert_eq!(app.mode(), Mode::DevConsole);
     }
 }
 
@@ -471,13 +471,13 @@ fn esc_from_a_picker_keeps_the_keypads_highlighted_row() {
 
         app.handle_key(GameKey::Enter);
         assert!(matches!(
-            app.mode,
+            app.mode(),
             Mode::DevItemPicker | Mode::DevZonePicker
         ));
         app.handle_key(GameKey::Down);
         app.handle_key(GameKey::Esc);
 
-        assert_eq!(app.mode, Mode::DevConsole);
+        assert_eq!(app.mode(), Mode::DevConsole);
         assert_eq!(app.menu_selected, row, "{action:?}");
     }
 }

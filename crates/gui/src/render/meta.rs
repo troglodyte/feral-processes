@@ -50,7 +50,7 @@ fn main_menu_options(has_saves: bool, arena: bool) -> Vec<String> {
 /// prose row wider than the body is simply drawn off the edge.
 pub(super) fn options_page_rows(app: &App) -> Vec<Row> {
     let mut rows = vec![text_row("")];
-    if app.mode == Mode::SpriteOptions {
+    if app.mode() == Mode::SpriteOptions {
         rows.push(text_row("Redraw any sprite in the game."));
         rows.push(text_row(""));
         rows.push(text_row("Your drawings are saved in your data folder"));
@@ -58,7 +58,7 @@ pub(super) fn options_page_rows(app: &App) -> Vec<Row> {
         rows.push(text_row("the original back."));
         return rows;
     }
-    if app.mode == Mode::ManualOptions {
+    if app.mode() == Mode::ManualOptions {
         rows.push(text_row("The player's manual, one page per topic."));
         rows.push(text_row(""));
         rows.push(text_row("Hold ? on the map or in a fight to see every"));
@@ -73,7 +73,7 @@ pub(super) fn options_page_rows(app: &App) -> Vec<Row> {
         };
         rows.push(item_row(line, i == app.menu_selected));
     }
-    if app.mode == Mode::GameplayOptions {
+    if app.mode() == Mode::GameplayOptions {
         rows.push(text_row(""));
         rows.push(text_row(
             "Surface packs and town patrols fight on a generated grid,",
@@ -118,17 +118,17 @@ pub(super) fn draw_game_menu_page(
     painter: &Painter,
     m: &Metrics,
 ) {
-    let Some(frame) = base_report::HubFrame::of(app, app.mode) else {
+    let Some(frame) = base_report::HubFrame::of(app, app.mode()) else {
         return;
     };
-    let rows = if app.mode == Mode::QuitRunConfirm {
+    let rows = if app.mode() == Mode::QuitRunConfirm {
         save_and_quit_rows(app)
     } else {
         options_page_rows(app)
     };
     base_report::draw_hub_page(
         &frame,
-        app.mode,
+        app.mode(),
         &rows,
         app.hub_on_rail,
         refusal,

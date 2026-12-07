@@ -116,11 +116,78 @@ pub fn trade_visible(game: &mut Game, structure: Entity, filter: &str) -> TradeV
     }
 }
 
+/// What the trade pages hold. Each page is a variant, so the data a page
+/// needs is the data it has: the picker needs none (it also opens bare from
+/// the map), the list a post, the quantity page the post and the line item,
+/// the program confirm the post and the priced row.
+#[derive(Clone, Debug)]
+pub enum TradeScreen {
+    /// Which post to trade with. `choice` and `origin` are set when the sale
+    /// began in the pack and several posts are in range, so the line item is
+    /// already decided.
+    Picker {
+        choice: Option<TradeChoice>,
+        origin: TradeOrigin,
+    },
+    /// The post's sell, buy, buyback and program rows.
+    Action { structure: Entity },
+    /// How many of the picked line item. `origin` says where Esc and a
+    /// finished sale go.
+    Quantity {
+        structure: Entity,
+        choice: TradeChoice,
+        origin: TradeOrigin,
+        input: QuantityInput,
+    },
+    /// Confirming a program sale: the whole priced row rather than just the
+    /// entity, so the confirmation shows the payout and detach list the
+    /// player was actually offered.
+    ProgramConfirm {
+        structure: Entity,
+        option: ProgramSaleOption,
+    },
+}
+
+impl TradeScreen {
+    pub fn mode(&self) -> Mode {
+        match self {
+            TradeScreen::Picker { .. } => Mode::Trade,
+            TradeScreen::Action { .. } => Mode::TradeAction,
+            TradeScreen::Quantity { .. } => Mode::TradeQuantity,
+            TradeScreen::ProgramConfirm { .. } => Mode::TradeProgramConfirm,
+        }
+    }
+
+    /// The post being traded with, once one is picked.
+    pub fn structure(&self) -> Option<Entity> {
+        match self {
+            TradeScreen::Picker { .. } => None,
+            TradeScreen::Action { structure }
+            | TradeScreen::Quantity { structure, .. }
+            | TradeScreen::ProgramConfirm { structure, .. } => Some(*structure),
+        }
+    }
+}
+
 impl App {
+    /// Moves between the trade pages in place: the held state is replaced and
+    /// the mode follows it. A sale or a refusal that ended the run leaves no
+    /// held state, so this does nothing there.
+    fn move_trade(&mut self, to: TradeScreen) {
+        if let Some(screen) = self.place.trade_mut() {
+            *screen = to;
+        }
+        self.place.resync();
+    }
+
     /// Picks a nearby trading-post structure to open a trade session with.
     pub(crate) fn handle_trade_key(&mut self, key: GameKey) {
+        let (choice, origin) = match self.place.trade() {
+            Some(TradeScreen::Picker { choice, origin }) => (choice.clone(), origin.clone()),
+            _ => (None, TradeOrigin::Trader),
+        };
         if key == GameKey::Esc {
-            self.mode = self.abandoned_trade_mode_from_picker();
+            self.abandon_trader_picker(origin);
             return;
         }
         let Some(game) = self.game_mut() else { return };
@@ -130,28 +197,20 @@ impl App {
             .filter(|e| e.can_trade)
             .collect();
         if let Some(idx) = self.selected_index(key, structures.len()) {
-            if let Some(run) = &mut self.run {
-                run.pending_trade_structure = Some(structures[idx].entity);
-            }
+            let structure = structures[idx].entity;
             // Coming from `[S]ell` in the inventory the line item is already
             // decided, so picking the post is the last question — go
             // straight to the quantity rather than back through a list the
             // player didn't come here for.
-            self.mode = match self
-                .run
-                .as_ref()
-                .map_or(TradeOrigin::Trader, |run| run.trade_origin)
-            {
-                TradeOrigin::Inventory
-                    if self
-                        .run
-                        .as_ref()
-                        .is_some_and(|run| run.pending_trade_choice.is_some()) =>
-                {
-                    Mode::TradeQuantity
-                }
-                _ => Mode::TradeAction,
-            };
+            self.enter(ScreenState::Trade(match (origin, choice) {
+                (origin @ TradeOrigin::Inventory(_), Some(choice)) => TradeScreen::Quantity {
+                    structure,
+                    choice,
+                    origin,
+                    input: QuantityInput::default(),
+                },
+                _ => TradeScreen::Action { structure },
+            }));
         }
     }
 
@@ -161,25 +220,17 @@ impl App {
         if self.take_filter_key(key) {
             return;
         }
-        if key == GameKey::Esc {
-            if let Some(run) = &mut self.run {
-                run.pending_trade_structure = None;
-            }
-            self.mode = Mode::Trade;
-            return;
-        }
-        let Some(structure) = self
-            .run
-            .as_ref()
-            .and_then(|run| run.pending_trade_structure)
-        else {
-            self.mode = Mode::Playing;
+        let Some(&TradeScreen::Action { structure }) = self.place.trade() else {
             return;
         };
+        if key == GameKey::Esc {
+            self.go(Mode::Trade);
+            return;
+        }
         let filter = self.filter_text().to_owned();
         let Some(game) = self.game_mut() else { return };
         let Some(trade) = game.trade_options(structure) else {
-            self.mode = Mode::Playing;
+            self.go(Mode::Playing);
             return;
         };
         // The trade currency, not the build salvage: `trade_sellable` is the
@@ -214,7 +265,7 @@ impl App {
                 Some(TradeRow::Program(_)) | None => None,
             };
             if let Some(copy) = copy {
-                self.open_gear_inspect(copy, None, Mode::TradeAction);
+                self.open_gear_inspect(copy, None);
             }
             return;
         }
@@ -239,10 +290,10 @@ impl App {
                 // row goes the slow way however it was reached — see
                 // `handle_trade_program_confirm_key`.
                 Some(TradeRow::Program(i)) if selling => {
-                    if let Some(run) = &mut self.run {
-                        run.pending_trade_program = Some(programs[i].clone());
-                    }
-                    self.mode = Mode::TradeProgramConfirm;
+                    self.move_trade(TradeScreen::ProgramConfirm {
+                        structure,
+                        option: programs[i].clone(),
+                    });
                 }
                 // A row is a sell or a buy, never both, so the other key is
                 // a mis-hit. Say which one this row wants rather than
@@ -265,19 +316,20 @@ impl App {
                 Some(TradeRow::Program(i)) => {
                     // A program needs no quantity — there is exactly one of it
                     // — so it skips the quantity page and goes to confirmation.
-                    if let Some(run) = &mut self.run {
-                        run.pending_trade_program = Some(programs[i].clone());
-                    }
-                    self.mode = Mode::TradeProgramConfirm;
+                    self.move_trade(TradeScreen::ProgramConfirm {
+                        structure,
+                        option: programs[i].clone(),
+                    });
                     return;
                 }
                 None => return,
             };
-            if let Some(run) = &mut self.run {
-                run.pending_trade_choice = Some(choice);
-                run.trade_quantity_input.clear();
-            }
-            self.mode = Mode::TradeQuantity;
+            self.move_trade(TradeScreen::Quantity {
+                structure,
+                choice,
+                origin: TradeOrigin::Trader,
+                input: QuantityInput::default(),
+            });
         }
     }
 
@@ -312,31 +364,54 @@ impl App {
                 None => return,
             },
         };
-        let Some(option) = self
-            .run
-            .as_mut()
-            .and_then(|run| run.pending_trade_program.take())
+        let Some(TradeScreen::ProgramConfirm { structure, option }) = self.place.trade().cloned()
         else {
-            self.mode = Mode::Trade;
             return;
         };
         if !confirmed {
-            self.mode = Mode::TradeAction;
+            self.move_trade(TradeScreen::Action { structure });
             return;
         }
-        let Some(structure) = self
-            .run
-            .as_ref()
-            .and_then(|run| run.pending_trade_structure)
-        else {
-            self.mode = Mode::Playing;
-            return;
-        };
         if let Some(game) = self.game_mut() {
             let outcome = game.sell_companion(structure, option.entity);
             self.report(outcome);
         }
-        self.return_to_trade_list();
+        self.return_to_trade_list(structure, TradeOrigin::Trader);
+    }
+
+    /// Backing out of the trader picker. Reached from the map with `t`, in
+    /// which case there is nothing behind it but the map, or from `[S]ell`
+    /// with several posts in range, in which case the item's action page is.
+    fn abandon_trader_picker(&mut self, origin: TradeOrigin) {
+        match origin {
+            TradeOrigin::Inventory(copy) => self.back_to_pack(copy),
+            TradeOrigin::Trader => self.go(Mode::Playing),
+        }
+    }
+
+    /// Where backing out of the quantity page lands, without the
+    /// tick-and-game-over handling `return_to_trade_list` does — nothing was
+    /// bought or sold, so there is no tick to have starved anyone.
+    fn abandon_trade(&mut self) {
+        let Some(TradeScreen::Quantity {
+            structure, origin, ..
+        }) = self.place.trade().cloned()
+        else {
+            return;
+        };
+        match origin {
+            TradeOrigin::Inventory(copy) => self.back_to_pack(copy),
+            TradeOrigin::Trader => self.move_trade(TradeScreen::Action { structure }),
+        }
+    }
+
+    /// The pack screen a sale from the pack came from: the action page for
+    /// the copy, or the list when the sale began on its quick key.
+    fn back_to_pack(&mut self, copy: Option<GearCopy>) {
+        match copy {
+            Some(copy) => self.enter(ScreenState::ItemAction(ItemActionScreen { copy })),
+            None => self.go(Mode::Inventory),
+        }
     }
 
     /// Where a finished transaction leaves the player: back on the trader's
@@ -347,133 +422,46 @@ impl App {
     /// A trade costs a tick (`Game::sell_item` and friends call it), and a
     /// tick can be the one that starves the player. That is the only thing
     /// that takes the screen away instead.
-    /// Backing out of the trader picker. Reached from the map with `t`, in
-    /// which case there is nothing behind it but the map, or from `[S]ell`
-    /// with several posts in range, in which case the item's action page is.
-    fn abandoned_trade_mode_from_picker(&mut self) -> Mode {
-        match self
-            .run
-            .as_ref()
-            .map_or(TradeOrigin::Trader, |run| run.trade_origin)
-        {
-            TradeOrigin::Inventory => {
-                if let Some(run) = &mut self.run {
-                    run.pending_trade_choice = None;
-                    run.trade_origin = TradeOrigin::Trader;
-                }
-                Mode::InventoryItemAction
-            }
-            TradeOrigin::Trader => Mode::Playing,
-        }
-    }
-
-    /// Where backing out of a trade lands, without the tick-and-game-over
-    /// handling `return_to_trade_list` does — nothing was bought or sold, so
-    /// there is no tick to have starved anyone.
-    fn abandoned_trade_mode(&mut self) -> Mode {
-        match self
-            .run
-            .as_ref()
-            .map_or(TradeOrigin::Trader, |run| run.trade_origin)
-        {
-            TradeOrigin::Inventory => {
-                if let Some(run) = &mut self.run {
-                    run.pending_trade_structure = None;
-                    run.trade_origin = TradeOrigin::Trader;
-                }
-                Mode::InventoryItemAction
-            }
-            TradeOrigin::Trader => Mode::TradeAction,
-        }
-    }
-
-    fn return_to_trade_list(&mut self) {
+    fn return_to_trade_list(&mut self, structure: Entity, origin: TradeOrigin) {
         self.check_game_over();
-        if self.mode == Mode::GameOver {
-            if let Some(run) = &mut self.run {
-                run.pending_trade_structure = None;
-            }
+        if self.mode() == Mode::GameOver {
             return;
         }
-        self.mode = match self
-            .run
-            .as_ref()
-            .map_or(TradeOrigin::Trader, |run| run.trade_origin)
-        {
-            TradeOrigin::Inventory => {
-                if let Some(run) = &mut self.run {
-                    run.pending_trade_structure = None;
-                    run.trade_origin = TradeOrigin::Trader;
-                }
-                Mode::Inventory
-            }
-            TradeOrigin::Trader => Mode::TradeAction,
-        };
+        match origin {
+            TradeOrigin::Inventory(_) => self.go(Mode::Inventory),
+            TradeOrigin::Trader => self.move_trade(TradeScreen::Action { structure }),
+        }
     }
 
     /// Types a quantity for the pending sell/buy line item; Enter commits it.
     pub(crate) fn handle_trade_quantity_key(&mut self, key: GameKey) {
+        let Some(TradeScreen::Quantity { input, .. }) = self.place.trade_mut() else {
+            return;
+        };
+        if input.edit(key) {
+            return;
+        }
         match key {
-            GameKey::Esc => {
-                if let Some(run) = &mut self.run {
-                    run.pending_trade_choice = None;
-                    run.trade_quantity_input.clear();
-                }
-                self.mode = self.abandoned_trade_mode();
-            }
-            GameKey::Backspace => {
-                if let Some(run) = &mut self.run {
-                    run.trade_quantity_input.pop();
-                }
-            }
-            GameKey::Char(c)
-                if c.is_ascii_digit()
-                    && self
-                        .run
-                        .as_ref()
-                        .is_some_and(|run| run.trade_quantity_input.len() < 4) =>
-            {
-                if let Some(run) = &mut self.run {
-                    run.trade_quantity_input.push(c);
-                }
-            }
+            GameKey::Esc => self.abandon_trade(),
             GameKey::Enter => {
-                let Some(choice) = self
-                    .run
-                    .as_mut()
-                    .and_then(|run| run.pending_trade_choice.take())
+                let Some(TradeScreen::Quantity {
+                    structure,
+                    choice,
+                    origin,
+                    input,
+                }) = self.place.trade().cloned()
                 else {
-                    self.mode = Mode::Playing;
                     return;
                 };
-                let Some(structure) = self
-                    .run
-                    .as_ref()
-                    .and_then(|run| run.pending_trade_structure)
-                else {
-                    self.mode = Mode::Playing;
-                    return;
-                };
-                let typed = self
-                    .run
-                    .as_ref()
-                    .map_or("", |run| run.trade_quantity_input.as_str());
-                let quantity: u32 = if typed.is_empty() {
-                    1
-                } else {
-                    typed.parse().unwrap_or(0)
-                };
-                if let Some(run) = &mut self.run {
-                    run.trade_quantity_input.clear();
-                }
+                let quantity = input.value();
                 // Nothing traded and no tick spent, so this is the same
                 // step back Esc takes.
                 if quantity == 0 {
-                    self.mode = self.abandoned_trade_mode();
+                    self.abandon_trade();
                     return;
                 }
                 self.execute_trade(structure, choice, quantity);
-                self.return_to_trade_list();
+                self.return_to_trade_list(structure, origin);
             }
             _ => {}
         }

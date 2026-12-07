@@ -108,7 +108,7 @@ impl App {
     /// wheel turn arrives with no mode of its own, and over a menu the map
     /// behind it must not resize.
     pub fn zoom_in(&mut self) {
-        if self.mode != Mode::Playing {
+        if self.mode() != Mode::Playing {
             return;
         }
         if game_of(&self.run).is_some_and(|g| g.is_underground()) {
@@ -120,7 +120,7 @@ impl App {
 
     /// `zoom_in`'s inverse — `-`, or the wheel turned the other way.
     pub fn zoom_out(&mut self) {
-        if self.mode != Mode::Playing {
+        if self.mode() != Mode::Playing {
             return;
         }
         if game_of(&self.run).is_some_and(|g| g.is_underground()) {
@@ -175,7 +175,7 @@ impl App {
             // `group_menu.rs` for why none of them survive as an alias.
             // Dev-only, and inert unless FERAL_DEV_CONSOLE opened the gate.
             GameKey::Char(c) if c == DEV_CONSOLE_KEY && self.dev_console_enabled() => {
-                self.mode = Mode::DevConsole;
+                self.go(Mode::DevConsole);
                 self.menu_selected = 0;
                 return;
             }
@@ -201,39 +201,33 @@ impl App {
             // would be the keyboard disagreeing with the engine.
             GameKey::Char('D') => {
                 self.hub_on_rail = false;
-                self.mode = Mode::DownedPrograms;
+                self.go(Mode::DownedPrograms);
                 return;
             }
             // Examine, in the roguelike sense — `i` went to the pack, and
             // perks moving into the party hub freed the key a player would
             // guess for it anyway.
             GameKey::Char('x') => {
-                self.mode = Mode::InspectDirection;
+                self.enter(ScreenState::Direction(DirectionScreen::Inspect));
                 return;
             }
             // Demolish, aimed rather than picked from a list.
             GameKey::Char('d') => {
-                self.mode = Mode::RemoveDirection;
+                self.enter(ScreenState::Direction(DirectionScreen::Remove));
                 return;
             }
             // Flat despite belonging to the party, like `c` and `t` below:
             // these three are pressed every few turns while walking, and a
             // group menu is a keystroke tax on anything that frequent.
             GameKey::Char('a') => {
-                self.mode = Mode::FieldRoutine;
+                self.go(Mode::FieldRoutine);
                 return;
             }
             // The Excavation plan: its cursor opens over the player's tile.
             GameKey::Char('m') => {
                 match game_of(&self.run).and_then(|g| g.field_pos()) {
                     Some(party) => {
-                        if let Some(run) = &mut self.run {
-                            run.excavate_cursor = Some(party);
-                            run.excavate_anchor = None;
-                            run.excavate_brush = None;
-                            run.excavate_plot = false;
-                        }
-                        self.mode = Mode::Excavate;
+                        self.enter(ScreenState::Box(BoxScreen::new(BoxTool::Excavate, party)))
                     }
                     None => self.refuse("Nothing to excavate down here."),
                 }
@@ -243,11 +237,7 @@ impl App {
             GameKey::Char('z') => {
                 match game_of(&self.run).and_then(|g| g.field_pos()) {
                     Some(party) => {
-                        if let Some(run) = &mut self.run {
-                            run.excavate_cursor = Some(party);
-                            run.excavate_anchor = None;
-                        }
-                        self.mode = Mode::Stockpile;
+                        self.enter(ScreenState::Box(BoxScreen::new(BoxTool::Stockpile, party)))
                     }
                     None => self.refuse("Nowhere to mark a stockpile down here."),
                 }
@@ -257,7 +247,7 @@ impl App {
                 // Underground the same key opens whoever is selling *here*.
                 if game_of(&self.run).is_some_and(|g| g.market_underfoot()) {
                     self.menu_selected = 0;
-                    self.mode = Mode::StackMarket;
+                    self.go(Mode::StackMarket);
                     return;
                 }
                 if game_of(&self.run).is_some_and(|g| g.is_underground()) {
@@ -265,12 +255,9 @@ impl App {
                     return;
                 }
                 // Opening the trader list from the map is a fresh visit, not
-                // the tail of a sale begun in the inventory.
-                if let Some(run) = &mut self.run {
-                    run.trade_origin = TradeOrigin::Trader;
-                    run.pending_trade_choice = None;
-                }
-                self.mode = Mode::Trade;
+                // the tail of a sale begun in the inventory: `go` holds
+                // nothing, which is the picker with no sale behind it.
+                self.go(Mode::Trade);
                 return;
             }
             // Arms the player's own bump into field rock. A `return`
@@ -286,7 +273,7 @@ impl App {
                 return;
             }
             GameKey::Char('L') => {
-                self.mode = Mode::History;
+                self.go(Mode::History);
                 return;
             }
             // The base report hub, which holds the base's commands too.
@@ -311,7 +298,7 @@ impl App {
             GameKey::Char('N') => {
                 self.menu_selected = 0;
                 self.hub_on_rail = false;
-                self.mode = Mode::Alerts;
+                self.go(Mode::Alerts);
                 return;
             }
             // Where the run's known destinations lie. A `return` for `L`'s
@@ -320,7 +307,7 @@ impl App {
             // lowercase is the convention; `u` is one of the three letters
             // left there and none of the three is mnemonic.
             GameKey::Char('u') => {
-                self.mode = Mode::Compass;
+                self.go(Mode::Compass);
                 return;
             }
             // Next to `L` because it acts on the same log, and a `return`
@@ -566,7 +553,7 @@ impl App {
         // is not an action, and the Stack advancing a turn every time you
         // checked where you were would punish mapping.
         if key == GameKey::Char('g') {
-            self.mode = Mode::FrameMap;
+            self.go(Mode::FrameMap);
             return;
         }
 
@@ -696,7 +683,7 @@ impl App {
             .map(|g| g.has_active_battle())
             .unwrap_or(false);
         if entered_battle {
-            self.mode = self.opened_battle_mode();
+            self.go(self.opened_battle_mode());
             self.pending_sounds.push(SoundEvent::BattleStart);
             self.end_walk();
         }
@@ -747,18 +734,8 @@ impl App {
             && !entered_battle
         {
             match visit {
-                Visit::Settlement(key) => {
-                    if let Some(run) = &mut self.run {
-                        run.pending_settlement = Some(key);
-                    }
-                    self.mode = Mode::Settlement;
-                }
-                Visit::Outpost(tile) => {
-                    if let Some(run) = &mut self.run {
-                        run.pending_outpost = Some(tile);
-                    }
-                    self.mode = Mode::OutpostVisit;
-                }
+                Visit::Settlement(key) => self.enter(SettlementScreen::page(key)),
+                Visit::Outpost(tile) => self.enter(OutpostScreen::visit(tile)),
             }
         }
         // `entered_battle`'s own cue is already queued by
@@ -775,7 +752,7 @@ impl App {
             });
         }
         self.check_game_over();
-        if self.mode == Mode::GameOver {
+        if self.mode() == Mode::GameOver {
             self.pending_sounds.push(SoundEvent::Defeat);
         }
     }
@@ -901,7 +878,7 @@ impl App {
         // `drag_ticks_owed` is left alone even here: a step onto drag
         // ground that also opened a fight still owes what it owes, and
         // the run being replaced or dropped is what clears that debt.
-        if self.mode != Mode::Playing {
+        if self.mode() != Mode::Playing {
             self.end_walk();
         }
     }

@@ -74,7 +74,7 @@ fn ch(c: char) -> GameKey {
 /// fixture drains it the same way; a test about the briefing queues its
 /// own.
 fn settle(app: &mut App) {
-    while app.mode == Mode::Notification {
+    while app.mode() == Mode::Notification {
         press(app, GameKey::Esc);
     }
 }
@@ -202,7 +202,7 @@ fn every_step_has_rows_to_draw() {
 fn the_wizard_walks_forward_and_back() {
     let mut app = wizard_app("walk");
     press(&mut app, ch('n'));
-    assert_eq!(app.mode, Mode::CreateCharacter);
+    assert_eq!(app.mode(), Mode::CreateCharacter);
     assert_eq!(app.creation_step(), CreationStep::Difficulty);
 
     press(&mut app, ch('f'));
@@ -248,10 +248,14 @@ fn the_wizard_walks_forward_and_back() {
         press(&mut app, GameKey::Esc);
         assert_eq!(app.creation_step(), expected);
     }
-    assert_eq!(app.mode, Mode::CreateCharacter, "the wizard is still open");
+    assert_eq!(
+        app.mode(),
+        Mode::CreateCharacter,
+        "the wizard is still open"
+    );
 
     press(&mut app, GameKey::Esc);
-    assert_eq!(app.mode, Mode::MainMenu, "Esc on the first step leaves");
+    assert_eq!(app.mode(), Mode::MainMenu, "Esc on the first step leaves");
 }
 
 /// Enter is forward on every step, on the highlighted row where the step
@@ -303,7 +307,7 @@ fn esc_from_the_first_step_does_not_start_a_run() {
     let mut app = wizard_app("abandon");
     press(&mut app, ch('n'));
     press(&mut app, GameKey::Esc);
-    assert_eq!(app.mode, Mode::MainMenu);
+    assert_eq!(app.mode(), Mode::MainMenu);
     assert!(app.game().is_none(), "backing out started a run");
     assert!(app.list_saves().is_empty(), "backing out claimed a save");
 }
@@ -350,7 +354,7 @@ fn the_name_step_commits_the_choice() {
     press(&mut app, GameKey::Enter);
     assert!(app.game().is_some(), "Enter on the name starts the run");
     settle(&mut app);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 
     let data = saved_run(&mut app, "commit");
     assert_eq!(data.player.name, "Zephyr");
@@ -476,7 +480,7 @@ fn the_save_list_shows_the_players_name() {
     }
     press(&mut app, GameKey::Enter);
     settle(&mut app);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 
     let saves = app.list_saves();
     assert_eq!(saves.len(), 1);
@@ -491,7 +495,7 @@ fn difficulty_is_chosen_in_the_wizard() {
     let mut app = wizard_app("difficulty");
     press(&mut app, ch('n'));
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::CreateCharacter,
         "[n] opens the wizard, not a difficulty screen"
     );
@@ -570,7 +574,7 @@ fn reopening_the_wizard_starts_clean() {
     assert_ne!(app.creation_choice(), &CharacterChoice::at_creation());
 
     press(&mut app, GameKey::Esc);
-    while app.mode != Mode::MainMenu {
+    while app.mode() != Mode::MainMenu {
         press(&mut app, GameKey::Esc);
     }
     press(&mut app, ch('n'));
@@ -770,17 +774,9 @@ fn the_creation_points_step_carries_no_duel() {
     press(&mut app, GameKey::Enter);
     skip_the_look(&mut app);
     assert_eq!(app.creation_step(), CreationStep::Points);
-    assert!(
-        app.run
-            .as_ref()
-            .is_none_or(|run| run.allocation_duel.is_none())
-    );
+    assert!(app.allocation().is_none());
     press(&mut app, GameKey::Right);
-    assert!(
-        app.run
-            .as_ref()
-            .is_none_or(|run| run.allocation_duel.is_none())
-    );
+    assert!(app.allocation().is_none());
 }
 
 /// A spread the player made by hand must survive walking away from the step
@@ -1271,7 +1267,7 @@ fn left_and_right_page_the_wizard() {
     // an arrow key that dropped the player back to the main menu mid-walk
     // would be a lost character.
     press(&mut app, GameKey::Left);
-    assert_eq!(app.mode, Mode::CreateCharacter, "Left left the wizard");
+    assert_eq!(app.mode(), Mode::CreateCharacter, "Left left the wizard");
     assert_eq!(app.creation_step(), CreationStep::Difficulty);
 }
 

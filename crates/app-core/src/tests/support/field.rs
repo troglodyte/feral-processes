@@ -36,7 +36,7 @@ pub(crate) fn test_app(seed: u32) -> App {
     if let Some(game) = app.game_mut() {
         while game.take_notification().is_some() {}
     }
-    app.mode = Mode::Playing;
+    app.set_mode_for_test(Mode::Playing);
     app
 }
 
@@ -132,7 +132,7 @@ pub(crate) fn app_holding_downed_programs(
 
     app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
-    app.mode = Mode::Playing;
+    app.set_mode_for_test(Mode::Playing);
     app
 }
 
@@ -182,7 +182,7 @@ pub(crate) fn app_beside_a_holding_cell(
     save::save_to_file(&path, &data).unwrap();
     app.set_game_for_test(Game::load(&path, &test_assets_dir()).ok());
     let _ = std::fs::remove_file(&path);
-    app.mode = Mode::Playing;
+    app.set_mode_for_test(Mode::Playing);
     stand_beside_the_extractor(&mut app);
     app
 }
@@ -236,7 +236,7 @@ pub(crate) fn app_beside_a_teardown_rig_holding(
 
     app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
-    app.mode = Mode::Playing;
+    app.set_mode_for_test(Mode::Playing);
     app
 }
 
@@ -281,7 +281,7 @@ pub(crate) fn app_beside_a_splice_rig_carrying(seed: u32, pack: &[(&str, u32)]) 
 
     app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
-    app.mode = Mode::Playing;
+    app.set_mode_for_test(Mode::Playing);
     app
 }
 
@@ -321,7 +321,7 @@ pub(crate) fn app_on_inventory_with_many_items(seed: u32) -> App {
 
     app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
-    app.mode = Mode::Playing;
+    app.set_mode_for_test(Mode::Playing);
     app
 }
 
@@ -673,7 +673,7 @@ pub(crate) fn drain_notifications(app: &mut App) {
 /// Dismisses the notification on screen and everything queued behind it,
 /// through the real key path. For a fixture that reached one by playing.
 pub(crate) fn dismiss_notifications(app: &mut App) {
-    while app.mode == Mode::Notification {
+    while app.mode() == Mode::Notification {
         app.handle_key(GameKey::Esc);
     }
 }
@@ -912,7 +912,7 @@ pub(crate) fn app_with_player_routines(seed: u32, routines: &[&str], hunger: f32
 
     app.set_game_for_test(Game::load(&path, &assets_dir).ok());
     let _ = std::fs::remove_file(&path);
-    app.mode = Mode::Playing;
+    app.set_mode_for_test(Mode::Playing);
     app
 }
 
@@ -945,7 +945,7 @@ pub(crate) fn app_underground_with_routines(seed: u32, routines: &[&str]) -> App
 
     app.set_game_for_test(Game::load(&path, &assets_dir).ok());
     let _ = std::fs::remove_file(&path);
-    app.mode = Mode::Playing;
+    app.set_mode_for_test(Mode::Playing);
     app
 }
 
@@ -1027,7 +1027,7 @@ pub(crate) fn app_underground(seed: u32) -> App {
 
     app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
-    app.mode = Mode::Playing;
+    app.set_mode_for_test(Mode::Playing);
     app
 }
 
@@ -1065,6 +1065,6 @@ pub(crate) fn app_underground_with_no_rest_charge(seed: u32) -> App {
 
     app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
-    app.mode = Mode::Playing;
+    app.set_mode_for_test(Mode::Playing);
     app
 }

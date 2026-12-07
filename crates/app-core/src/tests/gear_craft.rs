@@ -32,14 +32,14 @@ fn forge_app(seed: u32) -> App {
 fn open_page(app: &mut App, target: Mode) {
     app.handle_key(GameKey::Char('c'));
     for _ in 0..16 {
-        if app.mode == target {
+        if app.mode() == target {
             break;
         }
         app.handle_key(GameKey::Tab);
     }
-    assert_eq!(app.mode, target, "the tabs reach {target:?}");
+    assert_eq!(app.mode(), target, "the tabs reach {target:?}");
     app.handle_key(GameKey::Right);
-    assert_eq!(app.mode, target);
+    assert_eq!(app.mode(), target);
 }
 
 fn type_text(app: &mut App, text: &str) {
@@ -61,7 +61,7 @@ fn row_of(category: Category) -> usize {
 /// Opens the part list for the row and picks `part` from it.
 fn choose(app: &mut App, row: usize, part: WeaponPart) {
     pick_row(app, row);
-    assert_eq!(app.mode, Mode::WeaponBuildPick);
+    assert_eq!(app.mode(), Mode::WeaponBuildPick);
     let game = app.game().unwrap();
     let options = game.design_part_options(
         part.category(),
@@ -70,7 +70,7 @@ fn choose(app: &mut App, row: usize, part: WeaponPart) {
     );
     let at = options.iter().position(|o| o.part == part).unwrap();
     pick_row(app, at);
-    assert_eq!(app.mode, Mode::WeaponBuild);
+    assert_eq!(app.mode(), Mode::WeaponBuild);
 }
 
 /// Gives the pack what compiling `parts` takes: each part and the frame's
@@ -130,10 +130,10 @@ fn compiling_a_weapon_puts_one_in_the_pack_and_clears_the_draft() {
     );
 
     pick_row(&mut app, DESIGN_NAME_ROW);
-    assert_eq!(app.mode, Mode::WeaponBuildName);
+    assert_eq!(app.mode(), Mode::WeaponBuildName);
     type_text(&mut app, "Leaker");
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::WeaponBuild);
+    assert_eq!(app.mode(), Mode::WeaponBuild);
 
     fund(&mut app, &[edge(), bleed()]);
     pick_row(&mut app, DESIGN_COMPILE_ROW);
@@ -171,9 +171,9 @@ fn a_greyed_part_refuses_with_its_reason_and_the_list_stays_open() {
     app.run.as_mut().unwrap().design_draft.parts = vec![whip];
     // A Launcher already swings at full range, so Extend is listed but greyed.
     pick_row(&mut app, row_of(Category::Range));
-    assert_eq!(app.mode, Mode::WeaponBuildPick);
+    assert_eq!(app.mode(), Mode::WeaponBuildPick);
     pick_row(&mut app, 0);
-    assert_eq!(app.mode, Mode::WeaponBuildPick);
+    assert_eq!(app.mode(), Mode::WeaponBuildPick);
     assert!(app.status_line.as_deref().unwrap().contains("full range"));
 }
 
@@ -202,12 +202,12 @@ fn the_part_picker_filters_by_typing_and_esc_clears_before_leaving() {
     assert!(!visible.is_empty() && visible.len() < all, "{visible:?}");
     app.handle_key(GameKey::Esc);
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::WeaponBuildPick,
         "first Esc clears the filter"
     );
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::WeaponBuild);
+    assert_eq!(app.mode(), Mode::WeaponBuild);
 }
 
 #[test]
@@ -276,7 +276,7 @@ fn the_salvage_page_takes_a_pack_weapon_apart() {
 fn the_weapons_research_tab_opens_from_the_research_page() {
     let mut app = forge_app(81_013);
     open_command(&mut app, "Weapon research");
-    assert_eq!(app.mode, Mode::WeaponResearch);
+    assert_eq!(app.mode(), Mode::WeaponResearch);
     leave_the_research_tree_view(&mut app);
     app.handle_key(GameKey::Esc);
     assert!(app.hub_on_rail, "Esc on the tab goes to the rail");
@@ -292,7 +292,7 @@ fn leaving_a_part_list_or_the_name_field_keeps_the_highlight_on_its_row() {
     assert_eq!(app.menu_selected, rider, "a pick comes back to its row");
     pick_row(&mut app, rider);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::WeaponBuild);
+    assert_eq!(app.mode(), Mode::WeaponBuild);
     assert_eq!(app.menu_selected, rider, "Esc comes back to its row");
     pick_row(&mut app, DESIGN_NAME_ROW);
     app.handle_key(GameKey::Enter);
@@ -312,7 +312,7 @@ fn the_design_name_field_edits_where_the_cursor_is() {
     app.handle_key(GameKey::Backspace);
     type_text(&mut app, "L");
     assert_eq!(app.run.as_mut().unwrap().design_draft.name.as_str(), "Ldge");
-    assert_eq!(app.mode, Mode::WeaponBuildName, "Left stays in the field");
+    assert_eq!(app.mode(), Mode::WeaponBuildName, "Left stays in the field");
 }
 
 #[test]

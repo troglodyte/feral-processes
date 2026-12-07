@@ -5,6 +5,12 @@ use crate::*;
 use feral_processes_engine::StatOwner;
 use feral_processes_engine::{GraphDir, ResearchState, ResearchTree};
 
+/// `Mode::PerkBought`: what the purchase just bought and moved.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PerkBoughtScreen {
+    pub report: PerkReport,
+}
+
 impl App {
     /// Unlocks the highlighted perk; stays open so multiple can be
     /// unlocked in one visit if there are enough Perk Points.
@@ -15,7 +21,7 @@ impl App {
         // Uppercase, so a stray lowercase `x` can never open a wipe of
         // eighteen rows' worth of spent perks.
         if key == GameKey::Char('X') {
-            self.mode = Mode::RespecPerksConfirm;
+            self.go(Mode::RespecPerksConfirm);
             return;
         }
         // Uppercase for the same reason as `X`.
@@ -34,10 +40,7 @@ impl App {
             match game.buy_perk(perks[idx]) {
                 Ok(report) => {
                     self.status_line = None;
-                    if let Some(run) = &mut self.run {
-                        run.pending_perk_report = Some(report);
-                    }
-                    self.mode = Mode::PerkBought;
+                    self.enter(ScreenState::PerkBought(PerkBoughtScreen { report }));
                 }
                 Err(why) => self.refuse(why),
             }
@@ -47,10 +50,7 @@ impl App {
     /// `Enter` or `Esc` leaves the purchase page for the menu it came from.
     pub(crate) fn handle_perk_bought_key(&mut self, key: GameKey) {
         if matches!(key, GameKey::Enter | GameKey::Esc) {
-            if let Some(run) = &mut self.run {
-                run.pending_perk_report = None;
-            }
-            self.mode = Mode::Perks;
+            self.go(Mode::Perks);
         }
     }
 
@@ -78,9 +78,9 @@ impl App {
                     let outcome = game.respec_perks();
                     self.report(outcome);
                 }
-                self.mode = Mode::Perks;
+                self.go(Mode::Perks);
             }
-            Some(false) => self.mode = Mode::Perks,
+            Some(false) => self.go(Mode::Perks),
             None => {}
         }
     }
@@ -205,7 +205,7 @@ impl App {
     /// and `Esc` when it steps back inside the page instead of to the rail.
     pub fn page_keys(&self) -> Vec<(&'static str, &'static str)> {
         let mut keys = Vec::new();
-        if self.mode == Mode::Build
+        if self.mode() == Mode::Build
             && self
                 .run
                 .as_ref()
@@ -213,10 +213,10 @@ impl App {
         {
             keys.push(("Esc", "back"));
         }
-        if self.mode == Mode::Research && self.training_offered(ResearchTree::Base) {
+        if self.mode() == Mode::Research && self.training_offered(ResearchTree::Base) {
             keys.push(("T", "train your AI"));
         }
-        if is_research_tree(self.mode) && self.dev_console_enabled() {
+        if is_research_tree(self.mode()) && self.dev_console_enabled() {
             keys.push(("U", "unlock"));
         }
         keys
@@ -233,7 +233,7 @@ impl App {
         self.report(outcome);
         if wants_subject {
             self.menu_selected = 0;
-            self.mode = Mode::PinSubject;
+            self.go(Mode::PinSubject);
         }
     }
 
@@ -246,7 +246,7 @@ impl App {
         self.report(outcome);
         if wants_subject {
             self.menu_selected = 0;
-            self.mode = Mode::PinSubject;
+            self.go(Mode::PinSubject);
         }
     }
 

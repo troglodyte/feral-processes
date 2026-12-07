@@ -157,8 +157,8 @@ One sentence each, the rule alone. The trap is in the `seams` skill; the argumen
   only `can_put` opens a row from the pack side.
 - **The trade currency is offered on neither side**, its own filter rather
   than `ItemDef::banked`.
-- **A modifier is four `GameKey` variants, and `App::handle_key`'s fold is
-  the list of screens allowed to see one.** `ShiftLeft`/`ShiftRight` is a
+- **A modifier is four `GameKey` variants, and `Screen::modified_arrows` is
+  the list of screens allowed to see one, which `App::handle_key` folds by.** `ShiftLeft`/`ShiftRight` is a
   **target** (an end of the row, idempotent under key repeat);
   `CtrlLeft`/`CtrlRight` is a **step** that halves the gap to that end,
   `div_ceil` so a gap of one closes rather than stranding.

@@ -57,6 +57,23 @@ pub(crate) fn caravan_row(idx: usize, offers: usize, sells: usize) -> Option<Car
     (idx - offers < sells).then(|| CaravanRow::Sell(idx - offers))
 }
 
+/// What the Trader tab holds: how many of each caravan row the basket is
+/// holding, **index-aligned** with the drawn list (the wagon's offers first,
+/// then the cargo it will take, as `caravan_row` resolves them).
+///
+/// Unsigned, unlike the transfer basket: the sign is fixed by which section a
+/// row is in. An offer row is `0..=1` — a shelf slot is spent whole and
+/// `CaravanOffer::qty` is part of the price the player was quoted.
+///
+/// Index alignment is safe because **editing costs no tick** and neither
+/// list can change without one. The screen is a hub page, so it opens bare
+/// (an empty basket) and the handler fills it on the first key; leaving
+/// drops it, and a gear look holds it by value to give it back.
+#[derive(Clone, Debug, Default)]
+pub struct CaravanScreen {
+    pub amounts: Vec<u32>,
+}
+
 impl App {
     /// How many of the highlighted **sell** row the player may still put on
     /// the wagon: what the pack holds of it, per row and static.
@@ -165,17 +182,14 @@ impl App {
 
     pub(crate) fn handle_caravan_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            if let Some(run) = &mut self.run {
-                run.caravan_amounts.clear();
-            }
             self.close_screen();
             return;
         }
         let Some(view) = self.game_mut().and_then(|g| g.caravan_view()) else {
             // No wagon to deal with: the Trader tab says why and has no rows
             // to act on, so a key that would act says it again.
-            if let Some(run) = &mut self.run {
-                run.caravan_amounts.clear();
+            if let Some(basket) = self.place.caravan_mut() {
+                basket.amounts.clear();
             }
             let browsing = matches!(
                 key,
@@ -191,10 +205,13 @@ impl App {
         // that does not tick — which is all of them but Enter. The two lists
         // cannot move without a tick, so index alignment holds by
         // construction rather than by a check.
+        if self.place.caravan().is_none() {
+            self.enter(ScreenState::Caravan(CaravanScreen::default()));
+        }
         if self.caravan_amounts().len() != total
-            && let Some(run) = &mut self.run
+            && let Some(basket) = self.place.caravan_mut()
         {
-            run.caravan_amounts = vec![0; total];
+            basket.amounts = vec![0; total];
         }
         // A cursor past the end must resolve to a row rather than index off
         // it, and it gets there on its own: a committed basket drops bought
@@ -210,17 +227,17 @@ impl App {
             }
             GameKey::Enter => self.commit_caravan_basket(&view),
             GameKey::Char('N') => {
-                if let Some(run) = &mut self.run {
-                    run.caravan_amounts.iter_mut().for_each(|n| *n = 0);
+                if let Some(basket) = self.place.caravan_mut() {
+                    basket.amounts.iter_mut().for_each(|n| *n = 0);
                 }
             }
             GameKey::Char('A') => {
                 for row in 0..total {
                     let want = self.caravan_sell_available(&view, row);
                     if let Some(n) = self
-                        .run
-                        .as_mut()
-                        .and_then(|run| run.caravan_amounts.get_mut(row))
+                        .place
+                        .caravan_mut()
+                        .and_then(|basket| basket.amounts.get_mut(row))
                     {
                         *n = want;
                     }
@@ -235,7 +252,7 @@ impl App {
                     caravan_row(self.menu_selected, view.offers.len(), view.sells.len())
                 {
                     let copy = view.sells[i].copy.clone();
-                    self.open_gear_inspect(copy, None, Mode::Caravan);
+                    self.open_gear_inspect(copy, None);
                 }
             }
             GameKey::Left => self.edit_caravan_row(&view, |n, _| n.saturating_sub(1)),
@@ -262,9 +279,9 @@ impl App {
         }
         let ceiling = self.caravan_ceiling(view, row);
         if let Some(n) = self
-            .run
-            .as_mut()
-            .and_then(|run| run.caravan_amounts.get_mut(row))
+            .place
+            .caravan_mut()
+            .and_then(|basket| basket.amounts.get_mut(row))
         {
             *n = f(*n, ceiling).min(ceiling);
         }
@@ -300,8 +317,8 @@ impl App {
         // Cleared only on a commit that landed: a refused basket is what the
         // player has to fix, and clearing it would delete the thing the
         // refusal is about.
-        if committed && let Some(run) = &mut self.run {
-            run.caravan_amounts.clear();
+        if committed && let Some(basket) = self.place.caravan_mut() {
+            basket.amounts.clear();
         }
         self.close_if_gone();
     }
@@ -311,13 +328,13 @@ impl App {
     /// basket with it and the tab says it is gone.
     fn close_if_gone(&mut self) {
         self.check_game_over();
-        if self.mode == Mode::GameOver {
+        if self.mode() == Mode::GameOver {
             return;
         }
         if self.game_mut().is_some_and(|g| g.caravan_view().is_none())
-            && let Some(run) = &mut self.run
+            && let Some(basket) = self.place.caravan_mut()
         {
-            run.caravan_amounts.clear();
+            basket.amounts.clear();
         }
     }
 }

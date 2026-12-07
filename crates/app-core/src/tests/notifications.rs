@@ -18,7 +18,7 @@ fn a_notification_waits_for_the_map_and_is_not_dropped() {
     let mut app = test_app(9101);
     found_the_base(&mut app);
     app.handle_key(GameKey::Char('b'));
-    assert_eq!(app.mode, Mode::BaseOverview);
+    assert_eq!(app.mode(), Mode::BaseOverview);
 
     queue(
         &mut app,
@@ -26,18 +26,18 @@ fn a_notification_waits_for_the_map_and_is_not_dropped() {
     );
     app.handle_key(GameKey::Down);
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::Build,
         "a menu must not be interrupted by a notification"
     );
 
     app.handle_key(GameKey::Esc);
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::Notification,
         "back on the map, the waiting notification takes the screen"
     );
-    assert!(app.run.as_ref().unwrap().pending_notification.is_some());
+    assert!(app.notification().is_some());
 }
 
 /// Esc dismisses, and the queue drains one at a time rather than the
@@ -54,32 +54,23 @@ fn esc_dismisses_one_and_the_last_returns_to_the_map() {
         feral_processes_engine::notifications::NotificationKind::ContractClosed,
     );
     app.handle_key(GameKey::Char('.'));
-    assert_eq!(app.mode, Mode::Notification);
+    assert_eq!(app.mode(), Mode::Notification);
     let first = app
-        .run
-        .as_ref()
-        .unwrap()
-        .pending_notification
-        .clone()
+        .notification()
+        .map(|s| s.note.clone())
         .expect("one on screen");
 
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Notification, "the second one follows");
+    assert_eq!(app.mode(), Mode::Notification, "the second one follows");
     let second = app
-        .run
-        .as_ref()
-        .unwrap()
-        .pending_notification
-        .clone()
+        .notification()
+        .map(|s| s.note.clone())
         .expect("two queued");
     assert_ne!(first.title, second.title, "not the same one twice");
 
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
-    assert!(
-        app.run.as_ref().unwrap().pending_notification.is_none(),
-        "the subject is cleared"
-    );
+    assert_eq!(app.mode(), Mode::Playing);
+    assert!(app.notification().is_none(), "the subject is cleared");
 }
 
 /// Anything but Esc or Enter must leave the notification exactly as it was — the
@@ -94,24 +85,21 @@ fn only_esc_or_enter_dismisses_a_notification() {
         feral_processes_engine::notifications::NotificationKind::Breach,
     );
     app.handle_key(GameKey::Char('.'));
-    assert_eq!(app.mode, Mode::Notification);
+    assert_eq!(app.mode(), Mode::Notification);
     let shown = app
-        .run
-        .as_ref()
-        .unwrap()
-        .pending_notification
-        .clone()
+        .notification()
+        .map(|s| s.note.clone())
         .expect("one on screen");
 
     for key in [GameKey::Char('.'), GameKey::Char('x'), GameKey::Right] {
         app.handle_key(key);
         assert_eq!(
-            app.mode,
+            app.mode(),
             Mode::Notification,
             "{key:?} must not dismiss the notification"
         );
         assert_eq!(
-            app.run.as_ref().unwrap().pending_notification.as_ref(),
+            app.notification().map(|s| &s.note),
             Some(&shown),
             "{key:?} must not change which notification is on screen"
         );
@@ -125,16 +113,16 @@ fn only_esc_or_enter_dismisses_a_notification() {
 /// so a mode added tomorrow is covered without being named anywhere.
 #[test]
 fn only_the_map_gives_up_the_screen() {
-    for guarded in [Mode::Battle, Mode::Build, Mode::FuseName, Mode::Excavate] {
+    for guarded in [Mode::Battle, Mode::Build, Mode::Fuse, Mode::Excavate] {
         let mut app = test_app(9103);
         queue(
             &mut app,
             feral_processes_engine::notifications::NotificationKind::Breach,
         );
-        app.mode = guarded;
+        app.open_for_test(guarded);
         app.show_next_notification();
-        assert_eq!(app.mode, guarded, "{guarded:?} was interrupted");
-        assert!(app.run.as_ref().unwrap().pending_notification.is_none());
+        assert_eq!(app.mode(), guarded, "{guarded:?} was interrupted");
+        assert!(app.notification().is_none());
     }
 
     let mut app = test_app(9103);
@@ -142,9 +130,9 @@ fn only_the_map_gives_up_the_screen() {
         &mut app,
         feral_processes_engine::notifications::NotificationKind::Breach,
     );
-    app.mode = Mode::Playing;
+    app.set_mode_for_test(Mode::Playing);
     app.show_next_notification();
-    assert_eq!(app.mode, Mode::Notification);
+    assert_eq!(app.mode(), Mode::Notification);
 }
 
 /// Founding the base is a tutorial the player actually meets, through the
@@ -158,14 +146,9 @@ fn founding_the_base_opens_the_tutorial() {
         .place_structure("home", 0, 0, None)
         .unwrap();
     app.handle_key(GameKey::Char('.'));
-    assert_eq!(app.mode, Mode::Notification);
+    assert_eq!(app.mode(), Mode::Notification);
     assert_eq!(
-        app.run
-            .as_ref()
-            .unwrap()
-            .pending_notification
-            .as_ref()
-            .map(|n| n.title.as_str()),
+        app.notification().map(|s| s.note.title.as_str()),
         Some("Your Base")
     );
 }
@@ -180,12 +163,12 @@ fn enter_dismisses_a_notification() {
         feral_processes_engine::notifications::NotificationKind::Breach,
     );
     app.handle_key(GameKey::Char('.'));
-    assert_eq!(app.mode, Mode::Notification);
+    assert_eq!(app.mode(), Mode::Notification);
 
     app.handle_key(GameKey::Enter);
 
-    assert_ne!(app.mode, Mode::Notification);
-    assert!(app.run.as_ref().unwrap().pending_notification.is_none());
+    assert_ne!(app.mode(), Mode::Notification);
+    assert!(app.notification().is_none());
 }
 
 mod ftue_keys {
@@ -201,7 +184,7 @@ mod ftue_keys {
         let game = app.game_mut().expect("a fixture with a game");
         assert!(game.ftue(FtueTrigger::Event(FtueEvent::FirstRaid)));
         app.handle_key(GameKey::Char('.'));
-        assert_eq!(app.mode, Mode::Notification);
+        assert_eq!(app.mode(), Mode::Notification);
         app
     }
 
@@ -209,7 +192,7 @@ mod ftue_keys {
     fn d_opts_this_message_out_and_it_reaches_disk() {
         let mut app = on_a_guidance_popup(9111);
         app.handle_key(GameKey::Char('d'));
-        assert_eq!(app.mode, Mode::Playing);
+        assert_eq!(app.mode(), Mode::Playing);
         assert!(
             app.game()
                 .unwrap()
@@ -227,7 +210,7 @@ mod ftue_keys {
     fn t_turns_guidance_off_and_it_survives_the_next_flush() {
         let mut app = on_a_guidance_popup(9112);
         app.handle_key(GameKey::Char('T'));
-        assert_eq!(app.mode, Mode::Playing);
+        assert_eq!(app.mode(), Mode::Playing);
         assert!(!app.game().unwrap().guidance_enabled());
         let (disk, _) = Profile::load(&app.profile_path);
         assert!(!disk.ftue.enabled);
@@ -248,10 +231,10 @@ mod ftue_keys {
             feral_processes_engine::notifications::NotificationKind::SweepsBegin,
         );
         app.handle_key(GameKey::Char('.'));
-        assert_eq!(app.mode, Mode::Notification);
+        assert_eq!(app.mode(), Mode::Notification);
         app.handle_key(GameKey::Char('d'));
         app.handle_key(GameKey::Char('t'));
-        assert_eq!(app.mode, Mode::Notification);
+        assert_eq!(app.mode(), Mode::Notification);
         assert!(app.game().unwrap().guidance_enabled());
     }
 }
@@ -281,7 +264,7 @@ mod focused {
             },
         ));
         app.handle_key(GameKey::Char('.'));
-        assert_eq!(app.mode, Mode::Notification);
+        assert_eq!(app.mode(), Mode::Notification);
         (app, staff)
     }
 
@@ -294,7 +277,7 @@ mod focused {
         );
         app.handle_key(GameKey::Char('w'));
         assert_eq!(app.run.as_ref().unwrap().watching, Some(staff));
-        assert_eq!(app.mode, Mode::Playing);
+        assert_eq!(app.mode(), Mode::Playing);
         assert_eq!(app.notification_focus(), None, "nothing pending, no focus");
     }
 
@@ -304,14 +287,14 @@ mod focused {
         assert_eq!(app.notification_focus(), None);
         app.handle_key(GameKey::Char('W'));
         assert_eq!(app.run.as_ref().unwrap().watching, None);
-        assert_eq!(app.mode, Mode::Notification);
+        assert_eq!(app.mode(), Mode::Notification);
     }
 
     #[test]
     fn d_silences_a_repeating_kind_and_it_does_not_queue_again() {
         let (mut app, _) = on_a_notice(9203, true);
         app.handle_key(GameKey::Char('D'));
-        assert_eq!(app.mode, Mode::Playing);
+        assert_eq!(app.mode(), Mode::Playing);
         let (disk, _) = feral_processes_engine::achievements::Profile::load(&app.profile_path);
         assert_eq!(disk.notifications_never, ["milestone_program_decompiled"]);
         assert!(

@@ -440,7 +440,7 @@ pub(crate) fn world_map_hit(
     painter: &Painter,
     pos: (f32, f32),
 ) -> Option<WorldMapHit> {
-    if app.mode != Mode::WorldMap {
+    if app.mode() != Mode::WorldMap {
         return None;
     }
     let view = app.world_map()?;

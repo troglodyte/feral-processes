@@ -187,7 +187,7 @@ fn block_height(
 /// Draws `note` in a panel over the map.
 ///
 /// Takes no refusal argument, unlike every popup: this screen has no verb
-/// that can be refused. It is registered in `needs_status_banner` instead,
+/// that can be refused. It is registered in `Screen::banner` instead,
 /// so a refusal raised underneath it still reaches the player in the strip
 /// along the bottom — the same arrangement `Mode::FrameMap` uses.
 pub(super) fn draw_notification(note: &Notification, painter: &Painter, m: &Metrics, shown: Shown) {

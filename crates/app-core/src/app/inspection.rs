@@ -7,15 +7,52 @@ use feral_processes_engine::{
     ExamineDir, InspectTarget, ManifestSubject, ProgramPoints, StatOwner,
 };
 
+/// `Mode::StructureManifest`: the structure whose sheet is on show, whatever
+/// the inspector found in the direction pointed, or the BESIDE YOU entry's
+/// Info page.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StructureManifestScreen {
+    pub structure: Entity,
+}
+
+/// `Mode::Manifest`, and `Mode::Dossier` over the same subject: whose sheet
+/// is on show, which face of it, and which screen opened it, so Esc knows
+/// where it goes back to. `Copy`, so a side trip (the dossier, the memories
+/// page, the Points screen, the level-up report) can hold the whole sheet
+/// by value and re-open it on Esc, where `go` could not.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ManifestScreen {
+    /// The player, a program you own, or the wild one `x` just found.
+    pub subject: Entity,
+    /// Reset by leaving the sheet; paging between subjects keeps it.
+    pub tab: ManifestTab,
+    pub origin: ManifestOrigin,
+}
+
+impl ManifestScreen {
+    pub fn new(subject: Entity, origin: ManifestOrigin) -> Self {
+        Self {
+            subject,
+            tab: ManifestTab::default(),
+            origin,
+        }
+    }
+}
+
+/// `Mode::CellDescribe`: the paragraph on show. Held rather than re-derived
+/// per frame because it is a function of the party's *facing* at the moment
+/// `x` was pressed, and the popup must not change under the player if
+/// something later moves them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CellDescribeScreen {
+    pub text: Option<String>,
+}
+
 impl App {
     /// Picks a direction (arrows/hjkl) and inspects the first creature the
     /// engine finds stepping that way from the player, rather than picking
     /// from a numbered list of grid coordinates.
     pub(crate) fn handle_inspect_direction_key(&mut self, key: GameKey) {
-        if key == GameKey::Esc {
-            self.close_screen();
-            return;
-        }
         let Some(run) = &mut self.run else { return };
         let game = &mut run.game;
         // Underground the four keys are read in view space and describe a
@@ -31,9 +68,9 @@ impl App {
                 GameKey::Right | GameKey::Char('l') => ExamineDir::Right,
                 _ => return,
             };
-            run.pending_description = game.describe_view_direction(dir);
+            let text = game.describe_view_direction(dir);
             self.status_line = None;
-            self.mode = Mode::CellDescribe;
+            self.enter(ScreenState::CellDescribe(CellDescribeScreen { text }));
             return;
         }
         let dir = match key {
@@ -46,15 +83,17 @@ impl App {
         let Some((dx, dy)) = dir else { return };
         match game.find_target_in_direction(dx, dy, EXAMINE_RANGE_TILES) {
             Some(InspectTarget::Creature(entity)) => {
-                run.pending_manifest = Some(entity);
-                run.manifest_origin = ManifestOrigin::Map;
                 self.status_line = None;
-                self.mode = Mode::Manifest;
+                self.enter(ScreenState::Manifest(ManifestScreen::new(
+                    entity,
+                    ManifestOrigin::Map,
+                )));
             }
             Some(InspectTarget::Structure(entity)) => {
-                run.pending_structure_manifest = Some(entity);
                 self.status_line = None;
-                self.mode = Mode::StructureManifest;
+                self.enter(ScreenState::StructureManifest(StructureManifestScreen {
+                    structure: entity,
+                }));
             }
             // A trader gets its own line rather than a manifest: it has no
             // `Stats` for a sheet to draw and nothing may target one as a
@@ -62,9 +101,9 @@ impl App {
             // for "here is what that is", which is why this needs no mode of
             // its own.
             Some(InspectTarget::Caravan(entity)) => {
-                run.pending_description = game.caravan_blurb(entity);
+                let text = game.caravan_blurb(entity);
                 self.status_line = None;
-                self.mode = Mode::CellDescribe;
+                self.enter(ScreenState::CellDescribe(CellDescribeScreen { text }));
             }
             // A build site takes the caravan's shape and for the caravan's
             // reason: there is no structure standing there yet, so a
@@ -72,9 +111,9 @@ impl App {
             // and no tier. What the player wants is what is still to be
             // carried to it, which is one line.
             Some(InspectTarget::BuildSite(entity)) => {
-                run.pending_description = game.build_site_blurb(entity);
+                let text = game.build_site_blurb(entity);
                 self.status_line = None;
-                self.mode = Mode::CellDescribe;
+                self.enter(ScreenState::CellDescribe(CellDescribeScreen { text }));
             }
             // A settlement gets the shape `Caravan` and `BuildSite` above
             // don't: it has a page of its own, `Mode::Settlement`, the same
@@ -83,18 +122,20 @@ impl App {
             // doors render through, so the bump and `x` cannot drift into
             // two derivations of the same town.
             Some(InspectTarget::Settlement(entity)) => {
-                run.pending_settlement = game.settlement_key(entity);
+                let key = game.settlement_key(entity);
                 self.status_line = None;
-                self.mode = Mode::Settlement;
+                match key {
+                    Some(key) => self.enter(SettlementScreen::page(key)),
+                    None => self.go(Mode::Playing),
+                }
             }
             // An outpost takes `Settlement`'s own shape one fixture over —
             // its own page, `Mode::OutpostVisit`, the same one a bump opens.
             // `InspectTarget::Outpost` already carries the tile, so there is
             // no entity-to-key bridge to reach through here.
             Some(InspectTarget::Outpost(tile)) => {
-                run.pending_outpost = Some(tile);
                 self.status_line = None;
-                self.mode = Mode::OutpostVisit;
+                self.enter(OutpostScreen::visit(tile));
             }
             // Nothing standing there — but on the field the ray may still
             // have run into a wall, and a wall is now something with a name.
@@ -108,15 +149,14 @@ impl App {
                 let described = game.describe_base_rock(dx, dy, EXAMINE_RANGE_TILES);
                 match described {
                     Some(text) => {
-                        if let Some(run) = &mut self.run {
-                            run.pending_description = Some(text);
-                        }
                         self.status_line = None;
-                        self.mode = Mode::CellDescribe;
+                        self.enter(ScreenState::CellDescribe(CellDescribeScreen {
+                            text: Some(text),
+                        }));
                     }
                     None => {
                         self.refuse("Nothing in that direction.");
-                        self.mode = Mode::Playing;
+                        self.go(Mode::Playing);
                     }
                 }
             }
@@ -130,32 +170,26 @@ impl App {
     pub(crate) fn handle_structure_manifest_key(&mut self, key: GameKey) {
         // `B` is uppercase because lowercase letters select rows; a sheet
         // with no row to select is no excuse to break that for the next one.
+        let Some(&StructureManifestScreen { structure: bay }) =
+            self.place.structure_manifest_screen()
+        else {
+            return;
+        };
         if key == GameKey::Char('B')
-            && let Some(bay) = self
-                .run
-                .as_ref()
-                .and_then(|run| run.pending_structure_manifest)
             && self
                 .game()
                 .is_some_and(|g| super::breeding::bay_has_room(g, bay))
         {
-            if let Some(run) = &mut self.run {
-                run.pending_structure_manifest = None;
-                run.pending_breed_bay = Some(bay);
-            }
             // A standing bay puts this page on the base report's rail, so
             // the cursor starts in the page, not on a rail it never saw.
             self.hub_on_rail = false;
-            self.mode = Mode::Breed;
+            self.enter(ScreenState::Breed(BreedScreen::at_bay(bay)));
             return;
         }
         // The hub's Info page is left by the hub's own keys, not by any key.
         if self.hub_at().is_some() {
             self.structure_verb(key);
             return;
-        }
-        if let Some(run) = &mut self.run {
-            run.pending_structure_manifest = None;
         }
         self.close_screen();
     }
@@ -182,7 +216,7 @@ impl App {
             'W' => {
                 let outcome = game.work_structure(entity);
                 self.report(outcome);
-                self.mode = Mode::Playing;
+                self.go(Mode::Playing);
             }
             'U' => self.upgrade_found(found),
             _ => self.demolish_found(found),
@@ -200,9 +234,6 @@ impl App {
     /// view, so there is nothing to page through and no origin to return to.
     /// Any key leaves, the way a plain popup does.
     pub(crate) fn handle_cell_describe_key(&mut self, _key: GameKey) {
-        if let Some(run) = &mut self.run {
-            run.pending_description = None;
-        }
         self.close_screen();
     }
 
@@ -220,13 +251,11 @@ impl App {
     /// happens to start a line with, if this page ever grows rows of its
     /// own.
     pub(crate) fn handle_settlement_key(&mut self, key: GameKey) {
+        let town = self.place.settlement().map(SettlementScreen::key);
         match key {
             GameKey::Esc => {
-                if let Some(run) = &mut self.run {
-                    run.pending_settlement = None;
-                }
                 self.status_line = None;
-                self.mode = Mode::Playing;
+                self.go(Mode::Playing);
             }
             // The reach check is asked *here* rather than left to the
             // screen, because `x` opens this page from anywhere inside
@@ -238,38 +267,30 @@ impl App {
             // board and trading at it are two questions.
             GameKey::Char('M') => {
                 let reachable = self.run.as_mut().is_some_and(|run| {
-                    run.pending_settlement
-                        .is_some_and(|key| run.game.settlement_view(key).is_some())
+                    town.is_some_and(|key| run.game.settlement_view(key).is_some())
                 });
-                if !reachable {
+                let Some(key) = town.filter(|_| reachable) else {
                     self.refuse(WALK_TO_TRADE);
                     return;
-                }
-                if let (Some(key), Some(game)) = (
-                    self.run.as_ref().and_then(|run| run.pending_settlement),
-                    self.game_mut(),
-                ) {
+                };
+                if let Some(game) = self.game_mut() {
                     game.record_shelf_seen(key);
                 }
-                if let Some(run) = &mut self.run {
-                    run.settlement_amounts.clear();
-                }
-                self.mode = Mode::SettlementMarket;
+                self.enter(SettlementScreen::market(key));
             }
             // `[J]` for jobs, and the same reach check for the same reason:
             // `Game::settlement_board` answers `None` from across the map,
             // which the screen would draw as a board with nothing on it.
             GameKey::Char('J') => {
                 let reachable = self.run.as_mut().is_some_and(|run| {
-                    run.pending_settlement
-                        .is_some_and(|key| run.game.settlement_board(key).is_some())
+                    town.is_some_and(|key| run.game.settlement_board(key).is_some())
                 });
-                if !reachable {
+                let Some(key) = town.filter(|_| reachable) else {
                     self.refuse(WALK_TO_BOARD);
                     return;
-                }
+                };
                 self.menu_selected = 0;
-                self.mode = Mode::SettlementBoard;
+                self.enter(SettlementScreen::board(key));
             }
             // `[G]` for a gift, and **no reach check of its own**, unlike
             // `[M]` and `[J]` above. Those two open a *screen* whose view
@@ -277,7 +298,7 @@ impl App {
             // empty market; this calls a door that refuses in its own words
             // and puts the reach rule in one place rather than two.
             GameKey::Char('G') => {
-                let Some(key) = self.run.as_ref().and_then(|run| run.pending_settlement) else {
+                let Some(key) = town else {
                     return;
                 };
                 let outcome = match self.game_mut() {
@@ -290,7 +311,7 @@ impl App {
             // party is no longer standing there, and a page left open would
             // be describing a town on the other side of the map.
             GameKey::Char('T') => {
-                let Some(key) = self.run.as_ref().and_then(|run| run.pending_settlement) else {
+                let Some(key) = town else {
                     return;
                 };
                 let outcome = match self.game_mut() {
@@ -300,10 +321,7 @@ impl App {
                 let went = outcome.is_ok();
                 self.report(outcome);
                 if went {
-                    if let Some(run) = &mut self.run {
-                        run.pending_settlement = None;
-                    }
-                    self.mode = Mode::Playing;
+                    self.go(Mode::Playing);
                     // **`after_world_action` itself, not a copy of it** —
                     // `finish_compile`'s rule, and travel is the same kind
                     // of path: its ticks are ordinary game ticks and can
@@ -334,27 +352,29 @@ impl App {
         let Some(&first) = self.manifest_subjects().first() else {
             return;
         };
-        if let Some(run) = &mut self.run {
-            run.pending_manifest = Some(first);
-            run.manifest_origin = ManifestOrigin::Menu;
-        }
         self.status_line = None;
-        self.mode = Mode::Manifest;
+        self.enter(ScreenState::Manifest(ManifestScreen::new(
+            first,
+            ManifestOrigin::Menu,
+        )));
     }
 
     /// Unlike the popup this replaced, the manifest doesn't close on any key
     /// — ←/→ page between subjects, so only Esc leaves.
     pub(crate) fn handle_manifest_key(&mut self, key: GameKey) {
+        let Some(&sheet) = self.place.manifest_screen() else {
+            return;
+        };
         if key == GameKey::Char('W') {
             self.start_watching();
             return;
         }
         // Uppercase, because a lowercase letter is a row selector on every
-        // screen in this game. The subject stays `pending_manifest`, so the
-        // sheet and the dossier cannot be about two different bodies.
+        // screen in this game. The dossier holds the sheet itself, so the
+        // two cannot be about two different bodies.
         if key == GameKey::Char('D') {
             self.status_line = None;
-            self.mode = Mode::Dossier;
+            self.enter(ScreenState::Dossier(sheet));
             return;
         }
         if key == GameKey::Char('R') {
@@ -419,15 +439,13 @@ impl App {
     }
 
     fn manifest_rail_position(&self, subjects: &[Entity]) -> Option<usize> {
-        self.run
-            .as_ref()
-            .and_then(|run| run.pending_manifest)
-            .and_then(|e| subjects.iter().position(|&s| s == e))
+        let subject = self.place.manifest_sheet()?.subject;
+        subjects.iter().position(|&s| s == subject)
     }
 
     fn show_manifest_subject(&mut self, subject: Entity) {
-        if let Some(run) = &mut self.run {
-            run.pending_manifest = Some(subject);
+        if let Some(sheet) = self.place.manifest_sheet_mut() {
+            sheet.subject = subject;
         }
         self.fit_manifest_tab();
     }
@@ -437,22 +455,22 @@ impl App {
     /// leave the Stats keys unbound, so it falls back to Stats.
     fn fit_manifest_tab(&mut self) {
         let owned = self
-            .pending_manifest()
+            .manifest_subject()
             .is_some_and(|e| self.game().is_some_and(|g| g.is_owned_program(e)));
         let has_face = match self.manifest_tab() {
             ManifestTab::Stats => true,
             ManifestTab::Social | ManifestTab::Talk => owned,
             ManifestTab::Score => self.manifest_is_own(),
         };
-        if !has_face && let Some(run) = &mut self.run {
-            run.manifest_tab = ManifestTab::Stats;
+        if !has_face && let Some(sheet) = self.place.manifest_sheet_mut() {
+            sheet.tab = ManifestTab::Stats;
         }
     }
 
     /// Whether the sheet is the player's own, the one face `L` answers on.
     pub fn manifest_is_own(&self) -> bool {
         self.game().is_some_and(|g| {
-            self.run.as_ref().and_then(|run| run.pending_manifest) == Some(g.player_entity())
+            self.place.manifest_sheet().map(|s| s.subject) == Some(g.player_entity())
         })
     }
 
@@ -462,8 +480,8 @@ impl App {
     fn toggle_manifest_tab(&mut self) {
         let faces = self.manifest_faces();
         let at = faces.iter().position(|&f| f == self.manifest_tab());
-        if let Some(run) = &mut self.run {
-            run.manifest_tab = faces[at.map_or(0, |i| (i + 1) % faces.len())];
+        if let Some(sheet) = self.place.manifest_sheet_mut() {
+            sheet.tab = faces[at.map_or(0, |i| (i + 1) % faces.len())];
         }
     }
 
@@ -472,7 +490,7 @@ impl App {
     /// else.
     fn manifest_faces(&self) -> Vec<ManifestTab> {
         let owned = self
-            .pending_manifest()
+            .manifest_subject()
             .is_some_and(|e| self.game().is_some_and(|g| g.is_owned_program(e)));
         if owned {
             vec![ManifestTab::Stats, ManifestTab::Social, ManifestTab::Talk]
@@ -494,15 +512,15 @@ impl App {
             .position(|&f| f == self.manifest_tab())
             .unwrap_or(0);
         let to = (at as isize + step).clamp(0, faces.len() as isize - 1);
-        if let Some(run) = &mut self.run {
-            run.manifest_tab = faces[to as usize];
+        if let Some(sheet) = self.place.manifest_sheet_mut() {
+            sheet.tab = faces[to as usize];
         }
     }
 
     /// The sheet's program, when it is one with points to hold and spend: a
     /// seated program. `H` and `S` are not bound on anyone else.
     fn pointed_program(&self) -> Option<(Entity, ProgramPoints)> {
-        let entity = self.run.as_ref().and_then(|run| run.pending_manifest)?;
+        let entity = self.place.manifest_sheet()?.subject;
         match self.game()?.manifest(entity)?.subject {
             ManifestSubject::Program(p) => p.points.map(|points| (entity, points)),
             ManifestSubject::Player(_) => None,
@@ -528,36 +546,36 @@ impl App {
         let Some((program, _)) = self.pointed_program() else {
             return;
         };
+        let Some(&sheet) = self.place.manifest_screen() else {
+            return;
+        };
         let parked = self.menu_selected;
         self.open_stat_allocation(
             StatOwner::Program(program),
-            AllocationOrigin::Manifest { parked },
+            AllocationOrigin::Manifest { parked, sheet },
         );
     }
 
     /// `R` on a sheet: the whole memories page behind its MEMORIES box.
-    /// Esc comes back here, so the sheet stays `pending_manifest`'s.
+    /// Esc comes back here, so the page holds the sheet.
     fn open_manifest_memories(&mut self) {
-        let subject = self
-            .run
-            .as_ref()
-            .and_then(|run| run.pending_manifest)
-            .filter(|&e| {
-                self.game()
-                    .and_then(|g| g.manifest(e))
-                    .is_some_and(|v| v.remembers())
-            });
-        let Some(program) = subject else {
-            self.refuse("Only a program you own carries memories.");
+        let Some(&sheet) = self.place.manifest_screen() else {
             return;
         };
-        if let Some(run) = &mut self.run {
-            run.pending_memory_program = Some(program);
-            run.memories_origin = Mode::Manifest;
-            run.memories_return_row = self.menu_selected;
+        let remembers = self
+            .game()
+            .and_then(|g| g.manifest(sheet.subject))
+            .is_some_and(|v| v.remembers());
+        if !remembers {
+            self.refuse("Only a program you own carries memories.");
+            return;
         }
         self.status_line = None;
-        self.mode = Mode::CompanionMemories;
+        self.enter(ScreenState::Memories(MemoriesScreen {
+            program: sheet.subject,
+            origin: MemoriesOrigin::Sheet(sheet),
+            return_row: self.menu_selected,
+        }));
     }
 
     /// The dossier is a page, not a menu: Esc and the rail keys are bound, and
@@ -565,9 +583,12 @@ impl App {
     /// wherever that manifest came from — `leave_manifest`'s job stays
     /// `leave_manifest`'s.
     pub(crate) fn handle_dossier_key(&mut self, key: GameKey) {
+        let Some(&sheet) = self.place.dossier_screen() else {
+            return;
+        };
         if key == GameKey::Esc {
             self.status_line = None;
-            self.mode = Mode::Manifest;
+            self.enter(ScreenState::Manifest(sheet));
             return;
         }
         self.manifest_nav_key(key);
@@ -587,10 +608,12 @@ impl App {
     /// sentence rather than a swallowed press, because a key that does
     /// nothing at all reads as the feature being broken.
     fn start_watching(&mut self) {
+        let Some(subject) = self.place.manifest_sheet().map(|s| s.subject) else {
+            return;
+        };
         let watchable = self
-            .pending_manifest()
-            .zip(self.game())
-            .is_some_and(|(e, g)| g.watch_position(e).is_some());
+            .game()
+            .is_some_and(|g| g.watch_position(subject).is_some());
         if !watchable {
             self.refuse(
                 "You can only watch a program the base is working — one in \
@@ -600,11 +623,10 @@ impl App {
             return;
         }
         if let Some(run) = &mut self.run {
-            run.watching = run.pending_manifest.take();
-            run.manifest_tab = ManifestTab::Stats;
+            run.watching = Some(subject);
         }
         self.status_line = None;
-        self.mode = Mode::Playing;
+        self.go(Mode::Playing);
     }
 
     /// Where the map's camera is centred, or `None` when it is on the party.
@@ -635,34 +657,20 @@ impl App {
     /// snapped to the top — which is what `keeps_highlight` parks it for
     /// across the side trip.
     fn leave_manifest(&mut self) {
-        if let Some(run) = &mut self.run {
-            run.manifest_tab = ManifestTab::Stats;
-        }
-        match self
-            .run
-            .as_ref()
-            .map(|run| run.manifest_origin)
-            .unwrap_or_default()
-        {
-            ManifestOrigin::Map => {
-                if let Some(run) = &mut self.run {
-                    run.pending_manifest = None;
-                }
-                self.mode = Mode::Playing;
-            }
-            ManifestOrigin::Menu => {
-                if let Some(run) = &mut self.run {
-                    run.pending_manifest = None;
-                }
-                self.close_screen();
-            }
+        let Some(&ManifestScreen {
+            subject, origin, ..
+        }) = self.place.manifest_screen()
+        else {
+            return;
+        };
+        match origin {
+            ManifestOrigin::Map => self.go(Mode::Playing),
+            ManifestOrigin::Menu => self.close_screen(),
             ManifestOrigin::Roster => {
-                if let Some(row) =
-                    self.roster_row_of(self.run.as_ref().and_then(|run| run.pending_manifest))
-                {
+                if let Some(row) = self.roster_row_of(Some(subject)) {
                     self.menu_selected = row;
                 }
-                self.mode = self.roster_mode();
+                self.go(self.roster_mode());
             }
         }
     }

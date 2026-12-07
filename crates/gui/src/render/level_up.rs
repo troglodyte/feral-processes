@@ -2,7 +2,7 @@
 //! `notify.rs` draws a notice: a scrim, a bordered panel, `draw_playing_base`
 //! still visible underneath. Not a `draw_popup` — those scroll and take a
 //! refusal, and this page has neither: it is registered in
-//! `needs_status_banner` instead, `notify.rs`'s own arrangement.
+//! `Screen::banner` instead, `notify.rs`'s own arrangement.
 //!
 //! Fixed rows, no scroll, so the panel's size is a layout constraint held by
 //! a census test over the widest reachable report (`the_widest_report_fits_

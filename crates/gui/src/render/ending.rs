@@ -3,7 +3,7 @@
 //!
 //! The ending is `notify.rs`'s arrangement: a scrim, a bordered panel over
 //! the map, prose wrapped at the panel's measure, no `draw_popup` and so no
-//! refusal of its own (`needs_status_banner` carries one raised underneath).
+//! refusal of its own (`Screen::banner` carries one raised underneath).
 //! It shares that file's panel and column helpers rather than keeping its
 //! own, so the two cannot disagree about how wide a paragraph may run. No
 //! scroll: `every_shipped_ending_screen_fits` holds the height.

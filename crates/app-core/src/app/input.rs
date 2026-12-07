@@ -59,7 +59,7 @@ pub(crate) fn loudest_cue(lines: &[LogLine]) -> Option<SoundEvent> {
 ///
 /// The roster's pair is the outward leg as well, which the others don't need.
 /// `Mode::Manifest` indexes nothing with `menu_selected` — it pages with ←/→
-/// off `pending_manifest` — so the roster's row is simply parked there for the
+/// off the held `ManifestScreen` — so the roster's row is simply parked there for the
 /// duration, and that parked value is what Esc restores when the sheet has
 /// been paged onto the player, who has no roster row for `leave_manifest` to
 /// find.
@@ -198,20 +198,14 @@ impl App {
     /// to match the map's pane, so the newest is at the bottom — and the line
     /// that just scrolled off that pane is the reason the screen was opened.
     fn opening_row(&self) -> usize {
-        match self.mode {
+        match self.mode() {
             Mode::History => self
                 .game()
                 .map(|g| g.message_history(MESSAGE_LOG_CAP).len().saturating_sub(1))
                 .unwrap_or(0),
-            // A confirm for something that cannot be taken back opens on its
-            // "No" row, so Enter alone never destroys anything.
-            Mode::TradeProgramConfirm
-            | Mode::RespecPerksConfirm
-            | Mode::RespecTalentsConfirm
-            | Mode::ExtractConfirm => 1,
             Mode::ExcavateBrush => self.excavate_brush_row(),
             Mode::FarmRecipe => self.farm_recipe_row(),
-            _ => 0,
+            _ => screen(self.mode()).opens_on,
         }
     }
 
@@ -230,41 +224,18 @@ impl App {
         // through. Restarting the window unconditionally meant that in a
         // battle, where nothing clears a refusal on success and several keys
         // go into planning a round, a refusal never aged out at all.
-        // A modifier reaches exactly one screen. The frontend always sends
-        // the modified form, so folding it away here is what keeps
-        // Shift+Left walking the player west everywhere else — the four
-        // variants are inert outside the picker rather than dead keys. A
-        // second screen wanting a modifier widens this one condition; doing
-        // it in the renderer instead would put "what a modifier means" on
-        // the far side of the seam from the mode that decides it. The
-        // The transfer picker and the caravan basket are those screens — see
-        // `app/basket.rs` and `app/caravan.rs`. The creation wizard's Points
-        // step is the fourth and `Mode::AllocateStats` the fifth: they borrow the
-        // caravan basket's key idiom whole, so they need the same four keys
-        // to reach them unfolded.
-        // **Miss one here and its four modified arrows are folded to bare
-        // `Left`/`Right` before its handler ever sees them**, so Shift and
-        // Ctrl silently become plain steps and nothing fails anywhere.
+        // A modifier reaches only the screens `Screen::modified_arrows` names;
+        // folding it away here, rather than in the renderer, keeps "what a
+        // modifier means" on the near side of the seam from the mode that
+        // decides it.
         let key = match key {
-            _ if matches!(
-                self.mode,
-                Mode::Transfer
-                    | Mode::Caravan
-                    | Mode::SettlementMarket
-                    | Mode::RouteCargo
-                    | Mode::CraftQuantity
-                    | Mode::CreateCharacter
-                    | Mode::AllocateStats
-            ) =>
-            {
-                key
-            }
+            _ if screen(self.mode()).modified_arrows => key,
             GameKey::ShiftLeft | GameKey::CtrlLeft => GameKey::Left,
             GameKey::ShiftRight | GameKey::CtrlRight => GameKey::Right,
             _ => key,
         };
         let carried = self.status_line.clone();
-        let mode_before = self.mode;
+        let mode_before = self.mode();
         let row_before = self.menu_selected;
         let hub_took_it = self.handle_hub_nav(key);
         // Only the hub rule tells the two Tabs apart.
@@ -273,7 +244,7 @@ impl App {
         } else {
             key
         };
-        match self.mode {
+        match self.mode() {
             _ if hub_took_it => {}
             Mode::MainMenu => self.handle_main_menu_key(key),
             Mode::Achievements => self.handle_achievements_key(key),
@@ -304,7 +275,7 @@ impl App {
             Mode::DevConsole => self.handle_dev_console_key(key),
             Mode::DevItemPicker => self.handle_dev_item_picker_key(key),
             Mode::DevZonePicker => self.handle_dev_zone_picker_key(key),
-            Mode::BuildDirection => self.handle_build_direction_key(key),
+            Mode::Direction => self.handle_direction_key(key),
             Mode::BuildProgram => self.handle_build_program_key(key),
             Mode::PinSubject => self.handle_pin_subject_key(key),
             Mode::PinPrisoner => self.handle_pin_prisoner_key(key),
@@ -325,10 +296,7 @@ impl App {
             Mode::WorkOrderQuantity => self.handle_work_order_quantity_key(key),
             Mode::BaseStaff => self.handle_base_staff_key(key),
             Mode::RemoveConfirm => self.handle_remove_confirm_key(key),
-            Mode::RemoveDirection => self.handle_remove_direction_key(key),
-            Mode::TrapDirection => self.handle_trap_direction_key(key),
             Mode::TradeProgramConfirm => self.handle_trade_program_confirm_key(key),
-            Mode::InspectDirection => self.handle_inspect_direction_key(key),
             Mode::StructureManifest => self.handle_structure_manifest_key(key),
             Mode::CellDescribe => self.handle_cell_describe_key(key),
             Mode::Settlement => self.handle_settlement_key(key),
@@ -456,14 +424,14 @@ impl App {
         // Every menu's arrow-key highlight (see `selected_index`) starts
         // fresh at the top of its list, rather than carrying over whatever
         // row happened to be highlighted on a previous, unrelated menu.
-        if self.mode != mode_before && !keeps_highlight(mode_before, self.mode) {
+        if self.mode() != mode_before && !keeps_highlight(mode_before, self.mode()) {
             // Esc from a command's screen puts the highlight back on the row
             // that opened it; any other way onto the page starts at the top.
             // Clamped because rows hide dynamically: the one that opened the
             // screen may be gone by the time Esc comes back.
-            let parked = if crate::app::group_menu::is_command_page(self.mode) {
+            let parked = if crate::app::group_menu::is_command_page(self.mode()) {
                 let last = self
-                    .command_rows(self.mode)
+                    .command_rows(self.mode())
                     .map_or(0, |rows| rows.len().saturating_sub(1));
                 self.run
                     .as_mut()
@@ -474,7 +442,7 @@ impl App {
             };
             self.menu_selected = parked.unwrap_or_else(|| self.opening_row());
         }
-        if self.mode != mode_before {
+        if self.mode() != mode_before {
             self.retain_filters(mode_before, row_before);
         } else {
             self.clamp_filtered_highlight();
@@ -482,43 +450,20 @@ impl App {
         // Entering the board by any door is reading it — `N`, `b` onto the
         // last page, a page turn or the Overview — so the rail's `!` and the
         // status bar's badge never stay lit over the page they point at.
-        if self.mode != mode_before
-            && self.mode == Mode::Alerts
+        if self.mode() != mode_before
+            && self.mode() == Mode::Alerts
             && let Some(game) = self.game_mut()
         {
             game.mark_alerts_read();
         }
-        // A pick belongs to the drill-down it was made in; kept past a page
-        // turn it would reopen as the extraction popup over a store that may
-        // have changed meanwhile.
-        if self.mode != mode_before
-            && self.mode != Mode::DownedPrograms
-            && let Some(run) = &mut self.run
-        {
-            run.pending_downed_program_index = None;
-        }
         // The Perks page is reached by a rail turn, `p`, and the return from
         // every sub-screen, none of which can be left to remember the
         // refresh: the one writer of `perk_previews` is here.
-        if self.mode != mode_before && self.mode == Mode::Perks {
+        if self.mode() != mode_before && self.mode() == Mode::Perks {
             self.refresh_perk_previews();
         }
-        if self.mode != Mode::QuitRunConfirm {
+        if self.mode() != Mode::QuitRunConfirm {
             self.quit_unsaved_pending = false;
-        }
-        // The hub takes the Trader tab's Esc before its handler can, so the
-        // basket is dropped here; a gear look returns to it and keeps it.
-        let inspecting_from_caravan = self.mode == Mode::ItemDescribe
-            && self
-                .run
-                .as_ref()
-                .and_then(|run| run.pending_inspect.as_ref())
-                .is_some_and(|i| i.from == Mode::Caravan);
-        if self.mode != Mode::Caravan
-            && !inspecting_from_caravan
-            && let Some(run) = &mut self.run
-        {
-            run.caravan_amounts.clear();
         }
         // A hub that remembers is reopened where the player last was.
         self.settle_hub();
@@ -527,21 +472,21 @@ impl App {
             && let Some(place) = &self.hub_place
             && let Some(run) = &mut self.run
         {
-            run.hub_last[hub.slot()] = Some((place.key, self.mode));
+            run.hub_last[hub.slot()] = Some((place.key, self.place.mode()));
         }
         // The column half of `Mode::BaseStaff`'s cursor, `menu_selected`'s
         // own reset rule — no other screen reads it, so there is no
         // `keeps_highlight` pair to preserve it across.
-        if self.mode != mode_before
-            && self.mode == Mode::BaseStaff
+        if self.mode() != mode_before
+            && self.mode() == Mode::BaseStaff
             && let Some(run) = &mut self.run
         {
             run.work_column = 0;
         }
         // The Deploy tab opens on its list of categories, whichever way it
         // was reached; only its own keys open one.
-        if self.mode != mode_before
-            && self.mode == Mode::Build
+        if self.mode() != mode_before
+            && self.mode() == Mode::Build
             && let Some(run) = &mut self.run
         {
             run.build_category = None;
@@ -550,8 +495,9 @@ impl App {
         // on the map means the errand is over — completing an action drops
         // straight here — and an origin left standing would send some later,
         // unrelated screen's Esc back to a menu the player long since left.
-        if self.mode == Mode::Playing {
+        if self.mode() == Mode::Playing {
             self.menu_origin = None;
+            self.menu_origin_sheet = None;
             if let Some(run) = &mut self.run {
                 run.command_return_row = None;
                 run.site_return = None;
@@ -609,7 +555,7 @@ impl App {
             reveal.accumulated -= 1.0;
             // The group model's screens alone: a battle map hears its blows
             // off `take_sounds`, and this would sound each one again, late.
-            if self.mode.is_battle() {
+            if self.place.mode().is_battle() {
                 let line = &lines[reveal.revealed];
                 if let Some(outcome) = line.outcome {
                     self.pending_sounds.push(swing_sound(outcome));
@@ -714,34 +660,34 @@ impl App {
     /// `AUTOSAVE_INTERVAL_TICKS` of a batch that a single oversized `dt`
     /// drained in one go.
     pub fn advance_compile(&mut self, dt: f32) {
-        if self.mode != Mode::Compiling {
+        if self.mode() != Mode::Compiling {
             return;
         }
-        let Some(run) = &mut self.run else { return };
-        run.compile_ticks_carry += dt * self.world_speed.ticks_per_second();
+        let rate = self.world_speed.ticks_per_second();
+        let Some(bar) = self.place.compiling_mut() else {
+            return;
+        };
+        bar.ticks_carry += dt * rate;
         let mut spent_a_tick = false;
-        while let Some(run) = &mut self.run
-            && run.compile_ticks_carry >= 1.0
+        while let Some(bar) = self.place.compiling_mut()
+            && bar.ticks_carry >= 1.0
+            && let Some(run) = &mut self.run
         {
             let Some(progress) = run.game.advance_hand_craft() else {
                 // Nothing in flight — an abort or an interruption elsewhere
                 // (a battle, a game over) already closed the loop and this
                 // mode should not still be open, but never spin here on a
                 // resource that is gone.
-                run.compile_progress = None;
-                self.mode = self.compile_exit_mode();
+                self.go(self.compile_exit_mode());
                 break;
             };
-            run.compile_ticks_carry -= 1.0;
+            bar.ticks_carry -= 1.0;
             spent_a_tick = true;
-            let finished = progress.finished;
-            run.compile_progress = Some(progress);
-            if finished {
-                run.compile_progress = None;
-                run.compile_ticks_carry = 0.0;
+            if progress.finished {
                 self.finish_compile();
                 break;
             }
+            bar.progress = Some(progress);
         }
         if spent_a_tick {
             self.after_tick();
@@ -761,7 +707,7 @@ impl App {
     /// mode; `close_hand_craft` has already refunded the unit in flight by
     /// the time either runs.
     fn finish_compile(&mut self) {
-        self.mode = self.compile_exit_mode();
+        self.go(self.compile_exit_mode());
         self.after_world_action(true, false, 0);
     }
 
@@ -799,7 +745,7 @@ impl App {
     /// results are scrolling in.
     fn unrevealed(&self) -> usize {
         let Some(game) = self.game() else { return 0 };
-        if !self.mode.is_battle() {
+        if !self.mode().is_battle() {
             return 0;
         }
         game.battle_log()
@@ -833,7 +779,7 @@ impl App {
     /// "no live battle" so a stale roster can never surface on the map.
     pub fn battle_view(&self) -> Option<BattleView> {
         let game = self.game()?;
-        if self.mode == Mode::BattleResult {
+        if self.mode() == Mode::BattleResult {
             return game.battle_result_view();
         }
         game.battle_view_at(self.revealed_count())
@@ -960,7 +906,7 @@ impl App {
         let cue = self
             .game()
             .and_then(|game| game.battle_log().get(start..).and_then(loudest_cue));
-        if self.mode.is_battle()
+        if self.mode().is_battle()
             && let Some(run) = &mut self.run
             && let Some(skipped) = run.game.battle_log().get(start..)
         {
@@ -1011,7 +957,7 @@ impl App {
     /// Ends in `after_tick` once per call, for `advance_compile`'s reason.
     pub fn update_realtime(&mut self, dt: f32) {
         let Some(run) = &mut self.run else { return };
-        if self.mode != Mode::Playing {
+        if self.place.mode() != Mode::Playing {
             run.realtime_ticks_carry = 0.0;
             // A mode left `Playing` since the last call — a fight, a
             // settlement visit, any popup — so whatever the player was
@@ -1046,7 +992,7 @@ impl App {
             .run
             .as_ref()
             .is_some_and(|run| run.realtime_ticks_carry >= 1.0)
-            && self.mode == Mode::Playing
+            && self.mode() == Mode::Playing
         {
             self.spend_walk_tick();
             if let Some(run) = &mut self.run {
@@ -1061,7 +1007,7 @@ impl App {
             // step already ran this same switch inside `after_world_action`,
             // and calling it twice would queue a second `BattleStart` cue
             // for the one battle that started.
-            if self.mode == Mode::Playing {
+            if self.mode() == Mode::Playing {
                 self.enter_battle_if_started();
             }
             let Some(run) = &mut self.run else { break };

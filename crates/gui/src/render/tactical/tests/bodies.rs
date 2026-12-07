@@ -307,7 +307,7 @@ fn a_finished_fight_draws_its_results_over_the_board() {
         .collect();
 
     let mut app = crate::render::test_support::playing_app_around(game);
-    app.mode = Mode::TacticalResult;
+    app.set_mode_for_test(Mode::TacticalResult);
     let mut fx = Fx::new();
     let (_, shapes) = with_painter(|p| crate::render::draw(&mut app, &mut fx, p, false, false));
     let painted = painted_text(&shapes);

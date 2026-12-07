@@ -119,6 +119,119 @@ pub(super) fn game_with_a_single_program(seed: u32) -> Game {
     game_with_programs("last_program", seed, &[(false, "Lone Sparkgrub")])
 }
 
+/// A `Game` with one tamed program and a Black Market standing beside the
+/// party, so the trade pages have a post to read: its stock, and a program it
+/// would buy. The post is written into the save for `app_in_base_with_an_extractor`'s
+/// reason, and the party stands on the field because a trader is a deployed
+/// structure in base space.
+pub(super) fn game_beside_a_trading_post(seed: u32) -> Game {
+    let mut game = game_with_a_single_program(seed);
+    let path = scratch_path("trading_post", seed);
+    let _cleanup = RemoveOnDrop(&path);
+    game.save(&path).unwrap();
+    let mut data = save::load_from_file(&path).unwrap();
+    data.locale = Locale::Surface;
+    data.player.position = (0, 0);
+    data.structures.push(save::StructureSave {
+        recipe: None,
+        kind: "market".to_string(),
+        position: (1, 0),
+        durability: None,
+        tier: None,
+        stock_input: Vec::new(),
+        stock_output: Vec::new(),
+        standing_work: false,
+        standing_guard: false,
+        denied_items: Vec::new(),
+        power_fuel: feral_processes_engine::tuning::POWER_UPKEEP_TICKS,
+        build_quality: 1.0,
+        racked: Vec::new(),
+        hopper: Vec::new(),
+        hopper_progress: 0,
+        standing_tool: None,
+        pod_charged: None,
+        battery_charge: 0,
+        refit_charge: 0,
+        incubating: Vec::new(),
+        study_yield: None,
+    });
+    save::save_to_file(&path, &data).unwrap();
+    Game::load(&path, &test_assets_dir()).unwrap()
+}
+
+/// A `Game` with a town, an outpost and a Relay standing near the party, so
+/// the settlement, outpost and dispatch pages have a place to read. Both are written into
+/// the save, `game_beside_a_trading_post`'s reason: the engine offers no
+/// cheaper way to stand either up from outside its crate.
+pub(super) fn game_beside_a_town_and_an_outpost(seed: u32) -> Game {
+    let mut game = new_game(seed);
+    let path = scratch_path("town_and_outpost", seed);
+    let _cleanup = RemoveOnDrop(&path);
+    game.save(&path).unwrap();
+    let mut data = save::load_from_file(&path).unwrap();
+    data.locale = Locale::Surface;
+    data.player.position = (0, 0);
+    let town = (2, 0);
+    let outpost = (-1, 0);
+    let near = |(x, y): (i32, i32), at: (i32, i32)| (x - at.0).abs().max((y - at.1).abs()) <= 2;
+    data.creatures
+        .retain(|c| !near(c.position, town) && !near(c.position, outpost));
+    data.nests
+        .retain(|n| !near(n.position, town) && !near(n.position, outpost));
+    data.link_sites
+        .retain(|&site| !near(site, town) && !near(site, outpost));
+    data.settlements.0.insert(
+        feral_processes_engine::settlements::SettlementKey { rx: 0, ry: 0 },
+        feral_processes_engine::resources::KnownSettlement {
+            tile: town,
+            def: feral_processes_engine::settlements::SettlementDef {
+                id: "test_settlement".to_string(),
+                name: "Test Settlement".to_string(),
+                blurb: "A settlement placed for a test.".to_string(),
+                kind: feral_processes_engine::settlements::SettlementKind::Server,
+                specialty: feral_processes_engine::settlements::Specialty::Materials,
+                temperament: feral_processes_engine::settlements::Temperament::Open,
+            },
+            visited: false,
+        },
+    );
+    data.outposts.push(save::OutpostSave {
+        name: String::new(),
+        tile: outpost,
+        biome: feral_processes_engine::world::Biome::Deadlock,
+        growth: 0,
+        integrity: feral_processes_engine::tuning::OUTPOST_MAX_INTEGRITY,
+        stock: Vec::new(),
+        stale_ticks: 0,
+        cycle_progress: 0,
+    });
+    data.structures.push(save::StructureSave {
+        recipe: None,
+        kind: "relay".to_string(),
+        position: (0, 1),
+        durability: None,
+        tier: None,
+        stock_input: Vec::new(),
+        stock_output: Vec::new(),
+        standing_work: false,
+        standing_guard: false,
+        denied_items: Vec::new(),
+        power_fuel: feral_processes_engine::tuning::POWER_UPKEEP_TICKS,
+        build_quality: 1.0,
+        racked: Vec::new(),
+        hopper: Vec::new(),
+        hopper_progress: 0,
+        standing_tool: None,
+        pod_charged: None,
+        battery_charge: 0,
+        refit_charge: 0,
+        incubating: Vec::new(),
+        study_yield: None,
+    });
+    save::save_to_file(&path, &data).unwrap();
+    Game::load(&path, &test_assets_dir()).unwrap()
+}
+
 /// A `Game` carrying one tamed program already in party slot 0, at `rarity`.
 ///
 /// The only route to a rare-tier *party member*: `Game::adopt_program`
@@ -556,7 +669,7 @@ pub(super) fn playing_app_around(game: Game) -> App {
         tmp.join("telemetry.jsonl"),
     );
     app.set_game_for_test(Some(game));
-    app.mode = feral_processes_app_core::Mode::Playing;
+    app.set_mode_for_test(feral_processes_app_core::Mode::Playing);
     app
 }
 

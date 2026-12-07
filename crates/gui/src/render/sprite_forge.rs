@@ -2,7 +2,7 @@
 //! the map can draw a sprite for, and its art state) and `Mode::SpriteEditor`
 //! (`canvas::draw_canvas_grid`, `canvas::draw_swatch_grid` and a live preview
 //! cell). Both close `render::tests::every_screen_draws_a_refusal_exactly_once`'s
-//! two undrawn entries — see `render/mod.rs::ALL_MODES`.
+//! two undrawn entries — see `Mode::ALL`.
 //!
 //! **The picker has no scroll**, unlike every menu `draw_popup` sizes: 54
 //! subjects (every species, structure and floor finish, plus `player` and
@@ -15,7 +15,7 @@
 //! than left to a comment, the `memory-page-has-no-scroll` precedent.
 //!
 //! **Neither screen draws its own refusal.** Both are full-pane draws with
-//! no popup box to put one in, so both join `render::needs_status_banner`'s
+//! no popup box to put one in, so both join `Screen::banner`'s
 //! list — the same door `Mode::FrameMap` and `Mode::FieldRoutineCell`
 //! already use for the same reason.
 //!
@@ -735,10 +735,10 @@ mod tests {
     /// sprite_forge.rs`) rather than reaching into private `App` state this
     /// crate cannot see.
     fn open_editor(app: &mut feral_processes_app_core::App, index: usize) {
-        app.mode = Mode::SpritePicker;
+        app.set_mode_for_test(Mode::SpritePicker);
         app.menu_selected = index;
         app.handle_key(GameKey::Enter);
-        assert_eq!(app.mode, Mode::SpriteEditor, "Enter must open the editor");
+        assert_eq!(app.mode(), Mode::SpriteEditor, "Enter must open the editor");
     }
 
     /// The Forge's editor view on the first subject.
@@ -1126,7 +1126,7 @@ mod tests {
     #[test]
     fn the_dispatcher_draws_the_editor_over_the_wizard_once_it_is_open() {
         let mut app = wizard_editor_app();
-        assert_eq!(app.mode, Mode::CreateCharacter);
+        assert_eq!(app.mode(), Mode::CreateCharacter);
         let mut fx = crate::fx::Fx::new();
         let (_, shapes) =
             crate::paint::with_painter(|p| crate::render::draw(&mut app, &mut fx, p, false, false));
@@ -1600,7 +1600,7 @@ mod tests {
             feral_processes_app_core::EditorButton::Back,
         ));
         drive.click(&mut app, back);
-        assert_eq!(app.mode, Mode::SpritePicker);
+        assert_eq!(app.mode(), Mode::SpritePicker);
     }
 
     /// A click on the middle of each picker row resolves to that row's index,
@@ -1609,7 +1609,7 @@ mod tests {
     #[test]
     fn a_click_on_each_picker_row_resolves_to_its_subject() {
         let mut app = sprite_forge_app();
-        app.mode = Mode::SpritePicker;
+        app.set_mode_for_test(Mode::SpritePicker);
         let count = app.sprite_subjects().len();
         let mut drive = Drive::new();
         drive.settle(&mut app);
@@ -1636,7 +1636,7 @@ mod tests {
     #[test]
     fn a_picker_row_rect_spans_the_line_its_text_sits_on() {
         let mut app = sprite_forge_app();
-        app.mode = Mode::SpritePicker;
+        app.set_mode_for_test(Mode::SpritePicker);
         let count = app.sprite_subjects().len();
         let mut drive = Drive::new();
         drive.settle(&mut app);
@@ -1656,14 +1656,14 @@ mod tests {
     #[test]
     fn a_click_selects_a_picker_row_and_a_second_opens_it() {
         let mut app = sprite_forge_app();
-        app.mode = Mode::SpritePicker;
+        app.set_mode_for_test(Mode::SpritePicker);
         let mut drive = Drive::new();
         drive.settle(&mut app);
         let row = drive.centre(PointerHit::Subject(4));
         drive.click(&mut app, row);
-        assert_eq!((app.mode, app.menu_selected), (Mode::SpritePicker, 4));
+        assert_eq!((app.mode(), app.menu_selected), (Mode::SpritePicker, 4));
         drive.click(&mut app, row);
-        assert_eq!(app.mode, Mode::SpriteEditor);
+        assert_eq!(app.mode(), Mode::SpriteEditor);
     }
 
     /// The wizard registers editor targets only while its editor is open.
@@ -1678,7 +1678,7 @@ mod tests {
         {
             walk_past(&mut app, *step);
         }
-        assert_eq!(app.mode, Mode::CreateCharacter);
+        assert_eq!(app.mode(), Mode::CreateCharacter);
         let mut drive = Drive::new();
         drive.settle(&mut app);
         let editor_targets = |drive: &Drive| {

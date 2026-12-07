@@ -26,12 +26,12 @@ fn last_page_mode(app: &App) -> Mode {
 /// Walks `[` along `b`'s rail until the page whose first tab is `mode`.
 fn back_to(app: &mut App, mode: Mode) {
     for _ in 0..rail_modes(app).len() {
-        if app.mode == mode {
+        if app.mode() == mode {
             return;
         }
         app.handle_key(GameKey::Char('['));
     }
-    assert_eq!(app.mode, mode, "{mode:?} is on the rail");
+    assert_eq!(app.mode(), mode, "{mode:?} is on the rail");
 }
 
 fn page_modes() -> Vec<Mode> {
@@ -70,9 +70,9 @@ fn the_rail_runs_its_pages_in_order() {
 fn b_opens_overview_and_esc_returns_to_the_map() {
     let mut app = test_app(30001);
     app.handle_key(GameKey::Char('b'));
-    assert_eq!(app.mode, Mode::BaseOverview);
+    assert_eq!(app.mode(), Mode::BaseOverview);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 }
 
 #[test]
@@ -80,11 +80,11 @@ fn right_bracket_wraps_last_to_first_and_left_bracket_first_to_last() {
     let mut app = test_app(30002);
     app.handle_key(GameKey::Char('b'));
     app.handle_key(GameKey::Char('['));
-    assert_eq!(app.mode, last_page_mode(&app), "[ wraps first -> last");
+    assert_eq!(app.mode(), last_page_mode(&app), "[ wraps first -> last");
     app.handle_key(GameKey::Char(']'));
-    assert_eq!(app.mode, Mode::BaseOverview, "] wraps last -> first");
+    assert_eq!(app.mode(), Mode::BaseOverview, "] wraps last -> first");
     app.handle_key(GameKey::Char(']'));
-    assert_eq!(app.mode, Mode::Build);
+    assert_eq!(app.mode(), Mode::Build);
 }
 
 #[test]
@@ -94,19 +94,19 @@ fn esc_from_a_later_page_leaves_the_hub_rather_than_stepping_back() {
     for _ in 0..rail_modes(&app).len() - 1 {
         app.handle_key(GameKey::Char(']'));
     }
-    assert_eq!(app.mode, last_page_mode(&app));
+    assert_eq!(app.mode(), last_page_mode(&app));
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 }
 
 #[test]
 fn esc_from_the_rail_leaves_the_hub_opened_from_the_map() {
     let mut app = test_app(30004);
     app.handle_key(GameKey::Char('b'));
-    assert_eq!(app.mode, Mode::BaseOverview);
+    assert_eq!(app.mode(), Mode::BaseOverview);
     app.handle_key(GameKey::Char(']'));
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 }
 
 #[test]
@@ -114,7 +114,7 @@ fn tab_is_consumed_by_the_hub_and_keeps_a_single_screen_page() {
     let mut app = test_app(30005);
     app.handle_key(GameKey::Char('b'));
     app.handle_key(GameKey::Tab);
-    assert_eq!(app.mode, Mode::BaseOverview);
+    assert_eq!(app.mode(), Mode::BaseOverview);
     assert!(!app.log_expanded, "Tab must not reach the map's log toggle");
 }
 
@@ -133,7 +133,7 @@ fn a_digit_on_alerts_stays_on_alerts() {
     app.handle_key(GameKey::Char('N'));
     app.handle_key(GameKey::Down);
     app.handle_key(GameKey::Char('7'));
-    assert_eq!(app.mode, Mode::Alerts);
+    assert_eq!(app.mode(), Mode::Alerts);
     assert_eq!(
         app.menu_selected, 1,
         "the highlight is Down's; a digit does nothing"
@@ -146,9 +146,9 @@ fn b_reopens_the_last_page() {
     app.handle_key(GameKey::Char('b'));
     app.handle_key(GameKey::Char(']'));
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     app.handle_key(GameKey::Char('b'));
-    assert_eq!(app.mode, Mode::Build);
+    assert_eq!(app.mode(), Mode::Build);
 }
 
 #[test]
@@ -165,11 +165,11 @@ fn n_lands_on_alerts_with_everything_marked_read() {
     app.handle_key(GameKey::Char('b'));
     app.handle_key(GameKey::Esc);
     app.handle_key(GameKey::Char('N'));
-    assert_eq!(app.mode, Mode::Alerts);
+    assert_eq!(app.mode(), Mode::Alerts);
     assert_eq!(app.game().unwrap().unread_alerts(), 0);
     app.handle_key(GameKey::Esc);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 }
 
 #[test]
@@ -202,7 +202,7 @@ fn enter_on_an_overview_row_jumps_to_that_pages_first_screen() {
     app.handle_key(GameKey::Char('b'));
     app.handle_key(GameKey::Right);
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::Build, "row 0 is the page after Overview");
+    assert_eq!(app.mode(), Mode::Build, "row 0 is the page after Overview");
 
     let mut app = test_app(30013);
     app.handle_key(GameKey::Char('b'));
@@ -215,7 +215,7 @@ fn enter_on_an_overview_row_jumps_to_that_pages_first_screen() {
         app.handle_key(GameKey::Down);
     }
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::Alerts);
+    assert_eq!(app.mode(), Mode::Alerts);
 }
 
 /// A digit names no overview row: the page is left by Enter on the
@@ -225,10 +225,10 @@ fn a_digit_on_the_overview_picks_no_row() {
     let mut app = test_app(30014);
     app.handle_key(GameKey::Char('b'));
     app.handle_key(GameKey::Right);
-    let (mode, row) = (app.mode, app.menu_selected);
+    let (mode, row) = (app.mode(), app.menu_selected);
     for c in '0'..='9' {
         app.handle_key(GameKey::Char(c));
-        assert_eq!((app.mode, app.menu_selected), (mode, row), "[{c}]");
+        assert_eq!((app.mode(), app.menu_selected), (mode, row), "[{c}]");
     }
 }
 
@@ -253,7 +253,7 @@ fn tab_walks_the_five_staff_tabs_and_left_goes_back_to_the_rail() {
         (0..5)
             .map(|_| {
                 app.handle_key(key);
-                app.mode
+                app.mode()
             })
             .collect()
     };
@@ -290,7 +290,7 @@ fn the_staff_screens_scroll_by_cursor_and_start_each_screen_at_the_top() {
     let rows = app.game().unwrap().need_coverage().len();
     assert!(rows >= 2, "the shipped catalogue has two needs");
     app.handle_key(GameKey::Tab);
-    assert_eq!(app.mode, Mode::StaffCoverage);
+    assert_eq!(app.mode(), Mode::StaffCoverage);
     app.handle_key(GameKey::Down);
     assert_eq!(app.menu_selected, 1);
     app.handle_key(GameKey::Tab);
@@ -305,46 +305,46 @@ fn page_keys_inside_a_work_order_popup_do_not_change_page() {
     open_hub_screen(&mut app, Mode::WorkOrders);
     let last = app.work_order_rows().len() - 1;
     pick_row(&mut app, last);
-    assert_eq!(app.mode, Mode::WorkOrderPick);
+    assert_eq!(app.mode(), Mode::WorkOrderPick);
 
     for key in [GameKey::Char('['), GameKey::Char(']'), GameKey::Tab] {
         app.handle_key(key);
         assert_eq!(
-            app.mode,
+            app.mode(),
             Mode::WorkOrderPick,
             "{key:?} must not turn a page"
         );
     }
 
     pick_row(&mut app, 0);
-    assert_eq!(app.mode, Mode::WorkOrderQuantity);
+    assert_eq!(app.mode(), Mode::WorkOrderQuantity);
     for key in [GameKey::Char('['), GameKey::Char(']'), GameKey::Tab] {
         app.handle_key(key);
         assert_eq!(
-            app.mode,
+            app.mode(),
             Mode::WorkOrderQuantity,
             "{key:?} must not turn a page"
         );
     }
     app.handle_key(GameKey::Char('7'));
     assert_eq!(
-        app.run.as_mut().unwrap().order_quantity_input,
+        app.work_order().unwrap().input.text(),
         "7",
         "text entry still lands"
     );
 
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::WorkOrderPick, "Esc steps back one popup");
+    assert_eq!(app.mode(), Mode::WorkOrderPick, "Esc steps back one popup");
     app.handle_key(GameKey::Esc);
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::WorkOrders,
         "and then onto the parent screen"
     );
     app.handle_key(GameKey::Esc);
     assert!(app.hub_on_rail, "whose Esc goes to the rail");
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing, "and the rail's leaves the hub");
+    assert_eq!(app.mode(), Mode::Playing, "and the rail's leaves the hub");
 }
 
 #[test]
@@ -353,41 +353,41 @@ fn page_keys_inside_the_staffing_popup_do_not_change_page() {
     open_hub_screen(&mut app, Mode::Structures);
     app.handle_key(GameKey::Down);
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::StructureAssign);
+    assert_eq!(app.mode(), Mode::StructureAssign);
 
     for key in [GameKey::Char('['), GameKey::Char(']'), GameKey::Tab] {
         app.handle_key(key);
         assert_eq!(
-            app.mode,
+            app.mode(),
             Mode::StructureAssign,
             "{key:?} must not turn a page"
         );
     }
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Structures, "Esc returns to the roster");
+    assert_eq!(app.mode(), Mode::Structures, "Esc returns to the roster");
     assert_eq!(app.menu_selected, 1, "on the row that was staffed");
 }
 
 #[test]
 fn each_popup_child_names_the_hub_screen_it_draws_over() {
     assert_eq!(
-        base_popup_parent(Mode::WorkOrderPick),
+        screen(Mode::WorkOrderPick).popup_parent,
         Some(Mode::WorkOrders)
     );
     assert_eq!(
-        base_popup_parent(Mode::WorkOrderQuantity),
+        screen(Mode::WorkOrderQuantity).popup_parent,
         Some(Mode::WorkOrders)
     );
     assert_eq!(
-        base_popup_parent(Mode::StructureAssign),
+        screen(Mode::StructureAssign).popup_parent,
         Some(Mode::Structures)
     );
     assert_eq!(
-        base_popup_parent(Mode::MachineRecipeConfirm),
+        screen(Mode::MachineRecipeConfirm).popup_parent,
         Some(Mode::MachineRecipe)
     );
-    assert_eq!(base_popup_parent(Mode::WorkOrders), None);
-    assert_eq!(base_popup_parent(Mode::Playing), None);
+    assert_eq!(screen(Mode::WorkOrders).popup_parent, None);
+    assert_eq!(screen(Mode::Playing).popup_parent, None);
 }
 
 /// The old command rows were `Locality::Field`; the screens now open from
@@ -400,7 +400,7 @@ fn work_orders_refuse_edits_underground() {
 
     pick_row(&mut app, last);
 
-    assert_eq!(app.mode, Mode::WorkOrders, "the picker must not open");
+    assert_eq!(app.mode(), Mode::WorkOrders, "the picker must not open");
     assert_eq!(
         app.status_line.as_deref(),
         Some(crate::app::building::OUT_OF_BASE)
@@ -491,14 +491,14 @@ fn stepping_back_into_the_duty_table_resets_its_column_cursor() {
         columns - 1,
         "Right stops on the last column"
     );
-    assert_eq!(app.mode, Mode::BaseStaff);
+    assert_eq!(app.mode(), Mode::BaseStaff);
     app.handle_key(GameKey::Right);
-    assert_eq!(app.mode, Mode::BaseStaff, "the duty table is its own tab");
+    assert_eq!(app.mode(), Mode::BaseStaff, "the duty table is its own tab");
     app.handle_key(GameKey::Tab);
-    assert_eq!(app.mode, Mode::Structures, "the roster is the next tab");
+    assert_eq!(app.mode(), Mode::Structures, "the roster is the next tab");
     app.handle_key(GameKey::ShiftTab);
 
-    assert_eq!(app.mode, Mode::BaseStaff);
+    assert_eq!(app.mode(), Mode::BaseStaff);
     assert_eq!(
         app.run.as_mut().unwrap().work_column,
         0,
@@ -515,13 +515,13 @@ fn the_roster_keeps_its_highlight_across_the_staffing_popup() {
     assert_eq!(app.menu_selected, 0, "entered at the top");
     app.handle_key(GameKey::Down);
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::StructureAssign);
+    assert_eq!(app.mode(), Mode::StructureAssign);
     app.handle_key(GameKey::Down);
     app.handle_key(GameKey::Down);
 
     app.handle_key(GameKey::Esc);
 
-    assert_eq!(app.mode, Mode::Structures);
+    assert_eq!(app.mode(), Mode::Structures);
     assert_eq!(app.menu_selected, 1, "back on the second Extractor's row");
 }
 
@@ -531,17 +531,17 @@ fn the_full_rail_walks_forward_and_back() {
     let mut app = test_app(30017);
     app.handle_key(GameKey::Char('b'));
     let rail = rail_modes(&app);
-    let mut seen = vec![app.mode];
+    let mut seen = vec![app.mode()];
     for _ in 1..rail.len() {
         app.handle_key(GameKey::Char(']'));
-        seen.push(app.mode);
+        seen.push(app.mode());
     }
     assert_eq!(seen, rail);
     app.handle_key(GameKey::Char(']'));
-    assert_eq!(app.mode, Mode::BaseOverview);
+    assert_eq!(app.mode(), Mode::BaseOverview);
     for page in rail.into_iter().rev() {
         app.handle_key(GameKey::Char('['));
-        assert_eq!(app.mode, page);
+        assert_eq!(app.mode(), page);
     }
 }
 
@@ -566,10 +566,10 @@ fn tab_walks_production_and_build_tabs() {
         open_hub_screen(&mut app, screens[0]);
         for &next in &screens[1..] {
             app.handle_key(GameKey::Tab);
-            assert_eq!(app.mode, next);
+            assert_eq!(app.mode(), next);
         }
         app.handle_key(GameKey::Tab);
-        assert_eq!(app.mode, screens[0], "Tab wraps past the last tab");
+        assert_eq!(app.mode(), screens[0], "Tab wraps past the last tab");
     }
 }
 
@@ -600,7 +600,7 @@ fn the_list_cursor_wraps_over_each_screens_own_report_and_costs_no_time() {
         Mode::DigOrders,
         Mode::FloorOrders,
     ] {
-        app.mode = mode;
+        app.set_mode_for_test(mode);
         app.menu_selected = 0;
         app.hub_on_rail = false;
         let rows = {
@@ -627,7 +627,7 @@ fn the_list_cursor_wraps_over_each_screens_own_report_and_costs_no_time() {
         assert_eq!(app.menu_selected, 0, "{mode:?} wraps to the top");
         app.handle_key(GameKey::Up);
         assert_eq!(app.menu_selected, rows - 1, "{mode:?} wraps to the bottom");
-        assert_eq!(app.mode, mode);
+        assert_eq!(app.mode(), mode);
     }
     assert_eq!(app.game().unwrap().current_tick(), before);
 }
@@ -638,10 +638,10 @@ fn b_opens_with_the_cursor_on_the_rail_and_down_walks_the_pages() {
     app.handle_key(GameKey::Char('b'));
     assert!(app.hub_on_rail, "b opens on the rail");
     app.handle_key(GameKey::Down);
-    assert_eq!(app.mode, Mode::Build);
+    assert_eq!(app.mode(), Mode::Build);
     app.handle_key(GameKey::Up);
     app.handle_key(GameKey::Up);
-    assert_eq!(app.mode, last_page_mode(&app), "Up wraps first -> last");
+    assert_eq!(app.mode(), last_page_mode(&app), "Up wraps first -> last");
     assert!(app.hub_on_rail, "walking the rail keeps the cursor there");
 }
 
@@ -653,10 +653,10 @@ fn right_moves_the_cursor_into_the_page_and_left_brings_it_back() {
     app.handle_key(GameKey::Right);
     assert!(!app.hub_on_rail);
     app.handle_key(GameKey::Down);
-    assert_eq!(app.mode, Mode::Build, "Down in the page moves its rows");
+    assert_eq!(app.mode(), Mode::Build, "Down in the page moves its rows");
     app.handle_key(GameKey::Left);
     assert!(app.hub_on_rail);
-    assert_eq!(app.mode, Mode::Build);
+    assert_eq!(app.mode(), Mode::Build);
 }
 
 #[test]
@@ -666,7 +666,7 @@ fn enter_on_the_rail_moves_into_the_page_without_acting_on_it() {
     app.handle_key(GameKey::Enter);
     assert!(!app.hub_on_rail);
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::BaseOverview,
         "Enter did not open an Overview row"
     );
@@ -678,7 +678,7 @@ fn the_rail_keeps_page_keys_from_reaching_the_screen() {
     app.handle_key(GameKey::Char('b'));
     app.handle_key(GameKey::Char('1'));
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::BaseOverview,
         "a row jump waits for the page"
     );
@@ -690,17 +690,17 @@ fn esc_in_the_page_goes_to_the_rail_and_esc_on_the_rail_closes() {
     app.handle_key(GameKey::Char('b'));
     app.handle_key(GameKey::Right);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::BaseOverview);
+    assert_eq!(app.mode(), Mode::BaseOverview);
     assert!(app.hub_on_rail);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 }
 
 #[test]
 fn n_opens_alerts_with_the_cursor_in_the_page() {
     let mut app = test_app(30035);
     app.handle_key(GameKey::Char('N'));
-    assert_eq!(app.mode, Mode::Alerts);
+    assert_eq!(app.mode(), Mode::Alerts);
     assert!(
         !app.hub_on_rail,
         "N is for reading the board, so it lands on it"
@@ -726,13 +726,13 @@ fn left_walks_the_duty_table_columns_before_it_reaches_the_rail() {
 fn b_opens_the_hub_at_overview_then_where_it_was_left() {
     let mut app = test_app(30100);
     app.handle_key(GameKey::Char('b'));
-    assert_eq!(app.mode, Mode::BaseOverview);
+    assert_eq!(app.mode(), Mode::BaseOverview);
     assert!(app.hub_on_rail);
     app.handle_key(GameKey::Char('['));
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     app.handle_key(GameKey::Char('b'));
-    assert_eq!(app.mode, last_page_mode(&app), "the last hub screen");
+    assert_eq!(app.mode(), last_page_mode(&app), "the last hub screen");
     assert!(app.hub_on_rail);
 }
 
@@ -740,7 +740,7 @@ fn b_opens_the_hub_at_overview_then_where_it_was_left() {
 fn capital_b_no_longer_opens_anything() {
     let mut app = test_app(30101);
     app.handle_key(GameKey::Char('B'));
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 }
 
 /// A page is never hidden for where the party stands (hub merge): the
@@ -750,7 +750,7 @@ fn capital_b_no_longer_opens_anything() {
 fn b_underground_keeps_the_deploy_tab() {
     let mut app = app_underground(30102);
     app.handle_key(GameKey::Char('b'));
-    assert_eq!(app.mode, Mode::BaseOverview);
+    assert_eq!(app.mode(), Mode::BaseOverview);
     app.handle_key(GameKey::Esc);
     open_hub_screen(&mut app, Mode::Build);
 }
@@ -783,7 +783,7 @@ fn the_deploy_tab_opens_on_its_category_list() {
     app.run.as_mut().unwrap().build_category =
         Some(feral_processes_engine::structures::StructureCategory::Utility);
     open_hub_screen(&mut app, Mode::Build);
-    assert_eq!(app.mode, Mode::Build);
+    assert_eq!(app.mode(), Mode::Build);
     assert_eq!(app.run.as_mut().unwrap().build_category, None);
 }
 
@@ -843,7 +843,7 @@ fn esc_in_a_deploy_category_closes_it_before_the_rail() {
     assert!(app.run.as_mut().unwrap().build_category.is_some());
     app.handle_key(GameKey::Esc);
     assert_eq!(app.run.as_mut().unwrap().build_category, None);
-    assert_eq!(app.mode, Mode::Build);
+    assert_eq!(app.mode(), Mode::Build);
     assert!(!app.hub_on_rail);
     app.handle_key(GameKey::Esc);
     assert!(app.hub_on_rail);
@@ -882,11 +882,11 @@ fn the_research_tree_view_keeps_the_hubs_keys_until_esc() {
     }
     let page = app.hub_page().cloned();
     app.handle_key(GameKey::Tab);
-    assert_eq!(app.mode, Mode::RoutineResearch, "Tab switches trees");
+    assert_eq!(app.mode(), Mode::RoutineResearch, "Tab switches trees");
     assert!(app.research_graph_view, "and the tree view stays shown");
     assert!(!app.hub_on_rail);
     app.handle_key(GameKey::ShiftTab);
-    assert_eq!(app.mode, Mode::Research, "Shift+Tab switches back");
+    assert_eq!(app.mode(), Mode::Research, "Shift+Tab switches back");
     for key in [
         GameKey::Char(']'),
         GameKey::Char('['),
@@ -894,7 +894,7 @@ fn the_research_tree_view_keeps_the_hubs_keys_until_esc() {
         GameKey::Char('{'),
     ] {
         app.handle_key(key);
-        assert_eq!(app.mode, Mode::Research, "{key:?} changed the tab");
+        assert_eq!(app.mode(), Mode::Research, "{key:?} changed the tab");
         assert_eq!(app.hub_page().cloned(), page, "{key:?} turned the page");
         assert!(!app.hub_on_rail, "{key:?} went to the rail");
         assert!(app.research_graph_view, "{key:?} left the tree view");
@@ -902,7 +902,7 @@ fn the_research_tree_view_keeps_the_hubs_keys_until_esc() {
     app.handle_key(GameKey::Esc);
     assert!(app.hub_on_rail, "Esc in the tree returns to the rail");
     assert!(app.research_graph_view, "and the tree stays shown");
-    assert_eq!(app.mode, Mode::Research);
+    assert_eq!(app.mode(), Mode::Research);
     app.hub_on_rail = false;
     app.handle_key(GameKey::Char('G'));
     app.handle_key(GameKey::Esc);
@@ -921,11 +921,11 @@ fn the_rail_walks_past_the_research_tree_view() {
     app.handle_key(GameKey::Left);
     app.hub_on_rail = true;
     app.handle_key(GameKey::Char(']'));
-    assert_ne!(app.mode, Mode::Research, "the rail stepped on");
+    assert_ne!(app.mode(), Mode::Research, "the rail stepped on");
     app.handle_key(GameKey::Char('['));
     app.handle_key(GameKey::Tab);
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::RoutineResearch,
         "Tab from the rail switches tabs"
     );
@@ -945,7 +945,7 @@ fn the_study_tab_with_no_station_has_no_rows() {
     app.handle_key(GameKey::Down);
     assert_eq!(app.menu_selected, 0);
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::PinSubject);
+    assert_eq!(app.mode(), Mode::PinSubject);
     assert!(app.game().unwrap().pinned_subject().is_none());
 }
 
@@ -961,14 +961,14 @@ fn resting_on_research_leaves_the_rail_keys_to_the_rail() {
     app.hub_on_rail = true;
     app.handle_key(GameKey::Down);
     assert!(app.hub_on_rail);
-    assert!(!is_research_mode(app.mode), "Down moved the rail on");
+    assert!(!is_research_mode(app.mode()), "Down moved the rail on");
     app.handle_key(GameKey::Up);
-    assert_eq!(app.mode, Mode::Research);
+    assert_eq!(app.mode(), Mode::Research);
     assert!(app.hub_on_rail);
     app.handle_key(GameKey::Left);
     assert!(app.hub_on_rail, "Left on the rail stays on the rail");
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing, "Esc on the rail closes the hub");
+    assert_eq!(app.mode(), Mode::Playing, "Esc on the rail closes the hub");
 }
 
 #[test]
@@ -981,7 +981,7 @@ fn right_from_the_rail_enters_the_tree() {
     app.hub_on_rail = true;
     app.handle_key(GameKey::Right);
     assert!(!app.hub_on_rail, "Right enters the tree");
-    assert_eq!(app.mode, Mode::Research);
+    assert_eq!(app.mode(), Mode::Research);
 }
 
 /// Left from the tree's left-most column is the rail's again (ADR 0045).
@@ -991,12 +991,12 @@ fn left_from_the_trees_left_edge_returns_to_the_rail() {
     app.handle_key(GameKey::Char('b'));
     // The rail rests on Research the way a player reaches it.
     for _ in 0..40 {
-        if app.mode == Mode::Research {
+        if app.mode() == Mode::Research {
             break;
         }
         app.handle_key(GameKey::Down);
     }
-    assert_eq!(app.mode, Mode::Research);
+    assert_eq!(app.mode(), Mode::Research);
     assert!(app.research_graph_view, "the tree is the default view");
     assert!(app.hub_on_rail);
     app.handle_key(GameKey::Right);
@@ -1005,7 +1005,7 @@ fn left_from_the_trees_left_edge_returns_to_the_rail() {
         app.handle_key(GameKey::Left);
     }
     assert!(app.hub_on_rail, "Left off the first column is the rail's");
-    assert_eq!(app.mode, Mode::Research);
+    assert_eq!(app.mode(), Mode::Research);
 }
 
 /// The guard on the Left claim: on the rail the tree claims no arrow, so

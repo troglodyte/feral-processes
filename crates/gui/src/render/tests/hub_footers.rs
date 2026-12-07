@@ -1,7 +1,6 @@
 //! A hub page draws no key footer of its own: the hub's key bar is the one
 //! place keys are explained. A popup keeps its footer.
 
-use super::refusals::ALL_MODES;
 use super::*;
 use crate::paint::{painted_text, with_painter};
 use crate::render::popup::DROPPED_KEY_HINTS;
@@ -38,9 +37,19 @@ fn template_app(name: &str) -> App {
 /// Every hub screen, drawn on its page, in the states that change its rows.
 fn hub_cases() -> Vec<(App, Mode)> {
     let mut cases = Vec::new();
-    for mode in ALL_MODES {
+    for &mode in Mode::ALL {
         let mut app = census_app();
-        app.mode = mode;
+        // A screen that names programs cannot be sampled on a fresh run, and
+        // none of those is a hub page.
+        if feral_processes_app_core::screen(mode).holds_state
+            && app
+                .game_mut()
+                .and_then(|g| feral_processes_app_core::sample_state(mode, g))
+                .is_none()
+        {
+            continue;
+        }
+        app.open_for_test(mode);
         app.settle_hub();
         if base_report::HubFrame::of(&app, mode).is_some() {
             cases.push((app, mode));
@@ -56,7 +65,7 @@ fn hub_cases() -> Vec<(App, Mode)> {
             _ => None,
         })
         .expect("a fresh run offers a deploy category");
-    app.mode = Mode::Build;
+    app.set_mode_for_test(Mode::Build);
     app.settle_hub();
     app.run.as_mut().unwrap().build_category = Some(category);
     cases.push((app, Mode::Build));
@@ -64,7 +73,7 @@ fn hub_cases() -> Vec<(App, Mode)> {
     // The pages whose footers only show in some world: Sorties needs a
     // Relay, a bay's Info tab a bay beside you, Train your AI a stalled AI.
     let mut app = template_app("settlements");
-    app.mode = Mode::Dispatch;
+    app.set_mode_for_test(Mode::Dispatch);
     app.settle_hub();
     assert!(base_report::HubFrame::of(&app, Mode::Dispatch).is_some());
     cases.push((app, Mode::Dispatch));
@@ -74,18 +83,18 @@ fn hub_cases() -> Vec<(App, Mode)> {
     app.handle_key(GameKey::Char('c'));
     for _ in 0..8 {
         app.handle_key(GameKey::Right);
-        if app.mode == Mode::Breed {
+        if app.mode() == Mode::Breed {
             break;
         }
         app.handle_key(GameKey::Left);
         app.handle_key(GameKey::Char(']'));
     }
     app.handle_key(GameKey::Tab);
-    assert_eq!(app.mode, Mode::StructureManifest, "the bay's Info tab");
+    assert_eq!(app.mode(), Mode::StructureManifest, "the bay's Info tab");
     cases.push((app, Mode::StructureManifest));
 
     let mut app = template_app("base-ai-stalled");
-    app.mode = Mode::Research;
+    app.set_mode_for_test(Mode::Research);
     app.settle_hub();
     assert!(!app.page_keys().is_empty(), "training is on offer");
     cases.push((app, Mode::Research));

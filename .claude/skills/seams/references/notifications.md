@@ -56,7 +56,7 @@
   `block_height` — the censuses used to restate the sum, which is how a
   layout change would have left them green against a screen no longer
   drawn. A `detail` wraps, since an unlock list is as long as the node
-  makes it. The screen belongs in `needs_status_banner` and `ALL_MODES`. Art is the **sprite seam unchanged** — substitutes for the
+  makes it. The screen belongs in `Screen::banner` and `Mode::ALL`. Art is the **sprite seam unchanged** — substitutes for the
   glyph, never beside it, both halves asserted — and `def.sprite` is that
   live hook, not an unused field.
 - **The low-Power notice is a state read once a tick, not a hook on a

@@ -192,7 +192,7 @@ impl App {
         let Some(run) = &mut self.run else { return };
         run.design_draft.row = idx;
         match idx {
-            DESIGN_NAME_ROW => self.mode = Mode::WeaponBuildName,
+            DESIGN_NAME_ROW => self.go(Mode::WeaponBuildName),
             DESIGN_COMPILE_ROW => self.compile_weapon_draft(),
             _ => {
                 let has_frame = run
@@ -210,7 +210,7 @@ impl App {
                 }
                 run.design_draft.picking = Some(picking);
                 self.menu_selected = 0;
-                self.mode = Mode::WeaponBuildPick;
+                self.go(Mode::WeaponBuildPick);
             }
         }
     }
@@ -368,7 +368,7 @@ impl App {
             run.design_draft.picking = None;
             self.menu_selected = run.design_draft.row;
         }
-        self.mode = Mode::WeaponBuild;
+        self.go(Mode::WeaponBuild);
     }
 
     pub(crate) fn handle_design_name_key(&mut self, key: GameKey) {
@@ -377,7 +377,7 @@ impl App {
                 if let Some(run) = &self.run {
                     self.menu_selected = run.design_draft.row;
                 }
-                self.mode = Mode::WeaponBuild;
+                self.go(Mode::WeaponBuild);
             }
             key => {
                 if let Some(run) = &mut self.run {

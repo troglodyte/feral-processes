@@ -68,11 +68,11 @@ fn the_inventory_hub_opens_the_tools_page_and_esc_backs_all_the_way_out() {
     open_hub_screen(&mut app, Mode::Tools);
 
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Tools);
+    assert_eq!(app.mode(), Mode::Tools);
     assert!(app.hub_on_rail);
 
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 }
 
 /// The starter tool is installed from turn one, so the page always has a row
@@ -98,7 +98,7 @@ fn down_past_the_last_row_wraps_onto_it() {
 
     app.handle_key(GameKey::Down);
 
-    assert_eq!(app.mode, Mode::Tools, "the screen holds");
+    assert_eq!(app.mode(), Mode::Tools, "the screen holds");
     assert_eq!(
         app.menu_selected, 0,
         "row 2 does not exist, so the highlight must not move"
@@ -271,8 +271,8 @@ fn pulling_the_starter_leaves_it_re_forgeable_and_its_row_present() {
 
 /// A refusal from any of the three verbs lands on the screen's own status
 /// line, rather than layering a second copy — the trap the spec's section 6
-/// amendment warns `needs_status_banner` membership would open (`Mode::Tools`
-/// must join `ALL_MODES` only). This only holds that the highlighted tool's
+/// amendment warns `Screen::banner` membership would open (`Mode::Tools`
+/// must join `Mode::ALL` only). This only holds that the highlighted tool's
 /// name appears once inside the built `String`, which says nothing about
 /// how many times the popup actually *paints* it — gui's
 /// `every_screen_draws_a_refusal_exactly_once` is what really holds that

@@ -14,20 +14,20 @@ fn app_ready_to_develop(seed: u32) -> App {
 fn the_programs_page_opens_the_develop_picker_and_esc_backs_all_the_way_out() {
     let mut app = app_ready_to_develop(80);
     open_via_menu(&mut app, 'p', "Develop a program");
-    assert_eq!(app.mode, Mode::Develop);
+    assert_eq!(app.mode(), Mode::Develop);
 
     pick_row(&mut app, 0);
-    assert_eq!(app.mode, Mode::DevelopProgram);
-    assert!(app.run.as_ref().unwrap().pending_develop_target.is_some());
+    assert_eq!(app.mode(), Mode::DevelopProgram);
+    assert!(app.develop().is_some());
 
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Develop, "Esc backs out one page");
+    assert_eq!(app.mode(), Mode::Develop, "Esc backs out one page");
     assert!(
-        app.run.as_ref().unwrap().pending_develop_target.is_none(),
+        app.develop().is_none(),
         "and forgets which program was picked, or the next visit develops the old one"
     );
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::PartyPrograms);
+    assert_eq!(app.mode(), Mode::PartyPrograms);
 }
 
 /// Through `party_rows` (`App::command_rows`) rather than a bespoke predicate: rows are
@@ -63,11 +63,11 @@ fn opening_a_ring_from_the_screen_spends_the_rings_and_holds_the_page() {
     let mut app = app_ready_to_develop(81);
     open_via_menu(&mut app, 'p', "Develop a program");
     pick_row(&mut app, 0);
-    let target = app.run.as_ref().unwrap().pending_develop_target.unwrap();
+    let target = app.develop().unwrap().target;
 
     app.handle_key(GameKey::Char('r'));
 
-    assert_eq!(app.mode, Mode::DevelopProgram, "the page holds");
+    assert_eq!(app.mode(), Mode::DevelopProgram, "the page holds");
     let game = app.game_mut().unwrap();
     assert_eq!(
         game.owned_pets()
@@ -87,7 +87,11 @@ fn a_refused_ring_lands_in_the_status_line_and_the_page_holds() {
 
     app.handle_key(GameKey::Char('r'));
 
-    assert_eq!(app.mode, Mode::DevelopProgram, "a refusal never backs out");
+    assert_eq!(
+        app.mode(),
+        Mode::DevelopProgram,
+        "a refusal never backs out"
+    );
     let status = app.status_line.clone().expect("the refusal has to be said");
     assert!(
         status.contains("Privilege Ring"),
@@ -116,7 +120,7 @@ fn takeable(app: &mut App, target: Entity) -> Vec<String> {
 #[test]
 fn picking_a_takeable_node_buys_it() {
     let mut app = app_ready_to_spend(83);
-    let target = app.run.as_ref().unwrap().pending_develop_target.unwrap();
+    let target = app.develop().unwrap().target;
     let offered = takeable(&mut app, target);
     assert_eq!(offered.len(), 2, "tier 1 offers a decision");
 
@@ -140,7 +144,7 @@ fn picking_a_node_with_no_points_lands_in_the_status_line_and_holds_the_page() {
     let mut app = app_owning_a_developed_program(84, TALENT_START_LEVEL, 1);
     open_via_menu(&mut app, 'p', "Develop a program");
     pick_row(&mut app, 0);
-    let target = app.run.as_ref().unwrap().pending_develop_target.unwrap();
+    let target = app.develop().unwrap().target;
     assert!(
         takeable(&mut app, target).is_empty(),
         "test premise: a capped program has earned nothing to spend"
@@ -148,7 +152,7 @@ fn picking_a_node_with_no_points_lands_in_the_status_line_and_holds_the_page() {
 
     pick_row(&mut app, 0);
 
-    assert_eq!(app.mode, Mode::DevelopProgram, "the page holds");
+    assert_eq!(app.mode(), Mode::DevelopProgram, "the page holds");
     assert!(
         app.status_line
             .as_deref()
@@ -163,14 +167,14 @@ fn picking_a_node_with_no_points_lands_in_the_status_line_and_holds_the_page() {
 #[test]
 fn the_ring_and_the_ladder_are_reachable_from_the_same_page() {
     let mut app = app_ready_to_spend(85);
-    let target = app.run.as_ref().unwrap().pending_develop_target.unwrap();
+    let target = app.develop().unwrap().target;
 
     app.handle_key(GameKey::Char('r'));
-    assert_eq!(app.mode, Mode::DevelopProgram);
+    assert_eq!(app.mode(), Mode::DevelopProgram);
     assert_eq!(app.game_mut().unwrap().owned_pets()[0].ring, 2);
 
     pick_row(&mut app, 0);
-    assert_eq!(app.mode, Mode::DevelopProgram);
+    assert_eq!(app.mode(), Mode::DevelopProgram);
     assert_eq!(app.game_mut().unwrap().owned_pets()[0].talents, 1);
     assert!(
         !takeable(&mut app, target).is_empty(),

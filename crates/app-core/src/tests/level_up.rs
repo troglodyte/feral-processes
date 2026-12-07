@@ -77,7 +77,7 @@ fn app_about_to_level(seed: u32) -> App {
                 _ => GameKey::Up,
             },
         );
-        if app.mode == Mode::Battle {
+        if app.mode() == Mode::Battle {
             let _ = app.take_sounds();
             app.finish_reveal();
             return app;
@@ -91,7 +91,7 @@ fn app_about_to_level(seed: u32) -> App {
 /// unrevealed`'s own two keys.
 fn win_it_and_leave_results(app: &mut App) {
     app.handle_key(GameKey::Char('R'));
-    assert_eq!(app.mode, Mode::BattleResult, "{:?}", app.status_line);
+    assert_eq!(app.mode(), Mode::BattleResult, "{:?}", app.status_line);
     app.handle_key(GameKey::Enter);
 }
 
@@ -111,13 +111,10 @@ fn levelling_in_a_fight_then_leaving_results_opens_the_page() {
 
     win_it_and_leave_results(&mut app);
 
-    assert_eq!(app.mode, Mode::LevelUp, "{:?}", app.status_line);
+    assert_eq!(app.mode(), Mode::LevelUp, "{:?}", app.status_line);
     let report = app
-        .run
-        .as_ref()
-        .unwrap()
-        .pending_level_up
-        .as_ref()
+        .level_up()
+        .map(|s| &s.report)
         .expect("the page is open with nothing to show");
     assert_eq!(report.from_level, starting_level);
     assert!(report.to_level > starting_level);
@@ -132,17 +129,17 @@ fn a_queued_notification_waits_behind_the_page_and_shows_on_esc() {
 
     win_it_and_leave_results(&mut app);
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::LevelUp,
         "the level-up page takes the screen ahead of the queue"
     );
-    assert!(app.run.as_ref().unwrap().pending_notification.is_none());
+    assert!(app.notification().is_none());
 
     app.handle_key(GameKey::Esc);
 
-    assert_eq!(app.mode, Mode::Notification, "{:?}", app.status_line);
-    assert!(app.run.as_ref().unwrap().pending_notification.is_some());
-    assert!(app.run.as_ref().unwrap().pending_level_up.is_none());
+    assert_eq!(app.mode(), Mode::Notification, "{:?}", app.status_line);
+    assert!(app.notification().is_some());
+    assert!(app.level_up().is_none());
 }
 
 /// The spec's third test, plus correction 9: `P` opens `Mode::Perks`, and
@@ -153,18 +150,18 @@ fn a_queued_notification_waits_behind_the_page_and_shows_on_esc() {
 fn p_opens_perks_and_esc_from_there_returns_to_playing() {
     let mut app = app_about_to_level(9503);
     win_it_and_leave_results(&mut app);
-    assert_eq!(app.mode, Mode::LevelUp, "{:?}", app.status_line);
+    assert_eq!(app.mode(), Mode::LevelUp, "{:?}", app.status_line);
 
     app.handle_key(GameKey::Char('P'));
-    assert_eq!(app.mode, Mode::Perks);
-    assert!(app.run.as_ref().unwrap().pending_level_up.is_none());
+    assert_eq!(app.mode(), Mode::Perks);
+    assert!(app.level_up().is_none());
     assert!(!app.hub_on_rail, "opened in the page, as D opens Downed");
 
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Perks, "Esc goes to the rail first");
+    assert_eq!(app.mode(), Mode::Perks, "Esc goes to the rail first");
     assert!(app.hub_on_rail);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 }
 
 /// A lowercase `p` is a no-op — the page takes the uppercase key.
@@ -172,12 +169,12 @@ fn p_opens_perks_and_esc_from_there_returns_to_playing() {
 fn a_lowercase_p_does_nothing() {
     let mut app = app_about_to_level(9504);
     win_it_and_leave_results(&mut app);
-    assert_eq!(app.mode, Mode::LevelUp, "{:?}", app.status_line);
+    assert_eq!(app.mode(), Mode::LevelUp, "{:?}", app.status_line);
 
     app.handle_key(GameKey::Char('p'));
 
-    assert_eq!(app.mode, Mode::LevelUp);
-    assert!(app.run.as_ref().unwrap().pending_level_up.is_some());
+    assert_eq!(app.mode(), Mode::LevelUp);
+    assert!(app.level_up().is_some());
 }
 
 /// An arena session never opens the page, because a staged fight cannot
@@ -200,10 +197,10 @@ fn an_arena_session_never_opens_the_page() {
 
     let mut app = test_app(9505);
     app.set_game_for_test(None);
-    app.mode = Mode::MainMenu;
+    app.set_mode_for_test(Mode::MainMenu);
     app.arena_enabled = true;
     app.handle_key(GameKey::Char('r'));
-    assert_eq!(app.mode, Mode::ArenaBuilder, "{:?}", app.status_line);
+    assert_eq!(app.mode(), Mode::ArenaBuilder, "{:?}", app.status_line);
     let session = app.arena.as_mut().expect("the builder opened a session");
     session.scenario = Scenario {
         player: PlayerSource::Save(path.clone()),
@@ -215,19 +212,19 @@ fn an_arena_session_never_opens_the_page() {
         ..Scenario::default()
     };
     app.handle_key(GameKey::Char('f'));
-    assert_eq!(app.mode, Mode::Battle, "{:?}", app.status_line);
+    assert_eq!(app.mode(), Mode::Battle, "{:?}", app.status_line);
 
     for _ in 0..500 {
-        if !app.mode.is_battle() {
+        if !app.mode().is_battle() {
             break;
         }
         app.finish_reveal();
-        app.handle_key(match app.mode {
+        app.handle_key(match app.mode() {
             Mode::Battle => GameKey::Char('A'),
             _ => GameKey::Enter,
         });
     }
-    assert_eq!(app.mode, Mode::ArenaResult, "the fixture never resolved");
+    assert_eq!(app.mode(), Mode::ArenaResult, "the fixture never resolved");
     assert!(
         app.arena
             .as_ref()
@@ -239,11 +236,11 @@ fn an_arena_session_never_opens_the_page() {
     );
 
     assert_ne!(
-        app.mode,
+        app.mode(),
         Mode::LevelUp,
         "an arena session must never open the page"
     );
-    assert!(app.run.as_ref().unwrap().pending_level_up.is_none());
+    assert!(app.level_up().is_none());
     assert!(
         app.game_mut().unwrap().take_level_up_report().is_none(),
         "a staged fight must not level the player"
@@ -279,14 +276,14 @@ fn attribute(app: &App, id: &str) -> i32 {
 fn the_flow_runs_level_up_then_points_then_perks_then_playing() {
     let mut app = app_about_to_level(9505);
     win_it_and_leave_results(&mut app);
-    assert_eq!(app.mode, Mode::LevelUp, "{:?}", app.status_line);
+    assert_eq!(app.mode(), Mode::LevelUp, "{:?}", app.status_line);
     let banked = stat_points(&app);
     assert_eq!(banked, STAT_POINTS_PER_LEVEL);
     let parity_before = attribute(&app, "parity");
 
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::AllocateStats, "{:?}", app.status_line);
-    assert!(app.run.as_ref().unwrap().pending_level_up.is_none());
+    assert_eq!(app.mode(), Mode::AllocateStats, "{:?}", app.status_line);
+    assert!(app.level_up().is_none());
     assert_eq!(app.allocation_points_left(), banked);
 
     app.menu_selected = allocation_row(&app, "parity");
@@ -299,7 +296,7 @@ fn the_flow_runs_level_up_then_points_then_perks_then_playing() {
     app.handle_key(GameKey::Enter);
 
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::Perks,
         "unspent Perk Points carry on to Perks"
     );
@@ -308,7 +305,7 @@ fn the_flow_runs_level_up_then_points_then_perks_then_playing() {
 
     app.handle_key(GameKey::Esc);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 }
 
 /// `Esc` on the Points screen leaves without spending: the points stay
@@ -325,10 +322,10 @@ fn esc_on_the_points_screen_keeps_the_points() {
     app.handle_key(GameKey::ShiftRight);
     app.handle_key(GameKey::Esc);
 
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     assert_eq!(stat_points(&app), banked);
     assert_eq!(attribute(&app, "parity"), parity_before);
-    assert!(app.run.as_ref().unwrap().stat_allocation.is_none());
+    assert!(app.allocation().is_none());
 }
 
 /// Unlike creation's pool, banked points are never lost by leaving, so
@@ -344,7 +341,7 @@ fn the_owned_points_screen_can_be_left_with_points_unspent() {
     app.handle_key(GameKey::Right);
     app.handle_key(GameKey::Enter);
 
-    assert_ne!(app.mode, Mode::AllocateStats, "{:?}", app.status_line);
+    assert_ne!(app.mode(), Mode::AllocateStats, "{:?}", app.status_line);
     assert_eq!(stat_points(&app), banked - 1);
 }
 
@@ -356,18 +353,18 @@ fn s_on_the_perks_screen_opens_points_and_is_refused_at_zero() {
     open_via_menu(&mut app, 'p', "Perks");
 
     app.handle_key(GameKey::Char('S'));
-    assert_eq!(app.mode, Mode::Perks, "nothing banked, nothing to spend");
+    assert_eq!(app.mode(), Mode::Perks, "nothing banked, nothing to spend");
     assert!(app.status_line.is_some(), "the refusal must say why");
 
     let mut app = app_about_to_level(9509);
     win_it_and_leave_results(&mut app);
     app.handle_key(GameKey::Char('P'));
-    assert_eq!(app.mode, Mode::Perks);
+    assert_eq!(app.mode(), Mode::Perks);
     app.handle_key(GameKey::Char('S'));
-    assert_eq!(app.mode, Mode::AllocateStats, "{:?}", app.status_line);
+    assert_eq!(app.mode(), Mode::AllocateStats, "{:?}", app.status_line);
     app.handle_key(GameKey::Esc);
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::Perks,
         "opened from Perks, Esc goes back to it"
     );
@@ -415,7 +412,7 @@ fn the_preview_carries_what_perks_and_gear_add() {
 
     open_via_menu(&mut app, 'p', "Perks");
     app.handle_key(GameKey::Char('S'));
-    assert_eq!(app.mode, Mode::AllocateStats, "{:?}", app.status_line);
+    assert_eq!(app.mode(), Mode::AllocateStats, "{:?}", app.status_line);
     let row = allocation_row(&app, "amplitude");
     app.menu_selected = row;
     app.handle_key(GameKey::ShiftRight);
@@ -450,7 +447,7 @@ fn the_preview_carries_held_phase_keys() {
 
     open_via_menu(&mut app, 'p', "Perks");
     app.handle_key(GameKey::Char('S'));
-    assert_eq!(app.mode, Mode::AllocateStats, "{:?}", app.status_line);
+    assert_eq!(app.mode(), Mode::AllocateStats, "{:?}", app.status_line);
     let row = allocation_row(&app, "parity");
     app.menu_selected = row;
     app.handle_key(GameKey::ShiftRight);
@@ -471,11 +468,11 @@ fn the_preview_carries_held_phase_keys() {
 /// Opens the player's own sheet through the party pages, whose manifest row
 /// opens on you.
 fn open_own_manifest(app: &mut App) {
-    app.mode = Mode::Playing;
+    app.set_mode_for_test(Mode::Playing);
     open_via_menu(app, 'p', "Read a manifest");
-    assert_eq!(app.mode, Mode::Manifest, "{:?}", app.status_line);
+    assert_eq!(app.mode(), Mode::Manifest, "{:?}", app.status_line);
     let player = app.game().unwrap().player_entity();
-    assert_eq!(app.run.as_ref().unwrap().pending_manifest, Some(player));
+    assert_eq!(app.manifest_subject(), Some(player));
 }
 
 /// Sets the player's banked stat and Perk Points through the save,
@@ -500,35 +497,22 @@ fn set_banked_points(app: &mut App, stat: u32, perk: u32) {
 fn l_on_your_manifest_reopens_a_page_closed_unspent() {
     let mut app = app_about_to_level(9520);
     win_it_and_leave_results(&mut app);
-    let to_level = app
-        .run
-        .as_ref()
-        .unwrap()
-        .pending_level_up
-        .as_ref()
-        .unwrap()
-        .to_level;
+    let to_level = app.level_up().map(|s| &s.report).unwrap().to_level;
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 
     open_own_manifest(&mut app);
     assert!(app.level_up_reopenable());
     app.handle_key(GameKey::Char('L'));
 
-    assert_eq!(app.mode, Mode::LevelUp, "{:?}", app.status_line);
+    assert_eq!(app.mode(), Mode::LevelUp, "{:?}", app.status_line);
     assert_eq!(
-        app.run
-            .as_ref()
-            .unwrap()
-            .pending_level_up
-            .as_ref()
-            .unwrap()
-            .to_level,
+        app.level_up().map(|s| &s.report).unwrap().to_level,
         to_level
     );
 
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Manifest);
+    assert_eq!(app.mode(), Mode::Manifest);
     assert!(app.level_up_reopenable(), "Esc again keeps it");
 }
 
@@ -545,19 +529,19 @@ fn spending_from_a_reopened_page_returns_to_the_sheet_with_fresh_counts() {
     app.handle_key(GameKey::Char('L'));
 
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::AllocateStats, "{:?}", app.status_line);
+    assert_eq!(app.mode(), Mode::AllocateStats, "{:?}", app.status_line);
     app.menu_selected = allocation_row(&app, "parity");
     app.handle_key(GameKey::ShiftRight);
     app.handle_key(GameKey::Enter);
     assert_eq!(stat_points(&app), 0);
-    assert_eq!(app.mode, Mode::Perks, "Perk Points are still unspent");
+    assert_eq!(app.mode(), Mode::Perks, "Perk Points are still unspent");
     app.handle_key(GameKey::Esc);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Manifest);
+    assert_eq!(app.mode(), Mode::Manifest);
 
     app.handle_key(GameKey::Char('L'));
-    assert_eq!(app.mode, Mode::LevelUp, "{:?}", app.status_line);
-    let report = app.run.as_ref().unwrap().pending_level_up.as_ref().unwrap();
+    assert_eq!(app.mode(), Mode::LevelUp, "{:?}", app.status_line);
+    let report = app.level_up().map(|s| &s.report).unwrap();
     assert_eq!(report.stat_points_unspent, 0);
     assert!(report.perk_points_unspent > 0);
 }
@@ -572,11 +556,11 @@ fn esc_on_points_from_a_reopened_page_returns_to_the_sheet() {
     open_own_manifest(&mut app);
     app.handle_key(GameKey::Char('L'));
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::AllocateStats, "{:?}", app.status_line);
+    assert_eq!(app.mode(), Mode::AllocateStats, "{:?}", app.status_line);
 
     app.handle_key(GameKey::Esc);
 
-    assert_eq!(app.mode, Mode::Manifest);
+    assert_eq!(app.mode(), Mode::Manifest);
 }
 
 /// With nothing left to spend the option is greyed and `L` does not open
@@ -592,8 +576,8 @@ fn l_does_nothing_once_nothing_is_left_to_spend() {
     assert!(!app.level_up_reopenable());
     app.handle_key(GameKey::Char('L'));
 
-    assert_eq!(app.mode, Mode::Manifest);
-    assert!(app.run.as_ref().unwrap().pending_level_up.is_none());
+    assert_eq!(app.mode(), Mode::Manifest);
+    assert!(app.level_up().is_none());
 }
 
 /// Before any level there is no page to reopen.
@@ -605,7 +589,7 @@ fn l_does_nothing_before_any_level() {
     assert!(!app.level_up_reopenable());
     app.handle_key(GameKey::Char('L'));
 
-    assert_eq!(app.mode, Mode::Manifest);
+    assert_eq!(app.mode(), Mode::Manifest);
 }
 
 /// `L` is the player's: on a program's sheet it opens nothing, even with a
@@ -624,8 +608,8 @@ fn l_on_a_programs_sheet_does_nothing() {
 
     app.handle_key(GameKey::Right);
     let player = app.game().unwrap().player_entity();
-    assert_ne!(app.run.as_ref().unwrap().pending_manifest, Some(player));
+    assert_ne!(app.manifest_subject(), Some(player));
     app.handle_key(GameKey::Char('L'));
 
-    assert_eq!(app.mode, Mode::Manifest);
+    assert_eq!(app.mode(), Mode::Manifest);
 }

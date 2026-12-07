@@ -259,7 +259,7 @@
   can drive.** A `stage` that simply honoured `Scenario::model` is wrong in a
   way only a screen shows: the bin resolves a fight by playing rounds, a
   battle map is played a body at a time, and `App::start_arena_fight` ends in
-  `self.mode = Mode::Battle` unconditionally — so the played arena would draw
+  `self.go(Mode::Battle)` unconditionally — so the played arena would draw
   a battle screen over a fight with no `BattleState` behind it, silently,
   nothing in the types disagreeing. app-core passes `CombatModel::Group`
   always and gets a refusal naming the bin through the `Err` arm it already

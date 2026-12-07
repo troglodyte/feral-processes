@@ -108,27 +108,25 @@ pub(super) fn mod_pick_rows(game: &Game, copy: &GearCopy, selected: usize) -> Ve
 
 pub(super) fn draw_mod_copy(
     game: &Game,
-    copy: Option<GearCopy>,
+    copy: &GearCopy,
     selected: usize,
     refusal: Option<&str>,
     painter: &Painter,
     m: &Metrics,
 ) {
-    let Some(copy) = copy else { return };
-    let rows = mod_copy_rows(game, &copy, selected);
+    let rows = mod_copy_rows(game, copy, selected);
     draw_popup("Mod Bench", PopupSize::Large, &rows, refusal, painter, m);
 }
 
 pub(super) fn draw_mod_pick_affix(
     game: &Game,
-    copy: Option<GearCopy>,
+    copy: &GearCopy,
     selected: usize,
     refusal: Option<&str>,
     painter: &Painter,
     m: &Metrics,
 ) {
-    let Some(copy) = copy else { return };
-    let rows = mod_pick_rows(game, &copy, selected);
+    let rows = mod_pick_rows(game, copy, selected);
     draw_popup("Fit an affix", PopupSize::Large, &rows, refusal, painter, m);
 }
 

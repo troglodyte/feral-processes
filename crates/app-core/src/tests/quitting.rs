@@ -45,7 +45,7 @@ fn app_with_a_save_slot(name: &str) -> App {
 /// Opens the menu on the Save & quit page with the cursor on its first row.
 fn on_save_page(app: &mut App) {
     app.handle_key(GameKey::Esc);
-    while app.mode != Mode::QuitRunConfirm {
+    while app.mode() != Mode::QuitRunConfirm {
         app.handle_key(GameKey::Char(']'));
     }
     app.handle_key(GameKey::Enter);
@@ -61,7 +61,7 @@ fn quitting_without_saving_needs_the_confirm() {
 
     pick_row(&mut app, 2);
 
-    assert_eq!(app.mode, Mode::QuitRunConfirm);
+    assert_eq!(app.mode(), Mode::QuitRunConfirm);
     assert!(app.quit_unsaved_pending());
     assert!(
         app.game().is_some(),
@@ -92,7 +92,7 @@ fn declining_the_confirm_stays_in_the_menu_with_the_run() {
 
         app.handle_key(decline);
 
-        assert_eq!(app.mode, Mode::QuitRunConfirm, "{decline:?}");
+        assert_eq!(app.mode(), Mode::QuitRunConfirm, "{decline:?}");
         assert!(!app.quit_unsaved_pending(), "{decline:?}");
         assert!(!app.hub_on_rail, "{decline:?} left the page");
         assert!(app.game().is_some());
@@ -107,7 +107,7 @@ fn confirming_drops_the_run_and_returns_to_the_menu() {
 
     app.handle_key(GameKey::Char('y'));
 
-    assert_eq!(app.mode, Mode::MainMenu);
+    assert_eq!(app.mode(), Mode::MainMenu);
     assert!(app.game().is_none(), "quitting should release the run");
     assert!(!app.quit_unsaved_pending());
 }
@@ -121,7 +121,7 @@ fn save_writes_and_stays() {
 
     pick_row(&mut app, 0);
 
-    assert_eq!(app.mode, Mode::QuitRunConfirm);
+    assert_eq!(app.mode(), Mode::QuitRunConfirm);
     assert!(app.game().is_some());
     assert_eq!(app.list_saves().len(), 1);
 }
@@ -148,7 +148,7 @@ fn save_and_quit_writes_the_run_before_leaving() {
     pick_row(&mut app, 1);
 
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::MainMenu,
         "save-and-quit should leave the run"
     );
@@ -156,11 +156,15 @@ fn save_and_quit_writes_the_run_before_leaving() {
 
     let saves = app.list_saves();
     assert_eq!(saves.len(), 1, "the run should have left exactly one save");
-    app.mode = Mode::MainMenu;
+    app.set_mode_for_test(Mode::MainMenu);
     app.handle_key(GameKey::Char('l'));
     pick_row(&mut app, 0);
     app.handle_key(GameKey::Char('l'));
-    assert_eq!(app.mode, Mode::Playing, "the written save should load back");
+    assert_eq!(
+        app.mode(),
+        Mode::Playing,
+        "the written save should load back"
+    );
     assert_eq!(
         app.game().unwrap().current_tick(),
         tick_before,
@@ -188,7 +192,7 @@ fn a_failed_save_does_not_quit() {
     pick_row(&mut app, 1);
 
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::QuitRunConfirm,
         "a failed save must not be treated as a successful one"
     );
@@ -208,11 +212,11 @@ fn a_failed_save_does_not_quit() {
 fn q_at_the_main_menu_asks_before_closing_the_process() {
     let mut app = test_app(704);
     app.set_game_for_test(None);
-    app.mode = Mode::MainMenu;
+    app.set_mode_for_test(Mode::MainMenu);
 
     app.handle_key(GameKey::Char('q'));
 
-    assert_eq!(app.mode, Mode::QuitAppConfirm);
+    assert_eq!(app.mode(), Mode::QuitAppConfirm);
     assert!(!app.quit, "the question must not have answered itself");
 
     app.handle_key(GameKey::Char('y'));
@@ -224,13 +228,13 @@ fn declining_the_app_quit_confirm_returns_to_the_main_menu() {
     for decline in [GameKey::Esc, GameKey::Char('n')] {
         let mut app = test_app(705);
         app.set_game_for_test(None);
-        app.mode = Mode::MainMenu;
+        app.set_mode_for_test(Mode::MainMenu);
         app.handle_key(GameKey::Char('q'));
 
         app.handle_key(decline);
 
         assert_eq!(
-            app.mode,
+            app.mode(),
             Mode::MainMenu,
             "{decline:?} should cancel the quit"
         );
@@ -244,12 +248,12 @@ fn declining_the_app_quit_confirm_returns_to_the_main_menu() {
 fn the_app_quit_confirm_takes_arrows_and_enter() {
     let mut app = test_app(706);
     app.set_game_for_test(None);
-    app.mode = Mode::MainMenu;
+    app.set_mode_for_test(Mode::MainMenu);
     app.handle_key(GameKey::Char('q'));
     // Row 1 is "No, stay".
     app.handle_key(GameKey::Down);
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::MainMenu);
+    assert_eq!(app.mode(), Mode::MainMenu);
     assert!(!app.quit);
 }
 
@@ -258,10 +262,10 @@ fn the_app_quit_confirm_takes_arrows_and_enter() {
 #[test]
 fn esc_on_the_main_menu_opens_the_quit_confirm() {
     let mut app = test_app(9200);
-    app.mode = Mode::MainMenu;
+    app.set_mode_for_test(Mode::MainMenu);
 
     app.handle_key(GameKey::Esc);
 
-    assert_eq!(app.mode, Mode::QuitAppConfirm);
+    assert_eq!(app.mode(), Mode::QuitAppConfirm);
     assert!(!app.quit, "asking is not quitting");
 }

@@ -30,37 +30,26 @@ fn c_beside_a_rig_opens_the_screen_and_esc_closes_it() {
     let mut app = app_beside_a_splice_rig_carrying(9301, &[(LATTICE, 1)]);
 
     open_structure_page(&mut app);
-    assert_eq!(app.mode, Mode::SpliceRig);
-    assert_eq!(
-        app.run
-            .as_mut()
-            .unwrap()
-            .splice_rig
-            .as_ref()
-            .unwrap()
-            .view
-            .installable
-            .len(),
-        1
-    );
+    assert_eq!(app.mode(), Mode::SpliceRig);
+    assert_eq!(app.splice_rig().unwrap().view.installable.len(), 1);
 
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::SpliceRig, "Esc goes to the rail first");
+    assert_eq!(app.mode(), Mode::SpliceRig, "Esc goes to the rail first");
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
-    assert!(app.run.as_mut().unwrap().splice_rig.is_none());
+    assert_eq!(app.mode(), Mode::Playing);
+    assert!(app.splice_rig().is_none());
 }
 
 #[test]
 fn c_away_from_a_rig_opens_no_splice_screen() {
     let mut app = test_app(9302);
     found_the_base(&mut app);
-    app.mode = Mode::Playing;
+    app.set_mode_for_test(Mode::Playing);
 
     open_structure_page(&mut app);
 
-    assert_eq!(app.mode, Mode::Playing);
-    assert!(app.run.as_mut().unwrap().splice_rig.is_none());
+    assert_eq!(app.mode(), Mode::Playing);
+    assert!(app.splice_rig().is_none());
 }
 
 #[test]
@@ -74,11 +63,7 @@ fn installing_within_the_cap_is_immediate_and_consumes_the_item() {
     assert_eq!(v.installed.len(), 1);
     assert_eq!(v.load, 3);
     assert_eq!(pack_count(&app, LATTICE), 0);
-    assert_eq!(
-        app.run.as_mut().unwrap().splice_rig.as_ref().unwrap().view,
-        v,
-        "the screen re-reads"
-    );
+    assert_eq!(app.splice_rig().unwrap().view, v, "the screen re-reads");
 }
 
 #[test]
@@ -93,16 +78,7 @@ fn installing_past_the_cap_asks_first_and_y_commits() {
     pick_row(&mut app, 1);
     app.handle_key(GameKey::Char('I'));
 
-    assert!(
-        app.run
-            .as_mut()
-            .unwrap()
-            .splice_rig
-            .as_ref()
-            .unwrap()
-            .confirm
-            .is_some()
-    );
+    assert!(app.splice_rig().unwrap().confirm.is_some());
     assert_eq!(view(&app).load, 3, "nothing is spent while it asks");
     assert_eq!(pack_count(&app, LEDGER), 1);
 
@@ -110,16 +86,7 @@ fn installing_past_the_cap_asks_first_and_y_commits() {
     let v = view(&app);
     assert_eq!(v.load, 5);
     assert_eq!(v.overload, 1);
-    assert!(
-        app.run
-            .as_mut()
-            .unwrap()
-            .splice_rig
-            .as_ref()
-            .unwrap()
-            .confirm
-            .is_none()
-    );
+    assert!(app.splice_rig().unwrap().confirm.is_none());
     assert_eq!(pack_count(&app, LEDGER), 0);
 }
 
@@ -131,31 +98,13 @@ fn declining_the_overload_confirm_changes_nothing() {
     app.handle_key(GameKey::Char('I'));
     pick_row(&mut app, 1);
     app.handle_key(GameKey::Char('I'));
-    assert!(
-        app.run
-            .as_mut()
-            .unwrap()
-            .splice_rig
-            .as_ref()
-            .unwrap()
-            .confirm
-            .is_some()
-    );
+    assert!(app.splice_rig().unwrap().confirm.is_some());
 
     app.handle_key(GameKey::Esc);
 
-    assert!(
-        app.run
-            .as_mut()
-            .unwrap()
-            .splice_rig
-            .as_ref()
-            .unwrap()
-            .confirm
-            .is_none()
-    );
+    assert!(app.splice_rig().unwrap().confirm.is_none());
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::SpliceRig,
         "Esc backs out of the question only"
     );

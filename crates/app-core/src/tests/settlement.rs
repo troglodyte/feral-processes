@@ -11,8 +11,8 @@ fn bumping_a_settlement_opens_its_page_with_the_key_set() {
 
     walk(&mut app, GameKey::Right);
 
-    assert_eq!(app.mode, Mode::Settlement);
-    assert_eq!(app.run.as_mut().unwrap().pending_settlement, Some(key));
+    assert_eq!(app.mode(), Mode::Settlement);
+    assert_eq!(app.settlement().map(|s| s.key()), Some(key));
 }
 
 /// The tile does not admit you — `Game::move_player`'s settlement arm
@@ -35,12 +35,12 @@ fn esc_returns_to_playing_and_clears_the_pending_settlement() {
     let mut app = test_app(952);
     place_settlement_east_of_player(&mut app);
     walk(&mut app, GameKey::Right);
-    assert_eq!(app.mode, Mode::Settlement);
+    assert_eq!(app.mode(), Mode::Settlement);
 
     app.handle_key(GameKey::Esc);
 
-    assert_eq!(app.mode, Mode::Playing);
-    assert_eq!(app.run.as_mut().unwrap().pending_settlement, None);
+    assert_eq!(app.mode(), Mode::Playing);
+    assert_eq!(app.settlement().map(|s| s.key()), None);
 }
 
 /// The drain, asserted from the app's side. `Game::take_visit`
@@ -57,14 +57,14 @@ fn an_unrelated_action_after_esc_does_not_reopen_the_page() {
     let mut app = test_app(953);
     place_settlement_east_of_player(&mut app);
     walk(&mut app, GameKey::Right);
-    assert_eq!(app.mode, Mode::Settlement);
+    assert_eq!(app.mode(), Mode::Settlement);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 
     app.handle_key(GameKey::Char('.'));
 
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::Playing,
         "a wait queues no settlement visit, so nothing should have reopened the page"
     );
@@ -84,7 +84,7 @@ fn a_battle_starting_inside_the_settlement_bump_wins_the_mode() {
     walk(&mut app, GameKey::Right);
 
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::Battle,
         "pursuit_tick can start a battle inside the settlement bump's own tick — the \
          battle must win"
@@ -101,7 +101,7 @@ fn the_settlement_cue_drains_even_when_a_battle_wins_the_bump() {
     let mut app = test_app(961);
     place_settlement_and_a_pursuing_guardian(&mut app);
     walk(&mut app, GameKey::Right);
-    assert_eq!(app.mode, Mode::Battle);
+    assert_eq!(app.mode(), Mode::Battle);
 
     for _ in 0..60 {
         if !app.game().is_some_and(|g| g.has_active_battle()) {
@@ -114,14 +114,14 @@ fn the_settlement_cue_drains_even_when_a_battle_wins_the_bump() {
         !app.game().is_some_and(|g| g.has_active_battle()),
         "sixty rounds did not finish the fight — combat setup changed"
     );
-    assert_eq!(app.mode, Mode::BattleResult);
+    assert_eq!(app.mode(), Mode::BattleResult);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 
     app.handle_key(GameKey::Char('.'));
 
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::Playing,
         "a leaked settlement cue reopened the page on an unrelated action after the battle"
     );
@@ -137,9 +137,9 @@ fn examining_a_settlement_opens_the_same_page() {
     let (key, _) = place_settlement_east_of_player(&mut app);
 
     app.handle_key(GameKey::Char('x'));
-    assert_eq!(app.mode, Mode::InspectDirection);
+    assert!(matches!(app.direction(), Some(DirectionScreen::Inspect)));
     app.handle_key(GameKey::Right);
 
-    assert_eq!(app.mode, Mode::Settlement);
-    assert_eq!(app.run.as_mut().unwrap().pending_settlement, Some(key));
+    assert_eq!(app.mode(), Mode::Settlement);
+    assert_eq!(app.settlement().map(|s| s.key()), Some(key));
 }

@@ -37,6 +37,68 @@ pub struct BrushRow {
     pub shade: Option<feral_processes_engine::floors::FloorShade>,
 }
 
+/// Which box tool the cursor is aimed with.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BoxTool {
+    Excavate,
+    Stockpile,
+    WallBox,
+}
+
+/// The box cursor `Excavate`, `Stockpile` and `WallBox` share, and the
+/// brush picker over the Excavation plan. One struct so the cursor and the
+/// anchor survive a visit to the picker, which is a different `Mode` over the
+/// same plan (`resync` moves between them).
+///
+/// Everything here was cleared when the plan opened, so it is the screen's
+/// and not the run's: a brush left over from the last visit would paint the
+/// first box drawn this time with a choice the player never made this
+/// session.
+#[derive(Clone, Debug)]
+pub struct BoxScreen {
+    pub tool: BoxTool,
+    /// Where the cursor is aimed, in field coordinates (not the field-routine
+    /// cursor's Stack frame coordinates; nothing converts between the two).
+    pub cursor: (i32, i32),
+    /// The far corner of the box being drawn, once `space` has dropped it.
+    /// `None` while the cursor is loose, which makes `space` a two-press verb.
+    pub anchor: Option<(i32, i32)>,
+    /// The Excavation plan's brush: `None` is a plain cut-or-tile mark.
+    pub brush: Option<FinishOrder>,
+    /// Whether the Excavation plan's boxes mark farm plots instead of rock.
+    pub plot: bool,
+    /// The brush picker is up over the plan.
+    pub picking_brush: bool,
+}
+
+impl BoxScreen {
+    pub fn new(tool: BoxTool, cursor: (i32, i32)) -> Self {
+        Self {
+            tool,
+            cursor,
+            anchor: None,
+            brush: None,
+            plot: false,
+            picking_brush: false,
+        }
+    }
+
+    pub fn mode(&self) -> Mode {
+        match (self.tool, self.picking_brush) {
+            (BoxTool::Excavate, true) => Mode::ExcavateBrush,
+            (BoxTool::Excavate, false) => Mode::Excavate,
+            (BoxTool::Stockpile, _) => Mode::Stockpile,
+            (BoxTool::WallBox, _) => Mode::WallBox,
+        }
+    }
+}
+
+/// `Mode::FarmRecipe`'s data: the plot it is choosing a recipe for.
+#[derive(Clone, Debug)]
+pub struct FarmRecipeScreen {
+    pub plot: Entity,
+}
+
 /// What a key meant to the box cursor `Excavate` and `Stockpile` share.
 pub(crate) enum BoxKey {
     /// The second `space`: the box between `anchor` and `corner` is the
@@ -64,33 +126,21 @@ impl App {
     /// `esc` takes the anchor back before it takes the mode, so one press is
     /// never two undos.
     pub(crate) fn box_cursor_key(&mut self, key: GameKey) -> BoxKey {
+        let Some(screen) = self.place.box_screen_mut() else {
+            return BoxKey::Done;
+        };
         if key == GameKey::Esc {
-            if self
-                .run
-                .as_mut()
-                .and_then(|run| run.excavate_anchor.take())
-                .is_none()
-            {
-                if let Some(run) = &mut self.run {
-                    run.excavate_cursor = None;
-                }
+            if screen.anchor.take().is_none() {
                 // Back to the Deploy tab when the box was picked there.
                 self.close_screen();
             }
             return BoxKey::Done;
         }
+        let (cx, cy) = screen.cursor;
         let Some(party) = game_of(&self.run).and_then(|g| g.field_pos()) else {
             // The party went underground out from under the mode — nothing
             // in here can happen there, so it closes.
-            if let Some(run) = &mut self.run {
-                run.excavate_cursor = None;
-                run.excavate_anchor = None;
-            }
-            self.mode = Mode::Playing;
-            return BoxKey::Done;
-        };
-        let Some((cx, cy)) = self.run.as_ref().and_then(|run| run.excavate_cursor) else {
-            self.mode = Mode::Playing;
+            self.go(Mode::Playing);
             return BoxKey::Done;
         };
         let (dx, dy) = match key {
@@ -99,39 +149,39 @@ impl App {
             GameKey::Left | GameKey::Char('h') => (-1, 0),
             GameKey::Right | GameKey::Char('l') => (1, 0),
             GameKey::Char(' ') | GameKey::Enter => {
-                return match self.run.as_mut().and_then(|run| run.excavate_anchor.take()) {
+                return match screen.anchor.take() {
                     Some(anchor) => BoxKey::Commit {
                         anchor,
                         corner: (cx, cy),
                     },
                     None => {
-                        if let Some(run) = &mut self.run {
-                            run.excavate_anchor = Some((cx, cy));
-                        }
+                        screen.anchor = Some((cx, cy));
                         BoxKey::Done
                     }
                 };
             }
             other => return BoxKey::Unhandled(other),
         };
-        if let Some(run) = &mut self.run {
-            run.excavate_cursor = Some((
-                (cx + dx).clamp(party.0 - CURSOR_RANGE, party.0 + CURSOR_RANGE),
-                (cy + dy).clamp(party.1 - CURSOR_RANGE, party.1 + CURSOR_RANGE),
-            ));
-        }
+        screen.cursor = (
+            (cx + dx).clamp(party.0 - CURSOR_RANGE, party.0 + CURSOR_RANGE),
+            (cy + dy).clamp(party.1 - CURSOR_RANGE, party.1 + CURSOR_RANGE),
+        );
         BoxKey::Done
     }
 
     pub(crate) fn handle_excavate_key(&mut self, key: GameKey) {
         match self.box_cursor_key(key) {
             BoxKey::Commit { anchor, corner } => {
+                let Some((plot, brush)) =
+                    self.place.box_screen().map(|s| (s.plot, s.brush.clone()))
+                else {
+                    return;
+                };
                 if let Some(run) = &mut self.run {
-                    if run.excavate_plot {
+                    if plot {
                         run.game.toggle_plot_box(anchor, corner);
                     } else {
-                        run.game
-                            .toggle_mark_box(anchor, corner, run.excavate_brush.as_ref());
+                        run.game.toggle_mark_box(anchor, corner, brush.as_ref());
                     }
                 }
             }
@@ -139,17 +189,20 @@ impl App {
                 // Inert with no crop loaded, `[F]`'s rule: a plot with
                 // nothing to grow is a tool that does nothing.
                 if game_of(&self.run).is_some_and(|g| !g.crop_defs().is_empty())
-                    && let Some(run) = &mut self.run
+                    && let Some(screen) = self.place.box_screen_mut()
                 {
-                    run.excavate_plot = !run.excavate_plot;
+                    screen.plot = !screen.plot;
                 }
             }
             BoxKey::Unhandled(GameKey::Char('F')) => {
                 // Inert over an empty `FloorDb`: plain is the only brush
                 // there is, and a picker of one row is a screen that does
                 // nothing.
-                if self.excavate_brush_rows().len() > 1 {
-                    self.mode = Mode::ExcavateBrush;
+                if self.excavate_brush_rows().len() > 1
+                    && let Some(screen) = self.place.box_screen_mut()
+                {
+                    screen.picking_brush = true;
+                    self.place.resync();
                 }
             }
             BoxKey::Done | BoxKey::Unhandled(_) => {}
@@ -191,7 +244,7 @@ impl App {
     /// Enter alone keeps it. A brush naming a finish no longer loaded falls
     /// back to plain's row.
     pub(crate) fn excavate_brush_row(&self) -> usize {
-        let held = self.run.as_ref().and_then(|run| run.excavate_brush.clone());
+        let held = self.place.box_screen().and_then(|s| s.brush.clone());
         self.excavate_brush_rows()
             .iter()
             .position(|r| r.brush == held)
@@ -200,16 +253,24 @@ impl App {
 
     pub(crate) fn handle_excavate_brush_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.mode = Mode::Excavate;
+            self.leave_brush_picker();
             return;
         }
         let mut rows = self.excavate_brush_rows();
         if let Some(idx) = self.selected_index(key, rows.len()) {
-            if let Some(run) = &mut self.run {
-                run.excavate_brush = rows.swap_remove(idx).brush;
-                run.excavate_plot = false;
+            if let Some(screen) = self.place.box_screen_mut() {
+                screen.brush = rows.swap_remove(idx).brush;
+                screen.plot = false;
             }
-            self.mode = Mode::Excavate;
+            self.leave_brush_picker();
+        }
+    }
+
+    /// Back to the plan, its cursor and anchor untouched.
+    fn leave_brush_picker(&mut self) {
+        if let Some(screen) = self.place.box_screen_mut() {
+            screen.picking_brush = false;
+            self.place.resync();
         }
     }
 
@@ -222,13 +283,14 @@ impl App {
     /// of its own. `[F]` and `[P]` appear only where they work, the keys'
     /// own "inert with nothing loaded" rule.
     pub fn plan_keybar(&self) -> Option<Vec<(String, String)>> {
-        let excavating = match self.mode {
+        let excavating = match self.mode() {
             Mode::Excavate | Mode::ExcavateBrush => true,
             Mode::Stockpile | Mode::WallBox => false,
             _ => return None,
         };
         let row = |k: &str, l: String| (k.to_string(), l);
-        let (space, esc) = match self.run.as_ref().and_then(|run| run.excavate_anchor) {
+        let screen = self.place.box_screen()?;
+        let (space, esc) = match screen.anchor {
             Some(_) => ("finish box", "drop corner"),
             None => ("box", "done"),
         };
@@ -236,10 +298,7 @@ impl App {
         if excavating && let Some(game) = game_of(&self.run) {
             let defs = game.floor_defs();
             if !defs.is_empty() {
-                let held = self
-                    .run
-                    .as_ref()
-                    .and_then(|run| run.excavate_brush.as_ref());
+                let held = screen.brush.as_ref();
                 let brush = match held {
                     None => "plain",
                     Some(FinishOrder::Apply(id)) => defs
@@ -251,11 +310,7 @@ impl App {
                 rows.push(row("F", format!("brush: {brush}")));
             }
             if !game.crop_defs().is_empty() {
-                let plot = if self.run.as_ref().is_some_and(|run| run.excavate_plot) {
-                    "plot (on)"
-                } else {
-                    "plot"
-                };
+                let plot = if screen.plot { "plot (on)" } else { "plot" };
                 rows.push(row("P", plot.into()));
             }
         }
@@ -284,8 +339,8 @@ impl App {
     pub(crate) fn farm_recipe_row(&self) -> usize {
         let current = self
             .game()
-            .zip(self.run.as_ref().and_then(|run| run.pending_plot))
-            .and_then(|(g, plot)| g.plot_recipe(plot));
+            .zip(self.place.farm_recipe())
+            .and_then(|(g, s)| g.plot_recipe(s.plot));
         self.farm_recipe_rows()
             .iter()
             .position(|r| Some(&r.id) == current.as_ref())
@@ -295,24 +350,22 @@ impl App {
     /// A plan, like marking: no tick, whatever the row.
     pub(crate) fn handle_farm_recipe_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            if let Some(run) = &mut self.run {
-                run.pending_plot = None;
-            }
-            self.mode = Mode::Playing;
+            self.go(Mode::Playing);
             return;
         }
+        let Some(plot) = self.place.farm_recipe().map(|s| s.plot) else {
+            return;
+        };
         let mut rows = self.farm_recipe_rows();
         let Some(idx) = self.selected_index(key, rows.len()) else {
             return;
         };
         let id = rows.swap_remove(idx).id;
-        if let (Some(plot), Some(game)) = (
-            self.run.as_mut().and_then(|run| run.pending_plot.take()),
-            game_of_mut(&mut self.run),
-        ) && let Err(reason) = game.set_plot_recipe(plot, &id)
+        if let Some(game) = game_of_mut(&mut self.run)
+            && let Err(reason) = game.set_plot_recipe(plot, &id)
         {
             self.refuse(reason);
         }
-        self.mode = Mode::Playing;
+        self.go(Mode::Playing);
     }
 }

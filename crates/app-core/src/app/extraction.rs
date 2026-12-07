@@ -6,10 +6,17 @@
 
 use crate::*;
 
+/// The drill-down of `Mode::DownedPrograms`: which row's tool-and-yield page
+/// is up. The bare list is the same mode with no state, so a hub's page turn
+/// opens it with `go` and only the drill-down is `enter`ed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DownedScreen {
+    pub program: usize,
+}
+
 impl App {
-    /// Two phases sharing one `Mode`, `Run::pending_downed_program_index`
-    /// the whole difference — `None` is the list, `Some(index)` is that
-    /// row's tool-and-yield page. Not `Mode::Develop`'s two-`Mode` shape:
+    /// Two phases sharing one `Mode`, the held `DownedScreen` the whole
+    /// difference — none is the list, one is that row's tool-and-yield page. Not `Mode::Develop`'s two-`Mode` shape:
     /// there is no per-tier ladder here to keep apart from the list.
     ///
     /// Row counts come from the engine on every keypress
@@ -21,25 +28,17 @@ impl App {
         // Only reached with a program picked: the hub nav takes Esc and Left
         // on the list itself and steps them to the rail.
         if matches!(key, GameKey::Esc | GameKey::Left) {
-            if let Some(run) = &mut self.run {
-                run.pending_downed_program_index = None;
-            }
+            self.go(Mode::DownedPrograms);
             self.menu_selected = 0;
             return;
         }
-        match self
-            .run
-            .as_ref()
-            .and_then(|run| run.pending_downed_program_index)
-        {
+        match self.place.downed().map(|s| s.program) {
             None => {
                 let Some(len) = self.game().map(|g| g.downed_program_rows().len()) else {
                     return;
                 };
                 if let Some(idx) = self.selected_index(key, len) {
-                    if let Some(run) = &mut self.run {
-                        run.pending_downed_program_index = Some(idx);
-                    }
+                    self.enter(ScreenState::Downed(DownedScreen { program: idx }));
                     self.menu_selected = 0;
                 }
             }
@@ -69,9 +68,7 @@ impl App {
                 // and on a refusal (game over, a battle opening under the
                 // player) the tool page for it is no longer a page worth
                 // being on.
-                if let Some(run) = &mut self.run {
-                    run.pending_downed_program_index = None;
-                }
+                self.go(Mode::DownedPrograms);
                 self.menu_selected = 0;
             }
         }

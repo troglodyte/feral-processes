@@ -367,7 +367,7 @@ pub(super) fn draw_battle(app: &mut App, fx: &mut Fx, painter: &Painter, m: &Met
     // A finished fight keeps this screen rather than handing off to a
     // summary page — same roster, same log pane, results scrolling into it.
     // All that changes is the bar at the bottom.
-    let finished = app.mode == Mode::BattleResult;
+    let finished = app.mode() == Mode::BattleResult;
     // `App::battle_view`, not `Game::battle_view`: the roster steps with the
     // narration, so a bar drops as the line describing the hit lands rather
     // than a second before the player can read any of it. Once `finished`
@@ -1794,7 +1794,7 @@ mod tests {
         app.handle_key(direction);
         app.update_realtime(1.0 / app.world_speed.ticks_per_second());
         assert_eq!(
-            app.mode,
+            app.mode(),
             Mode::Battle,
             "the seeded hostile did not open a fight"
         );

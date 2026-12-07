@@ -66,7 +66,7 @@ pub(crate) fn app_at_a_market(credits: u32) -> App {
         save::save_to_file(&path, &data).unwrap();
         app.set_game_for_test(Game::load(&path, &assets_dir).ok());
         let _ = std::fs::remove_file(&path);
-        app.mode = Mode::Playing;
+        app.set_mode_for_test(Mode::Playing);
         return app;
     }
     panic!("no seed in the sweep put a market on its depth-1 frame");
@@ -109,7 +109,7 @@ fn market_rows_resolve_against_both_sections() {
 fn t_underground_opens_the_stall_underfoot() {
     let mut app = app_at_a_market(0);
     app.handle_key(GameKey::Char('t'));
-    assert_eq!(app.mode, Mode::StackMarket);
+    assert_eq!(app.mode(), Mode::StackMarket);
 }
 
 #[test]
@@ -117,7 +117,7 @@ fn t_underground_with_no_stall_refuses_rather_than_listing_the_base() {
     let mut app = app_underground(4242);
     app.handle_key(GameKey::Char('t'));
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::Playing,
         "the trader picker opened on a base the party cannot reach from here"
     );
@@ -140,7 +140,7 @@ fn no_routine_rung_asks_who_it_is_for() {
         let row = row_of_scope(&mut app, scope);
         pick_row(&mut app, row);
         assert_eq!(
-            app.mode,
+            app.mode(),
             Mode::StackMarket,
             "{scope:?} sent the player through a picker for a choice they do not have"
         );
@@ -165,7 +165,7 @@ fn buying_a_rung_banks_the_parts_and_returns_to_the_shelf() {
 
     pick_row(&mut app, row);
 
-    assert_eq!(app.mode, Mode::StackMarket);
+    assert_eq!(app.mode(), Mode::StackMarket);
     let game = app.game().unwrap();
     assert_eq!(
         game.parts_held(&part),
@@ -184,9 +184,9 @@ fn buying_a_rung_banks_the_parts_and_returns_to_the_shelf() {
 #[test]
 fn a_market_screen_with_no_stall_under_it_drops_back_to_the_map() {
     let mut app = app_underground(3131);
-    app.mode = Mode::StackMarket;
+    app.set_mode_for_test(Mode::StackMarket);
     pick_row(&mut app, 0);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 }
 
 /// Selling is one unit a press, with the whole stack on the shifted key —
@@ -244,26 +244,26 @@ fn a_cargo_row_sells_one_on_a_pick_and_the_stack_on_shift() {
 fn a_cargo_row_opens_the_inspect_page_and_an_offer_row_does_not() {
     let mut app = app_at_a_market(0);
     app.handle_key(GameKey::Char('t'));
-    assert_eq!(app.mode, Mode::StackMarket);
+    assert_eq!(app.mode(), Mode::StackMarket);
     let offers = shelf(&mut app).len();
 
     app.menu_selected = 0;
     app.handle_key(GameKey::Char('I'));
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::StackMarket,
         "an offer row has no carried copy to describe"
     );
-    assert!(app.run.as_mut().unwrap().pending_inspect.is_none());
+    assert!(app.item_describe().is_none());
 
     app.menu_selected = offers;
     app.handle_key(GameKey::Char('I'));
-    assert_eq!(app.mode, Mode::ItemDescribe);
-    assert!(app.run.as_mut().unwrap().pending_inspect.is_some());
+    assert_eq!(app.mode(), Mode::ItemDescribe);
+    assert!(app.item_describe().is_some());
 
     app.handle_key(GameKey::Esc);
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::StackMarket,
         "back to the stall it opened from"
     );

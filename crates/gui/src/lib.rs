@@ -277,7 +277,7 @@ fn wheel_steps(acc: &mut f32, delta_y: f32) -> i32 {
 /// (`handle_playing_key`), the wheel calls past that: zooming out to see
 /// where a travel is going should not stop it.
 fn handle_wheel_zoom(app: &mut App, ctx: &egui::Context, acc: &mut f32) {
-    if ctx.egui_wants_pointer_input() || app.mode != Mode::Playing {
+    if ctx.egui_wants_pointer_input() || app.mode() != Mode::Playing {
         *acc = 0.0;
         return;
     }
@@ -376,7 +376,7 @@ fn asset_plugin(app: &App) -> AssetPlugin {
 /// With a `Capture`, this is the dev screenshot mode instead: a fixed-size
 /// window that writes one PNG and exits — see `capture.rs`.
 pub fn run(app: App, capture: Option<Capture>) -> AppExit {
-    let last_mode = app.mode;
+    let last_mode = app.mode();
     let assets = asset_plugin(&app);
     let mut bevy_app = bevy::app::App::new();
     bevy_app
@@ -634,17 +634,17 @@ fn frame(
         }
         fe.text_gate
             .feed(event.key_code, event.state, event.text.as_deref(), |c| {
-                let before = app.mode;
+                let before = app.mode();
                 app.handle_key(GameKey::Char(c));
-                app.mode != before
+                app.mode() != before
             });
     }
     // A held key that changed the screen out from under itself — walking
     // into a wild creature, say — must not go on driving the screen it
     // landed on.
-    if fe.app.mode != fe.last_mode {
+    if fe.app.mode() != fe.last_mode {
         fe.key_repeat.block_held();
-        fe.last_mode = fe.app.mode;
+        fe.last_mode = fe.app.mode();
     }
     {
         let ctx = contexts.ctx_mut()?;
@@ -698,7 +698,7 @@ fn frame(
     // themselves. Nor over a death there, which keeps the party's tile until
     // the game-over screen is dismissed. Nor while paused: the machines it
     // stands for are stopped too, and this also silences the drone.
-    let ambient = at_home && !in_battle && fe.app.mode != Mode::GameOver && !fe.app.paused;
+    let ambient = at_home && !in_battle && fe.app.mode() != Mode::GameOver && !fe.app.paused;
     if let Some(blip) = fe.ambience.tick(now, ambient) {
         sounds.play_blip(&mut commands, blip, volume * ambience::BLIP_MIX);
     }
@@ -753,7 +753,7 @@ fn frame(
 /// indexes — and that board is exactly the one `in_tactical_battle` says is
 /// still open.
 fn fx_in_fight(app: &App) -> bool {
-    app.mode.is_battle() || app.game().is_some_and(|g| g.in_tactical_battle())
+    app.mode().is_battle() || app.game().is_some_and(|g| g.in_tactical_battle())
 }
 
 /// Which cues this frame plays: what `App` queued for the key the player
@@ -1120,7 +1120,7 @@ mod tests {
             game.move_player(target.pos.0 - at.0, target.pos.1 - at.1);
             if game.in_tactical_battle() {
                 app.set_game_for_test(Some(game));
-                app.mode = Mode::TacticalBattle;
+                app.set_mode_for_test(Mode::TacticalBattle);
                 return app;
             }
         }
@@ -1182,7 +1182,7 @@ mod tests {
             tmp.join(format!("feral_processes_gui_{seed_tag}_telemetry.jsonl")),
         );
         app.set_game_for_test(Game::new(seed, DifficultyMode::Forgiving, &assets).ok());
-        app.mode = Mode::Playing;
+        app.set_mode_for_test(Mode::Playing);
 
         let path = tmp.join(format!("feral_processes_gui_{seed_tag}.sav"));
         app.game_mut().unwrap().save(&path).unwrap();
@@ -1250,7 +1250,7 @@ mod tests {
             tmp.join(format!("feral_processes_gui_{seed_tag}_telemetry.jsonl")),
         );
         app.set_game_for_test(Game::new(seed, DifficultyMode::Forgiving, &assets).ok());
-        app.mode = Mode::Playing;
+        app.set_mode_for_test(Mode::Playing);
 
         let path = tmp.join(format!("feral_processes_gui_{seed_tag}.sav"));
         app.game_mut().unwrap().save(&path).unwrap();

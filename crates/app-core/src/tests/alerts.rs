@@ -51,7 +51,7 @@ fn n_opens_the_board_from_the_surface_and_marks_everything_read() {
 
     app.handle_key(GameKey::Char('N'));
 
-    assert_eq!(app.mode, Mode::Alerts);
+    assert_eq!(app.mode(), Mode::Alerts);
     assert_eq!(app.game().unwrap().unread_alerts(), 0);
 }
 
@@ -62,7 +62,7 @@ fn n_opens_the_board_from_the_stack() {
 
     app.handle_key(GameKey::Char('N'));
 
-    assert_eq!(app.mode, Mode::Alerts);
+    assert_eq!(app.mode(), Mode::Alerts);
 }
 
 /// `n` distinct alerts, seeded (and so displayed) in `alert-0`..`alert-{n-1}`
@@ -96,7 +96,7 @@ fn texts(app: &App) -> Vec<String> {
 fn x_dismisses_the_highlighted_row_and_only_that() {
     let mut app = seeded(20003, numbered_alerts(40));
     app.handle_key(GameKey::Char('N'));
-    assert_eq!(app.mode, Mode::Alerts);
+    assert_eq!(app.mode(), Mode::Alerts);
 
     app.menu_selected = 5;
     app.handle_key(GameKey::Char('x'));
@@ -117,7 +117,7 @@ fn x_dismisses_the_highlighted_row_and_only_that() {
 fn d_dismisses_the_highlighted_row_and_only_that() {
     let mut app = seeded(20004, numbered_alerts(40));
     app.handle_key(GameKey::Char('N'));
-    assert_eq!(app.mode, Mode::Alerts);
+    assert_eq!(app.mode(), Mode::Alerts);
 
     app.menu_selected = 6;
     app.handle_key(GameKey::Char('d'));
@@ -185,14 +185,14 @@ fn dismissing_the_last_row_clamps_the_selection() {
 fn esc_closes_the_board() {
     let mut app = test_app(20005);
     app.handle_key(GameKey::Char('N'));
-    assert_eq!(app.mode, Mode::Alerts);
+    assert_eq!(app.mode(), Mode::Alerts);
     app.handle_key(GameKey::Esc);
     assert!(
         app.hub_on_rail,
         "the first Esc lifts the cursor to the rail"
     );
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 }
 
 /// The board does not gate `App::show_next_notification` — that already
@@ -203,7 +203,7 @@ fn esc_closes_the_board() {
 fn a_notification_waits_for_the_board_to_close() {
     let mut app = test_app(20007);
     app.handle_key(GameKey::Char('N'));
-    assert_eq!(app.mode, Mode::Alerts);
+    assert_eq!(app.mode(), Mode::Alerts);
 
     assert!(
         app.game_mut()
@@ -213,7 +213,7 @@ fn a_notification_waits_for_the_board_to_close() {
     );
     app.handle_key(GameKey::Up);
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::Alerts,
         "a queued notification must not interrupt the board"
     );
@@ -221,7 +221,7 @@ fn a_notification_waits_for_the_board_to_close() {
     app.handle_key(GameKey::Esc);
     app.handle_key(GameKey::Esc);
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::Notification,
         "closing the board lets the waiting notification through"
     );

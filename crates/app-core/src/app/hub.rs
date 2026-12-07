@@ -131,7 +131,7 @@ pub trait HubKind: Sync {
     /// set up on `App` before it draws (a structure's page opens for that
     /// structure, a member's for that member).
     fn show_tab(&self, app: &mut App, page: &HubPage, tab: usize) {
-        app.mode = page.tabs[tab].mode;
+        app.go(page.tabs[tab].mode);
     }
 
     /// `Esc` on the rail.
@@ -266,11 +266,11 @@ fn section_start(pages: &[HubPage], page: usize, step: isize) -> Option<usize> {
 impl App {
     /// Which hub the current mode belongs to and where it sits there.
     pub fn hub_at(&self) -> Option<(Hub, usize, usize)> {
-        self.hub_for(self.mode)
+        self.hub_for(self.mode())
     }
 
     /// `hub_at` for another mode, for the popups drawn over a hub screen
-    /// (`base_popup_parent`). Answers from the held page alone: its page,
+    /// (`Screen::popup_parent`). Answers from the held page alone: its page,
     /// found by key on the rail as it stands now, must offer `mode`.
     pub fn hub_for(&self, mode: Mode) -> Option<(Hub, usize, usize)> {
         let place = self.hub_place.as_ref()?;
@@ -304,7 +304,15 @@ impl App {
         match last {
             Some((key, mode)) => {
                 self.hub_place = Some(HubPlace { hub, key });
-                self.mode = mode;
+                match pages.iter().find(|p| p.key == key) {
+                    // A structure's page holds data and opens through its
+                    // opener, never by a bare mode.
+                    Some(page) if matches!(key, HubPageKey::Structure(_)) => {
+                        let tab = page.tabs.iter().position(|t| t.mode == mode).unwrap_or(0);
+                        kind.show_tab(self, page, tab);
+                    }
+                    _ => self.go(mode),
+                }
             }
             None => {
                 self.hub_place = Some(HubPlace {
@@ -350,7 +358,7 @@ impl App {
             "{key:?} does not offer {mode:?}"
         );
         self.hub_place = Some(HubPlace { hub, key });
-        self.mode = mode;
+        self.go(mode);
     }
 
     /// The default for a jump that names no page: keeps the held page while
@@ -362,12 +370,12 @@ impl App {
     /// by guess, and a screen no page offers (a launched screen) leaves the
     /// place alone, where `hub_at` answers `None` until the mode comes back.
     pub fn settle_hub(&mut self) {
-        if matches!(self.mode, Mode::Playing | Mode::MainMenu) {
+        if matches!(self.mode(), Mode::Playing | Mode::MainMenu) {
             self.hub_place = None;
             self.hub_rail_seen = None;
             return;
         }
-        let shown = base_popup_parent(self.mode).unwrap_or(self.mode);
+        let shown = screen(self.mode()).popup_parent.unwrap_or(self.mode());
         if let Some(place) = &self.hub_place {
             let pages = place.hub.kind().pages(self);
             if let Some(held) = pages
@@ -515,12 +523,9 @@ impl App {
             // abandoned; an open Deploy category steps back to the list of
             // categories first.
             GameKey::Esc => {
-                self.run
-                    .as_ref()
-                    .and_then(|run| run.splice_rig.as_ref())
-                    .is_some_and(|s| s.confirm.is_some())
+                self.place.splice_rig().is_some_and(|s| s.confirm.is_some())
                     || self.quit_unsaved_pending
-                    || (self.mode == Mode::Build
+                    || (self.mode() == Mode::Build
                         && self
                             .run
                             .as_ref()
@@ -529,7 +534,7 @@ impl App {
             // A manifest shown as a hub tab walks its faces with the arrows
             // (`step_manifest_face`); off its first face Left is still its
             // own, and from the first it goes to the rail.
-            GameKey::Left if self.mode == Mode::Manifest => {
+            GameKey::Left if self.mode() == Mode::Manifest => {
                 self.manifest_tab() != ManifestTab::Stats
             }
             // A page with a filter keeps the braces for it.
@@ -545,13 +550,13 @@ impl App {
             // The Trader tab's arrows are the basket's: Left lowers the
             // highlighted row, so the rail is Esc away. With no wagon there
             // is no basket, and Left is the rail's again.
-            GameKey::Left if self.mode == Mode::Caravan => {
+            GameKey::Left if self.mode() == Mode::Caravan => {
                 self.game_mut().is_some_and(|g| g.caravan_view().is_some())
             }
             // The duty table spends Left on its column cursor, so it only
             // leaves off its first column.
             GameKey::Left => {
-                self.mode == Mode::BaseStaff
+                self.mode() == Mode::BaseStaff
                     && self.run.as_ref().map_or(0, |run| run.work_column) > 0
             }
             _ => false,
@@ -559,15 +564,11 @@ impl App {
     }
 
     pub(crate) fn research_tree_shown(&self) -> bool {
-        self.research_graph_view && is_research_tree(self.mode)
+        self.research_graph_view && is_research_tree(self.mode())
     }
 
     fn in_downed_drill_down(&self) -> bool {
-        self.mode == Mode::DownedPrograms
-            && self
-                .run
-                .as_ref()
-                .is_some_and(|run| run.pending_downed_program_index.is_some())
+        self.place.downed().is_some()
     }
 }
 

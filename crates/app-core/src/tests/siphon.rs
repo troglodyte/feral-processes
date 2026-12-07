@@ -39,8 +39,8 @@ fn c_beside_a_structure_with_no_siphon_page_opens_no_siphon() {
 
     open_structure_page(&mut app);
 
-    assert_ne!(app.mode, Mode::Siphon);
-    assert!(app.run.as_mut().unwrap().siphon.is_none());
+    assert_ne!(app.mode(), Mode::Siphon);
+    assert!(app.siphon().is_none());
 }
 
 #[test]
@@ -49,10 +49,10 @@ fn c_at_an_empty_siphon_opens_the_picker_and_a_pick_holds_the_program() {
     let program = app.game_mut().unwrap().base_staff()[0];
 
     open_structure_page(&mut app);
-    assert_eq!(app.mode, Mode::Siphon);
+    assert_eq!(app.mode(), Mode::Siphon);
     pick_row(&mut app, 0);
 
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     let game = app.game_mut().unwrap();
     assert_eq!(game.program_role(program), Some(ProgramRole::Siphoned));
     assert_eq!(game.siphon_holder(siphon_beside(game)), Some(program));
@@ -70,10 +70,10 @@ fn c_at_an_occupied_siphon_offers_release_and_confirming_releases() {
     let hp_before = pet_hp(app.game_mut().unwrap(), program);
 
     open_structure_page(&mut app);
-    assert_eq!(app.mode, Mode::Siphon);
+    assert_eq!(app.mode(), Mode::Siphon);
     pick_row(&mut app, 0);
 
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     let game = app.game_mut().unwrap();
     assert_eq!(game.siphon_holder(siphon), None);
     assert_eq!(game.program_role(program), Some(ProgramRole::Staff));
@@ -91,8 +91,8 @@ fn esc_leaves_the_siphon_screen_writing_nothing() {
     app.handle_key(GameKey::Esc);
     app.handle_key(GameKey::Esc);
 
-    assert_eq!(app.mode, Mode::Playing);
-    assert!(app.run.as_mut().unwrap().siphon.is_none());
+    assert_eq!(app.mode(), Mode::Playing);
+    assert!(app.siphon().is_none());
     let game = app.game_mut().unwrap();
     assert_eq!(game.siphon_holder(siphon), None);
     assert_eq!(game.program_role(program), Some(ProgramRole::Staff));
@@ -104,7 +104,7 @@ fn a_siphon_screen_leaves_when_the_party_is_no_longer_beside_it() {
     let mut app = app_beside_a_siphon(9106);
     let program = app.game_mut().unwrap().base_staff()[0];
     open_structure_page(&mut app);
-    assert_eq!(app.mode, Mode::Siphon);
+    assert_eq!(app.mode(), Mode::Siphon);
 
     // Walked away while the screen was open. The hub is re-read after every
     // tick, which a reload does not run, so run it: a key sent to the stale
@@ -114,7 +114,7 @@ fn a_siphon_screen_leaves_when_the_party_is_no_longer_beside_it() {
     app.refresh_beside();
 
     assert_eq!(app.hub_page(), Some(&HubPageKey::Named("You")));
-    assert!(app.run.as_mut().unwrap().siphon.is_none());
+    assert!(app.siphon().is_none());
     let game = app.game_mut().unwrap();
     assert_eq!(game.program_role(program), Some(ProgramRole::Staff));
 }
@@ -122,12 +122,12 @@ fn a_siphon_screen_leaves_when_the_party_is_no_longer_beside_it() {
 #[test]
 fn p_is_unbound_in_the_stack_block() {
     let mut app = app_underground(9105);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     let status_before = app.status_line.clone();
 
     app.handle_key(GameKey::Char('P'));
 
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     assert_eq!(
         app.status_line, status_before,
         "no refusal: the key is not bound"

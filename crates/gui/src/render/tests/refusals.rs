@@ -1,198 +1,14 @@
 use super::*;
 
-/// Every `Mode`, as the status-line census below drives them.
-pub(super) const ALL_MODES: [Mode; 178] = [
-    Mode::Dossier,
-    Mode::TacticalBattle,
-    Mode::TacticalRoutine,
-    Mode::TacticalItem,
-    Mode::TacticalEmulate,
-    Mode::TacticalAim,
-    Mode::TacticalResult,
-    Mode::MainMenu,
-    Mode::CreateCharacter,
-    Mode::LoadGame,
-    Mode::SaveAction,
-    Mode::Playing,
-    Mode::Transfer,
-    Mode::DepotFilter,
-    Mode::RigTool,
-    Mode::MachineRecipe,
-    Mode::MachineRecipeConfirm,
-    Mode::SpliceRig,
-    Mode::Battle,
-    Mode::BattleTarget,
-    Mode::BattleItem,
-    Mode::BattleSpecial,
-    Mode::BattleAlly,
-    Mode::BattleEmulate,
-    Mode::BattleResult,
-    Mode::Build,
-    Mode::BuildDirection,
-    Mode::BuildProgram,
-    Mode::PinSubject,
-    Mode::PinPrisoner,
-    Mode::Siphon,
-    Mode::RoutineBuild,
-    Mode::RoutineBuildPick,
-    Mode::RoutineBuildName,
-    Mode::BuiltRoutines,
-    Mode::WeaponBuild,
-    Mode::WeaponBuildPick,
-    Mode::WeaponBuildName,
-    Mode::WeaponSalvage,
-    Mode::DevConsole,
-    Mode::DevItemPicker,
-    Mode::DevZonePicker,
-    Mode::Craft,
-    Mode::CraftQuantity,
-    Mode::Compiling,
-    Mode::WorkOrders,
-    Mode::WorkOrderPick,
-    Mode::WorkOrderQuantity,
-    Mode::BaseStaff,
-    Mode::RemoveConfirm,
-    Mode::RemoveDirection,
-    Mode::TrapDirection,
-    Mode::InspectDirection,
-    Mode::FrameMap,
-    Mode::WorldMap,
-    Mode::Manifest,
-    Mode::StructureManifest,
-    Mode::CellDescribe,
-    Mode::Settlement,
-    Mode::SettlementMarket,
-    Mode::SettlementBoard,
-    Mode::OutpostVisit,
-    Mode::OutpostPost,
-    Mode::OutpostName,
-    Mode::Inventory,
-    Mode::PhaseKeys,
-    Mode::EquipSwap,
-    Mode::InventoryItemAction,
-    Mode::ItemDescribe,
-    Mode::EraseQuantity,
-    Mode::DownedPrograms,
-    Mode::Tools,
-    Mode::Companion,
-    Mode::PartyMember,
-    Mode::CompanionEquip,
-    Mode::CompanionMemories,
-    Mode::Fuse,
-    Mode::FuseSecond,
-    Mode::FuseName,
-    Mode::Breed,
-    Mode::BreedSecond,
-    Mode::BreedConfirm,
-    Mode::RenamePet,
-    Mode::RoutineTarget,
-    Mode::Routines,
-    Mode::RoutineInstall,
-    Mode::FieldRoutine,
-    Mode::FieldRoutineAlly,
-    Mode::FieldRoutineCell,
-    Mode::Excavate,
-    Mode::ExcavateBrush,
-    Mode::FarmRecipe,
-    Mode::Stockpile,
-    Mode::WallBox,
-    Mode::PutDown,
-    Mode::Refactor,
-    Mode::RefactorItem,
-    Mode::Develop,
-    Mode::DevelopProgram,
-    Mode::Extract,
-    Mode::ExtractPick,
-    Mode::ExtractConfirm,
-    Mode::Trade,
-    Mode::TradeAction,
-    Mode::TradeQuantity,
-    Mode::StackMarket,
-    Mode::Caravan,
-    Mode::Dispatch,
-    Mode::SortieSquad,
-    Mode::RouteCargo,
-    Mode::TradeProgramConfirm,
-    Mode::RespecPerksConfirm,
-    Mode::RespecTalentsConfirm,
-    Mode::Perks,
-    Mode::AllocateStats,
-    Mode::Research,
-    Mode::RoutineResearch,
-    Mode::AffixResearch,
-    Mode::WeaponResearch,
-    Mode::ModCopy,
-    Mode::ModPickAffix,
-    Mode::RefitCopy,
-    Mode::Contracts,
-    Mode::ContractsHeld,
-    Mode::Alerts,
-    Mode::SiteStatus,
-    Mode::SiteGoods,
-    Mode::SiteRoutes,
-    Mode::SiteJobs,
-    Mode::SiteLog,
-    Mode::OutpostStatus,
-    Mode::OutpostCrew,
-    Mode::OutpostStock,
-    Mode::CaravanSchedule,
-    Mode::RoutesInFlight,
-    Mode::History,
-    Mode::Compass,
-    Mode::Structures,
-    Mode::StructureAssign,
-    Mode::BaseOutput,
-    Mode::BaseOverview,
-    Mode::PartyPrograms,
-    Mode::ManifestIntro,
-    Mode::PartyRoutines,
-    Mode::StaffWellbeing,
-    Mode::StaffCoverage,
-    Mode::StaffDiscontent,
-    Mode::BaseMachines,
-    Mode::BasePower,
-    Mode::BaseStock,
-    Mode::BuildOrders,
-    Mode::DigOrders,
-    Mode::FloorOrders,
-    Mode::Recipes,
-    Mode::Achievements,
-    Mode::GameplayOptions,
-    Mode::AudioOptions,
-    Mode::GraphicsOptions,
-    Mode::SpriteOptions,
-    Mode::ManualOptions,
-    Mode::Help,
-    Mode::HelpPage,
-    Mode::Notification,
-    Mode::LevelUp,
-    Mode::PerkBought,
-    Mode::Ending,
-    Mode::Escaped,
-    Mode::BasinExitConfirm,
-    Mode::GameOver,
-    Mode::QuitRunConfirm,
-    Mode::QuitAppConfirm,
-    Mode::ArenaBuilder,
-    Mode::ArenaLoad,
-    Mode::ArenaSave,
-    Mode::ArenaPick,
-    Mode::ArenaResult,
-    // Both dev-only, both full-pane draws with their refusal on
-    // `needs_status_banner`'s strip rather than in a popup — see
-    // `sprite_forge.rs`.
-    Mode::SpritePicker,
-    Mode::SpriteEditor,
-];
-
 pub(super) const CENSUS_REFUSAL: &str = "Requires Zone 3 first.";
 
-/// The modes whose screen needs state a fresh run has not got — a
-/// pending trade, a program picked to fuse, a routine chosen to extract.
-/// Each draws nothing at all here, so the census can say where a refusal
-/// must *not* appear on them but not where it must. Their `draw_popup`
-/// calls are threaded the same way every other one is.
-const NEEDS_PENDING_STATE: [Mode; 42] = [
+/// The modes the census cannot draw, because they need a *world* a fixture
+/// does not build rather than a pick `sample_state` can name: a held hub
+/// member or site, a Workbench entry's frame, a fight in progress, an armed
+/// compile. Each draws nothing here, so the census can say where a refusal
+/// must *not* appear on them but not where it must. Their `draw_popup` calls
+/// are threaded the same way every other one is.
+const NEEDS_A_PLACE: [Mode; 16] = [
     // A member's page needs a held member, which a fresh run has not got.
     Mode::PartyMember,
     // The Sites tabs are shared by every site, so `settle_hub` cannot adopt
@@ -212,45 +28,27 @@ const NEEDS_PENDING_STATE: [Mode; 42] = [
     Mode::BuiltRoutines,
     Mode::WeaponBuild,
     Mode::WeaponSalvage,
-    // Drawn off `Run::mod_copy`, which the census app never sets.
-    Mode::ModCopy,
-    Mode::ModPickAffix,
-    // Drawn off `Run::refit_copy`, which the census app never sets.
-    Mode::RefitCopy,
-    // Drawn off `pending_develop_target`, which the census app never
-    // sets — the same omission `Mode::FuseSecond` below is here for.
-    Mode::RespecTalentsConfirm,
+    // These two draw over a battle the census never starts.
     Mode::BattleTarget,
     Mode::BattleSpecial,
-    Mode::CraftQuantity,
-    // Nothing is armed in the census fixture — `Mode::Compiling` is
-    // only ever entered right after `begin_hand_craft` succeeds, and
-    // this app never commits a compile — so `draw_compiling` draws
-    // nothing, same as every other pending-state screen here.
+    // Nothing is armed in the census fixture: `Mode::Compiling` is only
+    // entered right after `begin_hand_craft` succeeds, and this app never
+    // commits a compile.
     Mode::Compiling,
-    Mode::EraseQuantity,
-    Mode::FuseSecond,
-    Mode::FuseName,
-    Mode::BreedSecond,
-    Mode::BreedConfirm,
-    Mode::RenamePet,
-    Mode::Routines,
-    Mode::FieldRoutineAlly,
+];
+
+/// The modes that draw no refusal at all, even with a world in hand: the box
+/// tools are drawn on the map with no popup and no banner and nothing in them
+/// raises a refusal; a real manifest sheet and dossier fill the window and
+/// report a refusal in the status banner, a popup only for a vanished
+/// subject; the market is a hub page the census cannot open.
+const DRAWS_NO_REFUSAL: [Mode; 6] = [
     Mode::Excavate,
     Mode::Stockpile,
     Mode::WallBox,
-    Mode::RefactorItem,
-    Mode::DevelopProgram,
-    Mode::ExtractPick,
-    Mode::ExtractConfirm,
-    Mode::TradeAction,
-    Mode::TradeQuantity,
     Mode::StackMarket,
-    Mode::TradeProgramConfirm,
-    Mode::StructureAssign,
-    // The market needs a settlement actually adjacent, which the
-    // census app never places — `StackMarket`'s case, one vendor over.
-    Mode::SettlementMarket,
+    Mode::Manifest,
+    Mode::Dossier,
 ];
 
 /// `b`'s site pages: they draw only when the rail holds a site,
@@ -265,7 +63,7 @@ pub(super) const SITE_PAGES: [Mode; 5] = [
 
 /// How many times `mode` paints `CENSUS_REFUSAL` with it set.
 fn refusals_drawn(app: &mut feral_processes_app_core::App, fx: &mut Fx, mode: Mode) -> usize {
-    app.mode = mode;
+    app.open_for_test(mode);
     app.settle_hub();
     app.status_line = Some(CENSUS_REFUSAL.to_string());
     let (_, shapes) = crate::paint::with_painter(|p| draw(app, fx, p, false, false));
@@ -290,16 +88,46 @@ fn refusals_drawn(app: &mut feral_processes_app_core::App, fx: &mut Fx, mode: Mo
 #[test]
 fn every_screen_draws_a_refusal_exactly_once() {
     let mut app = census_app();
+    // A fresh run owns no programs, so a screen that names two of them is
+    // opened on a run that does.
+    let mut owner = crate::render::test_support::playing_app_around(
+        crate::render::test_support::game_with_a_free_and_a_wielded_program(CENSUS_SEED),
+    );
+    // The trade pages read a post's stock and the program it would buy.
+    let mut trader = crate::render::test_support::playing_app_around(
+        crate::render::test_support::game_beside_a_trading_post(CENSUS_SEED),
+    );
+    // The town and outpost pages read a place standing near the party.
+    let mut town = crate::render::test_support::playing_app_around(
+        crate::render::test_support::game_beside_a_town_and_an_outpost(CENSUS_SEED),
+    );
     let mut fx = Fx::new();
-    for mode in ALL_MODES {
-        let drawn = refusals_drawn(&mut app, &mut fx, mode);
+    let sampled = |app: &mut feral_processes_app_core::App, mode: Mode| {
+        app.game_mut()
+            .and_then(|g| feral_processes_app_core::sample_state(mode, g))
+            .is_some()
+    };
+    for &mode in Mode::ALL {
+        let holds = feral_processes_app_core::screen(mode).holds_state;
+        // The first app whose game can name what the screen holds: the fresh
+        // run, then the one that owns programs, then the one beside a post.
+        let target = if !holds || sampled(&mut app, mode) {
+            &mut app
+        } else if sampled(&mut owner, mode) {
+            &mut owner
+        } else if sampled(&mut trader, mode) {
+            &mut trader
+        } else {
+            &mut town
+        };
+        let drawn = refusals_drawn(target, &mut fx, mode);
         if SITE_PAGES.contains(&mode) {
             // Which site pages have a site to draw depends on the map: a
             // seed with a town on the rail draws the refusal, one without
             // draws nothing. Twice is the defect; once with a site on the
             // rail is pinned by `sites::every_site_page_draws_a_refusal_once`.
             assert!(drawn <= 1, "{mode:?} painted the refusal {drawn} times");
-        } else if NEEDS_PENDING_STATE.contains(&mode) {
+        } else if NEEDS_A_PLACE.contains(&mode) || DRAWS_NO_REFUSAL.contains(&mode) {
             assert_eq!(drawn, 0, "{mode:?} draws nothing here, so it cannot say it");
         } else {
             assert_eq!(
@@ -318,7 +146,7 @@ fn every_screen_draws_a_refusal_exactly_once() {
 fn a_refusal_sits_between_the_title_and_the_first_row() {
     let mut app = census_app();
     let mut fx = Fx::new();
-    app.mode = Mode::Research;
+    app.set_mode_for_test(Mode::Research);
     // The list's popup: the graph draws no highlighted rows.
     app.research_graph_view = false;
     app.status_line = Some(CENSUS_REFUSAL.to_string());
@@ -347,7 +175,7 @@ fn a_refusal_sits_between_the_title_and_the_first_row() {
 fn a_refusal_over_the_tree_in_the_hub_is_drawn_once_above_the_tree() {
     let mut app = census_app();
     let mut fx = Fx::new();
-    app.mode = Mode::Research;
+    app.set_mode_for_test(Mode::Research);
     app.research_graph_view = true;
     app.hub_on_rail = true;
     app.status_line = Some(CENSUS_REFUSAL.to_string());
@@ -378,13 +206,15 @@ fn a_refusal_over_the_tree_in_the_hub_is_drawn_once_above_the_tree() {
 fn an_empty_program_picker_says_why_it_is_empty() {
     let mut app = census_app();
     let mut fx = Fx::new();
-    app.mode = Mode::BuildProgram;
-    app.run.as_mut().unwrap().pending_build =
-        Some(feral_processes_app_core::PendingBuild::Deploy {
-            structure: "extractor".to_string(),
-            dx: 1,
-            dy: 0,
-        });
+    app.enter(feral_processes_app_core::ScreenState::BuildProgram(
+        feral_processes_app_core::BuildProgramScreen {
+            pending: feral_processes_app_core::PendingBuild::Deploy {
+                structure: "extractor".to_string(),
+                dx: 1,
+                dy: 0,
+            },
+        },
+    ));
     app.status_line = None;
     let (_, shapes) = crate::paint::with_painter(|p| draw(&mut app, &mut fx, p, false, false));
     let drawn = crate::paint::painted_text(&shapes);
@@ -434,12 +264,14 @@ fn an_upgrade_prompt_names_the_real_structure_it_would_spend_a_program_on() {
         .find(|s| s.label.starts_with("Extractor"))
         .expect("the fixture placed an Extractor within scan range")
         .entity;
-    app.mode = Mode::BuildProgram;
-    app.run.as_mut().unwrap().pending_build =
-        Some(feral_processes_app_core::PendingBuild::Upgrade {
-            structure,
-            to_tier: 2,
-        });
+    app.enter(feral_processes_app_core::ScreenState::BuildProgram(
+        feral_processes_app_core::BuildProgramScreen {
+            pending: feral_processes_app_core::PendingBuild::Upgrade {
+                structure,
+                to_tier: 2,
+            },
+        },
+    ));
     app.status_line = None;
     let (_, shapes) = crate::paint::with_painter(|p| draw(&mut app, &mut fx, p, false, false));
     let drawn = crate::paint::painted_text(&shapes);
@@ -462,7 +294,7 @@ fn a_screen_with_nothing_refused_draws_no_refusal() {
     let mut app = census_app();
     let mut fx = Fx::new();
     for mode in [Mode::Playing, Mode::Research, Mode::Inventory, Mode::Battle] {
-        app.mode = mode;
+        app.set_mode_for_test(mode);
         app.status_line = None;
         let (_, shapes) = crate::paint::with_painter(|p| draw(&mut app, &mut fx, p, false, false));
         assert!(

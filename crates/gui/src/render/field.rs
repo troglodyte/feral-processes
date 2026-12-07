@@ -275,13 +275,12 @@ fn field_routine_label(r: &FieldRoutineView) -> String {
 /// actually runs on can't disagree.
 pub(super) fn draw_field_routine_ally(
     game: &mut Game,
-    pending: Option<usize>,
+    pending: usize,
     selected: usize,
     refusal: Option<&str>,
     painter: &Painter,
     m: &Metrics,
 ) {
-    let Some(pending) = pending else { return };
     let routines = game.field_routines();
     let Some(routine) = routines.get(pending) else {
         return;

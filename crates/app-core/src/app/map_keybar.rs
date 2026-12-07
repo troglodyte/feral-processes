@@ -124,7 +124,7 @@ impl App {
         };
         // Only while the map is the screen: a popup over it takes `Esc` for
         // itself, and the camera stays held for when the popup closes.
-        let on_map = self.mode == Mode::Playing;
+        let on_map = self.mode() == Mode::Playing;
         if on_map && self.run.as_ref().is_some_and(|run| run.watching.is_some()) {
             let mut rows = vec![
                 row("?", "keys"),

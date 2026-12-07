@@ -82,7 +82,7 @@ impl App {
             return;
         }
         let (active, offers) = self.contract_sections();
-        let held = self.mode == Mode::ContractsHeld;
+        let held = self.mode() == Mode::ContractsHeld;
 
         // Uppercase is reserved for screen actions, as `[S]`/`[B]` are on the
         // trade screen — a shifted letter that also picked a row would fire

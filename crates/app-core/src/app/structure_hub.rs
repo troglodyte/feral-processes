@@ -252,37 +252,27 @@ impl App {
             StructurePage::Siphon => self.open_siphon_for(entity),
             StructurePage::Splice => self.open_splice_rig(),
             StructurePage::Grow => {
-                if let Some(run) = &mut self.run {
-                    run.pending_plot = Some(entity);
-                }
-                self.mode = Mode::FarmRecipe;
+                self.enter(ScreenState::FarmRecipe(FarmRecipeScreen { plot: entity }));
             }
             StructurePage::Rebuild => {
-                if let Some(run) = &mut self.run {
-                    run.pending_build = Some(PendingBuild::Rebuild { site: entity });
-                }
-                self.mode = Mode::BuildProgram;
+                self.enter(ScreenState::BuildProgram(BuildProgramScreen {
+                    pending: PendingBuild::Rebuild { site: entity },
+                }));
             }
-            StructurePage::Build => self.mode = Mode::RoutineBuild,
-            StructurePage::Weapon => self.mode = Mode::WeaponBuild,
-            StructurePage::Salvage => self.mode = Mode::WeaponSalvage,
-            StructurePage::Compile => self.mode = Mode::Craft,
-            StructurePage::Built => self.mode = Mode::BuiltRoutines,
-            StructurePage::Breed => {
-                if let Some(run) = &mut self.run {
-                    run.pending_breed_bay = Some(entity);
-                }
-                self.mode = Mode::Breed;
-            }
-            StructurePage::Hold => self.mode = Mode::PinPrisoner,
+            StructurePage::Build => self.go(Mode::RoutineBuild),
+            StructurePage::Weapon => self.go(Mode::WeaponBuild),
+            StructurePage::Salvage => self.go(Mode::WeaponSalvage),
+            StructurePage::Compile => self.go(Mode::Craft),
+            StructurePage::Built => self.go(Mode::BuiltRoutines),
+            StructurePage::Breed => self.enter(ScreenState::Breed(BreedScreen::at_bay(entity))),
+            StructurePage::Hold => self.go(Mode::PinPrisoner),
             StructurePage::Info => {
-                if let Some(run) = &mut self.run {
-                    run.pending_structure_manifest = Some(entity);
-                }
-                self.mode = Mode::StructureManifest;
+                self.enter(ScreenState::StructureManifest(StructureManifestScreen {
+                    structure: entity,
+                }));
             }
         }
-        self.menu_selected = if self.mode == Mode::FarmRecipe {
+        self.menu_selected = if self.mode() == Mode::FarmRecipe {
             self.farm_recipe_row()
         } else {
             0
@@ -318,25 +308,35 @@ impl App {
         let Some(held) = self.held_structure() else {
             return;
         };
-        let shown = base_popup_parent(self.mode).unwrap_or(self.mode);
+        let shown = screen(self.mode()).popup_parent.unwrap_or(self.mode());
+        let on_structure_page = STRUCTURE_PAGES
+            .iter()
+            .any(|&p| structure_page(p).tabs[0].mode == shown);
         let Some(game) = self.game() else { return };
         let here = game
             .adjacent_structures()
             .into_iter()
             .find(|s| s.entity == held);
         let Some(here) = here else {
-            if self.mode == Mode::Compiling {
+            if self.mode() == Mode::Compiling {
                 self.abort_compile();
             }
             self.drop_page_state();
             // Now, not at the next key: a tick can take the structure while
             // no key is pressed, and the screen would draw its stale page.
             self.settle_hub();
+            // A page that holds data is left by opening another screen, and
+            // `settle_hub` found none to move to: close rather than keep
+            // drawing the gone structure's last read. Only a structure's
+            // page: in a fight or an ended run every structure reads as
+            // gone, and that screen stays.
+            if on_structure_page && self.held_structure() == Some(held) {
+                self.go(Mode::Playing);
+                self.settle_hub();
+            }
             return;
         };
-        let stranded = STRUCTURE_PAGES
-            .iter()
-            .any(|&p| structure_page(p).tabs[0].mode == shown)
+        let stranded = on_structure_page
             && !here
                 .pages
                 .iter()
@@ -350,25 +350,7 @@ impl App {
     /// Clears what the open page keeps on `App`, so a reopened page never
     /// shows the last structure's rows.
     pub(crate) fn drop_page_state(&mut self) {
-        self.clear_basket();
-        if let Some(run) = &mut self.run {
-            run.depot_filter = None;
-            run.machine_recipe = None;
-            run.rig_tool = None;
-            run.siphon = None;
-            run.splice_rig = None;
-            run.pending_plot = None;
-            run.pending_breed_bay = None;
-            run.pending_breed_first = None;
-            run.pending_breed_second = None;
-            run.pending_structure_manifest = None;
-        }
         self.drop_routine_craft_state();
         self.drop_gear_craft_state();
-        if let Some(run) = &mut self.run
-            && matches!(run.pending_build, Some(PendingBuild::Rebuild { .. }))
-        {
-            run.pending_build = None;
-        }
     }
 }

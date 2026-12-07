@@ -91,14 +91,16 @@ impl HubKind for InventoryHub {
     fn entry_tab(&self, app: &App, page: &HubPage) -> usize {
         page.tabs
             .iter()
-            .position(|t| t.mode == app.mode)
+            .position(|t| t.mode == app.mode())
             .unwrap_or(0)
     }
 
     fn show_tab(&self, app: &mut App, page: &HubPage, tab: usize) {
-        app.mode = page.tabs[tab].mode;
         // Whatever a structure's page held goes when the hold leaves it,
         // wherever the leaving came from (a turn, a tick, a demolition).
+        // A structure's page opens through its own opener, which sets the
+        // mode: a bare `go` here would name a screen that holds data without
+        // its data.
         if let HubPageKey::Structure(entity) = page.key {
             match app.beside_page(entity, tab) {
                 Some(structure_page) => app.enter_structure_page(entity, structure_page),
@@ -106,6 +108,7 @@ impl HubKind for InventoryHub {
             }
             return;
         }
+        app.go(page.tabs[tab].mode);
         app.drop_page_state();
         if let HubPageKey::Member(member) = page.key {
             app.select_member(member);
@@ -117,7 +120,7 @@ impl HubKind for InventoryHub {
     /// menu's Manual page's rule.
     fn key(&self, app: &mut App, key: GameKey) -> bool {
         if !app.hub_on_rail
-            || app.mode != Mode::ManifestIntro
+            || app.mode() != Mode::ManifestIntro
             || !matches!(key, GameKey::Enter | GameKey::Right)
         {
             return false;
@@ -137,16 +140,14 @@ impl HubKind for InventoryHub {
     }
 
     fn extra_keys(&self, app: &App) -> Vec<(&'static str, &'static str)> {
-        if app.hub_on_rail && app.mode == Mode::ManifestIntro {
+        if app.hub_on_rail && app.mode() == Mode::ManifestIntro {
             vec![("Enter", "open")]
-        } else if !app.hub_on_rail && app.mode == Mode::StructureManifest {
+        } else if !app.hub_on_rail && app.mode() == Mode::StructureManifest {
             let mut keys = vec![("W", "work it"), ("U", "upgrade"), ("X", "demolish")];
             let bay_has_room = app
-                .run
-                .as_ref()
-                .and_then(|run| run.pending_structure_manifest)
+                .structure_manifest_screen()
                 .zip(app.game())
-                .is_some_and(|(bay, game)| super::breeding::bay_has_room(game, bay));
+                .is_some_and(|(s, game)| super::breeding::bay_has_room(game, s.structure));
             if bay_has_room {
                 keys.push(("B", "breed"));
             }

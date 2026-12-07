@@ -48,13 +48,17 @@ fn filed_walls(app: &App) -> usize {
 #[test]
 fn picking_the_wall_opens_the_box_cursor_on_the_party() {
     let mut app = app_in_the_base(6301);
-    app.run.as_mut().unwrap().excavate_anchor = Some((9, 9));
+    // A plan left standing from an earlier visit.
+    let mut stale = BoxScreen::new(BoxTool::WallBox, (9, 9));
+    stale.anchor = Some((9, 9));
+    app.enter(ScreenState::Box(stale));
+    app.go(Mode::Playing);
 
     pick_structure(&mut app, "wall");
 
-    assert_eq!(app.mode, Mode::WallBox);
-    assert_eq!(app.run.as_mut().unwrap().excavate_cursor, Some((3, 1)));
-    assert_eq!(app.run.as_mut().unwrap().excavate_anchor, None);
+    assert_eq!(app.mode(), Mode::WallBox);
+    assert_eq!(app.box_screen().map(|s| s.cursor), Some((3, 1)));
+    assert_eq!(app.box_screen().and_then(|s| s.anchor), None);
 }
 
 #[test]
@@ -70,9 +74,9 @@ fn two_spaces_file_a_row_of_walls_and_spend_no_tick() {
 
     // Three cells, less the party's own.
     assert_eq!(filed_walls(&app), 2);
-    assert_eq!(app.mode, Mode::WallBox, "the mode stays open");
+    assert_eq!(app.mode(), Mode::WallBox, "the mode stays open");
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Build);
+    assert_eq!(app.mode(), Mode::Build);
     assert_eq!(app.game().unwrap().current_tick(), before);
 }
 
@@ -84,9 +88,9 @@ fn esc_from_the_wall_box_returns_to_the_deploy_tab() {
     pick_structure(&mut app, "wall");
     app.handle_key(GameKey::Char(' '));
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::WallBox, "the first Esc lifts the anchor");
+    assert_eq!(app.mode(), Mode::WallBox, "the first Esc lifts the anchor");
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Build);
+    assert_eq!(app.mode(), Mode::Build);
     assert_eq!(app.hub_at().map(|(hub, ..)| hub), Some(Hub::Base));
 }
 
@@ -96,5 +100,8 @@ fn a_door_still_asks_for_a_direction() {
 
     pick_structure(&mut app, "door");
 
-    assert_eq!(app.mode, Mode::BuildDirection);
+    assert!(matches!(
+        app.direction(),
+        Some(DirectionScreen::Build { .. })
+    ));
 }

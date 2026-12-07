@@ -63,13 +63,13 @@ pub(super) struct ManifestNav {
 
 pub(super) fn draw_manifest(
     game: &mut Game,
-    entity: Option<Entity>,
+    entity: Entity,
     nav: ManifestNav,
     refusal: Option<&str>,
     painter: &Painter,
     m: &Metrics,
 ) {
-    let Some(view) = entity.and_then(|e| game.manifest(e)) else {
+    let Some(view) = game.manifest(entity) else {
         draw_popup(
             "Manifest",
             PopupSize::Small,
@@ -121,14 +121,12 @@ pub(super) fn draw_manifest(
 /// and paging keeps the subject in view.
 pub(in crate::render) fn draw_dossier(
     game: &mut Game,
-    entity: Option<Entity>,
+    entity: Entity,
     refusal: Option<&str>,
     painter: &Painter,
     m: &Metrics,
 ) {
-    let Some((view, report)) =
-        entity.and_then(|e| Some((game.manifest(e)?, game.dossier_report(e)?)))
-    else {
+    let Some((view, report)) = game.manifest(entity).zip(game.dossier_report(entity)) else {
         draw_popup(
             "Dossier",
             PopupSize::Small,
@@ -2002,7 +2000,7 @@ mod tests {
             let (_, shapes) = with_painter(|p| {
                 draw_manifest(
                     &mut game,
-                    Some(subject),
+                    subject,
                     ManifestNav {
                         cyclable: false,
                         watchable,
@@ -2048,7 +2046,7 @@ mod tests {
             let (_, shapes) = with_painter(|p| {
                 draw_manifest(
                     &mut game,
-                    Some(subject),
+                    subject,
                     ManifestNav {
                         cyclable: false,
                         watchable: false,

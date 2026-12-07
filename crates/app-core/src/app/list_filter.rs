@@ -3,7 +3,7 @@
 //!
 //! A screen's handler and the gui both ask the same `*_visible` function which
 //! source rows the filter leaves, so the highlight and the row an action
-//! applies to cannot disagree. Later screens extend `is_filter_home` and
+//! applies to cannot disagree. Later screens set `Screen::filter_home` and
 //! `filter_lives`; nothing else here is per-screen.
 
 use crate::app::crafting::craft_visible;
@@ -13,9 +13,10 @@ use crate::app::gear_craft::design_pick_visible;
 use crate::app::inventory::{INVENTORY_SLOT_ROWS, inventory_visible};
 use crate::app::stack_market::market_visible;
 use crate::app::tactical::tactical_items_visible;
+use crate::app::trade::TradeScreen;
 use crate::app::trade::trade_visible;
 use crate::run::game_of;
-use crate::{App, GameKey, Mode};
+use crate::{App, GameKey, Mode, screen};
 
 /// One screen's filter. `row` is the highlight to restore when the player
 /// comes back from a sub-screen opened on a filtered row.
@@ -36,22 +37,6 @@ pub fn filter_matches<'a>(names: impl IntoIterator<Item = &'a str>, filter: &str
         .filter(|(_, name)| name.to_lowercase().contains(&needle))
         .map(|(i, _)| i)
         .collect()
-}
-
-/// The screens that take typed filter text.
-fn is_filter_home(mode: Mode) -> bool {
-    matches!(
-        mode,
-        Mode::DevItemPicker
-            | Mode::Inventory
-            | Mode::EquipSwap
-            | Mode::TradeAction
-            | Mode::StackMarket
-            | Mode::Craft
-            | Mode::WeaponBuildPick
-            | Mode::PutDown
-            | Mode::TacticalItem
-    )
 }
 
 /// Whether a filter homed on `home` is still wanted once the mode is `now`:
@@ -76,7 +61,7 @@ pub(crate) fn filter_lives(home: Mode, now: Mode) -> bool {
                     | Mode::TradeQuantity
                     | Mode::ModCopy
                     | Mode::RefitCopy
-                    | Mode::TrapDirection
+                    | Mode::Direction
                     | Mode::ItemDescribe
                     | Mode::EquipSwap
                     | Mode::Trade
@@ -98,7 +83,7 @@ impl App {
         self.list_filters
             .iter()
             .rev()
-            .find(|f| f.home == self.mode)
+            .find(|f| f.home == self.mode())
             .map_or("", |f| f.text.as_str())
     }
 
@@ -111,7 +96,7 @@ impl App {
     /// clears a filter that is applied (with none, Esc is the screen's own).
     /// Capitals stay screen actions.
     pub(crate) fn take_filter_key(&mut self, key: GameKey) -> bool {
-        if !is_filter_home(self.mode) {
+        if !screen(self.mode()).filter_home {
             return false;
         }
         match key {
@@ -128,10 +113,13 @@ impl App {
     }
 
     fn edit_filter(&mut self, edit: impl FnOnce(&mut String)) {
-        let at = self.list_filters.iter().rposition(|f| f.home == self.mode);
+        let at = self
+            .list_filters
+            .iter()
+            .rposition(|f| f.home == self.mode());
         let at = at.unwrap_or_else(|| {
             self.list_filters.push(ListFilter {
-                home: self.mode,
+                home: self.mode(),
                 text: String::new(),
                 row: 0,
             });
@@ -146,7 +134,7 @@ impl App {
 
     /// Where the highlight lands when the filter changes.
     fn first_match_row(&self) -> usize {
-        match (self.mode, game_of(&self.run)) {
+        match (self.mode(), game_of(&self.run)) {
             // The three slot rows are pinned above the items.
             (Mode::Inventory, Some(game)) => {
                 if inventory_visible(game, self.filter_text()).is_empty() {
@@ -163,14 +151,11 @@ impl App {
     /// restored highlight can't land past its end.
     fn filtered_len(&mut self) -> Option<usize> {
         let filter = self.filter_text().to_owned();
-        let structure = self
-            .run
-            .as_ref()
-            .and_then(|run| run.pending_trade_structure);
+        let structure = self.place.trade().and_then(TradeScreen::structure);
         let at_bench = self.craft_at_bench();
         let run = self.run.as_mut()?;
         let (game, design_draft) = (&mut run.game, &run.design_draft);
-        match self.mode {
+        match self.place.mode() {
             Mode::TradeAction => Some(trade_visible(game, structure?, &filter).total()),
             Mode::StackMarket => {
                 let view = game.stack_market()?;
@@ -193,7 +178,7 @@ impl App {
     /// back onto the list so Enter and the sell keys never act on a row
     /// that is not lit.
     pub(crate) fn clamp_filtered_highlight(&mut self) {
-        if !is_filter_home(self.mode) || !self.filter_applied() {
+        if !screen(self.mode()).filter_home || !self.filter_applied() {
             return;
         }
         if let Some(len) = self.filtered_len() {
@@ -213,7 +198,7 @@ impl App {
         {
             f.row = row_before;
         }
-        let now = self.mode;
+        let now = self.mode();
         self.list_filters.retain(|f| filter_lives(f.home, now));
         if let Some(f) = self.list_filters.iter().rev().find(|f| f.home == now) {
             let row = f.row;

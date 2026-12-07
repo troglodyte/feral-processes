@@ -72,7 +72,7 @@ eases between press and release, and Alt+click on a tile stays a primary click
 (Alt is the room overlay there; elsewhere it is the middle button). **`pointer.rs` is the one exception to "only `paint.rs`
 names a graphics library"**: it names `egui` to read pointer input and
 nothing else — it draws nothing and `render/` still never names egui. It
-has no `match app.mode` and names no hub; what a hit means is app-core's, and
+has no `match app.mode()` and names no hub; what a hit means is app-core's, and
 it is always a key the keyboard already presses. Hover is drawn from
 `App::hovered` (`palette::HOVER_BG`, the cursor's fill at 40% alpha), and a
 frame drawn behind a popup child registers no targets.

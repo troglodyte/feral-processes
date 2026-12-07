@@ -35,13 +35,12 @@ pub(super) fn refit_rows(game: &Game, copy: &GearCopy) -> Vec<Row> {
 
 pub(super) fn draw_refit_copy(
     game: &Game,
-    copy: Option<GearCopy>,
+    copy: &GearCopy,
     refusal: Option<&str>,
     painter: &Painter,
     m: &Metrics,
 ) {
-    let Some(copy) = copy else { return };
-    let rows = refit_rows(game, &copy);
+    let rows = refit_rows(game, copy);
     draw_popup("Refit Bench", PopupSize::Large, &rows, refusal, painter, m);
 }
 

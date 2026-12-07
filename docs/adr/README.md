@@ -37,7 +37,7 @@ Context says what is true now and what it costs.
 Decision gives the shape of the change, not its code.
 Alternatives considered names the options turned down and why.
 Consequences says what it unlocks and what it breaks.
-Evidence cites symbols and paths (`render::ALL_MODES`, `Game::effective_atk`, `crates/gui/src/paint.rs`), never line numbers, which rot within days.
+Evidence cites symbols and paths (`Mode::ALL`, `Game::effective_atk`, `crates/gui/src/paint.rs`), never line numbers, which rot within days.
 
 One decision per record.
 Most records are 20 to 45 lines.
@@ -83,7 +83,7 @@ Do not duplicate between them; point instead.
 | [0011](0011-restructurings-considered-and-rejected.md) | Restructurings considered and rejected | Accepted (2026-10-16) | user, on Claude's proposal | — |
 | [0012](0012-open-questions-from-the-review.md) | Open questions from the review | Closed | user | — |
 | [0013](0013-a-run-struct-on-app.md) | A `Run` struct on `App` | Accepted (0.21.61) | Claude, delegated by the user | Aggregate with one lifetime |
-| [0014](0014-per-screen-state-and-one-screen-table.md) | Per-screen state and one exhaustive screen table | Agreed | Claude, delegated by the user | State; table-driven dispatch |
+| [0014](0014-per-screen-state-and-one-screen-table.md) | Per-screen state and one exhaustive screen table | Accepted (next release) | Claude, delegated by the user | State; table-driven dispatch |
 | [0015](0015-engine-reads-no-environment.md) | The engine reads no environment variables | Agreed | Claude, delegated by the user | Parameter object |
 | [0016](0016-shipped-assets-deny-unknown-fields.md) | Shipped asset kinds deny unknown fields | Agreed | user | — |
 | [0017](0017-game-is-the-entire-api.md) | `Game` is the entire API | Accepted (standing) | user (CLAUDE.md) | Facade |

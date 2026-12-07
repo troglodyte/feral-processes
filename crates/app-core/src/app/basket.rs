@@ -39,11 +39,11 @@ pub(crate) fn halve(n: u32, target: u32) -> u32 {
     half_way_to(n as i64, target as i64).max(0) as u32
 }
 
-impl Run {
+impl TransferScreen {
     /// How much of the highlighted row the player may still **take**: what
     /// that item is sitting on the adjacent shelves, per row and static.
     pub(crate) fn take_available(&self, row: usize) -> u32 {
-        match self.basket_rows.get(row) {
+        match self.rows.get(row) {
             Some(TransferEntry::Item(r)) => r.on_shelves,
             // A carrier already in the pack has nothing to take; a racked
             // one is one unit, and only while the pack has somewhere to put
@@ -66,17 +66,12 @@ impl Run {
     /// carried as a second figure that could disagree with them.
     fn carrier_pack_room(&self, row: usize) -> u32 {
         let held = self
-            .basket_rows
+            .rows
             .iter()
             .filter(|e| e.carrier().is_some_and(|c| !c.racked))
             .count();
         let (mut taking, mut giving) = (0usize, 0usize);
-        for (i, (entry, n)) in self
-            .basket_rows
-            .iter()
-            .zip(self.basket_amounts.iter())
-            .enumerate()
-        {
+        for (i, (entry, n)) in self.rows.iter().zip(self.amounts.iter()).enumerate() {
             if i == row || entry.carrier().is_none() {
                 continue;
             }
@@ -113,14 +108,14 @@ impl Run {
         // and a taking row contributes nothing. Folded with `saturating_add`
         // because nothing bounds a modded Depot's capacity.
         let given = self
-            .basket_amounts
+            .amounts
             .iter()
             .enumerate()
             .filter(|(i, _)| *i != row)
             .fold(0u32, |acc, (_, n)| acc.saturating_add((-*n).max(0) as u32));
-        match self.basket_rows.get(row) {
+        match self.rows.get(row) {
             Some(TransferEntry::Item(r)) => {
-                let budget = self.basket_room.unwrap_or(0).saturating_sub(given);
+                let budget = self.room.unwrap_or(0).saturating_sub(given);
                 r.can_put.min(budget)
             }
             // A pack-side carrier is one unit, and the shared budget it
@@ -128,13 +123,13 @@ impl Run {
             // carrier rows' pending puts, exactly as above.
             Some(TransferEntry::Carrier(c)) if !c.racked => {
                 let spent = self
-                    .basket_rows
+                    .rows
                     .iter()
-                    .zip(self.basket_amounts.iter())
+                    .zip(self.amounts.iter())
                     .enumerate()
                     .filter(|(i, (e, n))| *i != row && e.carrier().is_some() && **n < 0)
                     .count() as u32;
-                u32::from(self.basket_rack_room.saturating_sub(spent) > 0)
+                u32::from(self.rack_room.saturating_sub(spent) > 0)
             }
             _ => 0,
         }
@@ -144,12 +139,12 @@ impl Run {
     /// that row's two ends, so every rule above can be written as the number
     /// it wants rather than as the number it is allowed.
     pub(crate) fn edit_row(&mut self, row: usize, f: impl FnOnce(i64, i64, i64) -> i64) {
-        if row >= self.basket_rows.len() {
+        if row >= self.rows.len() {
             return;
         }
         let take = self.take_available(row) as i64;
         let put = self.put_available(row) as i64;
-        if let Some(n) = self.basket_amounts.get_mut(row) {
+        if let Some(n) = self.amounts.get_mut(row) {
             *n = f(*n, take, put).clamp(-put, take);
         }
     }
@@ -158,17 +153,8 @@ impl Run {
     /// which carriers cross, each with the untouched rows dropped.
     pub(crate) fn basket_request(&self) -> TransferBasket {
         let mut basket = TransferBasket::default();
-        let items = self
-            .basket_rows
-            .iter()
-            .filter(|e| e.item().is_some())
-            .count();
-        for (i, (entry, n)) in self
-            .basket_rows
-            .iter()
-            .zip(self.basket_amounts.iter())
-            .enumerate()
-        {
+        let items = self.rows.iter().filter(|e| e.item().is_some()).count();
+        for (i, (entry, n)) in self.rows.iter().zip(self.amounts.iter()).enumerate() {
             if *n == 0 {
                 continue;
             }
@@ -210,7 +196,11 @@ impl App {
     /// Shift/Ctrl+Left toward `you`, the take end, and Shift/Ctrl+Right
     /// toward the container, the put end.
     pub(crate) fn handle_basket_key(&mut self, key: GameKey) {
-        let len = self.run.as_ref().map_or(0, |run| run.basket_rows.len());
+        let Some(screen) = self.place.transfer_mut() else {
+            return;
+        };
+        let len = screen.rows.len();
+        let row = self.menu_selected;
         match key {
             GameKey::Esc => self.leave_basket(),
             GameKey::Enter => self.commit_transfer(),
@@ -229,84 +219,55 @@ impl App {
             // `[A]` no longer touches the shared budget, but the loop is
             // what stops the next person reintroducing a zip that would.
             GameKey::Char('A') => {
-                if let Some(run) = &mut self.run {
-                    for row in 0..len {
-                        let want = run.take_available(row) as i64;
-                        if let Some(n) = run.basket_amounts.get_mut(row) {
-                            *n = want;
-                        }
+                for row in 0..len {
+                    let want = screen.take_available(row) as i64;
+                    if let Some(n) = screen.amounts.get_mut(row) {
+                        *n = want;
                     }
                 }
             }
-            GameKey::Char('N') => {
-                if let Some(run) = &mut self.run {
-                    run.basket_amounts.iter_mut().for_each(|n| *n = 0);
-                }
-            }
+            GameKey::Char('N') => screen.amounts.iter_mut().for_each(|n| *n = 0),
             // The magnitude accumulates in the row's **current sign**, and a
             // row sitting at zero types a take. `saturating_*` because a
             // held digit key must reach the clamp rather than overflow.
             GameKey::Char(c) if c.is_ascii_digit() => {
                 let d = c.to_digit(10).unwrap_or(0) as u64;
-                self.edit_row(|n, _, _| {
+                screen.edit_row(row, |n, _, _| {
                     let sign = if n < 0 { -1 } else { 1 };
                     let magnitude = n.unsigned_abs().saturating_mul(10).saturating_add(d);
                     sign * magnitude.min(i64::MAX as u64) as i64
                 });
             }
-            GameKey::Backspace => self.edit_row(|n, _, _| n / 10),
-            GameKey::Char('-') => self.edit_row(|n, _, _| n + 1),
-            GameKey::Char('+' | '=') => self.edit_row(|n, _, _| n - 1),
+            GameKey::Backspace => screen.edit_row(row, |n, _, _| n / 10),
+            GameKey::Char('-') => screen.edit_row(row, |n, _, _| n + 1),
+            GameKey::Char('+' | '=') => screen.edit_row(row, |n, _, _| n - 1),
             // The two modifiers are different verbs. Shift is a *target* —
             // an end of the range, idempotent under the key repeat driving
             // these arrows. Ctrl is a *step*: it closes half the gap to the
             // end it is heading for, so pressing it again halves what is
             // left rather than landing on the same number twice.
-            GameKey::ShiftLeft => self.edit_row(|_, take, _| take),
-            GameKey::ShiftRight => self.edit_row(|_, _, put| -put),
-            GameKey::CtrlLeft => self.edit_row(|n, take, _| half_way_to(n, take)),
-            GameKey::CtrlRight => self.edit_row(|n, _, put| half_way_to(n, -put)),
+            GameKey::ShiftLeft => screen.edit_row(row, |_, take, _| take),
+            GameKey::ShiftRight => screen.edit_row(row, |_, _, put| -put),
+            GameKey::CtrlLeft => screen.edit_row(row, |n, take, _| half_way_to(n, take)),
+            GameKey::CtrlRight => screen.edit_row(row, |n, _, put| half_way_to(n, -put)),
             _ => {}
         }
     }
 
-    /// Applies `f` to the highlighted row's amount, see `Run::edit_row`.
-    fn edit_row(&mut self, f: impl FnOnce(i64, i64, i64) -> i64) {
-        let row = self.menu_selected;
-        if let Some(run) = &mut self.run {
-            run.edit_row(row, f);
-        }
-    }
-
-    /// The one teardown every exit uses. Clearing the fields is what stops a
-    /// reopened screen showing a stale shelf or a stale pack.
+    /// The one teardown every exit uses; `go` drops the basket with the
+    /// screen.
     ///
-    /// **Where it lands reads `self.transfer_source`, set by whichever
+    /// **Where it lands reads the screen's `source`, set by whichever
     /// opener called `App::open_transfer`.** The base's own transfer is
     /// opened from the map, so it closes onto the map; an outpost's is
     /// opened from `Mode::OutpostVisit`, so it closes back onto that screen
     /// rather than dropping the player onto the raw map underneath it.
     pub(crate) fn leave_basket(&mut self) {
-        self.clear_basket();
-        let fallback = match self
-            .run
-            .as_ref()
-            .map_or(TransferSource::Base(TransferAt::PackOnly), |run| {
-                run.transfer_source
-            }) {
-            TransferSource::Base(_) => Mode::Playing,
-            TransferSource::Outpost(_) => Mode::OutpostVisit,
-        };
-        self.leave_site_screen(fallback);
-    }
-
-    /// The basket's teardown without the exit: `i` turns a
-    /// tab or steps to another entry and discards what was staged.
-    pub(crate) fn clear_basket(&mut self) {
-        if let Some(run) = &mut self.run {
-            run.basket_rows.clear();
-            run.basket_amounts.clear();
-            run.basket_room = None;
+        match self.place.transfer().map(|s| s.source) {
+            Some(TransferSource::Outpost(tile)) => {
+                self.leave_site_screen(move |app| app.enter(OutpostScreen::visit(tile)))
+            }
+            _ => self.leave_site_screen_to_map(),
         }
     }
 }

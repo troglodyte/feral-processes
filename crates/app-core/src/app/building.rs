@@ -185,7 +185,7 @@ impl App {
         ))
     }
 
-    /// What can be said about `pending_post_structure`: the standing work
+    /// What can be said about the structure `StaffScreen` names: the standing work
     /// instruction, and — if you are standing beside it — the offer to work
     /// it yourself.
     ///
@@ -199,7 +199,7 @@ impl App {
     /// the question `Game::set_standing_job` refuses on, asked here so the
     /// screen cannot list a row the engine would reject.
     pub fn staffing(&mut self) -> Option<Staffing> {
-        let structure = self.run.as_ref()?.pending_post_structure?;
+        let structure = self.place.staff()?.structure;
         let row = self
             .game_mut()
             .map(|g| g.structure_report())
@@ -241,8 +241,7 @@ impl App {
             self.leave_staffing();
             return;
         }
-        let Some(structure) = self.run.as_ref().and_then(|run| run.pending_post_structure) else {
-            self.mode = Mode::Structures;
+        let Some(structure) = self.place.staff().map(|s| s.structure) else {
             return;
         };
         let rows = self.staffing().map(|s| s.rows).unwrap_or_default();
@@ -273,11 +272,8 @@ impl App {
     /// by entity rather than by a remembered index because the roster is
     /// rebuilt from `Game::structure_report` on the way back in.
     fn leave_staffing(&mut self) {
-        let structure = self
-            .run
-            .as_mut()
-            .and_then(|run| run.pending_post_structure.take());
-        self.mode = Mode::Structures;
+        let structure = self.place.staff().map(|s| s.structure);
+        self.go(Mode::Structures);
         let Some(structure) = structure else { return };
         if let Some(row) = self
             .game_mut()
@@ -351,33 +347,19 @@ impl App {
                     .and_then(|g| g.field_pos());
                 match painted_from {
                     Some(party) => {
-                        if let Some(run) = &mut self.run {
-                            run.excavate_cursor = Some(party);
-                            run.excavate_anchor = None;
-                        }
-                        self.mode = Mode::WallBox;
+                        self.enter(ScreenState::Box(BoxScreen::new(BoxTool::WallBox, party)))
                     }
                     // Underground the direction prompt stays, so the
                     // engine's own refusal is what the player reads.
-                    None => {
-                        if let Some(run) = &mut self.run {
-                            run.pending_structure = Some(id.clone());
-                        }
-                        self.mode = Mode::BuildDirection;
-                    }
+                    None => self.enter(ScreenState::Direction(DirectionScreen::Build {
+                        structure: id.clone(),
+                    })),
                 }
             }
         }
     }
 
-    pub(crate) fn handle_build_direction_key(&mut self, key: GameKey) {
-        if key == GameKey::Esc {
-            if let Some(run) = &mut self.run {
-                run.pending_structure = None;
-            }
-            self.close_screen();
-            return;
-        }
+    pub(crate) fn handle_build_direction_key(&mut self, id: String, key: GameKey) {
         let dir = match key {
             GameKey::Up | GameKey::Char('k') => Some((0, -1)),
             GameKey::Down | GameKey::Char('j') => Some((0, 1)),
@@ -386,14 +368,6 @@ impl App {
             _ => None,
         };
         let Some((dx, dy)) = dir else { return };
-        let Some(id) = self
-            .run
-            .as_mut()
-            .and_then(|run| run.pending_structure.take())
-        else {
-            self.mode = Mode::Playing;
-            return;
-        };
         // A structure that costs no program — the Home, and anything that
         // runs no job for a program to be posted to — takes this direct path
         // rather than detouring through a picker that has nothing to
@@ -417,38 +391,33 @@ impl App {
                 let outcome = game.place_structure(&id, dx, dy, None);
                 self.report(outcome);
             }
-            self.mode = Mode::Playing;
+            self.go(Mode::Playing);
             return;
         }
-        if let Some(run) = &mut self.run {
-            run.pending_build = Some(PendingBuild::Deploy {
+        self.enter(ScreenState::BuildProgram(BuildProgramScreen {
+            pending: PendingBuild::Deploy {
                 structure: id,
                 dx,
                 dy,
-            });
-        }
-        self.mode = Mode::BuildProgram;
+            },
+        }));
     }
 
-    /// Confirms the order `Run::pending_build` describes by spending the
+    /// Confirms the order `BuildProgramScreen` holds by spending the
     /// picked program on it — `Mode::BuildProgram`, reached from
-    /// `Mode::BuildDirection` (a deploy) or `U` on a structure's Info
+    /// `Mode::Direction` (a deploy) or `U` on a structure's Info
     /// tab (an upgrade).
     ///
     /// **Nothing is spent until this resolves.** `place_structure` and
     /// `upgrade_structure` are the one place either commit actually happens,
-    /// so Esc here can simply drop `pending_build` — there is nothing to
+    /// so Esc here can simply drop the screen — there is nothing to
     /// undo, because nothing has happened yet.
     pub(crate) fn handle_build_program_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            if let Some(run) = &mut self.run {
-                run.pending_build = None;
-            }
             self.close_screen();
             return;
         }
-        let Some(pending) = self.run.as_ref().and_then(|run| run.pending_build.clone()) else {
-            self.mode = Mode::Playing;
+        let Some(pending) = self.place.build_program().map(|s| s.pending.clone()) else {
             return;
         };
         // The tier this order demands, the roster floor, and now the order
@@ -494,10 +463,7 @@ impl App {
             PendingBuild::Rebuild { site } => game.commit_rebuild_program(site, chosen),
         };
         self.report(outcome);
-        if let Some(run) = &mut self.run {
-            run.pending_build = None;
-        }
-        self.mode = Mode::Playing;
+        self.go(Mode::Playing);
     }
 
     /// Confirms `Mode::PinSubject`'s one row — modelled on
@@ -571,7 +537,7 @@ impl App {
         };
         let outcome = game.jail_program(idx);
         self.report(outcome);
-        self.mode = Mode::Playing;
+        self.go(Mode::Playing);
     }
 
     /// Which structure the pending order is for — the def id for a deploy,
@@ -584,11 +550,7 @@ impl App {
     pub fn pending_build_kind(
         &mut self,
     ) -> Option<feral_processes_engine::structures::StructureId> {
-        match self
-            .run
-            .as_ref()
-            .and_then(|run| run.pending_build.clone())?
-        {
+        match self.place.build_program()?.pending.clone() {
             PendingBuild::Deploy { structure, .. } => Some(structure),
             PendingBuild::Upgrade { structure, .. } => {
                 game_of(&self.run)?.structure_kind(structure)
@@ -604,14 +566,7 @@ impl App {
 
     /// `[P]lace` + a direction: drop the held placeable on that neighbouring
     /// tile. `handle_build_direction_key`'s exact shape one verb over.
-    pub(crate) fn handle_trap_direction_key(&mut self, key: GameKey) {
-        if key == GameKey::Esc {
-            if let Some(run) = &mut self.run {
-                run.pending_trap = None;
-            }
-            self.close_screen();
-            return;
-        }
+    pub(crate) fn handle_trap_direction_key(&mut self, item: ItemId, key: GameKey) {
         let dir = match key {
             GameKey::Up | GameKey::Char('k') => Some((0, -1)),
             GameKey::Down | GameKey::Char('j') => Some((0, 1)),
@@ -620,15 +575,11 @@ impl App {
             _ => None,
         };
         let Some((dx, dy)) = dir else { return };
-        let Some(item) = self.run.as_mut().and_then(|run| run.pending_trap.take()) else {
-            self.mode = Mode::Playing;
-            return;
-        };
         if let Some(game) = game_of_mut(&mut self.run) {
             let outcome = game.place_trap(&item, dx, dy);
             self.report(outcome);
         }
-        self.mode = Mode::Playing;
+        self.go(Mode::Playing);
     }
 
     /// `d` + a direction: demolish whatever stands on that neighbouring
@@ -640,10 +591,6 @@ impl App {
     /// uses, read off the same `is_home` field, so the two ways in cannot
     /// disagree about what cascades.
     pub(crate) fn handle_remove_direction_key(&mut self, key: GameKey) {
-        if key == GameKey::Esc {
-            self.close_screen();
-            return;
-        }
         let Some(dir) = direction_of(key) else {
             return;
         };
@@ -663,14 +610,14 @@ impl App {
             if let Some(site) = game.adjacent_build_site(dir.0, dir.1) {
                 let outcome = game.cancel_build_request(site);
                 self.report(outcome);
-                self.mode = Mode::Playing;
+                self.go(Mode::Playing);
                 return;
             }
             // Last, so a trap is only what is left when no machine or request
             // stands there; the engine words the refusal when nothing does.
             let outcome = game.destroy_trap(dir.0, dir.1);
             self.report(outcome);
-            self.mode = Mode::Playing;
+            self.go(Mode::Playing);
             return;
         };
         self.demolish_found(found);
@@ -680,10 +627,9 @@ impl App {
     /// asks first, off the same `is_home` field for every way in.
     pub(crate) fn demolish_found(&mut self, found: EntityView) {
         if found.is_home {
-            if let Some(run) = &mut self.run {
-                run.pending_remove_structure = Some(found.entity);
-            }
-            self.mode = Mode::RemoveConfirm;
+            self.enter(ScreenState::RemoveConfirm(RemoveConfirmScreen {
+                home: found.entity,
+            }));
             return;
         }
         let Some(game) = game_of_mut(&mut self.run) else {
@@ -691,7 +637,7 @@ impl App {
         };
         let outcome = game.remove_structure(found.entity);
         self.report(outcome);
-        self.mode = Mode::Playing;
+        self.go(Mode::Playing);
     }
 
     /// Files the upgrade for `found`, for `U` on a structure's Info tab: a
@@ -718,55 +664,85 @@ impl App {
         let Some(tier) = found.tier.filter(|_| needs_program) else {
             let outcome = game.upgrade_structure(found.entity, None);
             self.report(outcome);
-            self.mode = Mode::Playing;
+            self.go(Mode::Playing);
             return;
         };
         // `Game::upgrade_structure`'s own `let next = tier + 1;` for the
         // very machine this points at.
-        if let Some(run) = &mut self.run {
-            run.pending_build = Some(PendingBuild::Upgrade {
+        self.enter(ScreenState::BuildProgram(BuildProgramScreen {
+            pending: PendingBuild::Upgrade {
                 structure: found.entity,
                 to_tier: tier + 1,
-            });
-        }
-        self.mode = Mode::BuildProgram;
+            },
+        }));
     }
 
     pub(crate) fn handle_remove_confirm_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            if let Some(run) = &mut self.run {
-                run.pending_remove_structure = None;
-            }
             self.close_screen();
             return;
         }
+        let Some(home) = self.place.remove_confirm().map(|s| s.home) else {
+            return;
+        };
         match self.yes_no(key) {
             Some(true) => {
-                if let Some(structure) = self
-                    .run
-                    .as_mut()
-                    .and_then(|run| run.pending_remove_structure.take())
-                {
-                    let Some(game) = game_of_mut(&mut self.run) else {
-                        return;
-                    };
-                    let outcome = game.remove_structure(structure);
+                if let Some(game) = game_of_mut(&mut self.run) {
+                    let outcome = game.remove_structure(home);
                     self.report(outcome);
                 }
-                self.mode = Mode::Playing;
+                self.go(Mode::Playing);
             }
-            Some(false) => {
-                if let Some(run) = &mut self.run {
-                    run.pending_remove_structure = None;
-                }
-                self.mode = Mode::Playing;
-            }
+            Some(false) => self.go(Mode::Playing),
             _ => {}
         }
     }
 }
 
 pub(crate) const OUT_OF_BASE: &str = "Not from down here — that's back at the base.";
+
+/// What the work-order quantity page holds: the item picked, the digits
+/// typed, and whether the order is a level the base holds forever rather
+/// than a batch it makes once (`WorkOrder::standing`).
+///
+/// The flag is the page's and dies with it: one that outlived its order
+/// would turn the next batch into a standing order on a screen that had gone
+/// back to saying nothing about it.
+#[derive(Clone, Debug)]
+pub struct WorkOrderScreen {
+    pub item: ItemId,
+    pub input: QuantityInput,
+    pub standing: bool,
+}
+
+impl WorkOrderScreen {
+    pub fn new(item: ItemId) -> Self {
+        Self {
+            item,
+            input: QuantityInput::default(),
+            standing: false,
+        }
+    }
+}
+
+/// `Mode::StructureAssign`'s data: the roster row's structure.
+#[derive(Clone, Debug)]
+pub struct StaffScreen {
+    pub structure: Entity,
+}
+
+/// `Mode::BuildProgram`'s data: the order the program pick will confirm.
+/// Nothing is spent until it resolves, so Esc drops it with the screen.
+#[derive(Clone, Debug)]
+pub struct BuildProgramScreen {
+    pub pending: PendingBuild,
+}
+
+/// `Mode::RemoveConfirm`'s data: the Home picked for demolition.
+#[derive(Clone, Debug)]
+pub struct RemoveConfirmScreen {
+    pub home: Entity,
+}
 
 /// One row on `Mode::WorkOrders` — either a queued order or the trailing
 /// row that starts a new one.
@@ -860,11 +836,7 @@ impl App {
             if self.refuse_outside_base() {
                 return;
             }
-            if let Some(run) = &mut self.run {
-                run.pending_order = None;
-                run.order_quantity_input.clear();
-            }
-            self.mode = Mode::WorkOrderPick;
+            self.go(Mode::WorkOrderPick);
             self.menu_selected = 0;
         }
     }
@@ -891,83 +863,42 @@ impl App {
 
     pub(crate) fn handle_work_order_pick_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.mode = Mode::WorkOrders;
+            self.go(Mode::WorkOrders);
             self.menu_selected = 0;
             return;
         }
         let items = self.orderable_items();
         if let Some(idx) = self.selected_index(key, items.len()) {
-            if let Some(run) = &mut self.run {
-                run.pending_order = Some(items[idx].0.clone());
-                run.order_quantity_input.clear();
-            }
-            // Cleared on the way in rather than on the way out, exactly as
-            // `careful_craft` is: a flag left set would file the next batch
-            // as a level the base holds forever, from a page that had gone
-            // back to saying nothing about it.
-            if let Some(run) = &mut self.run {
-                run.standing_order = false;
-            }
-            self.mode = Mode::WorkOrderQuantity;
+            self.enter(ScreenState::WorkOrder(WorkOrderScreen::new(
+                items[idx].0.clone(),
+            )));
         }
     }
 
     /// Digits and Enter, the shape `Mode::CraftQuantity` already uses, plus
     /// `[S]` for a standing order — the careful-compile toggle's shape one
-    /// screen over, cleared on the way in for the same reason. A key rather
-    /// than a digit, which belongs to the quantity.
+    /// screen over. A key rather than a digit, which belongs to the quantity.
     pub(crate) fn handle_work_order_quantity_key(&mut self, key: GameKey) {
+        let Some(screen) = self.place.work_order_mut() else {
+            return;
+        };
+        if screen.input.edit(key) {
+            return;
+        }
         match key {
-            GameKey::Esc => {
-                if let Some(run) = &mut self.run {
-                    run.pending_order = None;
-                    run.order_quantity_input.clear();
-                }
-                self.mode = Mode::WorkOrderPick;
-            }
-            GameKey::Backspace => {
-                if let Some(run) = &mut self.run {
-                    run.order_quantity_input.pop();
-                }
-            }
-            GameKey::Char(c)
-                if c.is_ascii_digit()
-                    && self
-                        .run
-                        .as_ref()
-                        .is_some_and(|run| run.order_quantity_input.len() < 4) =>
-            {
-                if let Some(run) = &mut self.run {
-                    run.order_quantity_input.push(c);
-                }
-            }
-            GameKey::Char('s') | GameKey::Char('S') => {
-                if let Some(run) = &mut self.run {
-                    run.standing_order = !run.standing_order;
-                }
-            }
+            GameKey::Esc => self.go(Mode::WorkOrderPick),
+            GameKey::Char('s') | GameKey::Char('S') => screen.standing = !screen.standing,
             GameKey::Enter => {
-                let Some(item) = self.run.as_mut().and_then(|run| run.pending_order.take()) else {
-                    self.mode = Mode::WorkOrders;
-                    return;
-                };
-                let typed = self
-                    .run
-                    .as_ref()
-                    .map_or("", |run| run.order_quantity_input.as_str());
-                let qty: u32 = typed.parse().unwrap_or(1).max(1);
-                if let Some(run) = &mut self.run {
-                    run.order_quantity_input.clear();
-                }
-                let order = if self.run.as_ref().is_some_and(|run| run.standing_order) {
-                    WorkOrder::level(item, qty)
+                let qty = screen.input.value().max(1);
+                let order = if screen.standing {
+                    WorkOrder::level(screen.item.clone(), qty)
                 } else {
-                    WorkOrder::batch(item, qty)
+                    WorkOrder::batch(screen.item.clone(), qty)
                 };
                 if let Some(game) = game_of_mut(&mut self.run) {
                     self.status_line = game.queue_work_order(order).err();
                 }
-                self.mode = Mode::WorkOrders;
+                self.go(Mode::WorkOrders);
                 self.menu_selected = 0;
             }
             _ => {}

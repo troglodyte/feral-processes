@@ -26,7 +26,7 @@ fn contracts_app() -> App {
     feral_processes_engine::save::save_to_file(&path, &data).unwrap();
     app.set_game_for_test(Some(Game::load(&path, &root.join("assets")).unwrap()));
     let _ = std::fs::remove_file(&path);
-    app.mode = Mode::Playing;
+    app.set_mode_for_test(Mode::Playing);
     app
 }
 
@@ -110,9 +110,9 @@ fn walk_hub(app: &mut App, hub: Hub, open: GameKey) -> (usize, Vec<String>) {
         let (_, page, _) = app.hub_at().unwrap_or_else(|| panic!("in {hub:?}"));
         let tabs = hub.kind().pages(app)[page].tabs.len();
         for _ in 0..tabs {
-            let mode = app.mode;
+            let mode = app.mode();
             let selectable = selection_rows(app);
-            assert_eq!(app.mode, mode, "Up left {mode:?}");
+            assert_eq!(app.mode(), mode, "Up left {mode:?}");
             for at in [0, selectable - 1] {
                 app.hub_on_rail = false;
                 app.menu_selected = at;

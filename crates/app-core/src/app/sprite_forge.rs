@@ -262,7 +262,7 @@ impl App {
         self.menu_selected = 0;
         self.pending_sprite_revert = None;
         self.picker_clicked = None;
-        self.mode = Mode::SpritePicker;
+        self.go(Mode::SpritePicker);
     }
 
     /// Every name the map can draw a sprite for: each species def, each
@@ -512,7 +512,7 @@ impl App {
             subject: name.to_string(),
             full_colour,
         });
-        self.mode = Mode::SpriteEditor;
+        self.go(Mode::SpriteEditor);
     }
 
     /// What `Mode::SpriteEditor` draws, or `None` while it is not open.
@@ -557,7 +557,7 @@ impl App {
             GameKey::Esc => {
                 self.sprite_editor = None;
                 self.picker_clicked = None;
-                self.mode = Mode::SpritePicker;
+                self.go(Mode::SpritePicker);
             }
             GameKey::Char('s') => {
                 // Pinned after the first save: re-deriving would let a later
@@ -594,7 +594,7 @@ impl App {
         button: PointerButton,
         phase: PointerPhase,
     ) {
-        match self.mode {
+        match self.mode() {
             Mode::SpriteEditor => self.handle_editor_pointer(hit, button, phase),
             Mode::SpritePicker => self.handle_picker_pointer(hit, button, phase),
             Mode::CreateCharacter => self.handle_creation_pointer(hit, button, phase),

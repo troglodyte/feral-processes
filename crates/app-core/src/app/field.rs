@@ -3,6 +3,25 @@
 use crate::run::game_of_mut;
 use crate::*;
 
+/// A field routine awaiting its second pick: the `field_routines` index the
+/// player chose, and, for a routine aimed at a cell, where the cursor is, in
+/// frame coordinates. A routine aimed at an ally has no cursor.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FieldRoutineScreen {
+    pub index: usize,
+    pub cursor: Option<(i32, i32)>,
+}
+
+impl FieldRoutineScreen {
+    pub fn mode(&self) -> Mode {
+        if self.cursor.is_some() {
+            Mode::FieldRoutineCell
+        } else {
+            Mode::FieldRoutineAlly
+        }
+    }
+}
+
 impl App {
     /// Who a `OneAlly` field routine can be aimed at: you, then your active
     /// `Party` — `Game::field_routine_targets`, not the wider
@@ -56,23 +75,24 @@ impl App {
         }
         match row.second_pick {
             FieldRoutinePick::Ally => {
-                if let Some(run) = &mut self.run {
-                    run.pending_field_routine = Some(idx);
-                }
                 self.menu_selected = 0;
-                self.mode = Mode::FieldRoutineAlly;
+                self.enter(ScreenState::FieldRoutine(FieldRoutineScreen {
+                    index: idx,
+                    cursor: None,
+                }));
                 return;
             }
             FieldRoutinePick::Cell => {
-                if let Some(run) = &mut self.run {
-                    run.pending_field_routine = Some(idx);
-                }
                 // The cursor opens on the party's own cell, which is the one
-                // coordinate a player already knows the meaning of.
-                if let Some(run) = &mut self.run {
-                    run.field_cursor = run.game.stack_pos_xy();
-                }
-                self.mode = Mode::FieldRoutineCell;
+                // coordinate a player already knows the meaning of. With no
+                // such cell there is nothing to aim from, so the list stays.
+                let Some(cursor) = self.game().and_then(|g| g.stack_pos_xy()) else {
+                    return;
+                };
+                self.enter(ScreenState::FieldRoutine(FieldRoutineScreen {
+                    index: idx,
+                    cursor: Some(cursor),
+                }));
                 return;
             }
             FieldRoutinePick::None => {}
@@ -82,7 +102,7 @@ impl App {
         };
         let outcome = game.run_field_routine(idx, FieldRoutineTarget::None);
         self.report(outcome);
-        self.mode = Mode::Playing;
+        self.go(Mode::Playing);
     }
 
     /// Flips auto-recast on the highlighted routine row; the list stays put.
@@ -116,22 +136,21 @@ impl App {
     /// unreachable rather than lethal. Inside the grid, solid is solid.
     pub(crate) fn handle_field_routine_cell_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            if let Some(run) = &mut self.run {
-                run.pending_field_routine = None;
-                run.field_cursor = None;
-            }
-            self.mode = Mode::FieldRoutine;
+            self.go(Mode::FieldRoutine);
             return;
         }
+        let Some((index, (cx, cy))) = self
+            .place
+            .field_routine()
+            .and_then(|s| s.cursor.map(|cursor| (s.index, cursor)))
+        else {
+            return;
+        };
         let Some(run) = &mut self.run else {
             return;
         };
         let Some((w, h)) = run.game.frame_bounds() else {
-            self.mode = Mode::Playing;
-            return;
-        };
-        let Some((cx, cy)) = run.field_cursor else {
-            self.mode = Mode::FieldRoutine;
+            self.go(Mode::Playing);
             return;
         };
         let (dx, dy) = match key {
@@ -140,36 +159,29 @@ impl App {
             GameKey::Left | GameKey::Char('h') => (-1, 0),
             GameKey::Right | GameKey::Char('l') => (1, 0),
             GameKey::Enter => {
-                let Some(index) = run.pending_field_routine.take() else {
-                    self.mode = Mode::FieldRoutine;
-                    return;
-                };
-                run.field_cursor = None;
                 let outcome = run
                     .game
                     .run_field_routine(index, FieldRoutineTarget::Cell(cx, cy));
                 self.report(outcome);
-                self.mode = Mode::Playing;
+                self.go(Mode::Playing);
                 return;
             }
             _ => return,
         };
-        run.field_cursor = Some(((cx + dx).clamp(0, w - 1), (cy + dy).clamp(0, h - 1)));
+        if let Some(screen) = self.place.field_routine_mut() {
+            screen.cursor = Some(((cx + dx).clamp(0, w - 1), (cy + dy).clamp(0, h - 1)));
+        }
     }
 
     /// Picks who the routine chosen in `Mode::FieldRoutine` lands on, then
     /// runs it.
     pub(crate) fn handle_field_routine_ally_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            if let Some(run) = &mut self.run {
-                run.pending_field_routine = None;
-            }
             self.menu_selected = 0;
-            self.mode = Mode::FieldRoutine;
+            self.go(Mode::FieldRoutine);
             return;
         }
-        let Some(index) = self.run.as_ref().and_then(|run| run.pending_field_routine) else {
-            self.mode = Mode::FieldRoutine;
+        let Some(index) = self.place.field_routine().map(|s| s.index) else {
             return;
         };
         let targets = self.field_ally_options(index);
@@ -177,14 +189,11 @@ impl App {
             return;
         };
         let target = targets[idx].entity;
-        if let Some(run) = &mut self.run {
-            run.pending_field_routine = None;
-        }
         let Some(game) = game_of_mut(&mut self.run) else {
             return;
         };
         let outcome = game.run_field_routine(index, FieldRoutineTarget::Ally(target));
         self.report(outcome);
-        self.mode = Mode::Playing;
+        self.go(Mode::Playing);
     }
 }

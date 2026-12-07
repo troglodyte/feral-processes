@@ -14,20 +14,24 @@ use feral_processes_engine::settlements::CompassTarget;
 fn l_opens_the_history_and_esc_returns_to_the_map() {
     let mut app = test_app(90);
     app.handle_key(GameKey::Char('L'));
-    assert_eq!(app.mode, Mode::History);
+    assert_eq!(app.mode(), Mode::History);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 }
 
 #[test]
 fn the_hub_opens_the_structure_roster_and_esc_leaves_to_the_map() {
     let mut app = app_owning_a_program_and_an_extractor(91, &[]);
     open_hub_screen(&mut app, Mode::Structures);
-    assert_eq!(app.mode, Mode::Structures);
+    assert_eq!(app.mode(), Mode::Structures);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Structures, "the first Esc goes to the rail");
+    assert_eq!(
+        app.mode(),
+        Mode::Structures,
+        "the first Esc goes to the rail"
+    );
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing, "and the second leaves the hub");
+    assert_eq!(app.mode(), Mode::Playing, "and the second leaves the hub");
 }
 
 /// Up/Down are the scroll, and the popup's window follows the highlighted
@@ -56,11 +60,15 @@ fn up_and_down_scroll_the_history_without_leaving_it() {
     );
 
     app.handle_key(GameKey::Up);
-    assert_eq!(app.mode, Mode::History);
+    assert_eq!(app.mode(), Mode::History);
     assert_eq!(app.menu_selected, lines - 2, "Up scrolls back in time");
     app.handle_key(GameKey::Down);
     assert_eq!(app.menu_selected, lines - 1);
-    assert_eq!(app.mode, Mode::History, "scrolling never leaves the screen");
+    assert_eq!(
+        app.mode(),
+        Mode::History,
+        "scrolling never leaves the screen"
+    );
 }
 
 /// The screen scrolls the *folded* rows (see `Game::message_history`), so its
@@ -105,9 +113,9 @@ fn up_and_down_scroll_the_roster_without_leaving_it() {
     open_hub_screen(&mut app, Mode::Structures);
     assert_eq!(app.menu_selected, 0, "the roster opens at its first row");
     app.handle_key(GameKey::Down);
-    assert_eq!(app.mode, Mode::Structures);
+    assert_eq!(app.mode(), Mode::Structures);
     app.handle_key(GameKey::Up);
-    assert_eq!(app.mode, Mode::Structures);
+    assert_eq!(app.mode(), Mode::Structures);
 }
 
 /// Looking is free: no tick, and nothing to resolve. A screen that advanced
@@ -131,7 +139,7 @@ fn scrolling_a_list_does_not_advance_the_game() {
     ] {
         app.handle_key(key);
     }
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     assert_eq!(
         app.game().unwrap().current_tick(),
         before,
@@ -148,7 +156,7 @@ fn enter_and_row_shortcuts_do_nothing_on_the_history() {
     app.handle_key(GameKey::Char('L'));
     for key in [GameKey::Enter, GameKey::Char('1'), GameKey::Char('a')] {
         app.handle_key(key);
-        assert_eq!(app.mode, Mode::History, "{key:?} should do nothing here");
+        assert_eq!(app.mode(), Mode::History, "{key:?} should do nothing here");
     }
 }
 
@@ -162,13 +170,13 @@ fn the_recipes_tab_sits_before_compile_on_production() {
 fn esc_on_the_recipes_page_goes_to_the_rail() {
     let mut app = test_app(97);
     open_hub_screen(&mut app, Mode::Recipes);
-    assert_eq!(app.mode, Mode::Recipes);
+    assert_eq!(app.mode(), Mode::Recipes);
     assert!(!app.hub_on_rail);
     app.handle_key(GameKey::Esc);
     assert!(app.hub_on_rail, "Esc on the page goes to the rail");
-    assert_eq!(app.mode, Mode::Recipes);
+    assert_eq!(app.mode(), Mode::Recipes);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 }
 
 /// Scrolling moves per *entry*, not per drawn line: the description and
@@ -183,11 +191,15 @@ fn up_and_down_scroll_the_recipes_by_entry() {
     assert_eq!(app.menu_selected, 0, "the list opens at its first entry");
 
     app.handle_key(GameKey::Up);
-    assert_eq!(app.mode, Mode::Recipes);
+    assert_eq!(app.mode(), Mode::Recipes);
     assert_eq!(app.menu_selected, entries - 1, "Up from the first wraps");
     app.handle_key(GameKey::Down);
     assert_eq!(app.menu_selected, 0);
-    assert_eq!(app.mode, Mode::Recipes, "scrolling never leaves the screen");
+    assert_eq!(
+        app.mode(),
+        Mode::Recipes,
+        "scrolling never leaves the screen"
+    );
 }
 
 /// Read-only means read-only, same as the other two.
@@ -203,7 +215,7 @@ fn the_recipes_screen_does_not_advance_the_game() {
         GameKey::Char('a'),
     ] {
         app.handle_key(key);
-        assert_eq!(app.mode, Mode::Recipes, "{key:?} should do nothing here");
+        assert_eq!(app.mode(), Mode::Recipes, "{key:?} should do nothing here");
     }
     app.handle_key(GameKey::Esc);
     app.handle_key(GameKey::Esc);
@@ -251,9 +263,9 @@ fn the_hub_opens_the_output_page_and_esc_leaves_to_the_map() {
     for _ in 0..hub_of(Mode::BaseOutput).unwrap().1 {
         app.handle_key(GameKey::Char(']'));
     }
-    assert_eq!(app.mode, Mode::BaseOutput);
+    assert_eq!(app.mode(), Mode::BaseOutput);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 }
 
 /// Reading is free, and only the hub's own keys are bound — the page has no
@@ -271,7 +283,11 @@ fn the_output_page_costs_no_time_and_binds_nothing_but_esc() {
         GameKey::Char('1'),
     ] {
         app.handle_key(key);
-        assert_eq!(app.mode, Mode::BaseOutput, "{key:?} should do nothing here");
+        assert_eq!(
+            app.mode(),
+            Mode::BaseOutput,
+            "{key:?} should do nothing here"
+        );
     }
     app.handle_key(GameKey::Esc);
     assert_eq!(
@@ -289,9 +305,9 @@ fn the_output_page_costs_no_time_and_binds_nothing_but_esc() {
 fn u_opens_the_compass_and_esc_returns_to_the_map() {
     let mut app = test_app(120);
     app.handle_key(GameKey::Char('u'));
-    assert_eq!(app.mode, Mode::Compass);
+    assert_eq!(app.mode(), Mode::Compass);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 }
 
 #[test]
@@ -300,7 +316,7 @@ fn scrolling_the_compass_never_leaves_it() {
     app.handle_key(GameKey::Char('u'));
     for key in [GameKey::Up, GameKey::Down, GameKey::Down, GameKey::Up] {
         app.handle_key(key);
-        assert_eq!(app.mode, Mode::Compass, "{key:?} should only scroll");
+        assert_eq!(app.mode(), Mode::Compass, "{key:?} should only scroll");
     }
 }
 
@@ -335,7 +351,7 @@ fn uppercase_x_clears_the_selection_back_to_home() {
         Some(CompassTarget::Home),
         "uppercase, because lowercase letters are row selectors"
     );
-    assert_eq!(app.mode, Mode::Compass, "clearing is not a way out");
+    assert_eq!(app.mode(), Mode::Compass, "clearing is not a way out");
 }
 
 #[test]

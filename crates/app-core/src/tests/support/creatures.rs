@@ -932,7 +932,7 @@ pub(crate) fn app_owning_a_program_and_an_extractor_deep(
     save::save_to_file(&path, &data).unwrap();
     app.set_game_for_test(Game::load(&path, &assets_dir).ok());
     let _ = std::fs::remove_file(&path);
-    app.mode = Mode::Playing;
+    app.set_mode_for_test(Mode::Playing);
     app
 }
 
@@ -1066,7 +1066,7 @@ pub(crate) fn app_owning_a_program_and_a_station_of(label: &str, kind: &str, see
     save::save_to_file(&path, &data).unwrap();
     app.set_game_for_test(Game::load(&path, &assets_dir).ok());
     let _ = std::fs::remove_file(&path);
-    app.mode = Mode::Playing;
+    app.set_mode_for_test(Mode::Playing);
     app
 }
 
@@ -1217,7 +1217,7 @@ pub(crate) fn app_owning_one_deep_program_and_an_extractor(
     save::save_to_file(&path, &data).unwrap();
     app.set_game_for_test(Game::load(&path, &assets_dir).ok());
     let _ = std::fs::remove_file(&path);
-    app.mode = Mode::Playing;
+    app.set_mode_for_test(Mode::Playing);
     app
 }
 
@@ -1355,7 +1355,7 @@ pub(crate) fn app_at_trading_posts(seed: u32, inventory: &[(&str, u32)], posts: 
 
     app.set_game_for_test(Game::load(&path, &assets_dir).ok());
     let _ = std::fs::remove_file(&path);
-    app.mode = Mode::Playing;
+    app.set_mode_for_test(Mode::Playing);
     app
 }
 
@@ -1465,7 +1465,7 @@ pub(crate) fn app_with_owned_and_wild_neighbors(seed: u32, routines: &[&str]) ->
 
     app.set_game_for_test(Game::load(&path, &assets_dir).ok());
     let _ = std::fs::remove_file(&path);
-    app.mode = Mode::Playing;
+    app.set_mode_for_test(Mode::Playing);
     app
 }
 
@@ -1580,7 +1580,7 @@ pub(crate) fn app_with_companions_and_cargo(
     save::save_to_file(&path, &data).unwrap();
     app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
-    app.mode = Mode::Playing;
+    app.set_mode_for_test(Mode::Playing);
     app
 }
 
@@ -1731,7 +1731,7 @@ pub(crate) fn app_inside_a_small_base_with_programs(
     save::save_to_file(&path, &data).unwrap();
     app.set_game_for_test(Game::load(&path, &assets_dir).ok());
     let _ = std::fs::remove_file(&path);
-    app.mode = Mode::Playing;
+    app.set_mode_for_test(Mode::Playing);
     app
 }
 

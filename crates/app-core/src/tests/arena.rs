@@ -17,7 +17,7 @@ use crate::*;
 fn app_with_arena(seed: u32) -> App {
     let mut app = test_app(seed);
     app.set_game_for_test(None);
-    app.mode = Mode::MainMenu;
+    app.set_mode_for_test(Mode::MainMenu);
     app.arena_enabled = true;
     app
 }
@@ -70,18 +70,18 @@ fn rounds_seen(app: &App) -> u32 {
 /// answers that too rather than leaving the fight parked on it.
 fn fight_to_the_end(app: &mut App) {
     for _ in 0..500 {
-        if !app.mode.is_battle() {
+        if !app.mode().is_battle() {
             return;
         }
         press(
             app,
-            match app.mode {
+            match app.mode() {
                 Mode::Battle => GameKey::Char('A'),
                 _ => GameKey::Enter,
             },
         );
     }
-    panic!("the fixture never resolved: mode {:?}", app.mode);
+    panic!("the fixture never resolved: mode {:?}", app.mode());
 }
 
 #[test]
@@ -91,7 +91,7 @@ fn without_the_dev_flag_the_arena_row_is_absent() {
 
     app.handle_key(GameKey::Char('r'));
 
-    assert_eq!(app.mode, Mode::MainMenu);
+    assert_eq!(app.mode(), Mode::MainMenu);
     assert!(app.arena.is_none());
 }
 
@@ -101,7 +101,7 @@ fn with_the_dev_flag_r_opens_the_builder() {
 
     app.handle_key(GameKey::Char('r'));
 
-    assert_eq!(app.mode, Mode::ArenaBuilder);
+    assert_eq!(app.mode(), Mode::ArenaBuilder);
     assert!(app.arena.is_some());
 }
 
@@ -126,7 +126,7 @@ fn esc_from_the_builder_drops_the_session() {
 
     app.handle_key(GameKey::Esc);
 
-    assert_eq!(app.mode, Mode::MainMenu);
+    assert_eq!(app.mode(), Mode::MainMenu);
     assert!(
         app.arena.is_none(),
         "a scenario outliving its screen would be fought by the next session"
@@ -142,14 +142,14 @@ fn the_arena_needs_no_running_game() {
 
     app.handle_key(GameKey::Char('r'));
 
-    assert_eq!(app.mode, Mode::ArenaBuilder);
+    assert_eq!(app.mode(), Mode::ArenaBuilder);
 }
 
 #[test]
 fn an_arena_fight_opens_the_battle_screen() {
     let app = app_fighting(10, scenario(6, 1, &[("glitch", 1)], 1));
 
-    assert_eq!(app.mode, Mode::Battle, "{:?}", app.status_line);
+    assert_eq!(app.mode(), Mode::Battle, "{:?}", app.status_line);
     assert!(app.game().unwrap().has_active_battle());
     assert_eq!(rounds_seen(&app), 0, "nobody has acted yet");
 }
@@ -160,7 +160,7 @@ fn winning_an_arena_fight_lands_on_the_result() {
 
     fight_to_the_end(&mut app);
 
-    assert_eq!(app.mode, Mode::ArenaResult);
+    assert_eq!(app.mode(), Mode::ArenaResult);
     let record = app.arena.as_ref().unwrap().outcome.as_ref().unwrap();
     assert!(record.won, "{record:?}");
     assert!(record.rounds > 0);
@@ -231,7 +231,7 @@ fn an_arena_fight_writes_no_profile() {
 
     fight_to_the_end(&mut app);
 
-    assert_eq!(app.mode, Mode::ArenaResult);
+    assert_eq!(app.mode(), Mode::ArenaResult);
     assert!(
         app.arena.as_ref().unwrap().outcome.as_ref().unwrap().won,
         "the fixture is meant to kill the boss, or it asserts nothing"
@@ -266,7 +266,7 @@ fn an_arena_loss_writes_no_run_history() {
     fight_to_the_end(&mut app);
     let _ = std::fs::remove_file(&path);
 
-    assert_eq!(app.mode, Mode::ArenaResult, "not the real Game Over page");
+    assert_eq!(app.mode(), Mode::ArenaResult, "not the real Game Over page");
     assert!(
         !history_path.exists(),
         "an arena loss was written to the run history"
@@ -288,7 +288,7 @@ fn a_failed_jack_out_still_counts_its_round() {
 
         press(&mut app, GameKey::Char('j'));
 
-        if app.mode == Mode::Battle {
+        if app.mode() == Mode::Battle {
             assert!(
                 rounds_seen(&app) > before,
                 "the round the refused jack-out cost went unobserved"
@@ -306,7 +306,7 @@ fn refighting_keeps_the_seed() {
 
     press(&mut app, GameKey::Char('r'));
 
-    assert_eq!(app.mode, Mode::Battle);
+    assert_eq!(app.mode(), Mode::Battle);
     assert_eq!(app.arena.as_ref().unwrap().seed, 3);
 }
 
@@ -320,7 +320,7 @@ fn the_next_seed_key_advances_by_one() {
 
     press(&mut app, GameKey::Char('n'));
 
-    assert_eq!(app.mode, Mode::Battle);
+    assert_eq!(app.mode(), Mode::Battle);
     assert_eq!(app.arena.as_ref().unwrap().seed, 4);
     assert_eq!(
         app.arena.as_ref().unwrap().scenario.seed,
@@ -337,7 +337,7 @@ fn esc_from_the_result_returns_to_the_builder_with_the_scenario_intact() {
 
     press(&mut app, GameKey::Esc);
 
-    assert_eq!(app.mode, Mode::ArenaBuilder);
+    assert_eq!(app.mode(), Mode::ArenaBuilder);
     assert_eq!(app.arena.as_ref().unwrap().scenario, built);
 }
 
@@ -385,7 +385,7 @@ fn jacking_out_records_a_loss() {
 
         press(&mut app, GameKey::Char('j'));
 
-        if app.mode == Mode::ArenaResult {
+        if app.mode() == Mode::ArenaResult {
             let record = app.arena.as_ref().unwrap().outcome.as_ref().unwrap();
             assert!(!record.won, "a fled fight is not a win: {record:?}");
             return;
@@ -404,7 +404,7 @@ fn the_staging_warnings_survive_the_fight() {
 
     fight_to_the_end(&mut app);
 
-    assert_eq!(app.mode, Mode::ArenaResult);
+    assert_eq!(app.mode(), Mode::ArenaResult);
     assert!(!app.arena.as_ref().unwrap().warnings.is_empty());
 }
 
@@ -439,7 +439,7 @@ fn pressing_r_records_every_round_the_fight_actually_took() {
     let mut by_r = app_fighting(40, s);
     press(&mut by_r, GameKey::Char('R'));
 
-    assert_eq!(by_r.mode, Mode::ArenaResult, "{:?}", by_r.status_line);
+    assert_eq!(by_r.mode(), Mode::ArenaResult, "{:?}", by_r.status_line);
     let by_r_record = by_r.arena.as_ref().unwrap().outcome.as_ref().unwrap();
     assert_eq!(
         *by_r_record, by_hand_record,
@@ -617,7 +617,7 @@ fn a_composition_past_the_zone_ceiling_is_still_authorable() {
     app.handle_key(GameKey::Right);
     app.handle_key(GameKey::Char('f'));
 
-    assert_eq!(app.mode, Mode::Battle);
+    assert_eq!(app.mode(), Mode::Battle);
     assert_eq!(app.arena.as_ref().unwrap().scenario.opponents[0].count, 9);
     assert!(
         !app.arena.as_ref().unwrap().warnings.is_empty(),
@@ -654,7 +654,11 @@ fn switching_off_a_fresh_player_clears_the_loadout_it_authored() {
 fn open_pick(app: &mut App, kind: ArenaRowKind) {
     highlight(app, kind);
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::ArenaPick, "{kind:?} did not open a picker");
+    assert_eq!(
+        app.mode(),
+        Mode::ArenaPick,
+        "{kind:?} did not open a picker"
+    );
 }
 
 /// Picks the row whose label starts with `id`.
@@ -687,7 +691,7 @@ fn picking_a_species_appends_an_opponent_row() {
 
     pick(&mut app, "sprite");
 
-    assert_eq!(app.mode, Mode::ArenaBuilder);
+    assert_eq!(app.mode(), Mode::ArenaBuilder);
     let opponents = &app.arena.as_ref().unwrap().scenario.opponents;
     assert_eq!(opponents.len(), 2);
     assert_eq!(opponents[1].species, "sprite");
@@ -736,7 +740,7 @@ fn esc_from_the_picker_returns_to_the_builder_adding_nothing() {
 
     app.handle_key(GameKey::Esc);
 
-    assert_eq!(app.mode, Mode::ArenaBuilder);
+    assert_eq!(app.mode(), Mode::ArenaBuilder);
     assert!(app.arena.as_ref().unwrap().scenario.party.is_empty());
 }
 
@@ -796,7 +800,7 @@ fn arenas_dir(app: &App) -> PathBuf {
 /// Loads the scenario whose name is `name` through the real picker.
 fn load_scenario(app: &mut App, name: &str) {
     app.handle_key(GameKey::Char('l'));
-    assert_eq!(app.mode, Mode::ArenaLoad);
+    assert_eq!(app.mode(), Mode::ArenaLoad);
     let rows = app.arena_load_rows();
     let idx = rows
         .iter()
@@ -809,7 +813,7 @@ fn load_scenario(app: &mut App, name: &str) {
 /// Saves the open scenario under `name` through the real filename screen.
 fn save_scenario(app: &mut App, name: &str) {
     app.handle_key(GameKey::Char('s'));
-    assert_eq!(app.mode, Mode::ArenaSave);
+    assert_eq!(app.mode(), Mode::ArenaSave);
     for c in name.chars() {
         app.handle_key(GameKey::Char(c));
     }
@@ -823,11 +827,11 @@ fn a_shipped_scenario_round_trips_through_the_builder() {
     let mut app = app_with_scratch_arenas(50);
 
     load_scenario(&mut app, "opening-fight");
-    assert_eq!(app.mode, Mode::ArenaBuilder, "{:?}", app.status_line);
+    assert_eq!(app.mode(), Mode::ArenaBuilder, "{:?}", app.status_line);
     let loaded = app.arena.as_ref().unwrap().scenario.clone();
     save_scenario(&mut app, "round-trip");
 
-    assert_eq!(app.mode, Mode::ArenaBuilder, "{:?}", app.status_line);
+    assert_eq!(app.mode(), Mode::ArenaBuilder, "{:?}", app.status_line);
     let written = Scenario::load(&arenas_dir(&app).join("round-trip.ron")).unwrap();
     assert_eq!(loaded, written);
 }
@@ -841,7 +845,7 @@ fn a_tactical_scenario_round_trips_and_is_refused_a_fight_by_name() {
     // builder, which never edits either row.
     let mut app = app_with_scratch_arenas(52);
     load_scenario(&mut app, "tactical-full-group");
-    assert_eq!(app.mode, Mode::ArenaBuilder, "{:?}", app.status_line);
+    assert_eq!(app.mode(), Mode::ArenaBuilder, "{:?}", app.status_line);
 
     let loaded = app.arena.as_ref().unwrap().scenario.clone();
     assert_eq!(loaded.model, CombatModel::Tactical);
@@ -851,7 +855,7 @@ fn a_tactical_scenario_round_trips_and_is_refused_a_fight_by_name() {
 
     app.handle_key(GameKey::Char('f'));
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::ArenaBuilder,
         "the screen opened a fight it has no way to play"
     );
@@ -895,7 +899,7 @@ fn a_malformed_scenario_stays_on_the_picker_with_the_reason() {
     app.handle_key(GameKey::Enter);
 
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::ArenaLoad,
         "a bad file must not close the picker"
     );
@@ -929,7 +933,7 @@ fn a_filename_that_is_a_path_is_refused() {
     save_scenario(&mut app, "../escaped");
 
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::ArenaSave,
         "the screen must hold the mistake"
     );
@@ -947,13 +951,13 @@ fn the_whole_loop_walks_from_a_shipped_scenario_to_a_new_one() {
     load_scenario(&mut app, "opening-fight");
     press(&mut app, GameKey::Char('f'));
     fight_to_the_end(&mut app);
-    assert_eq!(app.mode, Mode::ArenaResult);
+    assert_eq!(app.mode(), Mode::ArenaResult);
 
     press(&mut app, GameKey::Char('n'));
     assert_eq!(app.arena.as_ref().unwrap().seed, 2);
     fight_to_the_end(&mut app);
     press(&mut app, GameKey::Esc);
-    assert_eq!(app.mode, Mode::ArenaBuilder);
+    assert_eq!(app.mode(), Mode::ArenaBuilder);
 
     open_pick(&mut app, ArenaRowKind::AddOpponent);
     pick(&mut app, "glitch");
@@ -964,7 +968,7 @@ fn the_whole_loop_walks_from_a_shipped_scenario_to_a_new_one() {
     pick(&mut app, &weapon);
 
     press(&mut app, GameKey::Char('f'));
-    assert_eq!(app.mode, Mode::Battle, "{:?}", app.status_line);
+    assert_eq!(app.mode(), Mode::Battle, "{:?}", app.status_line);
     fight_to_the_end(&mut app);
     press(&mut app, GameKey::Esc);
     save_scenario(&mut app, "built-by-feel");

@@ -181,7 +181,7 @@ fn reach_in_b(app: &mut App, page: &str, tab: &str) -> Mode {
     }
     let (hub, _, t) = app.hub_at().expect("the tab is in b");
     assert_eq!((hub, pages[p].tabs[t].name), (Hub::Base, tab));
-    app.mode
+    app.mode()
 }
 
 /// What each deleted launcher row opened, and the page and tab of `b` that
@@ -243,7 +243,7 @@ fn the_structure_launcher_verbs_act_on_the_entry_they_are_pressed_on() {
         assert!(keys.iter().any(|(k, _)| *k == key), "{key} in {keys:?}");
     }
     app.handle_key(GameKey::Char('W'));
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     assert_eq!(app.status_line, None, "the work order was taken");
     let log = app.game().unwrap().message_log(32);
     assert!(
@@ -254,8 +254,8 @@ fn the_structure_launcher_verbs_act_on_the_entry_they_are_pressed_on() {
     let mut app = app_inside_a_small_base_with_programs(46017, false, 2);
     let node = on_the_info_tab_of(&mut app, "Extractor");
     app.handle_key(GameKey::Char('U'));
-    assert_eq!(app.mode, Mode::BuildProgram, "the program picker is up");
-    match app.run.as_mut().unwrap().pending_build {
+    assert_eq!(app.mode(), Mode::BuildProgram, "the program picker is up");
+    match app.build_program().map(|s| s.pending.clone()) {
         Some(PendingBuild::Upgrade { structure, .. }) => assert_eq!(structure, node),
         _ => panic!("U leaves an upgrade of the Extractor pending"),
     }
@@ -282,7 +282,7 @@ fn the_verbs_reach_the_info_only_structures() {
     ] {
         on_the_info_tab_of(&mut app, kind);
         app.handle_key(GameKey::Char('U'));
-        assert_ne!(app.mode, Mode::BuildProgram, "{kind} needs no program");
+        assert_ne!(app.mode(), Mode::BuildProgram, "{kind} needs no program");
         assert!(
             app.game_mut().unwrap().adjacent_build_site(1, 0).is_some(),
             "U filed an upgrade of the {kind}"
@@ -331,13 +331,13 @@ fn the_structure_launcher_doors_refuse_in_their_own_sentences() {
     );
 
     let (mut app, _) = bay_info(46022);
-    while app.mode != Mode::Breed {
+    while app.mode() != Mode::Breed {
         app.handle_key(GameKey::Tab);
     }
     pick_row(&mut app, 0);
     pick_row(&mut app, 0);
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::StructureManifest, "back on Info");
+    assert_eq!(app.mode(), Mode::StructureManifest, "back on Info");
     // The child is only in the bay once its parents' visit is over.
     let path = scratch_path("launcher_x_refusal", 46022);
     app.game_mut().unwrap().save(&path).unwrap();
@@ -355,7 +355,7 @@ fn the_structure_launcher_doors_refuse_in_their_own_sentences() {
     feral_processes_engine::save::save_to_file(&path, &data).unwrap();
     app.set_game_for_test(Game::load(&path, &test_assets_dir()).ok());
     let _ = std::fs::remove_file(&path);
-    app.mode = Mode::Playing;
+    app.set_mode_for_test(Mode::Playing);
     let bay = on_the_info_tab_of(&mut app, "Breeding Bay");
     app.handle_key(GameKey::Char('X'));
     assert!(
@@ -375,12 +375,12 @@ fn hold_is_a_holding_cells_tab() {
     let mut app = app_beside_a_holding_cell(46015, Vec::new(), 0);
     app.handle_key(GameKey::Char('c'));
     for _ in 0..64 {
-        if app.mode == Mode::PinPrisoner {
+        if app.mode() == Mode::PinPrisoner {
             break;
         }
         app.handle_key(GameKey::Tab);
     }
-    assert_eq!(app.mode, Mode::PinPrisoner, "the cell's Hold tab");
+    assert_eq!(app.mode(), Mode::PinPrisoner, "the cell's Hold tab");
 }
 
 // ----- a held page that leaves the rail while it is open -----
@@ -419,7 +419,7 @@ fn a_contract_leaving_hand_while_held_is_open_moves_to_the_first_page() {
     app.game_mut().unwrap().abandon_contract(&id);
     app.handle_key(GameKey::Down);
     assert_eq!(held(&app), Some(HubPageKey::Named("Overview")));
-    assert_eq!(app.mode, Mode::BaseOverview);
+    assert_eq!(app.mode(), Mode::BaseOverview);
     assert!(!app.hub_on_rail, "focus is unchanged");
 }
 
@@ -475,7 +475,7 @@ fn an_outpost_lost_while_open_moves_to_the_next_then_the_previous() {
     with(&mut app, &kept);
     app.handle_key(GameKey::Down);
     assert_eq!(held(&app), Some(order[2]), "the next in OUTPOSTS");
-    assert_eq!(app.mode, Mode::OutpostCrew, "the tab is kept");
+    assert_eq!(app.mode(), Mode::OutpostCrew, "the tab is kept");
     assert!(!app.hub_on_rail);
 
     let mut app = crate::tests::sites_hub::app_with_far_sites(46023);
@@ -492,7 +492,7 @@ fn an_outpost_lost_while_open_moves_to_the_next_then_the_previous() {
     with(&mut app, &kept);
     app.handle_key(GameKey::Char('x'));
     assert_eq!(held(&app), Some(order[1]), "the previous in OUTPOSTS");
-    assert_eq!(app.mode, Mode::OutpostStatus);
+    assert_eq!(app.mode(), Mode::OutpostStatus);
     assert!(app.hub_on_rail, "focus is unchanged");
 }
 
@@ -510,7 +510,7 @@ fn u_and_x_on_a_wide_structures_info_tab_reach_it_from_a_non_anchor_side() {
     };
     let (mut app, _) = station_info(46040);
     app.handle_key(GameKey::Char('U'));
-    assert_eq!(app.mode, Mode::BuildProgram, "U found the station");
+    assert_eq!(app.mode(), Mode::BuildProgram, "U found the station");
 
     let (mut app, station) = station_info(46041);
     app.handle_key(GameKey::Char('X'));

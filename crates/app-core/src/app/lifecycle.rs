@@ -67,7 +67,7 @@ impl App {
         // the app.
         let creation_catalogue = CreationCatalogue::load(&assets_dir).unwrap_or_default();
         Self {
-            mode: Mode::MainMenu,
+            place: Place::new(Mode::MainMenu),
             run: None,
             status_line: profile_warning,
             log_filter: LogFilter::default(),
@@ -83,6 +83,7 @@ impl App {
             help_stack: Vec::new(),
             quit: false,
             menu_origin: None,
+            menu_origin_sheet: None,
             hub_place: None,
             hub_rail_seen: None,
             quit_unsaved_pending: false,
@@ -163,7 +164,7 @@ impl App {
             .as_mut()
             .map(|run| std::mem::take(&mut run.pending_impacts))
             .unwrap_or_default();
-        if self.mode.is_battle() {
+        if self.mode().is_battle() {
             impacts
         } else {
             Vec::new()
@@ -285,7 +286,7 @@ impl App {
                 self.status_line = icon_write_error
                     .map(|e| format!("Could not write profile: {e}"))
                     .or(warning);
-                self.mode = Mode::Playing;
+                self.go(Mode::Playing);
                 // Save immediately so the new slot shows up in the load
                 // list (and survives a crash) even before the first
                 // autosave interval elapses.
@@ -316,7 +317,7 @@ impl App {
                 // the profile already holds.
                 self.install_game(game, Some(path));
                 self.status_line = warning;
-                self.mode = Mode::Playing;
+                self.go(Mode::Playing);
             }
             Err(e) => self.status_line = Some(format!("Failed to load game: {e}")),
         }
@@ -351,17 +352,17 @@ impl App {
     pub(crate) fn leave_run(&mut self) {
         self.run = None;
         self.status_line = None;
-        self.mode = Mode::MainMenu;
+        self.go(Mode::MainMenu);
     }
 
     pub(crate) fn handle_quit_app_confirm_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.mode = Mode::MainMenu;
+            self.go(Mode::MainMenu);
             return;
         }
         match self.yes_no(key) {
             Some(true) => self.quit = true,
-            Some(false) => self.mode = Mode::MainMenu,
+            Some(false) => self.go(Mode::MainMenu),
             _ => {}
         }
     }
@@ -447,8 +448,8 @@ impl App {
     /// engine holds the queue and this is its only reader, so a notification
     /// raised four frames down is still there when the party surfaces.
     ///
-    /// The **one writer** of `pending_notification` — and, ahead of it, of
-    /// `pending_level_up`.
+    /// The **one writer** of `NotificationScreen` — and, ahead of it, of
+    /// `LevelUpScreen`.
     ///
     /// The level-up check sits here rather than beside it so it inherits
     /// this door's whole gate for free: `Mode::Playing` only, and — since
@@ -458,25 +459,21 @@ impl App {
     /// own page before the notification does, and the notification is not
     /// dropped, only delayed one screen further.
     pub(crate) fn show_next_notification(&mut self) {
-        if self.mode != Mode::Playing {
+        if self.mode() != Mode::Playing {
             return;
         }
         let Some(game) = self.game_mut() else { return };
         if let Some(report) = game.take_level_up_report() {
-            if let Some(run) = &mut self.run {
-                run.pending_level_up = Some(report);
-                run.level_up_origin = LevelUpOrigin::Map;
-            }
-            self.mode = Mode::LevelUp;
+            self.enter(ScreenState::LevelUp(LevelUpScreen {
+                report,
+                origin: LevelUpOrigin::Map,
+            }));
             return;
         }
-        let Some(next) = game.take_notification() else {
+        let Some(note) = game.take_notification() else {
             return;
         };
-        if let Some(run) = &mut self.run {
-            run.pending_notification = Some(next);
-        }
-        self.mode = Mode::Notification;
+        self.enter(ScreenState::Notification(NotificationScreen { note }));
     }
 
     /// Only Esc or Enter dismisses — any key used to, and an incidental
@@ -502,16 +499,10 @@ impl App {
             }
             _ => return,
         }
-        if let Some(run) = &mut self.run {
-            run.pending_notification = None;
-        }
-        self.mode = Mode::Playing;
+        self.go(Mode::Playing);
         let next = self.game_mut().and_then(|game| game.take_notification());
-        if let Some(next) = next {
-            if let Some(run) = &mut self.run {
-                run.pending_notification = Some(next);
-            }
-            self.mode = Mode::Notification;
+        if let Some(note) = next {
+            self.enter(ScreenState::Notification(NotificationScreen { note }));
         }
     }
 
@@ -520,12 +511,7 @@ impl App {
     /// `watch_center`'s way: the queue waits on the player, and a program can
     /// move or vanish meanwhile.
     pub fn notification_focus(&self) -> Option<(i32, i32)> {
-        let subject = self
-            .run
-            .as_ref()
-            .and_then(|run| run.pending_notification.as_ref())?
-            .subject
-            .as_ref()?;
+        let subject = self.place.notification()?.note.subject.as_ref()?;
         self.game()?.subject_position(subject)
     }
 
@@ -534,12 +520,8 @@ impl App {
     /// both the key and the hint line ask, so the hint offers `W` exactly
     /// when the key does something.
     fn notification_watch_target(&self) -> Option<Entity> {
-        let NotificationSubject::Entity(entity) = *self
-            .run
-            .as_ref()
-            .and_then(|run| run.pending_notification.as_ref())?
-            .subject
-            .as_ref()?
+        let NotificationSubject::Entity(entity) =
+            *self.place.notification()?.note.subject.as_ref()?
         else {
             return None;
         };
@@ -570,11 +552,7 @@ impl App {
     /// and unchanged; a repeating milestone's `silence_key` is the second
     /// route, `D` only.
     fn opt_out_of_notification(&mut self, is_d: bool) -> bool {
-        let Some(note) = self
-            .run
-            .as_ref()
-            .and_then(|run| run.pending_notification.as_ref())
-        else {
+        let Some(NotificationScreen { note }) = self.place.notification() else {
             return false;
         };
         let ftue_key = note.ftue_key.clone();
@@ -636,12 +614,12 @@ impl App {
 
     /// Where the battle map's aim cursor is, in battle-map coordinates.
     pub fn tactical_cursor(&self) -> Option<(i32, i32)> {
-        self.run.as_ref()?.tactical_cursor
+        self.place.tactical_aim().map(|aim| aim.cursor)
     }
 
     /// What the aim cursor will commit to.
     pub fn pending_tactical(&self) -> Option<TacticalIntent> {
-        self.run.as_ref()?.pending_tactical
+        self.place.tactical_aim().map(|aim| aim.intent)
     }
 
     /// Whether the party's own turns are being spent for the player.
@@ -651,36 +629,37 @@ impl App {
 
     /// How many of each caravan row the basket holds; empty with no run.
     pub fn caravan_amounts(&self) -> &[u32] {
-        self.run.as_ref().map_or(&[], |run| &run.caravan_amounts)
+        self.place.caravan().map_or(&[], |basket| &basket.amounts)
     }
 
     /// How many of each settlement market row the basket holds.
     pub fn settlement_amounts(&self) -> &[u32] {
-        self.run.as_ref().map_or(&[], |run| &run.settlement_amounts)
+        match self.place.settlement() {
+            Some(SettlementScreen::Market { amounts, .. }) => amounts,
+            _ => &[],
+        }
     }
 
     /// How many of each stock row the route's cargo basket holds.
     pub fn route_cargo_amounts(&self) -> &[u32] {
-        self.run
-            .as_ref()
-            .map_or(&[], |run| &run.route_cargo_amounts)
+        self.place.route_cargo().map_or(&[], |s| &s.amounts)
     }
 
     /// The programs toggled into the squad being built for a sortie.
     pub fn dispatch_squad(&self) -> &[Entity] {
-        self.run.as_ref().map_or(&[], |run| &run.dispatch_squad)
+        self.place.sortie_squad().map_or(&[], |s| &s.squad)
     }
 
     /// Whose stat sheet `Mode::Manifest` is showing.
-    pub fn pending_manifest(&self) -> Option<Entity> {
-        self.run.as_ref()?.pending_manifest
+    pub fn manifest_subject(&self) -> Option<Entity> {
+        self.place.manifest_sheet().map(|s| s.subject)
     }
 
     /// Which face of an owned program's sheet is up.
     pub fn manifest_tab(&self) -> ManifestTab {
-        self.run
-            .as_ref()
-            .map_or_else(ManifestTab::default, |run| run.manifest_tab)
+        self.place
+            .manifest_sheet()
+            .map_or_else(ManifestTab::default, |s| s.tab)
     }
 
     /// The program the map's camera is following, if any.
@@ -834,10 +813,10 @@ impl App {
         // losing round never gets a key press on the results screen, so
         // without this the fight's blow-by-blow would sit in the log the
         // history screen reads.
-        if matches!(self.mode, Mode::BattleResult | Mode::TacticalResult) {
+        if matches!(self.mode(), Mode::BattleResult | Mode::TacticalResult) {
             self.leave_battle_result();
         }
-        self.mode = Mode::GameOver;
+        self.go(Mode::GameOver);
     }
 }
 

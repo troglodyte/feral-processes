@@ -63,7 +63,7 @@ impl HubKind for GameMenu {
     /// The Save & quit page's keys change while its yes/no is up, which a
     /// per-mode keybar cannot see.
     fn extra_keys(&self, app: &App) -> Vec<(&'static str, &'static str)> {
-        match (app.mode, app.hub_on_rail, app.quit_unsaved_pending) {
+        match (app.mode(), app.hub_on_rail, app.quit_unsaved_pending) {
             (Mode::QuitRunConfirm, false, true) => vec![("y", "quit"), ("n", "stay")],
             (Mode::QuitRunConfirm, false, false) => vec![("Enter", "pick")],
             (Mode::SpriteOptions | Mode::ManualOptions, true, _) => vec![("Enter", "open")],
@@ -77,7 +77,7 @@ impl HubKind for GameMenu {
         if !app.hub_on_rail || !matches!(key, GameKey::Enter | GameKey::Right) {
             return false;
         }
-        match app.mode {
+        match app.mode() {
             Mode::SpriteOptions => app.open_sprite_forge(),
             Mode::ManualOptions => app.open_manual(),
             _ => return false,
@@ -87,11 +87,11 @@ impl HubKind for GameMenu {
 
     /// Back to wherever the menu was opened from.
     fn leave(&self, app: &mut App) {
-        app.mode = if app.game_menu_in_run {
+        app.go(if app.game_menu_in_run {
             Mode::Playing
         } else {
             Mode::MainMenu
-        };
+        });
     }
 }
 
@@ -100,7 +100,7 @@ impl App {
     /// the Manual page, the way `open_sprite_forge` does for its picker.
     pub(crate) fn open_manual(&mut self) {
         self.menu_origin = Some(Mode::ManualOptions);
-        self.mode = Mode::Help;
+        self.go(Mode::Help);
     }
 
     /// Opens the menu, remembering whether a run is behind it. Recorded here
@@ -125,7 +125,7 @@ impl App {
             value: on_off(on),
             kind: OptionKind::Toggle,
         };
-        match self.mode {
+        match self.mode() {
             Mode::AudioOptions => vec![OptionRow {
                 key: OptionKey::Volume,
                 label: "Volume".to_string(),

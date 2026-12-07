@@ -1,13 +1,27 @@
 //! `Mode::WorldMap` — the surface at chunk scale. Every figure on it comes
-//! from `Game::world_map`; this file holds only the pan centre, the row
-//! cursor, which of the two the arrows drive, and the compass key.
+//! from `Game::world_map`; this file holds only the pan centre, which of the
+//! two the arrows drive, and the compass key (the row cursor is the shared
+//! `menu_selected`).
 
 use crate::*;
 
+/// What `Mode::WorldMap` holds. Both fields start fresh on every opening (the
+/// centre on the party's chunk, the arrows on the grid), so nothing here is
+/// read on a later visit and nothing outlives the screen.
+#[derive(Clone, Debug)]
+pub struct WorldMapScreen {
+    /// The chunk at the middle of the grid. Moved by the arrows; not saved.
+    pub center: (i32, i32),
+    /// Whether the arrows drive the place list rather than pan the grid. Tab
+    /// flips it.
+    pub list_focused: bool,
+}
+
 impl App {
     /// The view the screen draws, at the pan centre and the shared radius.
+    /// `None` off the screen.
     pub fn world_map(&mut self) -> Option<WorldMapView> {
-        let center = self.run.as_ref().map_or((0, 0), |run| run.world_map_center);
+        let center = self.place.world_map_screen()?.center;
         self.game_mut()?.world_map(center, WORLD_MAP_VIEW_RADIUS)
     }
 
@@ -26,29 +40,26 @@ impl App {
         else {
             return;
         };
-        if let Some(run) = &mut self.run {
-            run.world_map_center = party;
-        }
         self.menu_selected = 0;
-        if let Some(run) = &mut self.run {
-            run.world_map_list_focused = false;
-        }
-        self.mode = Mode::WorldMap;
+        self.enter(ScreenState::WorldMap(WorldMapScreen {
+            center: party,
+            list_focused: false,
+        }));
     }
 
     pub(crate) fn handle_world_map_key(&mut self, key: GameKey) {
+        let Some(screen) = self.place.world_map_mut() else {
+            return;
+        };
+        let list_focused = screen.list_focused;
         match key {
             GameKey::Esc => self.close_screen(),
-            GameKey::Tab => {
-                if let Some(run) = &mut self.run {
-                    run.world_map_list_focused = !run.world_map_list_focused;
-                }
-            }
+            GameKey::Tab => screen.list_focused = !screen.list_focused,
             GameKey::Char('P') => {
                 if let Some(v) = self.game_mut().and_then(|g| g.world_map((0, 0), 0))
-                    && let Some(run) = &mut self.run
+                    && let Some(screen) = self.place.world_map_mut()
                 {
-                    run.world_map_center = v.party;
+                    screen.center = v.party;
                 }
             }
             GameKey::Char('C') => {
@@ -57,27 +68,18 @@ impl App {
                     self.steer_compass_at(mark);
                 }
             }
-            GameKey::Up | GameKey::Down | GameKey::PageUp | GameKey::PageDown
-                if self
-                    .run
-                    .as_ref()
-                    .is_some_and(|run| run.world_map_list_focused) =>
-            {
+            GameKey::Up | GameKey::Down | GameKey::PageUp | GameKey::PageDown if list_focused => {
                 // Enter is deliberately inert: the list only points, and `C`
                 // acts on the point.
                 let len = self.world_map_marks().len();
                 self.scroll(key, len);
             }
-            GameKey::Left | GameKey::Right | GameKey::Up | GameKey::Down => {
-                if let Some(run) = &mut self.run {
-                    match key {
-                        GameKey::Left => run.world_map_center.0 -= 1,
-                        GameKey::Right => run.world_map_center.0 += 1,
-                        GameKey::Up => run.world_map_center.1 -= 1,
-                        _ => run.world_map_center.1 += 1,
-                    }
-                }
-            }
+            GameKey::Left | GameKey::Right | GameKey::Up | GameKey::Down => match key {
+                GameKey::Left => screen.center.0 -= 1,
+                GameKey::Right => screen.center.0 += 1,
+                GameKey::Up => screen.center.1 -= 1,
+                _ => screen.center.1 += 1,
+            },
             _ => {}
         }
     }
@@ -110,8 +112,8 @@ impl App {
     pub fn pick_world_map_row(&mut self, index: usize) {
         if index < self.world_map_marks().len() {
             self.menu_selected = index;
-            if let Some(run) = &mut self.run {
-                run.world_map_list_focused = true;
+            if let Some(screen) = self.place.world_map_mut() {
+                screen.list_focused = true;
             }
         }
     }

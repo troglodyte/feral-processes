@@ -34,7 +34,7 @@ fn lines(path: &Path) -> Vec<String> {
 fn app_logging_to(seed: u32, path: PathBuf) -> App {
     let mut app = test_app(seed);
     app.set_game_for_test(None);
-    app.mode = Mode::MainMenu;
+    app.set_mode_for_test(Mode::MainMenu);
     app.arena_enabled = true;
     app.telemetry_enabled = true;
     app.telemetry_path = path;
@@ -56,16 +56,16 @@ fn fight(app: &mut App) {
     };
     app.handle_key(GameKey::Char('f'));
     for _ in 0..500 {
-        if !app.mode.is_battle() {
+        if !app.mode().is_battle() {
             return;
         }
         app.finish_reveal();
-        app.handle_key(match app.mode {
+        app.handle_key(match app.mode() {
             Mode::Battle => GameKey::Char('A'),
             _ => GameKey::Enter,
         });
     }
-    panic!("the fixture never resolved: mode {:?}", app.mode);
+    panic!("the fixture never resolved: mode {:?}", app.mode());
 }
 
 /// Asserts on the *file*, because the omission is invisible otherwise —
@@ -191,7 +191,7 @@ fn a_failed_telemetry_write_does_not_end_the_run() {
     fight(&mut app);
 
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::ArenaResult,
         "the fight still played out to its result screen"
     );

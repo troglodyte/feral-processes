@@ -3,6 +3,42 @@
 
 use crate::*;
 
+/// The routine panel for one holder (the player or a program): its slots, or
+/// while `installing` the picker for a built routine to write into a slot.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RoutinesScreen {
+    pub holder: Entity,
+    pub installing: bool,
+}
+
+impl RoutinesScreen {
+    pub fn mode(&self) -> Mode {
+        if self.installing {
+            Mode::RoutineInstall
+        } else {
+            Mode::Routines
+        }
+    }
+}
+
+/// An extraction in progress: the program picked, and once a routine is
+/// picked the index awaiting confirmation.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ExtractScreen {
+    pub program: Entity,
+    pub index: Option<usize>,
+}
+
+impl ExtractScreen {
+    pub fn mode(&self) -> Mode {
+        if self.index.is_some() {
+            Mode::ExtractConfirm
+        } else {
+            Mode::ExtractPick
+        }
+    }
+}
+
 impl App {
     pub(crate) fn handle_routine_target_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
@@ -12,23 +48,19 @@ impl App {
         let Some(game) = self.game_mut() else { return };
         let holders = game.routine_holders();
         if let Some(idx) = self.selected_index(key, holders.len()) {
-            if let Some(run) = &mut self.run {
-                run.pending_routine_holder = Some(holders[idx].entity);
-            }
-            self.mode = Mode::Routines;
+            self.enter(ScreenState::Routines(RoutinesScreen {
+                holder: holders[idx].entity,
+                installing: false,
+            }));
         }
     }
 
     pub(crate) fn handle_routines_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            if let Some(run) = &mut self.run {
-                run.pending_routine_holder = None;
-            }
-            self.mode = Mode::RoutineTarget;
+            self.go(Mode::RoutineTarget);
             return;
         }
-        let Some(entity) = self.run.as_ref().and_then(|run| run.pending_routine_holder) else {
-            self.mode = Mode::RoutineTarget;
+        let Some(entity) = self.place.routines().map(|s| s.holder) else {
             return;
         };
         // Collecting through `as_ref().map` ends the borrow here —
@@ -45,7 +77,14 @@ impl App {
             self.report(outcome);
             return;
         }
-        self.mode = Mode::RoutineInstall;
+        self.set_installing(true);
+    }
+
+    fn set_installing(&mut self, installing: bool) {
+        if let Some(screen) = self.place.routines_mut() {
+            screen.installing = installing;
+        }
+        self.place.resync();
     }
 
     /// Writes a built routine into the slot chosen in `Mode::Routines`.
@@ -53,11 +92,10 @@ impl App {
     /// Workbench, so there is nothing to detour to from here.
     pub(crate) fn handle_routine_install_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.mode = Mode::Routines;
+            self.set_installing(false);
             return;
         }
-        let Some(entity) = self.run.as_ref().and_then(|run| run.pending_routine_holder) else {
-            self.mode = Mode::RoutineTarget;
+        let Some(entity) = self.place.routines().map(|s| s.holder) else {
             return;
         };
         let Some(built) = self.game().map(|g| g.built_routine_rows()) else {
@@ -68,7 +106,7 @@ impl App {
             let Some(game) = self.game_mut() else { return };
             let outcome = game.install_built(entity, &id);
             self.report(outcome);
-            self.mode = Mode::Routines;
+            self.set_installing(false);
         }
     }
 
@@ -80,36 +118,28 @@ impl App {
         let Some(game) = self.game_mut() else { return };
         let programs = game.owned_pets();
         if let Some(idx) = self.selected_index(key, programs.len()) {
-            if let Some(run) = &mut self.run {
-                run.pending_extract_program = Some(programs[idx].entity);
-            }
-            self.mode = Mode::ExtractPick;
+            self.enter(ScreenState::Extract(ExtractScreen {
+                program: programs[idx].entity,
+                index: None,
+            }));
         }
     }
 
     pub(crate) fn handle_extract_pick_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            if let Some(run) = &mut self.run {
-                run.pending_extract_program = None;
-            }
-            self.mode = Mode::Extract;
+            self.go(Mode::Extract);
             return;
         }
-        let Some(program) = self
-            .run
-            .as_ref()
-            .and_then(|run| run.pending_extract_program)
-        else {
-            self.mode = Mode::Extract;
+        let Some(program) = self.place.extract().map(|s| s.program) else {
             return;
         };
         let Some(game) = self.game() else { return };
         let offered = game.extractable_routines(program);
         if let Some(idx) = self.selected_index(key, offered.len()) {
-            if let Some(run) = &mut self.run {
-                run.pending_extract_index = Some(idx);
+            if let Some(screen) = self.place.extract_mut() {
+                screen.index = Some(idx);
             }
-            self.mode = Mode::ExtractConfirm;
+            self.place.resync();
         }
     }
 
@@ -117,13 +147,11 @@ impl App {
     /// default No back out, and any other key leaves the question standing.
     /// The last stop before an irreversible act, so it opens on No.
     pub(crate) fn handle_extract_confirm_key(&mut self, key: GameKey) {
-        let (Some(program), Some(index)) = (
-            self.run
-                .as_ref()
-                .and_then(|run| run.pending_extract_program),
-            self.run.as_ref().and_then(|run| run.pending_extract_index),
-        ) else {
-            self.mode = Mode::Extract;
+        let Some((program, index)) = self
+            .place
+            .extract()
+            .and_then(|s| s.index.map(|index| (s.program, index)))
+        else {
             return;
         };
         let confirmed = match key {
@@ -133,19 +161,15 @@ impl App {
         match confirmed {
             None => return,
             Some(false) => {
-                if let Some(run) = &mut self.run {
-                    run.pending_extract_index = None;
+                if let Some(screen) = self.place.extract_mut() {
+                    screen.index = None;
                 }
-                self.mode = Mode::ExtractPick;
+                self.place.resync();
                 return;
             }
             Some(true) => {}
         }
-        if let Some(run) = &mut self.run {
-            run.pending_extract_program = None;
-            run.pending_extract_index = None;
-        }
-        self.mode = Mode::Playing;
+        self.go(Mode::Playing);
         let Some(game) = self.game_mut() else { return };
         let outcome = game.extract_routine(program, index);
         self.report(outcome);

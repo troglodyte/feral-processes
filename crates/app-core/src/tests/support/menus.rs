@@ -87,7 +87,7 @@ pub(crate) fn open_command(app: &mut App, label: &str) {
         _ => None,
     };
     if let Some(mode) = unhoused {
-        app.mode = mode;
+        app.set_mode_for_test(mode);
         app.menu_selected = 0;
         return;
     }
@@ -171,7 +171,7 @@ pub(crate) fn open_hub_screen(app: &mut App, target: Mode) {
     // From the tab the page opened (or was left) on, from the rail: a
     // research tree view keeps `Tab` once the cursor is in it.
     for _ in 0..pages[page].tabs.len() {
-        if app.mode == target {
+        if app.mode() == target {
             break;
         }
         app.handle_key(GameKey::Tab);
@@ -179,7 +179,7 @@ pub(crate) fn open_hub_screen(app: &mut App, target: Mode) {
     if app.hub_on_rail {
         app.handle_key(GameKey::Right);
     }
-    assert_eq!(app.mode, target, "the hub reached {target:?}");
+    assert_eq!(app.mode(), target, "the hub reached {target:?}");
     assert!(!app.hub_on_rail, "the cursor is on the screen's rows");
 }
 
@@ -208,12 +208,12 @@ pub(crate) fn on_the_info_tab_of(app: &mut App, name: &str) -> Entity {
     assert_eq!(held_beside(app).name, name, "an entry for {name}");
     let entity = held_beside(app).entity;
     for _ in 0..16 {
-        if app.mode == Mode::StructureManifest {
+        if app.mode() == Mode::StructureManifest {
             break;
         }
         app.handle_key(GameKey::Tab);
     }
-    assert_eq!(app.mode, Mode::StructureManifest, "the Info tab");
+    assert_eq!(app.mode(), Mode::StructureManifest, "the Info tab");
     app.handle_key(GameKey::Right);
     assert!(!app.hub_on_rail);
     entity
@@ -225,4 +225,32 @@ pub(crate) fn is_beside(app: &App, entity: Entity) -> bool {
     game.adjacent_structures()
         .iter()
         .any(|s| s.entity == entity)
+}
+
+/// Opens the pack's action page on `copy`, as picking its row does.
+pub(crate) fn open_item_action(app: &mut App, copy: GearCopy) {
+    app.enter(ScreenState::ItemAction(ItemActionScreen { copy }));
+}
+
+/// The post the trade pages are open on, once one is picked.
+pub(crate) fn trade_structure(app: &App) -> Option<Entity> {
+    app.trade().and_then(TradeScreen::structure)
+}
+
+/// The line item the trade pages hold: the quantity page's, or the picker's
+/// when a sale from the pack is waiting on a post.
+pub(crate) fn trade_choice(app: &App) -> Option<TradeChoice> {
+    match app.trade()? {
+        TradeScreen::Quantity { choice, .. } => Some(choice.clone()),
+        TradeScreen::Picker { choice, .. } => choice.clone(),
+        _ => None,
+    }
+}
+
+/// The text in the outpost name field, `""` off that screen.
+pub(crate) fn outpost_name_text(app: &App) -> String {
+    match app.outpost() {
+        Some(OutpostScreen::Name { name, .. }) => name.as_str().to_string(),
+        _ => String::new(),
+    }
 }

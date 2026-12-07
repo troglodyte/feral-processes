@@ -102,13 +102,12 @@ pub(super) fn draw_breed_menu(
 
 pub(super) fn draw_breed_second_menu(
     game: &mut Game,
-    first: Option<Entity>,
+    first: Entity,
     selected: usize,
     refusal: Option<&str>,
     painter: &Painter,
     m: &Metrics,
 ) {
-    let Some(first) = first else { return };
     let pets = game.owned_pets();
     let candidates: Vec<&PetInfo> = pets.iter().filter(|p| p.entity != first).collect();
     let mut rows = vec![text_row(format!(
@@ -135,15 +134,12 @@ pub(super) fn draw_breed_second_menu(
 
 pub(super) fn draw_breed_confirm_menu(
     game: &mut Game,
-    first: Option<Entity>,
-    second: Option<Entity>,
+    first: Entity,
+    second: Entity,
     refusal: Option<&str>,
     painter: &Painter,
     m: &Metrics,
 ) {
-    let (Some(first), Some(second)) = (first, second) else {
-        return;
-    };
     let pets = game.owned_pets();
     let title = breed_title(
         &label_of(&pets, Some(first)),

@@ -87,45 +87,31 @@ impl App {
     /// **Right increases and Left decreases** rule and `[A]` filling the
     /// sell rows only, for the same reasons stated there.
     pub(crate) fn handle_settlement_market_key(&mut self, key: GameKey) {
-        if key == GameKey::Esc {
-            if let Some(run) = &mut self.run {
-                run.settlement_amounts.clear();
-            }
-            self.leave_site_screen(Mode::Settlement);
-            return;
-        }
-        let Some(settlement_key) = self.run.as_ref().and_then(|run| run.pending_settlement) else {
-            if let Some(run) = &mut self.run {
-                run.settlement_amounts.clear();
-            }
-            self.mode = Mode::Playing;
+        let Some(settlement_key) = self.place.settlement().map(SettlementScreen::key) else {
             return;
         };
+        if key == GameKey::Esc {
+            self.leave_site_screen(move |app| app.enter(SettlementScreen::page(settlement_key)));
+            return;
+        }
         let Some(view) = self
             .game_mut()
             .and_then(|g| g.settlement_view(settlement_key))
         else {
             // The party stepped off the settlement's tile, or it never
-            // materialized in the first place. The key is dropped with the
-            // basket, not left behind: three arms drop out of this screen
-            // and all three must leave `pending_settlement` in the same
-            // state, or which one you left by decides what a later reader
-            // sees.
-            if let Some(run) = &mut self.run {
-                run.settlement_amounts.clear();
-                run.pending_settlement = None;
-            }
-            self.mode = Mode::Playing;
+            // materialized in the first place. The basket goes with the
+            // screen.
+            self.go(Mode::Playing);
             return;
         };
         let total = view.offers.len() + view.sells.len();
         // Resized rather than cleared, `handle_caravan_key`'s reason: a
         // basket survives every keypress that does not tick, which is all
         // of them but Enter, and the two lists cannot move without one.
-        if self.settlement_amounts().len() != total
-            && let Some(run) = &mut self.run
+        if let Some(SettlementScreen::Market { amounts, .. }) = self.place.settlement_mut()
+            && amounts.len() != total
         {
-            run.settlement_amounts = vec![0; total];
+            *amounts = vec![0; total];
         }
         self.menu_selected = self.menu_selected.min(total.saturating_sub(1));
 
@@ -135,17 +121,16 @@ impl App {
             }
             GameKey::Enter => self.commit_settlement_market_basket(settlement_key, &view),
             GameKey::Char('N') => {
-                if let Some(run) = &mut self.run {
-                    run.settlement_amounts.iter_mut().for_each(|n| *n = 0);
+                if let Some(amounts) = self.market_amounts_mut() {
+                    amounts.iter_mut().for_each(|n| *n = 0);
                 }
             }
             GameKey::Char('A') => {
                 for row in 0..total {
                     let want = self.settlement_sell_available(&view, row);
                     if let Some(n) = self
-                        .run
-                        .as_mut()
-                        .and_then(|run| run.settlement_amounts.get_mut(row))
+                        .market_amounts_mut()
+                        .and_then(|amounts| amounts.get_mut(row))
                     {
                         *n = want;
                     }
@@ -158,7 +143,7 @@ impl App {
                     caravan_row(self.menu_selected, view.offers.len(), view.sells.len())
                 {
                     let copy = view.sells[i].copy.clone();
-                    self.open_gear_inspect(copy, None, Mode::SettlementMarket);
+                    self.open_gear_inspect(copy, None);
                 }
             }
             GameKey::Left => self.edit_settlement_market_row(&view, |n, _| n.saturating_sub(1)),
@@ -184,9 +169,8 @@ impl App {
         }
         let ceiling = self.settlement_ceiling(view, row);
         if let Some(n) = self
-            .run
-            .as_mut()
-            .and_then(|run| run.settlement_amounts.get_mut(row))
+            .market_amounts_mut()
+            .and_then(|amounts| amounts.get_mut(row))
         {
             *n = f(*n, ceiling).min(ceiling);
         }
@@ -214,8 +198,8 @@ impl App {
             Ok(summary) => self.status_line = Some(summary),
             Err(e) => self.refuse(e),
         }
-        if committed && let Some(run) = &mut self.run {
-            run.settlement_amounts.clear();
+        if committed && let Some(amounts) = self.market_amounts_mut() {
+            amounts.clear();
         }
         self.close_if_settlement_gone(key);
     }
@@ -224,22 +208,24 @@ impl App {
     /// player — `App::close_if_gone`'s reason, one vendor over. Unlike a
     /// caravan a settlement never rolls away, so the only way
     /// `Game::settlement_view` goes `None` here is the party having been
-    /// moved off its tile inside that tick; either way `pending_settlement`
-    /// is cleared with it, `handle_settlement_key`'s Esc arm's own rule.
+    /// moved off its tile inside that tick.
     fn close_if_settlement_gone(&mut self, key: SettlementKey) {
         self.check_game_over();
-        if self.mode == Mode::GameOver {
+        if self.mode() == Mode::GameOver {
             return;
         }
         if self
             .game_mut()
             .is_some_and(|g| g.settlement_view(key).is_none())
         {
-            if let Some(run) = &mut self.run {
-                run.settlement_amounts.clear();
-                run.pending_settlement = None;
-            }
-            self.mode = Mode::Playing;
+            self.go(Mode::Playing);
+        }
+    }
+
+    fn market_amounts_mut(&mut self) -> Option<&mut Vec<u32>> {
+        match self.place.settlement_mut() {
+            Some(SettlementScreen::Market { amounts, .. }) => Some(amounts),
+            _ => None,
         }
     }
 }

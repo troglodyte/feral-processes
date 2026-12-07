@@ -67,8 +67,9 @@
   arm draws two things the underlying one takes `None`. It is **counted by
   `popup_layout` and is not a `Row`**, so the panel grows a line rather than
   covering one and the `Row::Item` span a keypress indexes never moves.
-  `needs_status_banner` names the four screens that draw **no popup** —
-  `Battle`, `BattleResult`, `FrameMap`, `FieldCastCell`. **`note_refusal` is
+  `Screen::banner` (one column of `screen`'s exhaustive table) names the
+  screens that draw **no popup** — `Battle`, `BattleResult`, `FrameMap`,
+  `FieldRoutineCell` and the rest of that column. **`note_refusal` is
   silent while a battle is open**: `since_round` slices by position and the
   reveal counts raw lines, so a refusal pushed from a battle submenu draws as
   narration and eats a keypress — which is why `Battle` keeps the strip.
@@ -489,3 +490,16 @@
   rather than all from its middle — `assign_lanes` and `anchor_y`, both
   held by tests, because the failure is invisible to anything that only
   counts shapes.
+ - **A screen is entered through `go` or `enter`, and `go` drops the state.**
+  `App::go(mode)` is for a screen that needs no data, `App::enter(ScreenState)`
+  for one that holds some. The trap is a bare `go` to a state-holding mode: it
+  debug-asserts, and in release lands on the map, so a side trip (the dossier,
+  memories, Points, a level-up report) that must come back to a held screen
+  holds that screen by value (`Place::snapshot`, or a `Copy` struct like
+  `ManifestScreen`) and re-enters it on Esc. `menu_origin` names a mode and so
+  cannot carry one: `menu_origin_sheet` does. Read what you need from the held
+  state *before* `go`; a commit that spends leaves its page before it spends;
+  and an action can end the run or start a fight mid-handler, so never `enter`
+  over the mode it set. `screen(mode)` has no catch-all arm and
+  `tests/screen_state.rs` (`HELD`) plus `sample_state` are the census.
+  Argument: `seam:screens-door-go-enter`, ADR 0014.

@@ -42,7 +42,7 @@ One sentence each, the rule alone. The trap is in the `seams` skill; the argumen
   `draw_popup`**, so height is a layout constraint measured against the
   *panel* through the renderer's own `block_height`
   (`the_tallest_shipped_notification_fits_its_screen`, verified by mutation)
-  and it belongs in `needs_status_banner` and `ALL_MODES`. A notice whose
+  and it belongs in `Screen::banner` and `Mode::ALL`. A notice whose
   subject resolves on the viewed map docks to a second, narrower panel, and
   every shipped notice is measured against that too
   (`every_shipped_notification_fits_the_docked_panel`).

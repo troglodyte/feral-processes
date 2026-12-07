@@ -175,7 +175,7 @@ impl App {
     /// Selectable rows on the current site or traffic tab.
     pub fn sites_row_count(&mut self) -> usize {
         let site = self.held_site();
-        match (self.mode, site) {
+        match (self.mode(), site) {
             (Mode::SiteGoods, Some(RouteDestinationId::Settlement(key))) => {
                 let Some(game) = self.game_mut() else {
                     return 0;
@@ -209,23 +209,23 @@ impl App {
 
     /// Opens a screen a site tab launches, remembering the tab to come back
     /// to.
-    pub(crate) fn launch_from_site(&mut self, to: Mode) {
+    pub(crate) fn launch_from_site(&mut self, to: ScreenState) {
         self.remember_site_tab();
         self.status_line = None;
-        self.mode = to;
+        self.enter(to);
     }
 
     fn remember_site_tab(&mut self) {
         if let Some(key) = self.hub_page().cloned()
             && let Some(run) = &mut self.run
         {
-            run.site_return = Some((key, self.mode));
+            run.site_return = Some((key, self.place.mode()));
         }
     }
 
     /// Leaves a screen a site tab can launch: back to the tab it was
     /// launched from, else `fallback` (the screen's own exit before this).
-    pub(crate) fn leave_site_screen(&mut self, fallback: Mode) {
+    pub(crate) fn leave_site_screen(&mut self, fallback: impl FnOnce(&mut App)) {
         let back = self
             .run
             .as_mut()
@@ -239,15 +239,16 @@ impl App {
             });
         match back {
             Some((key, mode)) => {
-                if let Some(run) = &mut self.run {
-                    run.pending_settlement = None;
-                    run.pending_outpost = None;
-                }
                 self.enter_hub_at(Hub::Base, key, mode);
                 self.hub_on_rail = false;
             }
-            None => self.mode = fallback,
+            None => fallback(self),
         }
+    }
+
+    /// `leave_site_screen` for a screen whose own exit is the map.
+    pub(crate) fn leave_site_screen_to_map(&mut self) {
+        self.leave_site_screen(|app| app.go(Mode::Playing));
     }
 
     /// Whether the party stands beside the held site.
@@ -282,7 +283,7 @@ impl App {
         self.menu_selected = self.menu_selected.min(rows.saturating_sub(1));
         let row = self.menu_selected;
         let site = self.held_site();
-        match self.mode {
+        match self.mode() {
             Mode::SiteStatus | Mode::SiteGoods | Mode::SiteJobs => {
                 self.town_tab_key(site, key, row)
             }
@@ -292,7 +293,7 @@ impl App {
     }
 
     fn town_tab_key(&mut self, site: Option<RouteDestinationId>, key: GameKey, row: usize) {
-        match (self.mode, site, key) {
+        match (self.mode(), site, key) {
             (Mode::SiteStatus, Some(RouteDestinationId::Settlement(k)), GameKey::Char('T')) => {
                 self.travel_from_hub(k, Game::travel_to_settlement)
             }
@@ -310,26 +311,17 @@ impl App {
                     self.refuse(WALK_TO_TRADE);
                     return;
                 }
-                if let Some(run) = &mut self.run {
-                    run.pending_settlement = Some(k);
-                }
                 if let Some(game) = self.game_mut() {
                     game.record_shelf_seen(k);
                 }
-                if let Some(run) = &mut self.run {
-                    run.settlement_amounts.clear();
-                }
-                self.launch_from_site(Mode::SettlementMarket);
+                self.launch_from_site(SettlementScreen::market(k));
             }
             (Mode::SiteJobs, Some(RouteDestinationId::Settlement(k)), GameKey::Enter) => {
                 if !self.beside_held_site() {
                     self.refuse(WALK_TO_BOARD);
                     return;
                 }
-                if let Some(run) = &mut self.run {
-                    run.pending_settlement = Some(k);
-                }
-                self.launch_from_site(Mode::SettlementBoard);
+                self.launch_from_site(SettlementScreen::board(k));
             }
             (Mode::SiteJobs, Some(RouteDestinationId::Settlement(k)), GameKey::Char('A')) => {
                 let contract = self
@@ -351,7 +343,7 @@ impl App {
         row: usize,
         rows: usize,
     ) {
-        match (self.mode, site, key) {
+        match (self.mode(), site, key) {
             (Mode::OutpostStatus, Some(RouteDestinationId::Outpost(t)), GameKey::Char('R')) => {
                 let outcome = self.game_mut().map(|g| g.repair_outpost(t));
                 if let Some(outcome) = outcome {
@@ -387,7 +379,7 @@ impl App {
     }
 
     fn traffic_tab_key(&mut self, site: Option<RouteDestinationId>, key: GameKey, row: usize) {
-        match (self.mode, site, key) {
+        match (self.mode(), site, key) {
             (Mode::OutpostStock, Some(RouteDestinationId::Outpost(t)), GameKey::Char('C')) => {
                 if !self.beside_held_site() {
                     self.refuse(TAKE_REACH_REFUSAL);
@@ -398,9 +390,6 @@ impl App {
                 if offer.is_empty() {
                     self.refuse("There's nothing standing at this outpost to take.");
                     return;
-                }
-                if let Some(run) = &mut self.run {
-                    run.pending_outpost = Some(t);
                 }
                 self.remember_site_tab();
                 self.open_transfer(offer, Vec::new(), None, 0, TransferSource::Outpost(t));
@@ -446,10 +435,7 @@ impl App {
         let went = outcome.is_ok();
         self.report(outcome);
         if went {
-            if let Some(run) = &mut self.run {
-                run.pending_settlement = None;
-            }
-            self.mode = Mode::Playing;
+            self.go(Mode::Playing);
             self.after_world_action(true, false, 0);
         }
     }
@@ -474,12 +460,7 @@ impl App {
             self.refuse(line);
             return;
         }
-        if let Some(run) = &mut self.run {
-            run.pending_dispatch_destination = Some(site);
-            run.route_cargo_amounts.clear();
-            run.route_standing = false;
-        }
-        self.launch_from_site(Mode::RouteCargo);
+        self.launch_from_site(ScreenState::RouteCargo(RouteCargoScreen::new(site)));
     }
 
     fn post_from_hub(&mut self, tile: (i32, i32)) {
@@ -487,9 +468,6 @@ impl App {
             self.refuse(POST_REACH_REFUSAL);
             return;
         }
-        if let Some(run) = &mut self.run {
-            run.pending_outpost = Some(tile);
-        }
-        self.launch_from_site(Mode::OutpostPost);
+        self.launch_from_site(ScreenState::Outpost(OutpostScreen::Post { tile }));
     }
 }

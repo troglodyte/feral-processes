@@ -12,7 +12,7 @@ use crate::*;
 fn app_on_the_perk_screen(seed: u32) -> App {
     let mut app = app_owning_a_program_and_an_extractor_with_cargo(seed, &[], &[]);
     open_via_menu(&mut app, 'p', "Perks");
-    assert_eq!(app.mode, Mode::Perks);
+    assert_eq!(app.mode(), Mode::Perks);
     app
 }
 
@@ -22,7 +22,7 @@ fn app_on_the_talent_ladder(seed: u32) -> App {
         app_owning_a_program_and_an_extractor_with_cargo(seed, &[], &[("privilege_ring", 3)]);
     open_via_menu(&mut app, 'p', "Develop a program");
     pick_row(&mut app, 0);
-    assert_eq!(app.mode, Mode::DevelopProgram);
+    assert_eq!(app.mode(), Mode::DevelopProgram);
     app
 }
 
@@ -30,7 +30,7 @@ fn app_on_the_talent_ladder(seed: u32) -> App {
 fn shift_x_opens_the_perk_confirm() {
     let mut app = app_on_the_perk_screen(70);
     app.handle_key(GameKey::Char('X'));
-    assert_eq!(app.mode, Mode::RespecPerksConfirm);
+    assert_eq!(app.mode(), Mode::RespecPerksConfirm);
 }
 
 #[test]
@@ -40,7 +40,7 @@ fn y_reaches_the_engine_and_returns_to_the_picker() {
 
     app.handle_key(GameKey::Char('y'));
 
-    assert_eq!(app.mode, Mode::Perks, "the commit returns to the picker");
+    assert_eq!(app.mode(), Mode::Perks, "the commit returns to the picker");
     // A fresh run has bought no perks, so the engine refuses — and the
     // refusal landing on `status_line` is the proof the key called through
     // rather than merely changing mode.
@@ -60,7 +60,7 @@ fn esc_backs_out_of_the_perk_confirm() {
 
     app.handle_key(GameKey::Esc);
 
-    assert_eq!(app.mode, Mode::Perks);
+    assert_eq!(app.mode(), Mode::Perks);
     assert!(
         app.status_line.is_none(),
         "backing out is not a refusal and says nothing"
@@ -75,7 +75,7 @@ fn lowercase_x_never_opens_the_wipe() {
 
     app.handle_key(GameKey::Char('x'));
 
-    assert_eq!(app.mode, Mode::Perks);
+    assert_eq!(app.mode(), Mode::Perks);
 }
 
 #[test]
@@ -83,15 +83,15 @@ fn shift_x_opens_the_talent_confirm_and_esc_returns_to_the_ladder() {
     let mut app = app_on_the_talent_ladder(74);
 
     app.handle_key(GameKey::Char('X'));
-    assert_eq!(app.mode, Mode::RespecTalentsConfirm);
+    assert_eq!(app.mode(), Mode::RespecTalentsConfirm);
 
     app.handle_key(GameKey::Esc);
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::DevelopProgram,
         "a declined confirmation leaves the player on the ladder they opened it from"
     );
-    assert!(app.run.as_ref().unwrap().pending_develop_target.is_some());
+    assert!(app.develop().is_some());
 }
 
 #[test]
@@ -101,7 +101,7 @@ fn a_refused_talent_commit_never_backs_out() {
 
     app.handle_key(GameKey::Char('y'));
 
-    assert_eq!(app.mode, Mode::DevelopProgram);
+    assert_eq!(app.mode(), Mode::DevelopProgram);
     assert!(
         app.status_line
             .as_deref()
@@ -118,9 +118,9 @@ fn r_still_opens_a_kernel_ring_on_the_talent_ladder() {
 
     app.handle_key(GameKey::Char('r'));
 
-    assert_eq!(app.mode, Mode::DevelopProgram, "the ladder holds");
+    assert_eq!(app.mode(), Mode::DevelopProgram, "the ladder holds");
     assert_ne!(
-        app.mode,
+        app.mode(),
         Mode::RespecTalentsConfirm,
         "`r` is the ring, never the wipe"
     );
@@ -136,7 +136,7 @@ fn the_perk_confirm_opens_on_no_and_enter_cancels() {
 
     app.handle_key(GameKey::Enter);
 
-    assert_eq!(app.mode, Mode::Perks);
+    assert_eq!(app.mode(), Mode::Perks);
     assert!(
         app.status_line.is_none(),
         "Enter on No cancels; reaching the engine would have refused out loud"
@@ -151,7 +151,7 @@ fn up_then_enter_confirms_the_perk_refund() {
     app.handle_key(GameKey::Up);
     app.handle_key(GameKey::Enter);
 
-    assert_eq!(app.mode, Mode::Perks);
+    assert_eq!(app.mode(), Mode::Perks);
     assert!(
         app.status_line
             .as_deref()
@@ -168,7 +168,7 @@ fn an_unrelated_key_leaves_the_perk_confirm_open() {
 
     app.handle_key(GameKey::Char('k'));
 
-    assert_eq!(app.mode, Mode::RespecPerksConfirm);
+    assert_eq!(app.mode(), Mode::RespecPerksConfirm);
 }
 
 #[test]
@@ -179,7 +179,7 @@ fn the_talent_confirm_opens_on_no_and_enter_cancels() {
 
     app.handle_key(GameKey::Enter);
 
-    assert_eq!(app.mode, Mode::DevelopProgram);
+    assert_eq!(app.mode(), Mode::DevelopProgram);
     assert!(app.status_line.is_none(), "{:?}", app.status_line);
 }
 
@@ -191,7 +191,7 @@ fn up_then_enter_confirms_the_talent_refund() {
     app.handle_key(GameKey::Up);
     app.handle_key(GameKey::Enter);
 
-    assert_eq!(app.mode, Mode::DevelopProgram);
+    assert_eq!(app.mode(), Mode::DevelopProgram);
     assert!(
         app.status_line
             .as_deref()
@@ -208,5 +208,5 @@ fn an_unrelated_key_leaves_the_talent_confirm_open() {
 
     app.handle_key(GameKey::Char('k'));
 
-    assert_eq!(app.mode, Mode::RespecTalentsConfirm);
+    assert_eq!(app.mode(), Mode::RespecTalentsConfirm);
 }

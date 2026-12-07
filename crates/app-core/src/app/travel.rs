@@ -27,7 +27,7 @@ impl App {
     /// point (`travel_to`, `hover_lines`) is gated through this one call,
     /// so a click and a hover can never disagree about what is under them.
     pub(crate) fn surface_map_game(&mut self) -> Option<&mut Game> {
-        if self.mode != Mode::Playing {
+        if self.mode() != Mode::Playing {
             return None;
         }
         self.game_mut().filter(|g| !g.is_underground())

@@ -236,17 +236,14 @@ pub(super) const WORK_ORDER_QUANTITY_KEYS: &[&str] = &[
 /// box before this page gained a toggle to explain.
 pub(crate) fn draw_work_order_quantity(
     game: &Game,
-    item: Option<ItemId>,
+    item: &ItemId,
     typed: &str,
     standing: bool,
     refusal: Option<&str>,
     painter: &Painter,
     m: &Metrics,
 ) {
-    let name = item
-        .as_ref()
-        .map(|i| game.item_name(i).to_string())
-        .unwrap_or_default();
+    let name = game.item_name(item).to_string();
     let shown = if typed.is_empty() { "1" } else { typed };
     let rows: Vec<Row> = work_order_quantity_lines(&name, shown, standing)
         .into_iter()

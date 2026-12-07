@@ -17,17 +17,17 @@ fn press(app: &mut App, keys: &[GameKey]) {
 fn open_companions(app: &mut App) {
     app.handle_key(GameKey::Char('i'));
     for _ in 0..INVENTORY_PAGES.len() {
-        if app.mode == Mode::Companion {
+        if app.mode() == Mode::Companion {
             break;
         }
         app.handle_key(GameKey::Char(']'));
     }
-    assert_eq!(app.mode, Mode::Companion);
+    assert_eq!(app.mode(), Mode::Companion);
     assert!(app.hub_on_rail);
 }
 
 fn assert_in_page(app: &App, mode: Mode) {
-    assert_eq!(app.mode, mode);
+    assert_eq!(app.mode(), mode);
     assert!(
         !app.hub_on_rail,
         "the cursor is in the page, not on the rail"
@@ -70,7 +70,7 @@ fn the_party_screens_are_tabs_of_you_and_the_roster() {
 fn p_opens_nothing_on_the_map() {
     let mut app = test_app(31001);
     app.handle_key(GameKey::Char('p'));
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 }
 
 #[test]
@@ -81,10 +81,10 @@ fn right_and_enter_go_into_the_page_and_esc_climbs_back_out() {
         app.handle_key(key);
         assert_in_page(&app, Mode::Companion);
         app.handle_key(GameKey::Esc);
-        assert_eq!(app.mode, Mode::Companion);
+        assert_eq!(app.mode(), Mode::Companion);
         assert!(app.hub_on_rail, "Esc in a page goes to the rail");
         app.handle_key(GameKey::Esc);
-        assert_eq!(app.mode, Mode::Playing, "Esc on the rail leaves the hub");
+        assert_eq!(app.mode(), Mode::Playing, "Esc on the rail leaves the hub");
     }
 }
 
@@ -93,20 +93,20 @@ fn i_reopens_on_a_party_page_and_the_base_keeps_its_own_slot() {
     let mut app = test_app(31004);
     app.handle_key(GameKey::Char('i'));
     press(&mut app, &[GameKey::Tab, GameKey::Tab, GameKey::Tab]);
-    assert_eq!(app.mode, Mode::PartyRoutines);
+    assert_eq!(app.mode(), Mode::PartyRoutines);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 
     press(&mut app, &[GameKey::Char('b'), GameKey::Char(']')]);
-    assert_eq!(app.mode, Mode::Build);
+    assert_eq!(app.mode(), Mode::Build);
     press(&mut app, &[GameKey::Esc]);
 
     app.handle_key(GameKey::Char('i'));
-    assert_eq!(app.mode, Mode::PartyRoutines, "i kept its own slot");
+    assert_eq!(app.mode(), Mode::PartyRoutines, "i kept its own slot");
     assert!(app.hub_on_rail);
     press(&mut app, &[GameKey::Esc]);
     app.handle_key(GameKey::Char('b'));
-    assert_eq!(app.mode, Mode::Build);
+    assert_eq!(app.mode(), Mode::Build);
 }
 
 #[test]
@@ -120,16 +120,16 @@ fn a_command_page_with_every_row_hidden_still_turns_and_escapes() {
     );
     open_companions(&mut app);
     app.handle_key(GameKey::Tab);
-    assert_eq!(app.mode, Mode::PartyPrograms);
+    assert_eq!(app.mode(), Mode::PartyPrograms);
     // Rows are selected by key, not by walking onto a hidden one.
     app.handle_key(GameKey::Right);
     app.handle_key(GameKey::Char('z'));
-    assert_eq!(app.mode, Mode::PartyPrograms, "no row answers to z");
+    assert_eq!(app.mode(), Mode::PartyPrograms, "no row answers to z");
     press(&mut app, &[GameKey::Esc, GameKey::Esc]);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     open_hub_screen(&mut app, Mode::PartyRoutines);
     press(&mut app, &[GameKey::Esc, GameKey::Esc]);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 }
 
 #[test]
@@ -186,7 +186,7 @@ fn the_roster_is_the_first_page() {
 fn the_menu_manifest_esc_lands_on_programs_in_page() {
     let mut app = test_app(31011);
     open_via_menu(&mut app, 'p', "Read a manifest");
-    assert_eq!(app.mode, Mode::Manifest);
+    assert_eq!(app.mode(), Mode::Manifest);
     app.handle_key(GameKey::Esc);
     assert_in_page(&app, Mode::PartyPrograms);
 }
@@ -199,7 +199,7 @@ fn the_roster_manifest_esc_lands_on_the_same_row_in_page() {
     assert_in_page(&app, Mode::Companion);
     assert_eq!(app.menu_selected, 1);
     app.handle_key(GameKey::Char('M'));
-    assert_eq!(app.mode, Mode::Manifest);
+    assert_eq!(app.mode(), Mode::Manifest);
     app.handle_key(GameKey::Esc);
     assert_in_page(&app, Mode::Companion);
     assert_eq!(app.menu_selected, 1);
@@ -216,7 +216,7 @@ fn equip_memories_and_rename_return_to_the_roster_page() {
         open_companions(&mut app);
         press(&mut app, &[GameKey::Right, GameKey::Down, GameKey::Enter]);
         app.handle_key(GameKey::Char(key));
-        assert_eq!(app.mode, screen, "{key}");
+        assert_eq!(app.mode(), screen, "{key}");
         app.handle_key(GameKey::Esc);
         assert_in_page(&app, Mode::Companion);
         // Only the memories page parks the row (`keeps_highlight`); equip and
@@ -232,7 +232,7 @@ fn fuse_esc_lands_on_programs_in_page() {
     let mut app = app_owning_distant_programs(31014, 2);
     mark_researched(&mut app, "program_refactoring");
     open_via_menu(&mut app, 'p', "Fuse two programs");
-    assert_eq!(app.mode, Mode::Fuse);
+    assert_eq!(app.mode(), Mode::Fuse);
     app.handle_key(GameKey::Esc);
     assert_in_page(&app, Mode::PartyPrograms);
 }
@@ -256,11 +256,11 @@ fn refactor_and_develop_are_reached_from_programs() {
     ] {
         assert!(rows.iter().any(|r| r.label == label), "{label} is offered");
         open_via_menu(&mut app, 'p', label);
-        assert_eq!(app.mode, mode);
+        assert_eq!(app.mode(), mode);
         app.handle_key(GameKey::Esc);
         assert_in_page(&app, Mode::PartyPrograms);
         press(&mut app, &[GameKey::Esc, GameKey::Esc]);
-        assert_eq!(app.mode, Mode::Playing);
+        assert_eq!(app.mode(), Mode::Playing);
     }
 }
 
@@ -273,18 +273,18 @@ fn routine_install_and_extract_return_to_routines_in_page() {
         ("Extract a routine", Mode::Extract),
     ] {
         open_via_menu(&mut app, 'p', label);
-        assert_eq!(app.mode, mode, "{label}");
+        assert_eq!(app.mode(), mode, "{label}");
         app.handle_key(GameKey::Esc);
         assert_in_page(&app, Mode::PartyRoutines);
         press(&mut app, &[GameKey::Esc, GameKey::Esc]);
-        assert_eq!(app.mode, Mode::Playing);
+        assert_eq!(app.mode(), Mode::Playing);
     }
 }
 
 #[test]
 fn level_up_p_lands_on_perks_in_page() {
     let mut app = app_with_perk_points(31020, 1);
-    app.mode = Mode::LevelUp;
+    app.open_for_test(Mode::LevelUp);
     app.handle_key(GameKey::Char('P'));
     assert_in_page(&app, Mode::Perks);
 }
@@ -294,7 +294,7 @@ fn allocate_stats_returns_to_perks_in_page() {
     let mut app = app_with_points(31021, 3, 1);
     open_via_menu(&mut app, 'p', "Perks");
     app.handle_key(GameKey::Char('S'));
-    assert_eq!(app.mode, Mode::AllocateStats, "{:?}", app.status_line);
+    assert_eq!(app.mode(), Mode::AllocateStats, "{:?}", app.status_line);
     app.handle_key(GameKey::Esc);
     assert_in_page(&app, Mode::Perks);
 }
@@ -305,13 +305,13 @@ fn perk_bought_and_respec_return_to_perks_in_page_with_the_row_kept() {
     open_via_menu(&mut app, 'p', "Perks");
     app.menu_selected = 2;
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::PerkBought, "{:?}", app.status_line);
+    assert_eq!(app.mode(), Mode::PerkBought, "{:?}", app.status_line);
     app.handle_key(GameKey::Enter);
     assert_in_page(&app, Mode::Perks);
     assert_eq!(app.menu_selected, 2);
 
     app.handle_key(GameKey::Char('X'));
-    assert_eq!(app.mode, Mode::RespecPerksConfirm);
+    assert_eq!(app.mode(), Mode::RespecPerksConfirm);
     app.handle_key(GameKey::Char('n'));
     assert_in_page(&app, Mode::Perks);
     app.handle_key(GameKey::Char('X'));
@@ -327,14 +327,14 @@ fn perk_previews_are_fresh_after_a_rail_turn() {
     // Turn away, change the perks under the page, turn back.
     app.handle_key(GameKey::Esc);
     app.handle_key(GameKey::ShiftTab);
-    assert_eq!(app.mode, Mode::PartyRoutines);
+    assert_eq!(app.mode(), Mode::PartyRoutines);
     let id = app.game_mut().unwrap().perk_defs()[0].id;
     app.game_mut()
         .unwrap()
         .buy_perk(id)
         .expect("a point to spend");
     app.handle_key(GameKey::Tab);
-    assert_eq!(app.mode, Mode::Perks);
+    assert_eq!(app.mode(), Mode::Perks);
 
     let game = app.game_mut().unwrap();
     let fresh: Vec<_> = game
@@ -365,7 +365,7 @@ fn i_reopening_on_perks_refreshes_the_previews() {
         .buy_perk(id)
         .expect("a point to spend");
     app.handle_key(GameKey::Char('i'));
-    assert_eq!(app.mode, Mode::Perks);
+    assert_eq!(app.mode(), Mode::Perks);
     let game = app.game_mut().unwrap();
     let fresh: Vec<_> = game
         .perk_defs()
@@ -423,13 +423,10 @@ fn a_member_page_acts_on_its_own_member_whatever_the_roster_row_was() {
     assert_in_page(&app, Mode::PartyMember);
     app.handle_key(GameKey::Down);
     app.handle_key(GameKey::Char('E'));
-    assert_eq!(app.mode, Mode::CompanionEquip);
-    assert_eq!(
-        app.run.as_mut().unwrap().pending_equip_program,
-        Some(members[1])
-    );
+    assert_eq!(app.mode(), Mode::CompanionEquip);
+    assert_eq!(app.companion_equip().map(|s| s.program), Some(members[1]));
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::PartyMember);
+    assert_eq!(app.mode(), Mode::PartyMember);
     assert_eq!(app.hub_page(), Some(&HubPageKey::Member(members[1])));
 }
 
@@ -453,5 +450,5 @@ fn a_member_who_leaves_the_party_takes_their_entry_with_them() {
         Some(&HubPageKey::Member(members[1])),
         "the hold moves to the next member"
     );
-    assert_eq!(app.mode, Mode::PartyMember);
+    assert_eq!(app.mode(), Mode::PartyMember);
 }

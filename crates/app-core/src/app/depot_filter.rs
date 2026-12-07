@@ -21,33 +21,19 @@ pub struct DepotFilterScreen {
 }
 
 impl App {
-    /// Opens the filter on one Depot, the hub's Filter page.
+    /// Opens the filter on one Depot, the hub's Filter page. `false` when
+    /// the Depot is gone, leaving the screen unopened.
     pub(crate) fn open_depot_filter_for(&mut self, depot: Entity) -> bool {
-        let shown = self.show_depot_filter(depot);
-        if shown {
-            self.menu_selected = 0;
-            self.mode = Mode::DepotFilter;
-        }
-        shown
-    }
-
-    /// Re-reads one Depot into the screen, reporting whether it is still
-    /// there. `false` leaves the screen empty; the hub's refresh closes it.
-    fn show_depot_filter(&mut self, depot: Entity) -> bool {
         let Some(view) = self.game().and_then(|g| g.depot_filter_view(depot)) else {
-            if let Some(run) = &mut self.run {
-                run.depot_filter = None;
-            }
             return false;
         };
-        if let Some(run) = &mut self.run {
-            run.depot_filter = Some(DepotFilterScreen { depot, view });
-        }
+        self.enter(ScreenState::DepotFilter(DepotFilterScreen { depot, view }));
+        self.menu_selected = 0;
         true
     }
 
     pub(crate) fn handle_depot_filter_key(&mut self, key: GameKey) {
-        let Some(screen) = self.run.as_ref().and_then(|run| run.depot_filter.as_ref()) else {
+        let Some(screen) = self.place.depot_filter() else {
             return;
         };
         let (depot, rows) = (screen.depot, screen.view.rows.len());
@@ -69,9 +55,8 @@ impl App {
 
     fn set_selected_depot_filter(&mut self, depot: Entity, allowed: bool) {
         let items = self
-            .run
-            .as_ref()
-            .and_then(|run| run.depot_filter.as_ref())
+            .place
+            .depot_filter()
             .and_then(|s| s.view.rows.get(self.menu_selected))
             .map(|row| row.items.clone());
         let (Some(items), Some(game)) = (items, self.game_mut()) else {
@@ -88,17 +73,18 @@ impl App {
         self.refresh_depot_filter();
     }
 
-    /// Re-reads the Depot after a write. The cursor is left where it is —
-    /// the rows are the catalogue and a filter cannot reorder them.
+    /// Re-reads the Depot into the open screen after a write. The cursor is
+    /// left where it is — the rows are the catalogue and a filter cannot
+    /// reorder them.
     fn refresh_depot_filter(&mut self) {
-        let Some(depot) = self
-            .run
-            .as_ref()
-            .and_then(|run| run.depot_filter.as_ref())
-            .map(|s| s.depot)
-        else {
+        let Some(depot) = self.place.depot_filter().map(|s| s.depot) else {
             return;
         };
-        self.show_depot_filter(depot);
+        let Some(view) = self.game().and_then(|g| g.depot_filter_view(depot)) else {
+            return;
+        };
+        if let Some(screen) = self.place.depot_filter_mut() {
+            screen.view = view;
+        }
     }
 }

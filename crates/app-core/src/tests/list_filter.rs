@@ -16,7 +16,7 @@ fn picker_app(seed: u32) -> App {
         .position(|r| r.action == DevAction::GiveItem)
         .unwrap();
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::DevItemPicker);
+    assert_eq!(app.mode(), Mode::DevItemPicker);
     app
 }
 
@@ -100,7 +100,7 @@ fn no_match_gives_nothing() {
     let before = app.game().unwrap().dev_plain_items();
     app.handle_key(GameKey::Enter);
     assert_eq!(app.game().unwrap().dev_plain_items(), before);
-    assert_eq!(app.mode, Mode::DevItemPicker);
+    assert_eq!(app.mode(), Mode::DevItemPicker);
 }
 
 #[test]
@@ -108,10 +108,10 @@ fn esc_clears_the_filter_first_then_closes() {
     let mut app = picker_app(46);
     type_text(&mut app, FILTER);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::DevItemPicker);
+    assert_eq!(app.mode(), Mode::DevItemPicker);
     assert!(!app.filter_applied());
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::DevConsole);
+    assert_eq!(app.mode(), Mode::DevConsole);
 }
 
 #[test]
@@ -125,7 +125,7 @@ fn leaving_the_picker_forgets_the_filter() {
     app.handle_key(GameKey::Esc);
     app.handle_key(GameKey::Esc);
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::DevItemPicker);
+    assert_eq!(app.mode(), Mode::DevItemPicker);
     assert_eq!(app.dev_item_rows().len(), total);
 }
 
@@ -165,7 +165,7 @@ mod hub {
         let mut app = planted(53);
         app.handle_key(GameKey::Char(']'));
         app.handle_key(GameKey::Char('['));
-        assert_eq!(app.mode, Mode::Inventory);
+        assert_eq!(app.mode(), Mode::Inventory);
         assert_eq!(app.filter_text(), "");
     }
 }

@@ -11,18 +11,17 @@ use feral_processes_app_core::{equip_swap_visible, inventory_visible};
 
 pub(super) fn draw_erase_quantity(
     game: &mut Game,
-    pending: Option<GearCopy>,
+    copy: &GearCopy,
     quantity_input: &str,
     refusal: Option<&str>,
     painter: &Painter,
     m: &Metrics,
 ) {
-    let Some(copy) = pending else { return };
     let status = game.player_status();
     let held = status
         .inventory
         .iter()
-        .find(|r| r.copy == copy)
+        .find(|r| r.copy == *copy)
         .map(|r| r.qty)
         .unwrap_or(0);
     let shown = if quantity_input.is_empty() {
@@ -36,7 +35,7 @@ pub(super) fn draw_erase_quantity(
         // notice which copy is highlighted.
         text_row(format!(
             "Erase how many {}{}?",
-            game.copy_name(&copy),
+            game.copy_name(copy),
             match copy.tier {
                 0 => String::new(),
                 tier => format!(" {}", item_fusion_note(tier)),
@@ -456,7 +455,7 @@ fn worn_heading_lines(
 /// What the replacement picker is for: the slot, whose gear it is
 /// (`None` for the player's), and what was typed to filter it.
 pub(super) struct SwapPicker<'a> {
-    pub(super) slot: Option<EquipmentSlot>,
+    pub(super) slot: EquipmentSlot,
     pub(super) target: Option<Entity>,
     pub(super) filter: &'a str,
 }
@@ -480,17 +479,6 @@ pub(super) fn draw_equip_swap(
         target,
         filter,
     } = picker;
-    let Some(slot) = slot else {
-        draw_popup(
-            "Gear",
-            PopupSize::Small,
-            &[text_row("No slot selected.")],
-            refusal,
-            painter,
-            m,
-        );
-        return;
-    };
     let wearer = target.unwrap_or_else(|| game.player_entity());
     let worn = game.worn(wearer, slot);
     let wearing = worn.is_some();
@@ -559,23 +547,12 @@ pub(super) fn draw_equip_swap(
 /// `the_tallest_gear_page_fits_its_popup` rather than by a scrollbar.
 pub(super) fn draw_gear_inspect(
     game: &Game,
-    inspect: Option<GearInspect>,
+    inspect: &GearInspect,
     refusal: Option<&str>,
     painter: &Painter,
     m: &Metrics,
 ) {
-    let Some(inspect) = inspect else {
-        draw_popup(
-            "Item",
-            PopupSize::Small,
-            &[text_row("Nothing selected.")],
-            refusal,
-            painter,
-            m,
-        );
-        return;
-    };
-    let rows = gear_inspect_rows(game, &inspect);
+    let rows = gear_inspect_rows(game, inspect);
     draw_popup("Item", PopupSize::Large, &rows, refusal, painter, m);
 }
 
@@ -784,28 +761,17 @@ fn routine_mechanics(grant: &RoutineDetailView) -> Vec<String> {
 
 pub(super) fn draw_inventory_item_action(
     game: &mut Game,
-    copy: Option<GearCopy>,
+    copy: &GearCopy,
     zone_level: u32,
     selected: usize,
     refusal: Option<&str>,
     painter: &Painter,
     m: &Metrics,
 ) {
-    let Some(copy) = copy else {
-        draw_popup(
-            "Item",
-            PopupSize::Small,
-            &[text_row("Nothing selected.")],
-            refusal,
-            painter,
-            m,
-        );
-        return;
-    };
     let title = format!(
         "{}{}",
-        game.copy_name(&copy),
-        equip_preview_tag(game, &copy, zone_level)
+        game.copy_name(copy),
+        equip_preview_tag(game, copy, zone_level)
     );
     let mut rows = vec![Row::TextColored(title, TEXT)];
     // The same lines the list this screen was opened from carries, so the

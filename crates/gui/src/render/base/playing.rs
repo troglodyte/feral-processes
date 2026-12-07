@@ -52,7 +52,7 @@ pub(crate) fn draw_playing_base(
     let log_lines = app.visible_log(log_capacity);
     let log_filter = app.log_filter;
     // Before the `game` borrow, like `log_filter` above.
-    let info_tab = app.info_tab;
+    let info_tab = app.info_tab();
     let filtered_out = app.filtered_out_log_lines();
     // Before the `game` borrow, like `status_line` above. `None` outside
     // `Mode::Excavate` and its brush picker, which is what keeps the cursor
@@ -80,7 +80,7 @@ pub(crate) fn draw_playing_base(
     // single rule behind "the program was dissolved, dispatched, taken into
     // the party, or the party left base space".
     let watch = app.watch_center();
-    let watching = app.watching;
+    let watching = app.watching();
     // Likewise before the borrow, and likewise resolved per frame: where the
     // open notice's subject is, if it has one on this map.
     let notice_focus = app.notification_focus();

@@ -136,8 +136,11 @@ impl App {
         // refusal path of its own. Esc consumes the press, having nothing
         // else to do on this screen; a step releases and **still steps**,
         // because a swallowed movement key reads as the game having frozen.
-        if self.watching.is_some() && releases_the_camera(key) {
-            self.watching = None;
+        if let Some(run) = &mut self.run
+            && run.watching.is_some()
+            && releases_the_camera(key)
+        {
+            run.watching = None;
             if key == GameKey::Esc {
                 return;
             }
@@ -156,8 +159,11 @@ impl App {
         // while paused is meant to wait for the clock, so unpausing it with
         // the very key that resumes the clock must not read as the player
         // asking for anything but that (task C).
-        if !is_move_key(key) && !is_clock_key(key) && self.walk.is_some() {
-            self.walk = None;
+        if !is_move_key(key)
+            && !is_clock_key(key)
+            && self.run.as_ref().is_some_and(|run| run.walk.is_some())
+        {
+            self.end_walk();
             // Cancelling was this Esc's job; the menu waits for the next.
             if key == GameKey::Esc {
                 return;
@@ -356,19 +362,19 @@ impl App {
             // through its `_ => {}` as a swallowed keypress with no refusal
             // and nothing in the log, which is how `r` shipped broken.
             GameKey::Char('1') => {
-                self.info_tab = InfoTab::Base;
+                self.set_info_tab(InfoTab::Base);
                 return;
             }
             GameKey::Char('2') => {
-                self.info_tab = InfoTab::Crew;
+                self.set_info_tab(InfoTab::Crew);
                 return;
             }
             GameKey::Char('3') => {
-                self.info_tab = InfoTab::Pack;
+                self.set_info_tab(InfoTab::Pack);
                 return;
             }
             GameKey::Char('4') => {
-                self.info_tab = InfoTab::Contracts;
+                self.set_info_tab(InfoTab::Contracts);
                 return;
             }
             GameKey::Char('s') => {
@@ -430,7 +436,9 @@ impl App {
         if !self.paused
             && let Some((dx, dy)) = step_delta(key)
         {
-            self.walk = Some(Walk::Step(dx, dy));
+            if let Some(run) = &mut self.run {
+                run.walk = Some(Walk::Step(dx, dy));
+            }
             return;
         }
 
@@ -684,7 +692,7 @@ impl App {
         if entered_battle {
             self.mode = self.opened_battle_mode();
             self.pending_sounds.push(SoundEvent::BattleStart);
-            self.walk = None;
+            self.end_walk();
         }
         entered_battle
     }
@@ -786,30 +794,25 @@ impl App {
     /// are outstanding, so the player waits on drag ground rather than
     /// crossing it in a burst.
     pub(crate) fn spend_walk_tick(&mut self) {
-        if self.drag_ticks_owed > 0 {
-            self.drag_ticks_owed -= 1;
-            if let Some(game) = game_of_mut(&mut self.run) {
-                game.idle_tick();
-            }
+        let Some(run) = &mut self.run else { return };
+        if run.drag_ticks_owed > 0 {
+            run.drag_ticks_owed -= 1;
+            run.game.idle_tick();
             return;
         }
-        let Some(walk) = self.walk else {
-            if let Some(game) = game_of_mut(&mut self.run) {
-                game.idle_tick();
-            }
+        let Some(walk) = run.walk else {
+            run.game.idle_tick();
             return;
         };
         let mut ground_bite = 0;
         let mut no_route = false;
         let mut drag_owed = 0;
         let acted = {
-            let Some(game) = game_of_mut(&mut self.run) else {
-                return;
-            };
+            let game = &mut run.game;
             let before = game.current_tick();
             let acted = match walk {
                 Walk::Step(dx, dy) => {
-                    self.walk = None;
+                    run.walk = None;
                     let (acted, owed) = stepped_paced(game, dx, dy, &mut ground_bite);
                     drag_owed = owed;
                     acted
@@ -825,22 +828,22 @@ impl App {
                             // say — would otherwise be asked again next
                             // tick and answer the same `Toward` forever.
                             if game.field_pos() == before {
-                                self.walk = None;
+                                run.walk = None;
                             }
                             acted
                         }
                         TravelStep::Last(dx, dy) => {
-                            self.walk = None;
+                            run.walk = None;
                             let (acted, owed) = stepped_paced(game, dx, dy, &mut ground_bite);
                             drag_owed = owed;
                             acted
                         }
                         TravelStep::Arrived | TravelStep::Gone => {
-                            self.walk = None;
+                            run.walk = None;
                             false
                         }
                         TravelStep::NoRoute => {
-                            self.walk = None;
+                            run.walk = None;
                             no_route = true;
                             false
                         }
@@ -861,7 +864,7 @@ impl App {
             }
             acted
         };
-        self.drag_ticks_owed = drag_owed;
+        run.drag_ticks_owed = drag_owed;
         // A step that hurt the player ends the walk right here — "the
         // player should stop moving if weather is making them take
         // damage" (task B). The damage is already announced by
@@ -873,7 +876,7 @@ impl App {
         // otherwise keep walking the party across ground that is hurting
         // them.
         if ground_bite > 0 {
-            self.walk = None;
+            self.end_walk();
         }
         self.after_world_action(acted, true, ground_bite);
         if no_route {
@@ -887,9 +890,9 @@ impl App {
         //
         // `drag_ticks_owed` is left alone even here: a step onto drag
         // ground that also opened a fight still owes what it owes, and
-        // `App::install_game` is the one place that debt clears.
+        // the run being replaced or dropped is what clears that debt.
         if self.mode != Mode::Playing {
-            self.walk = None;
+            self.end_walk();
         }
     }
 }

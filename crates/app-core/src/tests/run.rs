@@ -1,0 +1,157 @@
+//! `Run`: what a run owns dies with it, and what `App` owns outlives it
+//! (ADR 0013).
+
+use super::support::*;
+use crate::app::travel::Walk;
+use crate::*;
+use feral_processes_engine::{ImpactKind, ImpactTarget};
+
+/// A second save on disk, written from a fresh game, for a load to swap in.
+fn second_save(tag: &str, seed: u32) -> PathBuf {
+    let mut source = test_app(seed);
+    let path = scratch_path(tag, seed);
+    source.game_mut().unwrap().save(&path).unwrap();
+    path
+}
+
+/// Every run field set to something a fresh run never starts at.
+fn dirty_the_run(app: &mut App) {
+    let run = app.run.as_mut().unwrap();
+    run.history_written = true;
+    run.last_autosave_tick = 99_999;
+    run.watching = Some(Entity::PLACEHOLDER);
+    run.walk = Some(Walk::Step(1, 0));
+    run.drag_ticks_owed = 3;
+    run.info_tab = InfoTab::Contracts;
+    run.last_on_base_floor = !run.game.on_base_floor();
+    run.realtime_ticks_carry = 0.75;
+    run.reveal.revealed = 5;
+    run.reveal.scroll = 2;
+    run.pending_impacts.push(Impact {
+        target: ImpactTarget::Party(0),
+        kind: ImpactKind::Damage(4),
+    });
+}
+
+#[test]
+fn loading_a_second_save_leaves_the_run_bookkeeping_at_its_start() {
+    let path = second_save("run_load_second", 2711);
+    let mut app = test_app(2711);
+    dirty_the_run(&mut app);
+
+    app.load_game(path.clone());
+    let _ = std::fs::remove_file(&path);
+
+    let run = app.run.as_ref().expect("the load took");
+    assert!(!run.history_written);
+    assert_eq!(run.last_autosave_tick, run.game.current_tick());
+    assert_eq!(run.watching, None);
+    assert_eq!(run.walk, None);
+    assert_eq!(run.drag_ticks_owed, 0);
+    assert_eq!(run.info_tab, InfoTab::for_floor(run.game.on_base_floor()));
+    assert_eq!(run.last_on_base_floor, run.game.on_base_floor());
+    assert_eq!(run.realtime_ticks_carry, 0.0);
+    assert_eq!(run.reveal.revealed, 0);
+    assert_eq!(run.reveal.scroll, 0);
+    assert!(run.pending_impacts.is_empty());
+}
+
+/// The slot a run saves to is the file it was loaded from, and the next
+/// load's file replaces it. A stale path here would write one save over
+/// another.
+#[test]
+fn a_load_points_the_save_slot_at_the_file_it_read() {
+    let first = second_save("run_slot_first", 2711);
+    let second = second_save("run_slot_second", 2712);
+    let mut app = test_app(2711);
+
+    app.load_game(first.clone());
+    assert_eq!(
+        app.run.as_ref().unwrap().current_save_path.as_ref(),
+        Some(&first)
+    );
+    app.load_game(second.clone());
+    assert_eq!(
+        app.run.as_ref().unwrap().current_save_path.as_ref(),
+        Some(&second)
+    );
+
+    let _ = std::fs::remove_file(&first);
+    let _ = std::fs::remove_file(&second);
+}
+
+#[test]
+fn a_new_game_after_leaving_a_run_starts_at_the_same_values() {
+    let mut app = test_app(2711);
+    dirty_the_run(&mut app);
+
+    app.leave_run();
+    assert!(app.run.is_none(), "leaving drops the run whole");
+    std::fs::create_dir_all(&app.saves_dir).unwrap();
+    app.start_new_game(DifficultyMode::Forgiving, &CharacterChoice::default());
+
+    let run = app.run.as_ref().unwrap();
+    assert_eq!(run.watching, None);
+    assert_eq!(run.walk, None);
+    assert_eq!(run.drag_ticks_owed, 0);
+    assert_eq!(run.realtime_ticks_carry, 0.0);
+    assert_eq!(run.reveal.revealed, 0);
+    assert!(run.pending_impacts.is_empty());
+    // Its own slot, claimed by the immediate save: not the old run's.
+    let slot = run
+        .current_save_path
+        .clone()
+        .expect("a new run owns a slot");
+    assert!(slot.exists(), "the new run wrote its slot");
+    let _ = std::fs::remove_file(slot);
+}
+
+/// A run with no slot has nowhere to save, so neither the key nor the
+/// autosave nor the seal can reach a file that belonged to an earlier run.
+#[test]
+fn a_run_installed_without_a_slot_writes_no_save() {
+    let mut app = test_app(2711);
+    let slot = scratch_path("run_no_slot", 2711);
+    app.run.as_mut().unwrap().current_save_path = Some(slot.clone());
+
+    let replacement = {
+        let mut other = test_app(2712);
+        let path = scratch_path("run_no_slot_src", 2712);
+        other.game_mut().unwrap().save(&path).unwrap();
+        let g = Game::load(&path, &test_assets_dir()).unwrap();
+        let _ = std::fs::remove_file(&path);
+        g
+    };
+    app.install_game(replacement, None);
+
+    assert!(app.run.as_ref().unwrap().current_save_path.is_none());
+    assert!(!app.save_game(), "no slot, no save");
+    app.run.as_mut().unwrap().last_autosave_tick = 0;
+    app.maybe_autosave();
+    app.seal_run();
+    assert!(!slot.exists(), "the earlier run's slot was written to");
+}
+
+/// What the player set up on `App` is theirs and not the run's: a load must
+/// leave it exactly where it was.
+#[test]
+fn preferences_that_stay_on_app_survive_a_load() {
+    let path = second_save("run_prefs", 2711);
+    let mut app = test_app(2711);
+    app.zoom = 3;
+    app.stack_zoom = STACK_MAP_MIN_ZOOM + 1;
+    app.log_filter = LogFilter::Field;
+    app.world_speed = WorldSpeed::Fastest;
+    app.research_graph_view = false;
+    app.paused = true;
+
+    app.load_game(path.clone());
+    let _ = std::fs::remove_file(&path);
+
+    assert_eq!(app.zoom, 3);
+    assert_eq!(app.stack_zoom, STACK_MAP_MIN_ZOOM + 1);
+    assert_eq!(app.log_filter, LogFilter::Field);
+    assert_eq!(app.world_speed, WorldSpeed::Fastest);
+    assert!(!app.research_graph_view);
+    assert!(app.paused);
+}

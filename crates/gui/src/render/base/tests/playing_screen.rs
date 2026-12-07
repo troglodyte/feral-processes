@@ -655,7 +655,7 @@ fn attention_drives_all_three_markers() {
         .expect("four unspent perk points is something to say");
     // A perk point lands in CREW, so open BASE and read the *closed*
     // pane's marker and bar — the state the whole design is about.
-    nagged.info_tab = feral_processes_app_core::InfoTab::Base;
+    nagged.run.as_mut().unwrap().info_tab = feral_processes_app_core::InfoTab::Base;
 
     let (_, shapes) = with_painter(|p| {
         draw_playing_base(&mut nagged, &mut fx, None, p, &m, false);

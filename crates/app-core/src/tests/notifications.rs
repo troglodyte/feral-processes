@@ -267,7 +267,7 @@ mod focused {
             "fixture must be placeable"
         );
         app.handle_key(GameKey::Char('w'));
-        assert_eq!(app.watching, Some(staff));
+        assert_eq!(app.run.as_ref().unwrap().watching, Some(staff));
         assert_eq!(app.mode, Mode::Playing);
         assert_eq!(app.notification_focus(), None, "nothing pending, no focus");
     }
@@ -277,7 +277,7 @@ mod focused {
         let (mut app, _) = on_a_notice(9202, false);
         assert_eq!(app.notification_focus(), None);
         app.handle_key(GameKey::Char('W'));
-        assert_eq!(app.watching, None);
+        assert_eq!(app.run.as_ref().unwrap().watching, None);
         assert_eq!(app.mode, Mode::Notification);
     }
 

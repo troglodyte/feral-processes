@@ -102,7 +102,7 @@ fn watching_a_program_takes_over_the_bar() {
         app.handle_key(GameKey::Char('.'));
     }
     let staff = app.game().unwrap().base_staff()[0];
-    app.watching = Some(staff);
+    app.run.as_mut().unwrap().watching = Some(staff);
     assert!(app.watch_center().is_some(), "fixture is not watching");
 
     assert_eq!(keys(&app), ["?", "↑↓←→", "Esc", "Space", ","]);
@@ -124,12 +124,16 @@ fn a_popup_over_a_watched_map_does_not_offer_to_stop_watching() {
         app.handle_key(GameKey::Char('.'));
     }
     let staff = app.game().unwrap().base_staff()[0];
-    app.watching = Some(staff);
+    app.run.as_mut().unwrap().watching = Some(staff);
     assert!(app.watch_center().is_some(), "fixture is not watching");
 
     app.handle_key(GameKey::Char('i'));
     assert_ne!(app.mode, Mode::Playing);
-    assert_eq!(app.watching, Some(staff), "the popup released the camera");
+    assert_eq!(
+        app.run.as_ref().unwrap().watching,
+        Some(staff),
+        "the popup released the camera"
+    );
     assert!(keys(&app).contains(&"b".to_string()), "{:?}", keys(&app));
 }
 
@@ -151,7 +155,7 @@ fn a_walk_in_progress_takes_over_the_bar() {
     app.handle_key(GameKey::Char(' '));
     assert_eq!(label(&app, "Space").as_deref(), Some("pause"));
     app.handle_key(GameKey::Esc);
-    assert!(app.walk.is_none());
+    assert!(app.run.as_ref().unwrap().walk.is_none());
     assert!(keys(&app).contains(&"b".to_string()), "bar not handed back");
 }
 

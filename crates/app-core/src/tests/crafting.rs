@@ -399,8 +399,8 @@ fn a_compile_that_spends_ticks_autosaves_like_any_other_span_of_them() {
     let mut app = stocked_app(720);
     let path = scratch_path("compile_autosave", 720);
     let _ = std::fs::remove_file(&path);
-    app.current_save_path = Some(path.clone());
-    app.last_autosave_tick = app.game().unwrap().current_tick();
+    app.run.as_mut().unwrap().current_save_path = Some(path.clone());
+    app.run.as_mut().unwrap().last_autosave_tick = app.game().unwrap().current_tick();
 
     open_compile_of(&mut app, "ice_breaker");
     // Sized against the interval rather than trusting one unit to clear it:

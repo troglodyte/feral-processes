@@ -170,17 +170,50 @@ fn winning_an_arena_fight_lands_on_the_result() {
     );
 }
 
+/// A real run came first and left its slot behind. The arena's run is a
+/// different run, so it must not inherit that path and write over it.
+#[test]
+fn an_arena_fight_after_a_real_run_leaves_its_slot_alone() {
+    let mut app = app_with_arena(13);
+    std::fs::create_dir_all(&app.saves_dir).unwrap();
+    app.start_new_game(DifficultyMode::Forgiving, &CharacterChoice::default());
+    let slot = app
+        .run
+        .as_ref()
+        .unwrap()
+        .current_save_path
+        .clone()
+        .expect("a new run owns a slot");
+    let before = std::fs::read(&slot).unwrap();
+    app.leave_run();
+    app.arena_enabled = true;
+
+    app.handle_key(GameKey::Char('r'));
+    let session = app.arena.as_mut().unwrap();
+    session.seed = 3;
+    session.scenario = scenario(20, 1, &[("sprite", 1)], 3);
+    app.handle_key(GameKey::Char('f'));
+    assert!(
+        app.run.as_ref().unwrap().current_save_path.is_none(),
+        "the arena's run took over the last run's slot"
+    );
+    fight_to_the_end(&mut app);
+
+    assert_eq!(std::fs::read(&slot).unwrap(), before);
+    let _ = std::fs::remove_file(&slot);
+}
+
 #[test]
 fn an_arena_fight_writes_no_save() {
     let mut app = app_fighting(12, scenario(20, 1, &[("sprite", 1)], 3));
     assert!(
-        app.current_save_path.is_none(),
+        app.run.as_ref().unwrap().current_save_path.is_none(),
         "a session opened from the main menu has no slot to write to"
     );
 
     fight_to_the_end(&mut app);
 
-    assert!(app.current_save_path.is_none());
+    assert!(app.run.as_ref().unwrap().current_save_path.is_none());
     assert!(
         app.list_saves().is_empty(),
         "an arena fight left a save behind"

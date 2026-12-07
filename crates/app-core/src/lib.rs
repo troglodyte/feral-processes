@@ -1135,6 +1135,17 @@ impl InfoTab {
         InfoTab::Contracts,
     ];
 
+    /// The tab a party on (`true`) or off the base's floor opens on: BASE on
+    /// it, CREW off it. The bare field and the Stack read as the same
+    /// "outside".
+    pub(crate) fn for_floor(on_base_floor: bool) -> InfoTab {
+        if on_base_floor {
+            InfoTab::Base
+        } else {
+            InfoTab::Crew
+        }
+    }
+
     /// What the tab row calls it.
     pub fn label(self) -> &'static str {
         match self {
@@ -2874,7 +2885,6 @@ pub struct App {
     /// `install_game` replaces it, so nothing in it outlives its run.
     pub run: Option<Run>,
     pub status_line: Option<String>,
-    history_written: bool,
     assets_dir: PathBuf,
     /// Directory saves are read from/written to — see `App::list_saves`.
     saves_dir: PathBuf,
@@ -2884,10 +2894,6 @@ pub struct App {
     /// core. A `Mutex` because the renderer only ever holds `&App`, and
     /// `App` sits in a bevy `Resource`, which must be `Sync`.
     save_cache: std::sync::Mutex<HashMap<PathBuf, CachedSave>>,
-    /// Which file the active session's manual/auto-saves go to. `None`
-    /// until a game is started (which immediately saves to claim a new
-    /// slot) or loaded (which points this at the picked file).
-    current_save_path: Option<PathBuf>,
     /// The save picked from `Mode::LoadGame`, awaiting a Load/Delete choice
     /// from `Mode::SaveAction`.
     pub pending_save: Option<PathBuf>,
@@ -2977,17 +2983,6 @@ pub struct App {
     /// The Home picked for demolition, awaiting `Mode::RemoveConfirm` (see
     /// `Game::remove_structure`).
     pending_remove_structure: Option<Entity>,
-    /// Which owned program the map's camera is following, if any — started
-    /// with `W` on that program's manifest and handed back by `Esc`, by a
-    /// step, or by the program ceasing to be watchable.
-    ///
-    /// **Transient, and deliberately not saved**, `BattleReveal`'s
-    /// precedent: a loaded game opens on the party, so this costs no
-    /// `SAVE_FORMAT_VERSION` bump. Read every frame through
-    /// [`App::watch_center`], which is also what releases it — the release
-    /// cannot be a list of things that might end a watch, because a list is
-    /// what grows a case short.
-    pub watching: Option<Entity>,
     /// Whose stat sheet `Mode::Manifest` is showing — the player, a program
     /// you own, or the wild one `Mode::InspectDirection` just found.
     pub pending_manifest: Option<Entity>,
@@ -3054,18 +3049,6 @@ pub struct App {
     /// Which of the log's two channels the map's pane shows. Cycled with `F`;
     /// see `LogFilter`.
     pub log_filter: LogFilter,
-    /// Which pane of the HUD's info column is open — see [`InfoTab`]. Kept
-    /// in step with the base boundary by `App::sync_info_tab_to_locale`,
-    /// which a manual `1`/`2`/`3`/`4` press overrides until the next
-    /// crossing.
-    pub info_tab: InfoTab,
-    /// Whether the party stood on the base floor when `info_tab` was last
-    /// synced (`Game::on_base_floor`; the bare field and the Stack read the
-    /// same here).
-    /// UI bookkeeping only, exactly as [`InfoTab`] is: not saved, and it
-    /// exists solely so `sync_info_tab_to_locale` can tell an actual
-    /// crossing from staying put.
-    last_on_base_floor: bool,
     /// The first program picked in `Mode::Fuse`, awaiting a second from
     /// `Mode::FuseSecond` before `Game::fuse_companions` is actually called.
     pub pending_fuse_first: Option<Entity>,
@@ -3469,27 +3452,6 @@ pub struct App {
     pub paused: bool,
     /// How fast the idle clock runs while not `paused` — `,` on the map.
     pub world_speed: WorldSpeed,
-    /// What the clock is about to spend its next tick on — an arrow's
-    /// queued step, or a route toward a click. `App::update_realtime`'s own
-    /// field, read and cleared nowhere else, so `handle_key`'s tail never
-    /// ticks on an unpaused arrow (`travel-on-the-clock`).
-    ///
-    /// Not saved: a walk is intent, not state, so a reload drops it rather
-    /// than resuming a route into whatever the loaded save put on that
-    /// tile. Cleared in `App::install_game`, the one door both a new game
-    /// and a load share.
-    walk: Option<Walk>,
-    /// Drag ground's extra ticks, owed and not yet spent — `Game::
-    /// move_player_paced`'s own report, paid one plain `idle_tick` a clock
-    /// tick by `App::spend_walk_tick` rather than all at once, which is
-    /// what stops the clocked walk from fast-forwarding the world past the
-    /// speed setting on drag ground (`travel-on-the-clock`'s task A). The
-    /// walk itself does not advance while this is nonzero: the player
-    /// waits out the ground's cost before the next step is asked for.
-    ///
-    /// Not saved, `walk`'s own reason, and cleared everywhere `walk` is
-    /// cleared for the same one.
-    drag_ticks_owed: u32,
     /// Which row is highlighted on the current menu, for Up/Down-plus-Enter
     /// navigation (see `App::selected_index`); the classic battle screen
     /// also takes a typed row label (`App::battle_row`). Reset to 0 every
@@ -3522,27 +3484,13 @@ pub struct App {
     /// Session state: it survives closing and reopening the screen, which
     /// is what a player who prefers one view expects.
     pub research_graph_view: bool,
-    /// The game tick (see `Game::current_tick`) as of the last autosave —
-    /// reset to the current tick whenever a game starts or loads, so a
-    /// resumed session doesn't immediately autosave on its very first move.
-    last_autosave_tick: u64,
     /// Sound cues queued up by the most recent `handle_key` calls, awaiting
     /// `take_sounds` — see `SoundEvent`.
     pending_sounds: Vec<SoundEvent>,
-    /// What each revealed battle line did, awaiting `take_pending_impacts`.
-    /// Filled as the reveal releases lines so a frontend's floats land with
-    /// the narration instead of ahead of it.
-    pending_impacts: Vec<Impact>,
-    /// Paces battle narration into the log pane — see `App::advance_reveal`.
-    reveal: BattleReveal,
     /// Seconds `status_line` has been on screen — see `App::advance_status`.
     /// Reset by every key press, so the window belongs to the most recent
     /// message rather than the first one.
     status_age: f32,
-    /// Sub-tick carry against `world_speed`, `compile_ticks_carry`'s shape —
-    /// reset whenever the clock is held so leaving a menu or unpausing never
-    /// fires time banked while it was.
-    realtime_ticks_carry: f32,
     /// Where `Mode::ArenaLoad` reads scenarios from and `Mode::ArenaSave`
     /// writes them to. A constructor parameter beside `saves_dir` rather
     /// than something derived here: `App` takes its paths from the

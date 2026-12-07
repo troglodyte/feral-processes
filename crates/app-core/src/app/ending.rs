@@ -13,7 +13,7 @@ impl App {
             .game_mut()
             .is_some_and(|game| game.take_basin_exit_prompt());
         if asked {
-            self.walk = None;
+            self.end_walk();
             self.status_line = None;
             self.menu_selected = 0;
             self.mode = Mode::BasinExitConfirm;

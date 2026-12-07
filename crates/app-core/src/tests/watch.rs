@@ -49,7 +49,7 @@ fn w_on_a_staff_manifest_starts_watching_and_returns_to_the_map() {
 
     app.handle_key(GameKey::Char('W'));
 
-    assert_eq!(app.watching, Some(staff));
+    assert_eq!(app.run.as_ref().unwrap().watching, Some(staff));
     assert_eq!(
         app.mode,
         Mode::Playing,
@@ -72,7 +72,7 @@ fn w_on_a_program_the_sim_never_walks_is_refused() {
 
     app.handle_key(GameKey::Char('W'));
 
-    assert_eq!(app.watching, None);
+    assert_eq!(app.run.as_ref().unwrap().watching, None);
     assert_eq!(
         app.mode,
         Mode::Manifest,
@@ -89,11 +89,11 @@ fn esc_on_the_map_hands_the_camera_back() {
     let (mut app, staff) = watching_app(7);
     open_manifest(&mut app, staff, ManifestOrigin::Roster);
     app.handle_key(GameKey::Char('W'));
-    assert_eq!(app.watching, Some(staff));
+    assert_eq!(app.run.as_ref().unwrap().watching, Some(staff));
 
     app.handle_key(GameKey::Esc);
 
-    assert_eq!(app.watching, None);
+    assert_eq!(app.run.as_ref().unwrap().watching, None);
     assert_eq!(app.mode, Mode::Playing);
 }
 
@@ -109,7 +109,7 @@ fn a_step_hands_the_camera_back_and_still_steps() {
 
     walk(&mut app, GameKey::Right);
 
-    assert_eq!(app.watching, None);
+    assert_eq!(app.run.as_ref().unwrap().watching, None);
     assert_ne!(
         app.game().unwrap().field_pos().unwrap(),
         before,
@@ -125,7 +125,7 @@ fn the_camera_lets_go_when_the_program_stops_being_watchable() {
     let (mut app, staff) = watching_app(7);
     open_manifest(&mut app, staff, ManifestOrigin::Roster);
     app.handle_key(GameKey::Char('W'));
-    assert_eq!(app.watching, Some(staff));
+    assert_eq!(app.run.as_ref().unwrap().watching, Some(staff));
 
     go_underground(&mut app);
 
@@ -135,7 +135,8 @@ fn the_camera_lets_go_when_the_program_stops_being_watchable() {
         "nothing to watch from inside the Stack"
     );
     assert_eq!(
-        app.watching, None,
+        app.run.as_ref().unwrap().watching,
+        None,
         "and the read is what clears the field, so the next frame does not \
          ask again"
     );
@@ -148,7 +149,7 @@ fn lowercase_w_no_longer_watches() {
     let (mut app, staff) = watching_app(11);
     open_manifest(&mut app, staff, ManifestOrigin::Roster);
     app.handle_key(GameKey::Char('w'));
-    assert_eq!(app.watching, None);
+    assert_eq!(app.run.as_ref().unwrap().watching, None);
     assert_eq!(app.mode, Mode::Manifest);
 }
 
@@ -160,21 +161,21 @@ fn loading_a_run_drops_the_watch() {
     let mut app = test_app(2711);
     let path = scratch_path("load_drops_watch", 2711);
     app.game_mut().unwrap().save(&path).unwrap();
-    app.watching = Some(crate::Entity::PLACEHOLDER);
+    app.run.as_mut().unwrap().watching = Some(crate::Entity::PLACEHOLDER);
 
     app.load_game(path.clone());
     let _ = std::fs::remove_file(&path);
 
     assert!(app.game().is_some(), "test premise: the load took");
-    assert_eq!(app.watching, None);
+    assert_eq!(app.run.as_ref().unwrap().watching, None);
 }
 
 #[test]
 fn leaving_a_run_drops_the_watch() {
     let mut app = test_app(2711);
-    app.watching = Some(crate::Entity::PLACEHOLDER);
+    app.run.as_mut().unwrap().watching = Some(crate::Entity::PLACEHOLDER);
 
     app.leave_run();
 
-    assert_eq!(app.watching, None);
+    assert_eq!(app.watching(), None);
 }

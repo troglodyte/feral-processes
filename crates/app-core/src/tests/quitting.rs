@@ -139,7 +139,7 @@ fn save_and_quit_writes_the_run_before_leaving() {
     // this tick, proving nothing about save-and-quit. The clock has to be
     // ahead of the last autosave for the assertion below to have teeth.
     assert!(
-        app.last_autosave_tick < tick_before,
+        app.run.as_ref().unwrap().last_autosave_tick < tick_before,
         "an autosave already covered tick {tick_before}, so this test cannot \
          tell a real save-and-quit from a skipped one"
     );
@@ -182,7 +182,7 @@ fn a_failed_save_does_not_quit() {
         std::process::id()
     ));
     std::fs::write(&blocker, b"not a directory").unwrap();
-    app.current_save_path = Some(blocker.join("save.bin"));
+    app.run.as_mut().unwrap().current_save_path = Some(blocker.join("save.bin"));
 
     on_save_page(&mut app);
     pick_row(&mut app, 1);

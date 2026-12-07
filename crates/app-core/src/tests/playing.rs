@@ -181,14 +181,14 @@ fn unpausing_with_the_clock_key_does_not_cancel_a_paused_travel() {
 
     app.travel_to(start.0 + 3, start.1);
     assert!(
-        matches!(app.walk, Some(Walk::Travel { .. })),
+        matches!(app.run.as_ref().unwrap().walk, Some(Walk::Travel { .. })),
         "test premise: a travel is queued while paused"
     );
 
     app.handle_key(GameKey::Char(' '));
     assert!(!app.paused, "test premise: the clock is unpaused again");
     assert!(
-        app.walk.is_some(),
+        app.run.as_ref().unwrap().walk.is_some(),
         "unpausing with the clock's own key must not cancel the travel it just resumed"
     );
 
@@ -248,7 +248,7 @@ fn a_queued_step_is_cleared_by_a_following_non_move_key() {
     clear_the_area_around_player(&mut app);
     app.handle_key(GameKey::Right);
     assert_eq!(
-        app.walk,
+        app.run.as_ref().unwrap().walk,
         Some(Walk::Step(1, 0)),
         "test premise: a step is queued"
     );
@@ -256,7 +256,8 @@ fn a_queued_step_is_cleared_by_a_following_non_move_key() {
     app.handle_key(GameKey::Char('.'));
 
     assert_eq!(
-        app.walk, None,
+        app.run.as_ref().unwrap().walk,
+        None,
         "a non-move key must clear a queued step, not just a queued travel"
     );
 }
@@ -271,11 +272,18 @@ fn a_popup_key_clears_a_pending_walk_before_it_opens() {
     let mut app = test_app(2606);
     clear_the_area_around_player(&mut app);
     app.handle_key(GameKey::Right);
-    assert!(app.walk.is_some(), "test premise: a step is queued");
+    assert!(
+        app.run.as_ref().unwrap().walk.is_some(),
+        "test premise: a step is queued"
+    );
 
     app.handle_key(GameKey::Char('i'));
 
-    assert_eq!(app.walk, None, "opening a screen must clear a pending walk");
+    assert_eq!(
+        app.run.as_ref().unwrap().walk,
+        None,
+        "opening a screen must clear a pending walk"
+    );
     assert_eq!(app.mode, Mode::Inventory);
 }
 
@@ -624,7 +632,8 @@ fn drag_ground_is_paid_one_clock_tick_at_a_time_not_spent_inline() {
         "only the step's own tick was spent — the drag must not be spent inline"
     );
     assert_eq!(
-        app.drag_ticks_owed, 1,
+        app.run.as_ref().unwrap().drag_ticks_owed,
+        1,
         "Lock Contention's own drag figure is owed, not yet paid"
     );
 
@@ -635,7 +644,11 @@ fn drag_ground_is_paid_one_clock_tick_at_a_time_not_spent_inline() {
         start_tick + 2,
         "the owed tick is paid by a second clock tick — world ticks equal the clock's ticks"
     );
-    assert_eq!(app.drag_ticks_owed, 0, "the debt is now clear");
+    assert_eq!(
+        app.run.as_ref().unwrap().drag_ticks_owed,
+        0,
+        "the debt is now clear"
+    );
     assert_eq!(
         player_pos(&app),
         (start.0 + 1, start.1),
@@ -664,7 +677,11 @@ fn opening_a_screen_does_not_forgive_owed_drag() {
 
     app.handle_key(GameKey::Right);
     app.update_realtime(tick);
-    assert_eq!(app.drag_ticks_owed, 1, "test premise: a drag tick is owed");
+    assert_eq!(
+        app.run.as_ref().unwrap().drag_ticks_owed,
+        1,
+        "test premise: a drag tick is owed"
+    );
 
     app.handle_key(GameKey::Char('i'));
     assert_eq!(
@@ -681,7 +698,8 @@ fn opening_a_screen_does_not_forgive_owed_drag() {
     // screen is still open, before anything pays a tick either way.
     app.update_realtime(tick);
     assert_eq!(
-        app.drag_ticks_owed, 1,
+        app.run.as_ref().unwrap().drag_ticks_owed,
+        1,
         "opening a screen must not forgive the owed drag debt"
     );
 
@@ -693,7 +711,8 @@ fn opening_a_screen_does_not_forgive_owed_drag() {
     app.update_realtime(tick);
 
     assert_eq!(
-        app.drag_ticks_owed, 0,
+        app.run.as_ref().unwrap().drag_ticks_owed,
+        0,
         "the owed drag tick is paid by this next clock tick"
     );
     assert_eq!(
@@ -766,7 +785,11 @@ fn an_owed_drag_tick_that_opens_a_battle_switches_the_mode() {
 
     app.handle_key(GameKey::Right);
     app.update_realtime(tick);
-    assert_eq!(app.drag_ticks_owed, 1, "test premise: a drag tick is owed");
+    assert_eq!(
+        app.run.as_ref().unwrap().drag_ticks_owed,
+        1,
+        "test premise: a drag tick is owed"
+    );
 
     place_pursuing_guardian_adjacent(&mut app, 1, 0);
     assert!(
@@ -819,7 +842,7 @@ fn a_step_that_hurts_the_player_ends_a_travel() {
 
     app.travel_to(start.0 + 5, start.1);
     assert!(
-        matches!(app.walk, Some(Walk::Travel { .. })),
+        matches!(app.run.as_ref().unwrap().walk, Some(Walk::Travel { .. })),
         "test premise: a travel is queued"
     );
 
@@ -830,7 +853,7 @@ fn a_step_that_hurts_the_player_ends_a_travel() {
     // `update_realtime`'s own `mode != Mode::Playing` guard. The assertion
     // below must stay right here, after exactly this one call: a second
     // `update_realtime` call added later, to double-check the travel stays
-    // ended, would still see `app.walk == None` even with the actual fix
+    // ended, would still see `app.run.as_ref().unwrap().walk == None` even with the actual fix
     // (the `ground_bite > 0` clause in `spend_walk_tick`) reverted, because
     // the notification's own mode change clears it independently.
     app.update_realtime(tick);
@@ -845,7 +868,8 @@ fn a_step_that_hurts_the_player_ends_a_travel() {
         "test premise: the step actually took damage"
     );
     assert_eq!(
-        app.walk, None,
+        app.run.as_ref().unwrap().walk,
+        None,
         "a step that hurt the player must end the travel rather than continue it"
     );
 }

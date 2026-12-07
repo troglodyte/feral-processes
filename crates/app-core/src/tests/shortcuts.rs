@@ -117,7 +117,8 @@ fn the_watching_and_walking_bar_keys_are_on_every_map_sheet() {
     for _ in 0..4 {
         watching.handle_key(GameKey::Char('.'));
     }
-    watching.watching = Some(watching.game().unwrap().base_staff()[0]);
+    let staff = watching.game().unwrap().base_staff()[0];
+    watching.run.as_mut().unwrap().watching = Some(staff);
     assert!(watching.watch_center().is_some(), "fixture is not watching");
 
     let mut walking = test_app(5206);

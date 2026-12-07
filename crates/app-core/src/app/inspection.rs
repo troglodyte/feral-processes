@@ -561,7 +561,9 @@ impl App {
             );
             return;
         }
-        self.watching = self.pending_manifest;
+        if let Some(run) = &mut self.run {
+            run.watching = self.pending_manifest;
+        }
         self.pending_manifest = None;
         self.manifest_tab = ManifestTab::Stats;
         self.status_line = None;
@@ -577,10 +579,11 @@ impl App {
     /// endings that grows a case short. The engine's door already knows all
     /// of them; nothing here restates any.
     pub fn watch_center(&mut self) -> Option<(i32, i32)> {
-        let entity = self.watching?;
-        let at = self.game()?.watch_position(entity);
+        let run = self.run.as_mut()?;
+        let entity = run.watching?;
+        let at = run.game.watch_position(entity);
         if at.is_none() {
-            self.watching = None;
+            run.watching = None;
         }
         at
     }

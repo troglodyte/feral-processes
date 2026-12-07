@@ -110,6 +110,9 @@ fn a_flatlined_permadeath_run_cannot_be_reloaded_from_the_load_list() {
     app.start_new_game(DifficultyMode::Permadeath, &CharacterChoice::default());
     while app.game_mut().unwrap().take_notification().is_some() {}
     let path = app
+        .run
+        .as_ref()
+        .unwrap()
         .current_save_path
         .clone()
         .expect("a new run owns a slot");
@@ -180,6 +183,9 @@ fn list_saves_parses_a_file_again_only_once_it_changes() {
     );
     app.start_new_game(DifficultyMode::Forgiving, &CharacterChoice::default());
     let path = app
+        .run
+        .as_ref()
+        .unwrap()
         .current_save_path
         .clone()
         .expect("a new run owns a slot");

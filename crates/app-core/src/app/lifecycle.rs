@@ -28,14 +28,20 @@ impl App {
         crate::run::game_of_mut(&mut self.run)
     }
 
-    /// Puts `game` in a fresh run, or drops the run for `None`, for a
-    /// fixture that builds its own `Game`. Skips `install_game`'s
-    /// telemetry and tab sync, as the field assignment it replaces did.
+    /// Gives a fixture its own `Game`, or drops the run for `None`. Over a
+    /// live run it swaps the game and keeps the rest (save slot, camera),
+    /// which is what the field assignment it replaced did and what a fixture
+    /// that rebuilds the world mid-test relies on; with no run it starts a
+    /// fresh one that touches no disk. Skips `install_game`'s telemetry.
     /// Public and hidden because `#[cfg(test)]` does not cross crates and
     /// gui's tests need it too.
     #[doc(hidden)]
     pub fn set_game_for_test(&mut self, game: Option<Game>) {
-        self.run = game.map(Run::new);
+        match (game, &mut self.run) {
+            (Some(game), Some(run)) => run.game = game,
+            (Some(game), None) => self.run = Some(Run::new(game, None)),
+            (None, _) => self.run = None,
+        }
     }
 
     pub fn new(
@@ -72,13 +78,9 @@ impl App {
             run: None,
             status_line: profile_warning,
             log_filter: LogFilter::default(),
-            info_tab: InfoTab::default(),
-            last_on_base_floor: false,
-            history_written: false,
             assets_dir,
             saves_dir,
             save_cache: std::sync::Mutex::default(),
-            current_save_path: None,
             pending_save: None,
             history_path,
             profile_path,
@@ -103,7 +105,6 @@ impl App {
             dev_console_row: 0,
             hub_on_rail: true,
             pending_remove_structure: None,
-            watching: None,
             pending_manifest: None,
             manifest_tab: ManifestTab::default(),
             pending_structure_manifest: None,
@@ -199,8 +200,6 @@ impl App {
             log_expanded: false,
             paused: false,
             world_speed: WorldSpeed::Fast,
-            walk: None,
-            drag_ticks_owed: 0,
             menu_selected: 0,
             list_filters: Vec::new(),
             work_column: 0,
@@ -209,12 +208,8 @@ impl App {
             help_links_focused: false,
             help_link_selected: 0,
             research_graph_view: true,
-            last_autosave_tick: 0,
             pending_sounds: Vec::new(),
-            pending_impacts: Vec::new(),
-            reveal: BattleReveal::default(),
             status_age: 0.0,
-            realtime_ticks_carry: 0.0,
             arenas_dir,
             arena: None,
             pending_arena_pick: None,
@@ -269,7 +264,11 @@ impl App {
     /// queued a blow, and group ids restart at 0 per fight, so a survivor
     /// would land on the next fight's rows.
     pub fn take_pending_impacts(&mut self) -> Vec<Impact> {
-        let impacts = std::mem::take(&mut self.pending_impacts);
+        let impacts = self
+            .run
+            .as_mut()
+            .map(|run| std::mem::take(&mut run.pending_impacts))
+            .unwrap_or_default();
         if self.mode.is_battle() {
             impacts
         } else {
@@ -387,10 +386,8 @@ impl App {
                 // The one place a profile is ever paid out. `load_game`
                 // deliberately does not do this — see the comment there.
                 game.grant_profile_rewards();
-                self.last_autosave_tick = game.current_tick();
-                self.install_game(game);
-                self.current_save_path = Some(self.new_save_path());
-                self.history_written = false;
+                let save_path = self.new_save_path();
+                self.install_game(game, Some(save_path));
                 self.status_line = icon_write_error
                     .map(|e| format!("Could not write profile: {e}"))
                     .or(warning);
@@ -423,10 +420,7 @@ impl App {
                 // double them on every single reload. Installing is still
                 // needed, or `achievement_system` would re-earn every rung
                 // the profile already holds.
-                self.last_autosave_tick = game.current_tick();
-                self.install_game(game);
-                self.current_save_path = Some(path);
-                self.history_written = false;
+                self.install_game(game, Some(path));
                 self.status_line = warning;
                 self.mode = Mode::Playing;
             }
@@ -438,10 +432,12 @@ impl App {
     /// there for the Save & quit page, which must not throw
     /// the run away on the strength of a save that failed.
     pub(crate) fn save_game(&mut self) -> bool {
-        let Some(path) = &self.current_save_path else {
-            return false;
-        };
-        let Some(game) = game_of_mut(&mut self.run) else {
+        let Some(Run {
+            game,
+            current_save_path: Some(path),
+            ..
+        }) = &mut self.run
+        else {
             return false;
         };
         match game.save(path) {
@@ -460,7 +456,6 @@ impl App {
     /// menu's Save & quit page and from the game-over screen.
     pub(crate) fn leave_run(&mut self) {
         self.run = None;
-        self.watching = None;
         self.status_line = None;
         self.mode = Mode::MainMenu;
     }
@@ -485,18 +480,21 @@ impl App {
     /// message from whatever the player just did; a failure does surface,
     /// since silently failing to protect their progress would be worse.
     pub(crate) fn maybe_autosave(&mut self) {
-        let Some(path) = self.current_save_path.clone() else {
-            return;
-        };
-        let Some(game) = game_of_mut(&mut self.run) else {
+        let Some(Run {
+            game,
+            current_save_path: Some(path),
+            last_autosave_tick,
+            ..
+        }) = &mut self.run
+        else {
             return;
         };
         let current = game.current_tick();
-        if current.saturating_sub(self.last_autosave_tick) < AUTOSAVE_INTERVAL_TICKS {
+        if current.saturating_sub(*last_autosave_tick) < AUTOSAVE_INTERVAL_TICKS {
             return;
         }
-        self.last_autosave_tick = current;
-        if let Err(e) = game.save(&path) {
+        *last_autosave_tick = current;
+        if let Err(e) = game.save(path) {
             self.status_line = Some(format!("Autosave failed: {e}"));
         }
     }
@@ -529,7 +527,7 @@ impl App {
     pub(crate) fn after_tick(&mut self) {
         // Deliberately above the arena guard too: this is UI bookkeeping,
         // not a disk write, so an arena fight is not a reason to skip it.
-        self.sync_info_tab_to_locale(false);
+        self.sync_info_tab_to_locale();
         // **Deliberately above the guard, and the exception is the point.**
         // The rule below exists so a tester's fight cannot corrupt a save or
         // pay a real profile reward; a dev-only file under `dev-logs/` does
@@ -649,7 +647,10 @@ impl App {
         let Some(entity) = self.notification_watch_target() else {
             return false;
         };
-        self.watching = Some(entity);
+        let Some(run) = &mut self.run else {
+            return false;
+        };
+        run.watching = Some(entity);
         true
     }
 
@@ -691,24 +692,36 @@ impl App {
     /// `idle_tick` of a session — which can open a nest fight on its own —
     /// unrecorded, and a fourth install site added later would silently
     /// collect nothing at all.
-    pub(crate) fn install_game(&mut self, mut game: Game) {
+    ///
+    /// The run it builds is whole: the replaced one's walk, owed drag,
+    /// watched `Entity`, save slot and the rest go with it, so nothing here
+    /// resets a field by hand. `save_path` is the slot the new run saves to;
+    /// `None` is a run that must touch no disk (an arena fight).
+    pub(crate) fn install_game(&mut self, mut game: Game, save_path: Option<PathBuf>) {
         if self.telemetry_enabled {
             game.enable_telemetry();
         }
-        self.run = Some(Run::new(game));
-        // A walk is intent aimed at the run that queued it — a fresh or
-        // just-loaded one has no route in progress to resume, and a stale
-        // `Travel` surviving the swap would send the party wherever that
-        // tile ended up meaning in the new run.
-        self.walk = None;
-        self.drag_ticks_owed = 0;
-        // The replaced run's `Entity`, which names some other body here.
-        self.watching = None;
-        // Forced: a fresh or just-loaded run has no prior side to compare
-        // against, so it must open on the true tab rather than wait for a
-        // crossing that, from this run's point of view, already happened
-        // before it existed.
-        self.sync_info_tab_to_locale(true);
+        self.run = Some(Run::new(game, save_path));
+    }
+
+    /// The open pane of the HUD's info column. The first tab until a run
+    /// exists, which no screen draws it for.
+    pub fn info_tab(&self) -> InfoTab {
+        self.run
+            .as_ref()
+            .map_or_else(InfoTab::default, |run| run.info_tab)
+    }
+
+    /// A manual `1`/`2`/`3`/`4` press on the map.
+    pub(crate) fn set_info_tab(&mut self, tab: InfoTab) {
+        if let Some(run) = &mut self.run {
+            run.info_tab = tab;
+        }
+    }
+
+    /// The program the map's camera is following, if any.
+    pub fn watching(&self) -> Option<Entity> {
+        self.run.as_ref()?.watching
     }
 
     /// Keeps `info_tab` in step with whether the party stands on the base's
@@ -716,30 +729,22 @@ impl App {
     /// the same "outside" here, matching `Game::on_base_floor`.
     ///
     /// One writer for the whole tab, `Game::attention`'s reason: `after_tick`
-    /// calls this with `force: false` on every tick, so walking out, walking
+    /// calls this on every tick, so walking out, walking
     /// back in, and a zone breach — which changes the locale without any
     /// locale-specific verb of its own — all reach it through the one hook
     /// that already runs after anything able to move the party, rather than
     /// each verb setting the tab itself.
     ///
-    /// `force` is why `install_game` shares this function instead of
-    /// duplicating the "which tab does this state want" mapping: it writes
-    /// unconditionally, where the tick path only writes on an actual change
-    /// of side. That difference is also what leaves a manual `1`/`2`/`3`/`4`
-    /// press alone — those keys `return` before `after_tick` is ever
-    /// reached, and this only overwrites `info_tab` when `last_on_base_floor`
-    /// disagrees with where the party now stands.
-    pub(crate) fn sync_info_tab_to_locale(&mut self, force: bool) {
-        let Some(game) = self.game() else { return };
-        let on_floor = game.on_base_floor();
-        if force || on_floor != self.last_on_base_floor {
-            self.info_tab = if on_floor {
-                InfoTab::Base
-            } else {
-                InfoTab::Crew
-            };
+    /// It only writes on an actual change of side, which is what leaves a
+    /// manual `1`/`2`/`3`/`4` press alone: those keys `return` before
+    /// `after_tick` is ever reached. A new run's first tab is `Run::new`'s.
+    pub(crate) fn sync_info_tab_to_locale(&mut self) {
+        let Some(run) = &mut self.run else { return };
+        let on_floor = run.game.on_base_floor();
+        if on_floor != run.last_on_base_floor {
+            run.info_tab = InfoTab::for_floor(on_floor);
         }
-        self.last_on_base_floor = on_floor;
+        run.last_on_base_floor = on_floor;
     }
 
     /// Appends everything the engine recorded since the last tick, one JSON
@@ -818,11 +823,15 @@ impl App {
     /// failure that hands the run back — and it is `flush_profile_writes`'
     /// wording because it is the same kind of news.
     pub(crate) fn seal_run(&mut self) {
-        let Some(path) = self.current_save_path.clone() else {
+        let Some(Run {
+            game,
+            current_save_path: Some(path),
+            ..
+        }) = &mut self.run
+        else {
             return;
         };
-        let Some(game) = self.game_mut() else { return };
-        if let Err(e) = game.save(&path) {
+        if let Err(e) = game.save(path) {
             self.status_line = Some(format!("Could not seal the run: {e}"));
         }
     }
@@ -848,11 +857,11 @@ impl App {
             self.finish_arena_fight();
             return;
         }
-        if !self.history_written {
-            if let Some(game) = game_of_mut(&mut self.run) {
-                let _ = game.write_history(&self.history_path);
-            }
-            self.history_written = true;
+        if let Some(run) = &mut self.run
+            && !run.history_written
+        {
+            let _ = run.game.write_history(&self.history_path);
+            run.history_written = true;
             // Before `seal_run`, so the sealed save carries `banked`.
             self.bank_run_score();
             self.seal_run();

@@ -2105,7 +2105,7 @@ fn impacts_queued_in_the_frame_a_fight_ends_do_not_survive_it() {
     let mut app = impacts_battle();
     app.handle_key(GameKey::Esc);
     assert!(
-        !app.pending_impacts.is_empty(),
+        !app.run.as_ref().unwrap().pending_impacts.is_empty(),
         "nothing queued to go stale"
     );
     app.mode = Mode::Playing;

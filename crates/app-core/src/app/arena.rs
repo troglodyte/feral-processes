@@ -294,7 +294,7 @@ impl App {
                     .as_ref()
                     .filter(|s| !s.warnings.is_empty())
                     .map(|s| format!("warning: {}", s.warnings.join(" · ")));
-                self.install_game(staged.game);
+                self.install_game(staged.game, None);
                 self.restart_reveal();
                 self.mode = Mode::Battle;
             }

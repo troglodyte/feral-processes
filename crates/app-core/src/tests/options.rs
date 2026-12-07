@@ -70,10 +70,10 @@ fn escape_on_the_map_opens_the_menu_and_the_rail_closes_it() {
 #[test]
 fn escape_while_watching_only_releases_the_camera() {
     let mut app = test_app(9012);
-    app.watching = Some(crate::Entity::PLACEHOLDER);
+    app.run.as_mut().unwrap().watching = Some(crate::Entity::PLACEHOLDER);
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode, Mode::Playing);
-    assert!(app.watching.is_none());
+    assert!(app.run.as_ref().unwrap().watching.is_none());
 }
 
 #[test]

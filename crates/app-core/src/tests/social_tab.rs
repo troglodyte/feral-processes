@@ -105,7 +105,11 @@ fn watching_from_the_social_tab_resets_it() {
     app.handle_key(GameKey::Tab);
     assert_eq!(app.manifest_tab, ManifestTab::Social);
     app.handle_key(GameKey::Char('W'));
-    assert_eq!(app.watching, Some(staff), "the watch must have started");
+    assert_eq!(
+        app.run.as_ref().unwrap().watching,
+        Some(staff),
+        "the watch must have started"
+    );
     assert_eq!(app.manifest_tab, ManifestTab::Stats);
 }
 

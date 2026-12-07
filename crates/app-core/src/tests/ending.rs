@@ -240,7 +240,7 @@ fn abandoning_a_run_banks_nothing() {
 fn an_escape_is_saved_so_a_reload_cannot_bank_it_twice() {
     let mut app = app_beside_the_exit_seeded(5605, 0x3FF);
     let path = scratch_path("escape_seal", 5605);
-    app.current_save_path = Some(path.clone());
+    app.run.as_mut().unwrap().current_save_path = Some(path.clone());
     walk(&mut app, GameKey::Right);
     app.handle_key(GameKey::Char('y'));
     assert!(banked(&app) > 0, "the escape banks on the spot");

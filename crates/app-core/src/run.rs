@@ -66,28 +66,10 @@ pub struct Run {
     /// `App::take_pending_impacts`. Filled as the reveal releases lines so a
     /// frontend's floats land with the narration instead of ahead of it.
     pub(crate) pending_impacts: Vec<Impact>,
-    /// Where the cell cursor is aimed in `Mode::TacticalAim`, in **battle
-    /// map** coordinates.
-    ///
-    /// A separate coordinate space from the Stack's frame cursor and the
-    /// map's field coordinates. `None` outside
-    /// that mode; opening it puts the cursor on the acting body's own cell.
-    pub tactical_cursor: Option<(i32, i32)>,
     /// The hostile a click has picked for a second click to swing at.
     /// Per fight and per turn, never saved: `settle_tactical_end` clears it
     /// and `tactical_target_cell` drops it once its turn has passed.
     pub tactical_target: Option<TargetMark>,
-    /// What the cursor above will commit to. `None` outside
-    /// `Mode::TacticalAim`, and taken rather than read on commit so a
-    /// second Enter cannot spend the same action twice.
-    pub pending_tactical: Option<TacticalIntent>,
-    /// The routine index (a position in `actor_abilities`, `TacticalIntent::
-    /// Routine`'s own reading) awaiting an image from `Mode::TacticalEmulate`
-    /// — todo #100 Task 6. `None` outside that mode: Emulate has no cell to
-    /// aim, so it never reaches `pending_tactical`, and this is its own
-    /// door instead of a `TacticalIntent` variant that would carry a cell
-    /// `commit_tactical_aim` never has anything to fill.
-    pub pending_tactical_emulate: Option<usize>,
     /// Seconds owed toward the wild side's next beat.
     ///
     /// **Seconds and not beats**, because a tactical fight has two rates: a
@@ -219,10 +201,7 @@ impl Run {
             realtime_ticks_carry: 0.0,
             reveal: BattleReveal::default(),
             pending_impacts: Vec::new(),
-            tactical_cursor: None,
             tactical_target: None,
-            pending_tactical: None,
-            pending_tactical_emulate: None,
             tactical_carry: 0.0,
             tactical_auto: false,
             pending_manifest: None,

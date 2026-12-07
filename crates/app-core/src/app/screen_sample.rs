@@ -11,9 +11,9 @@ use crate::{
     MachineRecipeScreen, ModCopyScreen, Mode, NotificationScreen, OutpostScreen, PendingBuild,
     PerkBoughtScreen, QuantityInput, RefactorScreen, RefitCopyScreen, RemoveConfirmScreen,
     RenameScreen, RigToolScreen, RouteCargoScreen, RouteDestinationId, RoutinesScreen, ScreenState,
-    SettlementScreen, SiphonScreen, SortieSquadScreen, SpliceRigScreen, StaffScreen, TargetAim,
-    TextField, TradeChoice, TradeOrigin, TradeScreen, TransferScreen, WorkOrderScreen,
-    WorldMapScreen, screen,
+    SettlementScreen, SiphonScreen, SortieSquadScreen, SpliceRigScreen, StaffScreen,
+    TacticalAimScreen, TacticalEmulateScreen, TacticalIntent, TargetAim, TextField, TradeChoice,
+    TradeOrigin, TradeScreen, TransferScreen, WorkOrderScreen, WorldMapScreen, screen,
 };
 use feral_processes_engine::items::{EquipmentSlot, ItemId};
 use feral_processes_engine::notifications::Notification;
@@ -309,6 +309,11 @@ pub fn sample_state(mode: Mode, game: &mut Game) -> Option<ScreenState> {
         Mode::BattleTarget => ScreenState::BattlePick(BattlePickScreen::Target(TargetAim::Party)),
         Mode::BattleAlly => ScreenState::BattlePick(BattlePickScreen::Ally { ability: 0 }),
         Mode::BattleEmulate => ScreenState::BattlePick(BattlePickScreen::Emulate { ability: 0 }),
+        Mode::TacticalAim => ScreenState::TacticalAim(TacticalAimScreen {
+            cursor: (0, 0),
+            intent: TacticalIntent::Swing,
+        }),
+        Mode::TacticalEmulate => ScreenState::TacticalEmulate(TacticalEmulateScreen { index: 0 }),
         _ => return None,
     })
 }

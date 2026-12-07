@@ -114,6 +114,8 @@ const HELD: &[Mode] = &[
     Mode::BattleTarget,
     Mode::BattleAlly,
     Mode::BattleEmulate,
+    Mode::TacticalAim,
+    Mode::TacticalEmulate,
 ];
 
 /// Modes that open on a bare `go` and may also be handed state.
@@ -198,6 +200,8 @@ fn a_state_names_a_mode_whose_row_holds_state() {
         a_sample(Mode::BattleTarget),
         a_sample(Mode::BattleAlly),
         a_sample(Mode::BattleEmulate),
+        a_sample(Mode::TacticalAim),
+        a_sample(Mode::TacticalEmulate),
     ];
     for state in states {
         let mode = state.mode().expect("a held state names its screen");

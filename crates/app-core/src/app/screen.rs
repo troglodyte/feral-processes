@@ -14,8 +14,8 @@ use crate::{
     LevelUpScreen, MachineRecipeScreen, ModCopyScreen, Mode, NotificationScreen, OutpostScreen,
     PerkBoughtScreen, RefactorScreen, RefitCopyScreen, RemoveConfirmScreen, RenameScreen,
     RigToolScreen, RouteCargoScreen, RoutinesScreen, SettlementScreen, SiphonScreen,
-    SortieSquadScreen, SpliceRigScreen, StaffScreen, TradeScreen, TransferScreen, WorkOrderScreen,
-    WorldMapScreen,
+    SortieSquadScreen, SpliceRigScreen, StaffScreen, TacticalAimScreen, TacticalEmulateScreen,
+    TradeScreen, TransferScreen, WorkOrderScreen, WorldMapScreen,
 };
 
 /// The data a screen holds while it is open. A mode that holds nothing is
@@ -69,6 +69,8 @@ pub enum ScreenState {
     PerkBought(PerkBoughtScreen),
     Ending(EndingPages),
     BattlePick(BattlePickScreen),
+    TacticalAim(TacticalAimScreen),
+    TacticalEmulate(TacticalEmulateScreen),
 }
 
 impl ScreenState {
@@ -119,6 +121,8 @@ impl ScreenState {
             ScreenState::PerkBought(_) => Some(Mode::PerkBought),
             ScreenState::Ending(_) => Some(Mode::Ending),
             ScreenState::BattlePick(s) => Some(s.mode()),
+            ScreenState::TacticalAim(_) => Some(Mode::TacticalAim),
+            ScreenState::TacticalEmulate(_) => Some(Mode::TacticalEmulate),
         }
     }
 }
@@ -294,6 +298,8 @@ held! {
     PerkBought(PerkBoughtScreen): perk_bought;
     Ending(EndingPages): ending;
     BattlePick(BattlePickScreen): battle_pick;
+    TacticalAim(TacticalAimScreen): tactical_aim;
+    TacticalEmulate(TacticalEmulateScreen): tactical_emulate;
 }
 
 held_mut! {
@@ -323,6 +329,7 @@ held_mut! {
     RouteCargo(RouteCargoScreen): route_cargo_mut;
     WorldMap(WorldMapScreen): world_map_mut;
     Ending(EndingPages): ending_mut;
+    TacticalAim(TacticalAimScreen): tactical_aim_mut;
 }
 
 impl App {
@@ -510,8 +517,17 @@ pub fn screen(mode: Mode) -> Screen {
             under: Under::ArenaBuilder,
             ..OWN
         },
-        Mode::TacticalBattle | Mode::TacticalAim => Screen {
+        Mode::TacticalBattle => Screen {
             banner: true,
+            ..MAP
+        },
+        Mode::TacticalAim => Screen {
+            banner: true,
+            holds_state: true,
+            ..MAP
+        },
+        Mode::TacticalEmulate => Screen {
+            holds_state: true,
             ..MAP
         },
         Mode::Notification | Mode::LevelUp | Mode::PerkBought | Mode::Ending => Screen {
@@ -693,7 +709,6 @@ pub fn screen(mode: Mode) -> Screen {
         },
         Mode::Playing
         | Mode::TacticalRoutine
-        | Mode::TacticalEmulate
         | Mode::TacticalResult
         | Mode::Build
         | Mode::PinSubject

@@ -241,9 +241,9 @@ impl App {
         }
         if let Some(cell) = entered
             && self.on_board(cell)
-            && let Some(run) = &mut self.run
+            && let Some(aim) = self.place.tactical_aim_mut()
         {
-            run.tactical_cursor = Some(cell);
+            aim.cursor = cell;
         }
     }
 
@@ -274,8 +274,8 @@ impl App {
                 // aim at, so the aim stays open rather than being spent on
                 // a refusal Enter could never produce.
                 PointerButton::Primary if self.on_board(cell) => {
-                    if let Some(run) = &mut self.run {
-                        run.tactical_cursor = Some(cell);
+                    if let Some(aim) = self.place.tactical_aim_mut() {
+                        aim.cursor = cell;
                     }
                     self.commit_tactical_aim(cell);
                 }

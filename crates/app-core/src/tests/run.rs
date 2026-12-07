@@ -31,14 +31,11 @@ fn dirty_the_run(app: &mut App) {
         target: ImpactTarget::Party(0),
         kind: ImpactKind::Damage(4),
     });
-    run.tactical_cursor = Some((2, 3));
     run.tactical_target = Some(TargetMark {
         actor: Entity::PLACEHOLDER,
         round: 1,
         target: Entity::PLACEHOLDER,
     });
-    run.pending_tactical = Some(TacticalIntent::Swing);
-    run.pending_tactical_emulate = Some(1);
     run.tactical_carry = 0.25;
     run.tactical_auto = true;
     dirty_the_screens(run);
@@ -124,10 +121,7 @@ fn loading_a_second_save_leaves_the_run_bookkeeping_at_its_start() {
     assert_eq!(run.reveal.revealed, 0);
     assert_eq!(run.reveal.scroll, 0);
     assert!(run.pending_impacts.is_empty());
-    assert_eq!(run.tactical_cursor, None);
     assert_eq!(run.tactical_target, None);
-    assert_eq!(run.pending_tactical, None);
-    assert_eq!(run.pending_tactical_emulate, None);
     assert_eq!(run.tactical_carry, 0.0);
     assert!(!run.tactical_auto);
     assert_screens_start_clean(run);
@@ -181,7 +175,6 @@ fn a_new_game_after_leaving_a_run_starts_at_the_same_values() {
     assert_eq!(run.realtime_ticks_carry, 0.0);
     assert_eq!(run.reveal.revealed, 0);
     assert!(run.pending_impacts.is_empty());
-    assert_eq!(run.tactical_cursor, None);
     assert!(!run.tactical_auto);
     assert_screens_start_clean(run);
     assert!(

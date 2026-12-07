@@ -93,6 +93,7 @@ pub use app::stat_allocation::{AllocationFor, AllocationOrigin, StatAllocation};
 pub use app::structure_hub::structure_page;
 pub use app::tactical::prop_readout;
 pub use app::tactical::tactical_items_visible;
+pub use app::tactical::{TacticalAimScreen, TacticalEmulateScreen};
 pub use app::telemetry::append_records;
 pub use app::trade::TradeScreen;
 pub use app::trade::{TradeVisible, trade_sellable, trade_visible};

@@ -22,13 +22,33 @@
 //! `TACTICAL_HANDOVER_SECONDS`.
 
 use crate::{
-    App, GameKey, Mode, TACTICAL_HANDOVER_SECONDS, TACTICAL_STEPS_PER_SECOND,
+    App, GameKey, Mode, ScreenState, TACTICAL_HANDOVER_SECONDS, TACTICAL_STEPS_PER_SECOND,
     TACTICAL_TURNS_PER_SECOND, TacticalIntent,
 };
 use feral_processes_engine::battle::{SpecialOption, SpecialTargeting};
 use feral_processes_engine::tactical::ai::AiBeat;
 use feral_processes_engine::tactical::turn::StepOutcome;
 use feral_processes_engine::tactical::view::PropView;
+
+/// `Mode::TacticalAim`: where the cell cursor is, in **battle map**
+/// coordinates (a separate space from the Stack's frame cursor and the
+/// map's field coordinates), and what it will commit to. Dropped by the
+/// `go` that commits or cancels it, so a second Enter has nothing to spend.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TacticalAimScreen {
+    pub cursor: (i32, i32),
+    pub intent: TacticalIntent,
+}
+
+/// `Mode::TacticalEmulate`: the routine index (a position in
+/// `actor_abilities`, `TacticalIntent::Routine`'s own reading) awaiting an
+/// image. Emulate has no cell to aim, so it never becomes a
+/// `TacticalIntent`, which would carry a cell `commit_tactical_aim` never
+/// has anything to fill.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TacticalEmulateScreen {
+    pub index: usize,
+}
 
 /// What the aim cursor says about the prop under it: its name, what is left
 /// of it, and a tag when a blow sets it off. Decoration and indestructible
@@ -282,11 +302,10 @@ impl App {
         // door — so it leaves here for `Mode::TacticalEmulate` instead of
         // `Mode::TacticalAim`, todo #100 Task 6.
         if option.targeting == SpecialTargeting::Image {
-            if let Some(run) = &mut self.run {
-                run.pending_tactical_emulate = Some(option.index);
-            }
             self.menu_selected = 0;
-            self.go(Mode::TacticalEmulate);
+            self.enter(ScreenState::TacticalEmulate(TacticalEmulateScreen {
+                index: option.index,
+            }));
             return;
         }
         // `SpecialOption::index` is a position in `actor_abilities`, which
@@ -307,23 +326,16 @@ impl App {
     /// `Game::tactical_emulate` — todo #100 Task 6. Esc returns to the
     /// routine list, spending nothing, the same shape a cancelled aim has.
     pub(crate) fn handle_tactical_emulate_key(&mut self, key: GameKey) {
+        let Some(&TacticalEmulateScreen { index }) = self.place.tactical_emulate() else {
+            return;
+        };
         if key == GameKey::Esc {
-            if let Some(run) = &mut self.run {
-                run.pending_tactical_emulate = None;
-            }
             self.go(Mode::TacticalRoutine);
             return;
         }
         let Some(game) = self.game() else { return };
         let options = game.emulation_options();
         let Some(idx) = self.selected_index(key, options.len()) else {
-            return;
-        };
-        let Some(index) = self
-            .run
-            .as_mut()
-            .and_then(|run| run.pending_tactical_emulate.take())
-        else {
             return;
         };
         let species = options[idx].species.clone();
@@ -341,11 +353,10 @@ impl App {
     /// the cursor is held on the board, so a commit always names a cell the
     /// engine can answer about.
     pub(crate) fn handle_tactical_aim_key(&mut self, key: GameKey) {
+        let Some(&TacticalAimScreen { cursor, .. }) = self.place.tactical_aim() else {
+            return;
+        };
         if key == GameKey::Esc {
-            if let Some(run) = &mut self.run {
-                run.pending_tactical = None;
-                run.tactical_cursor = None;
-            }
             self.go(Mode::TacticalBattle);
             return;
         }
@@ -355,10 +366,7 @@ impl App {
             return;
         };
         let side = view.board.side;
-        let Some((cx, cy)) = run.tactical_cursor else {
-            self.go(Mode::TacticalBattle);
-            return;
-        };
+        let (cx, cy) = cursor;
         let (dx, dy) = match key {
             GameKey::Up => (0, -1),
             GameKey::Down => (0, 1),
@@ -377,7 +385,9 @@ impl App {
             }
             _ => return,
         };
-        run.tactical_cursor = Some(((cx + dx).clamp(0, side - 1), (cy + dy).clamp(0, side - 1)));
+        if let Some(aim) = self.place.tactical_aim_mut() {
+            aim.cursor = ((cx + dx).clamp(0, side - 1), (cy + dy).clamp(0, side - 1));
+        }
     }
 
     /// Which screen the fight that just opened belongs on.
@@ -575,20 +585,21 @@ impl App {
         let Some(body) = view.bodies.iter().find(|b| b.entity == acting) else {
             return;
         };
-        run.tactical_cursor = Some(body.cell);
-        run.pending_tactical = Some(intent);
-        self.go(Mode::TacticalAim);
+        let cursor = body.cell;
+        self.enter(ScreenState::TacticalAim(TacticalAimScreen {
+            cursor,
+            intent,
+        }));
     }
 
     /// Spends the chosen action on the cell the cursor is over.
     pub(crate) fn commit_tactical_aim(&mut self, aim: (i32, i32)) {
-        let Some(run) = &mut self.run else { return };
-        let Some(intent) = run.pending_tactical.take() else {
-            self.go(Mode::TacticalBattle);
+        let Some(&TacticalAimScreen { intent, .. }) = self.place.tactical_aim() else {
             return;
         };
-        run.tactical_cursor = None;
+        // Dropped before anything is spent, so a second Enter finds no aim.
         self.place.go(Mode::TacticalBattle);
+        let Some(run) = &mut self.run else { return };
         let game = &mut run.game;
         let landed = match intent {
             // A body outranks a prop on the same cell; the engine refuses a
@@ -611,8 +622,8 @@ impl App {
                         index,
                         subject: aim,
                     });
-                    if let Some(run) = &mut self.run {
-                        run.tactical_cursor = Some(aim);
+                    if let Some(open) = self.place.tactical_aim_mut() {
+                        open.cursor = aim;
                     }
                     return;
                 }
@@ -645,9 +656,6 @@ impl App {
             return false;
         }
         if let Some(run) = &mut self.run {
-            run.pending_tactical = None;
-            run.pending_tactical_emulate = None;
-            run.tactical_cursor = None;
             run.tactical_target = None;
             run.tactical_carry = 0.0;
             // Per fight: the next one opens hands-on however this one ended.

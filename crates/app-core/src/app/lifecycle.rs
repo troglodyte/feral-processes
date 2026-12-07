@@ -613,12 +613,12 @@ impl App {
 
     /// Where the battle map's aim cursor is, in battle-map coordinates.
     pub fn tactical_cursor(&self) -> Option<(i32, i32)> {
-        self.run.as_ref()?.tactical_cursor
+        self.place.tactical_aim().map(|aim| aim.cursor)
     }
 
     /// What the aim cursor will commit to.
     pub fn pending_tactical(&self) -> Option<TacticalIntent> {
-        self.run.as_ref()?.pending_tactical
+        self.place.tactical_aim().map(|aim| aim.intent)
     }
 
     /// Whether the party's own turns are being spent for the player.

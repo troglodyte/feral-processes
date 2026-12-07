@@ -344,8 +344,12 @@ impl App {
                     .and_then(|g| g.field_pos());
                 match painted_from {
                     Some(party) => {
-                        self.excavate_cursor = Some(party);
-                        self.excavate_anchor = None;
+                        if let Some(run) = &mut self.run {
+                            run.excavate_cursor = Some(party);
+                        }
+                        if let Some(run) = &mut self.run {
+                            run.excavate_anchor = None;
+                        }
                         self.mode = Mode::WallBox;
                     }
                     // Underground the direction prompt stays, so the

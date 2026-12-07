@@ -252,7 +252,9 @@ impl App {
             StructurePage::Siphon => self.open_siphon_for(entity),
             StructurePage::Splice => self.open_splice_rig(),
             StructurePage::Grow => {
-                self.pending_plot = Some(entity);
+                if let Some(run) = &mut self.run {
+                    run.pending_plot = Some(entity);
+                }
                 self.mode = Mode::FarmRecipe;
             }
             StructurePage::Rebuild => {
@@ -354,7 +356,9 @@ impl App {
         self.rig_tool = None;
         self.siphon = None;
         self.splice_rig = None;
-        self.pending_plot = None;
+        if let Some(run) = &mut self.run {
+            run.pending_plot = None;
+        }
         if let Some(run) = &mut self.run {
             run.pending_breed_bay = None;
         }

@@ -251,6 +251,34 @@ pub struct Run {
     /// The Home picked for demolition, awaiting `Mode::RemoveConfirm` (see
     /// `Game::remove_structure`).
     pub(crate) pending_remove_structure: Option<Entity>,
+    /// Where the box cursor is aimed, in field coordinates, shared
+    /// by `Mode::Excavate`, `Mode::Stockpile` and `Mode::WallBox`. `None`
+    /// outside those and
+    /// the brush picker —
+    /// opening the mode puts it on the party's own cell and leaving clears
+    /// it.
+    ///
+    /// A different coordinate space from `App::field_cursor` above, which is
+    /// in Stack frame coordinates. Nothing converts between them and nothing
+    /// should: the two modes are reachable from different locales.
+    pub excavate_cursor: Option<(i32, i32)>,
+    /// The far corner of the box being drawn in either box mode, once
+    /// `space` has dropped it.
+    /// `None` while the cursor is loose, which is what makes `space` a
+    /// two-press verb rather than a drag.
+    pub excavate_anchor: Option<(i32, i32)>,
+    /// The Excavation plan's brush — `None` is today's plain cut-or-tile
+    /// mark; `[F]` opens `Mode::ExcavateBrush` to pick a finish or strip
+    /// instead. Reset to `None` whenever the mode opens, the
+    /// same way `excavate_anchor` is: a brush left over from the last visit
+    /// would paint the first box drawn this time with a choice the player
+    /// never made this session.
+    pub excavate_brush: Option<FinishOrder>,
+    /// Whether the Excavation plan's boxes mark farm plots instead of
+    /// rock. Reset whenever the plan opens, the brush's reason.
+    pub excavate_plot: bool,
+    /// The plot `Mode::FarmRecipe` is choosing a recipe for.
+    pub pending_plot: Option<Entity>,
 }
 
 impl Run {
@@ -319,6 +347,11 @@ impl Run {
             pending_build: None,
             pending_post_structure: None,
             pending_remove_structure: None,
+            excavate_cursor: None,
+            excavate_anchor: None,
+            excavate_brush: None,
+            excavate_plot: false,
+            pending_plot: None,
             game,
         }
     }

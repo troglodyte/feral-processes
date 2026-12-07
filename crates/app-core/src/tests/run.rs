@@ -86,6 +86,11 @@ fn dirty_the_screens(run: &mut Run) {
             body: Vec::new(),
         });
     run.ending_page = 1;
+    run.excavate_cursor = Some((4, 5));
+    run.excavate_anchor = Some((1, 2));
+    run.excavate_brush = Some(FinishOrder::Strip);
+    run.excavate_plot = true;
+    run.pending_plot = Some(Entity::PLACEHOLDER);
     run.pending_structure = Some("wall".into());
     run.pending_trap = Some(ItemId::from("core_fragment"));
     run.pending_build = Some(PendingBuild::Upgrade {
@@ -129,6 +134,11 @@ fn assert_screens_start_clean(run: &Run) {
     assert!(run.pending_perk_report.is_none());
     assert!(run.ending_screens.is_empty());
     assert_eq!(run.ending_page, 0);
+    assert_eq!(run.excavate_cursor, None);
+    assert_eq!(run.excavate_anchor, None);
+    assert_eq!(run.excavate_brush, None);
+    assert!(!run.excavate_plot);
+    assert_eq!(run.pending_plot, None);
     assert_eq!(run.pending_structure, None);
     assert_eq!(run.pending_trap, None);
     assert!(run.pending_build.is_none());

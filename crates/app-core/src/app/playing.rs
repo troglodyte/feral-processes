@@ -227,10 +227,18 @@ impl App {
             GameKey::Char('m') => {
                 match game_of(&self.run).and_then(|g| g.field_pos()) {
                     Some(party) => {
-                        self.excavate_cursor = Some(party);
-                        self.excavate_anchor = None;
-                        self.excavate_brush = None;
-                        self.excavate_plot = false;
+                        if let Some(run) = &mut self.run {
+                            run.excavate_cursor = Some(party);
+                        }
+                        if let Some(run) = &mut self.run {
+                            run.excavate_anchor = None;
+                        }
+                        if let Some(run) = &mut self.run {
+                            run.excavate_brush = None;
+                        }
+                        if let Some(run) = &mut self.run {
+                            run.excavate_plot = false;
+                        }
                         self.mode = Mode::Excavate;
                     }
                     None => self.refuse("Nothing to excavate down here."),
@@ -241,8 +249,12 @@ impl App {
             GameKey::Char('z') => {
                 match game_of(&self.run).and_then(|g| g.field_pos()) {
                     Some(party) => {
-                        self.excavate_cursor = Some(party);
-                        self.excavate_anchor = None;
+                        if let Some(run) = &mut self.run {
+                            run.excavate_cursor = Some(party);
+                        }
+                        if let Some(run) = &mut self.run {
+                            run.excavate_anchor = None;
+                        }
                         self.mode = Mode::Stockpile;
                     }
                     None => self.refuse("Nowhere to mark a stockpile down here."),

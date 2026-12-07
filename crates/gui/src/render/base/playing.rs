@@ -59,7 +59,9 @@ pub(crate) fn draw_playing_base(
     // off the map the rest of the time without the renderer having to know
     // the mode's rules.
     let plan = app
-        .excavate_cursor
+        .run
+        .as_ref()
+        .and_then(|run| run.excavate_cursor)
         .filter(|_| {
             matches!(
                 app.mode,
@@ -68,7 +70,7 @@ pub(crate) fn draw_playing_base(
         })
         .map(|cursor| PlanCursor {
             cursor,
-            anchor: app.excavate_anchor,
+            anchor: app.run.as_ref().and_then(|run| run.excavate_anchor),
         });
     // Before the `game` borrow, `plan`'s rule. No mode gate needed: a walk
     // is only ever set on `Mode::Playing`, and any key that leaves the map

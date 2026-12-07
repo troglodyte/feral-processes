@@ -48,13 +48,13 @@ fn filed_walls(app: &App) -> usize {
 #[test]
 fn picking_the_wall_opens_the_box_cursor_on_the_party() {
     let mut app = app_in_the_base(6301);
-    app.excavate_anchor = Some((9, 9));
+    app.run.as_mut().unwrap().excavate_anchor = Some((9, 9));
 
     pick_structure(&mut app, "wall");
 
     assert_eq!(app.mode, Mode::WallBox);
-    assert_eq!(app.excavate_cursor, Some((3, 1)));
-    assert_eq!(app.excavate_anchor, None);
+    assert_eq!(app.run.as_mut().unwrap().excavate_cursor, Some((3, 1)));
+    assert_eq!(app.run.as_mut().unwrap().excavate_anchor, None);
 }
 
 #[test]

@@ -86,6 +86,44 @@ fn dirty_the_screens(run: &mut Run) {
             body: Vec::new(),
         });
     run.ending_page = 1;
+    run.depot_filter = Some(DepotFilterScreen {
+        depot: Entity::PLACEHOLDER,
+        view: feral_processes_engine::views::DepotFilterView {
+            tile: (1, 1),
+            room: 3,
+            rows: Vec::new(),
+        },
+    });
+    run.rig_tool = Some(RigToolScreen {
+        rig: Entity::PLACEHOLDER,
+        view: feral_processes_engine::views::RigToolView {
+            tile: (1, 1),
+            name: "rig".into(),
+            installed: None,
+            candidates: Vec::new(),
+            built_in: false,
+        },
+    });
+    run.machine_recipe = Some(MachineRecipeScreen {
+        machine: Entity::PLACEHOLDER,
+        view: feral_processes_engine::views::MachineRecipeView {
+            tile: (1, 1),
+            name: "machine".into(),
+            current: None,
+            held: 0,
+            rows: Vec::new(),
+        },
+        pending: Some(ItemId::from("core_fragment")),
+    });
+    run.splice_rig = Some(SpliceRigScreen {
+        view: run.game.implant_view(),
+        confirm: Some(ItemId::from("core_fragment")),
+    });
+    run.siphon = Some(Entity::PLACEHOLDER);
+    run.routine_draft.name.set("half a name");
+    run.routine_draft.row = 3;
+    run.design_draft.name.set("half a name");
+    run.design_draft.row = 3;
     run.basket_rows.push(TransferEntry::Item(TransferRow {
         item: ItemId::from("core_fragment"),
         on_shelves: 1,
@@ -168,6 +206,13 @@ fn assert_screens_start_clean(run: &Run) {
     assert!(run.pending_perk_report.is_none());
     assert!(run.ending_screens.is_empty());
     assert_eq!(run.ending_page, 0);
+    assert!(run.depot_filter.is_none());
+    assert!(run.rig_tool.is_none());
+    assert!(run.machine_recipe.is_none());
+    assert!(run.splice_rig.is_none());
+    assert_eq!(run.siphon, None);
+    assert_eq!(run.routine_draft, RoutineDraft::default());
+    assert_eq!(run.design_draft, DesignDraft::default());
     assert!(run.basket_rows.is_empty());
     assert!(run.basket_amounts.is_empty());
     assert_eq!(run.basket_room, None);

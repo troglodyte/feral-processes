@@ -58,22 +58,34 @@ impl App {
     fn show_machine_recipe(&mut self, machine: Entity) -> bool {
         let view = self.game().and_then(|g| g.machine_recipe_view(machine));
         let Some(view) = view else {
-            self.machine_recipe = None;
+            if let Some(run) = &mut self.run {
+                run.machine_recipe = None;
+            }
             return false;
         };
-        let pending = self.machine_recipe.take().and_then(|s| s.pending);
-        self.machine_recipe = Some(MachineRecipeScreen {
-            machine,
-            view,
-            pending,
-        });
+        let pending = self
+            .run
+            .as_mut()
+            .and_then(|run| run.machine_recipe.take())
+            .and_then(|s| s.pending);
+        if let Some(run) = &mut self.run {
+            run.machine_recipe = Some(MachineRecipeScreen {
+                machine,
+                view,
+                pending,
+            });
+        }
         true
     }
 
     /// Re-reads the open machine, answering it while the screen is still
     /// good.
     fn revalidate_machine_recipe(&mut self) -> Option<Entity> {
-        let machine = self.machine_recipe.as_ref()?.machine;
+        let machine = self
+            .run
+            .as_ref()
+            .and_then(|run| run.machine_recipe.as_ref())?
+            .machine;
         self.show_machine_recipe(machine).then_some(machine)
     }
 
@@ -82,8 +94,9 @@ impl App {
             return;
         };
         let rows = self
-            .machine_recipe
+            .run
             .as_ref()
+            .and_then(|run| run.machine_recipe.as_ref())
             .map_or(0, |s| s.view.rows.len());
         match key {
             GameKey::Up | GameKey::Down | GameKey::PageUp | GameKey::PageDown => {
@@ -100,7 +113,11 @@ impl App {
     }
 
     fn pick_machine_recipe(&mut self, machine: Entity) {
-        let Some(screen) = &self.machine_recipe else {
+        let Some(screen) = self
+            .run
+            .as_ref()
+            .and_then(|run| run.machine_recipe.as_ref())
+        else {
             return;
         };
         let Some(row) = screen.view.rows.get(self.menu_selected) else {
@@ -110,7 +127,11 @@ impl App {
         if screen.view.current.is_none() {
             self.apply_machine_recipe(machine, &item);
         } else {
-            if let Some(screen) = &mut self.machine_recipe {
+            if let Some(screen) = self
+                .run
+                .as_mut()
+                .and_then(|run| run.machine_recipe.as_mut())
+            {
                 screen.pending = Some(item);
             }
             // The confirm's two rows are picked from the top, and a cursor
@@ -126,7 +147,11 @@ impl App {
         };
         let outcome = game.set_machine_recipe(machine, item);
         self.report(outcome);
-        if let Some(screen) = &mut self.machine_recipe {
+        if let Some(screen) = self
+            .run
+            .as_mut()
+            .and_then(|run| run.machine_recipe.as_mut())
+        {
             screen.pending = None;
         }
         self.mode = Mode::MachineRecipe;
@@ -138,7 +163,11 @@ impl App {
         let Some(machine) = self.revalidate_machine_recipe() else {
             return;
         };
-        let pending = self.machine_recipe.as_ref().and_then(|s| s.pending.clone());
+        let pending = self
+            .run
+            .as_ref()
+            .and_then(|run| run.machine_recipe.as_ref())
+            .and_then(|s| s.pending.clone());
         let Some(item) = pending else {
             self.mode = Mode::MachineRecipe;
             return;
@@ -155,7 +184,11 @@ impl App {
     }
 
     fn decline_machine_recipe(&mut self) {
-        if let Some(screen) = &mut self.machine_recipe {
+        if let Some(screen) = self
+            .run
+            .as_mut()
+            .and_then(|run| run.machine_recipe.as_mut())
+        {
             let asked = screen.pending.take();
             self.menu_selected = asked
                 .and_then(|item| screen.view.rows.iter().position(|r| r.item == item))

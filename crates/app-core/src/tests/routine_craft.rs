@@ -70,27 +70,30 @@ fn building_a_routine_through_the_screen_compiles_and_installs_it() {
     let options = app
         .game()
         .unwrap()
-        .build_part_options("Core", &app.routine_draft.parts);
+        .build_part_options("Core", &app.run.as_ref().unwrap().routine_draft.parts);
     let at = options.iter().position(|o| o.part == heal()).unwrap();
     pick_row(&mut app, at);
     assert_eq!(app.mode, Mode::RoutineBuild);
-    assert_eq!(app.routine_draft.parts, vec![heal()]);
+    assert_eq!(app.run.as_mut().unwrap().routine_draft.parts, vec![heal()]);
 
     // Area row -> Group.
     pick_row(&mut app, 2);
     let options = app
         .game()
         .unwrap()
-        .build_part_options("Area", &app.routine_draft.parts);
+        .build_part_options("Area", &app.run.as_ref().unwrap().routine_draft.parts);
     let at = options.iter().position(|o| o.part == group()).unwrap();
     pick_row(&mut app, at);
-    assert_eq!(app.routine_draft.parts, vec![heal(), group()]);
+    assert_eq!(
+        app.run.as_mut().unwrap().routine_draft.parts,
+        vec![heal(), group()]
+    );
 
     // Name row, type, Enter back.
     pick_row(&mut app, NAME_ROW);
     assert_eq!(app.mode, Mode::RoutineBuildName);
     assert_eq!(
-        app.routine_draft.name.as_str(),
+        app.run.as_mut().unwrap().routine_draft.name.as_str(),
         "Heal",
         "the Core's name is the default"
     );
@@ -100,10 +103,16 @@ fn building_a_routine_through_the_screen_compiles_and_installs_it() {
     type_text(&mut app, "Mend All");
     app.handle_key(GameKey::Enter);
     assert_eq!(app.mode, Mode::RoutineBuild);
-    assert_eq!(app.routine_draft.name.as_str(), "Mend All");
+    assert_eq!(
+        app.run.as_mut().unwrap().routine_draft.name.as_str(),
+        "Mend All"
+    );
 
     pick_row(&mut app, COMPILE_ROW);
-    assert!(app.routine_draft.parts.is_empty(), "the draft resets");
+    assert!(
+        app.run.as_mut().unwrap().routine_draft.parts.is_empty(),
+        "the draft resets"
+    );
     let game = app.game_mut().unwrap();
     let built = game.built_routine_rows();
     assert_eq!(built.len(), 1);
@@ -124,10 +133,10 @@ fn a_row_the_core_does_not_take_refuses_with_the_reason() {
 fn compiling_an_unfinished_build_is_refused_and_keeps_the_draft() {
     let mut app = app_at_a_workbench(80_004);
     open_page(&mut app, Mode::RoutineBuild);
-    app.routine_draft.parts = vec![heal()];
+    app.run.as_mut().unwrap().routine_draft.parts = vec![heal()];
     pick_row(&mut app, COMPILE_ROW);
     assert!(app.status_line.is_some());
-    assert_eq!(app.routine_draft.parts, vec![heal()]);
+    assert_eq!(app.run.as_mut().unwrap().routine_draft.parts, vec![heal()]);
 }
 
 #[test]
@@ -137,12 +146,26 @@ fn the_name_field_stops_at_its_limit_and_backspace_deletes() {
     pick_row(&mut app, NAME_ROW);
     type_text(&mut app, &"x".repeat(40));
     assert_eq!(
-        app.routine_draft.name.as_str().chars().count(),
+        app.run
+            .as_mut()
+            .unwrap()
+            .routine_draft
+            .name
+            .as_str()
+            .chars()
+            .count(),
         ROUTINE_NAME_MAX
     );
     app.handle_key(GameKey::Backspace);
     assert_eq!(
-        app.routine_draft.name.as_str().chars().count(),
+        app.run
+            .as_mut()
+            .unwrap()
+            .routine_draft
+            .name
+            .as_str()
+            .chars()
+            .count(),
         ROUTINE_NAME_MAX - 1
     );
     app.handle_key(GameKey::Esc);
@@ -158,7 +181,10 @@ fn the_name_field_edits_where_the_cursor_is() {
     app.handle_key(GameKey::Left);
     app.handle_key(GameKey::Left);
     type_text(&mut app, "e");
-    assert_eq!(app.routine_draft.name.as_str(), "Mend");
+    assert_eq!(
+        app.run.as_mut().unwrap().routine_draft.name.as_str(),
+        "Mend"
+    );
     assert_eq!(app.mode, Mode::RoutineBuildName, "Left stays in the field");
 }
 
@@ -175,8 +201,8 @@ fn compile_crafts_a_missing_part_from_disks_and_materials() {
     game.dev_give_item(&mat, n).unwrap();
     assert_eq!(game.parts_held(&heal()), 0);
     open_page(&mut app, Mode::RoutineBuild);
-    app.routine_draft.parts = vec![heal()];
-    app.routine_draft.name = "Mender".into();
+    app.run.as_mut().unwrap().routine_draft.parts = vec![heal()];
+    app.run.as_mut().unwrap().routine_draft.name = "Mender".into();
 
     pick_row(&mut app, COMPILE_ROW);
 
@@ -260,7 +286,7 @@ fn choose(app: &mut App, row: usize, part: Subroutine) {
     let options = app
         .game()
         .unwrap()
-        .build_part_options(part.slot(), &app.routine_draft.parts);
+        .build_part_options(part.slot(), &app.run.as_ref().unwrap().routine_draft.parts);
     let at = options.iter().position(|o| o.part == part).unwrap();
     pick_row(app, at);
     assert_eq!(app.mode, Mode::RoutineBuild);
@@ -293,10 +319,13 @@ fn the_name_follows_the_core_until_the_player_types_one() {
     }
     open_page(&mut app, Mode::RoutineBuild);
     choose(&mut app, 0, heal());
-    assert_eq!(app.routine_draft.name.as_str(), "Heal");
+    assert_eq!(
+        app.run.as_mut().unwrap().routine_draft.name.as_str(),
+        "Heal"
+    );
     choose(&mut app, 0, damage());
     assert_eq!(
-        app.routine_draft.name.as_str(),
+        app.run.as_mut().unwrap().routine_draft.name.as_str(),
         "Damage",
         "a new Core renames it"
     );
@@ -304,11 +333,11 @@ fn the_name_follows_the_core_until_the_player_types_one() {
     let clear = app
         .game()
         .unwrap()
-        .build_part_options("Core", &app.routine_draft.parts)
+        .build_part_options("Core", &app.run.as_ref().unwrap().routine_draft.parts)
         .len();
     pick_row(&mut app, clear);
     assert_eq!(
-        app.routine_draft.name.as_str(),
+        app.run.as_mut().unwrap().routine_draft.name.as_str(),
         "",
         "clearing the Core clears it"
     );
@@ -319,7 +348,7 @@ fn the_name_follows_the_core_until_the_player_types_one() {
     app.handle_key(GameKey::Enter);
     choose(&mut app, 0, damage());
     assert_eq!(
-        app.routine_draft.name.as_str(),
+        app.run.as_mut().unwrap().routine_draft.name.as_str(),
         "Heals",
         "a typed name stays"
     );

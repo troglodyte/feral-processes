@@ -328,7 +328,7 @@ fn c_beside_a_rig_opens_the_tool_holder() {
 
     assert_eq!(app.mode, Mode::RigTool);
     assert!(
-        app.rig_tool.is_some(),
+        app.run.as_mut().unwrap().rig_tool.is_some(),
         "the screen carries the rig it opened"
     );
 
@@ -336,7 +336,10 @@ fn c_beside_a_rig_opens_the_tool_holder() {
     assert_eq!(app.mode, Mode::RigTool, "Esc goes to the rail first");
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode, Mode::Playing);
-    assert!(app.rig_tool.is_none(), "and drops it on the way out");
+    assert!(
+        app.run.as_mut().unwrap().rig_tool.is_none(),
+        "and drops it on the way out"
+    );
 }
 
 /// The hub follows the party: out of the rig's reach its entry goes.
@@ -352,6 +355,6 @@ fn the_tool_holder_closes_when_the_party_leaves_the_rig() {
     app.settle_hub();
 
     assert_eq!(app.hub_page(), Some(&HubPageKey::Named("You")));
-    assert!(app.rig_tool.is_none());
+    assert!(app.run.as_mut().unwrap().rig_tool.is_none());
     assert!(app.held_structure().is_none());
 }

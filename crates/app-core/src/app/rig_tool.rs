@@ -36,21 +36,30 @@ impl App {
     /// there. `false` leaves the screen empty; the hub's refresh closes it.
     fn show_rig_tool(&mut self, rig: Entity) -> bool {
         let Some(view) = self.game().and_then(|g| g.rig_tool_view(rig)) else {
-            self.rig_tool = None;
+            if let Some(run) = &mut self.run {
+                run.rig_tool = None;
+            }
             return false;
         };
-        self.rig_tool = Some(RigToolScreen { rig, view });
+        if let Some(run) = &mut self.run {
+            run.rig_tool = Some(RigToolScreen { rig, view });
+        }
         true
     }
 
     fn refresh_rig_tool(&mut self) {
-        if let Some(rig) = self.rig_tool.as_ref().map(|s| s.rig) {
+        if let Some(rig) = self
+            .run
+            .as_ref()
+            .and_then(|run| run.rig_tool.as_ref())
+            .map(|s| s.rig)
+        {
             self.show_rig_tool(rig);
         }
     }
 
     pub(crate) fn handle_rig_tool_key(&mut self, key: GameKey) {
-        let Some(screen) = &self.rig_tool else {
+        let Some(screen) = self.run.as_ref().and_then(|run| run.rig_tool.as_ref()) else {
             return;
         };
         let (rig, rows) = (screen.rig, screen.view.candidates.len());
@@ -77,8 +86,9 @@ impl App {
 
     fn fit_selected_rig_tool(&mut self, rig: Entity) {
         let tool = self
-            .rig_tool
+            .run
             .as_ref()
+            .and_then(|run| run.rig_tool.as_ref())
             .and_then(|s| s.view.candidates.get(self.menu_selected))
             .map(|row| row.id.clone());
         let (Some(tool), Some(game)) = (tool, self.game_mut()) else {

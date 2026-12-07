@@ -351,12 +351,12 @@ impl App {
     /// shows the last structure's rows.
     pub(crate) fn drop_page_state(&mut self) {
         self.clear_basket();
-        self.depot_filter = None;
-        self.machine_recipe = None;
-        self.rig_tool = None;
-        self.siphon = None;
-        self.splice_rig = None;
         if let Some(run) = &mut self.run {
+            run.depot_filter = None;
+            run.machine_recipe = None;
+            run.rig_tool = None;
+            run.siphon = None;
+            run.splice_rig = None;
             run.pending_plot = None;
             run.pending_breed_bay = None;
             run.pending_breed_first = None;

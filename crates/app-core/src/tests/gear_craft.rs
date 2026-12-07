@@ -65,8 +65,8 @@ fn choose(app: &mut App, row: usize, part: WeaponPart) {
     let game = app.game().unwrap();
     let options = game.design_part_options(
         part.category(),
-        &app.design_draft.parts,
-        app.design_draft.affixes.len(),
+        &app.run.as_ref().unwrap().design_draft.parts,
+        app.run.as_ref().unwrap().design_draft.affixes.len(),
     );
     let at = options.iter().position(|o| o.part == part).unwrap();
     pick_row(app, at);
@@ -124,7 +124,10 @@ fn compiling_a_weapon_puts_one_in_the_pack_and_clears_the_draft() {
     open_page(&mut app, Mode::WeaponBuild);
     choose(&mut app, row_of(Category::Frame), edge());
     choose(&mut app, row_of(Category::Rider), bleed());
-    assert_eq!(app.design_draft.parts, vec![edge(), bleed()]);
+    assert_eq!(
+        app.run.as_mut().unwrap().design_draft.parts,
+        vec![edge(), bleed()]
+    );
 
     pick_row(&mut app, DESIGN_NAME_ROW);
     assert_eq!(app.mode, Mode::WeaponBuildName);
@@ -135,8 +138,14 @@ fn compiling_a_weapon_puts_one_in_the_pack_and_clears_the_draft() {
     fund(&mut app, &[edge(), bleed()]);
     pick_row(&mut app, DESIGN_COMPILE_ROW);
     assert_eq!(app.status_line, None);
-    assert!(app.design_draft.parts.is_empty(), "the draft resets");
-    assert_eq!(app.design_draft.row, DESIGN_COMPILE_ROW);
+    assert!(
+        app.run.as_mut().unwrap().design_draft.parts.is_empty(),
+        "the draft resets"
+    );
+    assert_eq!(
+        app.run.as_mut().unwrap().design_draft.row,
+        DESIGN_COMPILE_ROW
+    );
     assert_eq!(built_weapons(&app), 1);
 }
 
@@ -144,10 +153,10 @@ fn compiling_a_weapon_puts_one_in_the_pack_and_clears_the_draft() {
 fn a_refused_compile_keeps_the_draft_and_says_why() {
     let mut app = forge_app(81_014);
     open_page(&mut app, Mode::WeaponBuild);
-    app.design_draft.parts = vec![edge()];
+    app.run.as_mut().unwrap().design_draft.parts = vec![edge()];
     pick_row(&mut app, DESIGN_COMPILE_ROW);
     assert_eq!(app.status_line.as_deref(), Some("Give the design a name."));
-    assert_eq!(app.design_draft.parts, vec![edge()]);
+    assert_eq!(app.run.as_mut().unwrap().design_draft.parts, vec![edge()]);
     assert_eq!(built_weapons(&app), 0);
 }
 
@@ -159,7 +168,7 @@ fn a_greyed_part_refuses_with_its_reason_and_the_list_stays_open() {
     let _ = game.dev_unlock_research(&whip.node_id());
     let _ = game.dev_unlock_research(&WeaponPart::Extend.node_id());
     open_page(&mut app, Mode::WeaponBuild);
-    app.design_draft.parts = vec![whip];
+    app.run.as_mut().unwrap().design_draft.parts = vec![whip];
     // A Launcher already swings at full range, so Extend is listed but greyed.
     pick_row(&mut app, row_of(Category::Range));
     assert_eq!(app.mode, Mode::WeaponBuildPick);
@@ -178,9 +187,18 @@ fn the_part_picker_filters_by_typing_and_esc_clears_before_leaving() {
         .dev_unlock_research(&lance.node_id());
     open_page(&mut app, Mode::WeaponBuild);
     pick_row(&mut app, row_of(Category::Frame));
-    let all = design_pick_visible(app.game().unwrap(), &app.design_draft, app.filter_text()).len();
+    let all = design_pick_visible(
+        app.game().unwrap(),
+        &app.run.as_ref().unwrap().design_draft,
+        app.filter_text(),
+    )
+    .len();
     type_text(&mut app, "edge");
-    let visible = design_pick_visible(app.game().unwrap(), &app.design_draft, app.filter_text());
+    let visible = design_pick_visible(
+        app.game().unwrap(),
+        &app.run.as_ref().unwrap().design_draft,
+        app.filter_text(),
+    );
     assert!(!visible.is_empty() && visible.len() < all, "{visible:?}");
     app.handle_key(GameKey::Esc);
     assert_eq!(
@@ -197,7 +215,7 @@ fn changing_the_frame_drops_a_modifier_the_new_frame_refuses() {
     let mut app = forge_app(81_007);
     let whip = WeaponPart::Frame(Frame::Whip, Version::V1);
     let _ = app.game_mut().unwrap().dev_unlock_research(&whip.node_id());
-    app.design_draft.parts = vec![edge(), WeaponPart::Extend];
+    app.run.as_mut().unwrap().design_draft.parts = vec![edge(), WeaponPart::Extend];
     let _ = app
         .game_mut()
         .unwrap()
@@ -205,7 +223,7 @@ fn changing_the_frame_drops_a_modifier_the_new_frame_refuses() {
     // Whip already swings at the longest range, so Extend cannot stay.
     open_page(&mut app, Mode::WeaponBuild);
     choose(&mut app, row_of(Category::Frame), whip);
-    assert_eq!(app.design_draft.parts, vec![whip]);
+    assert_eq!(app.run.as_mut().unwrap().design_draft.parts, vec![whip]);
 }
 
 #[test]
@@ -293,7 +311,7 @@ fn the_design_name_field_edits_where_the_cursor_is() {
     app.handle_key(GameKey::Right);
     app.handle_key(GameKey::Backspace);
     type_text(&mut app, "L");
-    assert_eq!(app.design_draft.name.as_str(), "Ldge");
+    assert_eq!(app.run.as_mut().unwrap().design_draft.name.as_str(), "Ldge");
     assert_eq!(app.mode, Mode::WeaponBuildName, "Left stays in the field");
 }
 
@@ -307,10 +325,10 @@ fn the_name_follows_the_frame_until_the_player_types_one() {
         .dev_unlock_research(&lance.node_id());
     open_page(&mut app, Mode::WeaponBuild);
     choose(&mut app, 0, edge());
-    assert_eq!(app.design_draft.name.as_str(), "Edge");
+    assert_eq!(app.run.as_mut().unwrap().design_draft.name.as_str(), "Edge");
     choose(&mut app, 0, lance);
     assert_eq!(
-        app.design_draft.name.as_str(),
+        app.run.as_mut().unwrap().design_draft.name.as_str(),
         "Lance",
         "a new Frame renames it"
     );
@@ -319,7 +337,7 @@ fn the_name_follows_the_frame_until_the_player_types_one() {
     app.handle_key(GameKey::Enter);
     choose(&mut app, 0, edge());
     assert_eq!(
-        app.design_draft.name.as_str(),
+        app.run.as_mut().unwrap().design_draft.name.as_str(),
         "Lancer",
         "a typed name stays"
     );

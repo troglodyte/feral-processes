@@ -35,15 +35,19 @@ impl App {
     /// there. `false` leaves the screen empty; the hub's refresh closes it.
     fn show_depot_filter(&mut self, depot: Entity) -> bool {
         let Some(view) = self.game().and_then(|g| g.depot_filter_view(depot)) else {
-            self.depot_filter = None;
+            if let Some(run) = &mut self.run {
+                run.depot_filter = None;
+            }
             return false;
         };
-        self.depot_filter = Some(DepotFilterScreen { depot, view });
+        if let Some(run) = &mut self.run {
+            run.depot_filter = Some(DepotFilterScreen { depot, view });
+        }
         true
     }
 
     pub(crate) fn handle_depot_filter_key(&mut self, key: GameKey) {
-        let Some(screen) = &self.depot_filter else {
+        let Some(screen) = self.run.as_ref().and_then(|run| run.depot_filter.as_ref()) else {
             return;
         };
         let (depot, rows) = (screen.depot, screen.view.rows.len());
@@ -65,8 +69,9 @@ impl App {
 
     fn set_selected_depot_filter(&mut self, depot: Entity, allowed: bool) {
         let items = self
-            .depot_filter
+            .run
             .as_ref()
+            .and_then(|run| run.depot_filter.as_ref())
             .and_then(|s| s.view.rows.get(self.menu_selected))
             .map(|row| row.items.clone());
         let (Some(items), Some(game)) = (items, self.game_mut()) else {
@@ -86,7 +91,12 @@ impl App {
     /// Re-reads the Depot after a write. The cursor is left where it is —
     /// the rows are the catalogue and a filter cannot reorder them.
     fn refresh_depot_filter(&mut self) {
-        let Some(depot) = self.depot_filter.as_ref().map(|s| s.depot) else {
+        let Some(depot) = self
+            .run
+            .as_ref()
+            .and_then(|run| run.depot_filter.as_ref())
+            .map(|s| s.depot)
+        else {
             return;
         };
         self.show_depot_filter(depot);

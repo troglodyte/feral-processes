@@ -403,6 +403,31 @@ pub struct Run {
     /// already legible from the rows — a pack-side carrier with nowhere to
     /// put it simply will not move.
     pub basket_rack_room: u32,
+    /// The Depot whose allow/deny list `Mode::DepotFilter` is editing, and
+    /// what it last read of it — `None` whenever that screen is shut.
+    ///
+    /// Unlike the basket above this is not pending state: every keypress
+    /// writes through to the engine and re-reads, so what is here is a
+    /// cache of the answer rather than an edit waiting to be committed.
+    pub depot_filter: Option<DepotFilterScreen>,
+    /// The rig `Mode::RigTool` is fitting, and what it last read of it.
+    /// Session state, `depot_filter`'s reason — the screen acts on a
+    /// machine, so it is re-read after every edit rather than restored.
+    pub rig_tool: Option<RigToolScreen>,
+    /// The machine `Mode::MachineRecipe` is setting, and what it last read
+    /// of it. Session state, `rig_tool`'s reason.
+    pub machine_recipe: Option<MachineRecipeScreen>,
+    /// What `Mode::SpliceRig` last read of the player's implants, and the
+    /// install it is asking to confirm. Session state, `rig_tool`'s reason.
+    pub splice_rig: Option<SpliceRigScreen>,
+    /// The Power Siphon `Mode::Siphon` is acting on. Re-validated against
+    /// `Game::adjacent_structures` on every key, since the machine can be
+    /// destroyed or walked away from while the screen is open.
+    pub siphon: Option<Entity>,
+    /// The routine the Workbench's build page is designing.
+    pub routine_draft: RoutineDraft,
+    /// The weapon the Workbench's Build weapon page is designing.
+    pub design_draft: DesignDraft,
 }
 
 impl Run {
@@ -500,6 +525,13 @@ impl Run {
             basket_room: None,
             transfer_source: TransferSource::Base(TransferAt::PackOnly),
             basket_rack_room: 0,
+            depot_filter: None,
+            rig_tool: None,
+            machine_recipe: None,
+            splice_rig: None,
+            siphon: None,
+            routine_draft: RoutineDraft::default(),
+            design_draft: DesignDraft::default(),
             game,
         }
     }

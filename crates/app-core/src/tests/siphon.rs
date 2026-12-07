@@ -40,7 +40,7 @@ fn c_beside_a_structure_with_no_siphon_page_opens_no_siphon() {
     open_structure_page(&mut app);
 
     assert_ne!(app.mode, Mode::Siphon);
-    assert!(app.siphon.is_none());
+    assert!(app.run.as_mut().unwrap().siphon.is_none());
 }
 
 #[test]
@@ -92,7 +92,7 @@ fn esc_leaves_the_siphon_screen_writing_nothing() {
     app.handle_key(GameKey::Esc);
 
     assert_eq!(app.mode, Mode::Playing);
-    assert!(app.siphon.is_none());
+    assert!(app.run.as_mut().unwrap().siphon.is_none());
     let game = app.game_mut().unwrap();
     assert_eq!(game.siphon_holder(siphon), None);
     assert_eq!(game.program_role(program), Some(ProgramRole::Staff));
@@ -114,7 +114,7 @@ fn a_siphon_screen_leaves_when_the_party_is_no_longer_beside_it() {
     app.refresh_beside();
 
     assert_eq!(app.hub_page(), Some(&HubPageKey::Named("You")));
-    assert!(app.siphon.is_none());
+    assert!(app.run.as_mut().unwrap().siphon.is_none());
     let game = app.game_mut().unwrap();
     assert_eq!(game.program_role(program), Some(ProgramRole::Staff));
 }

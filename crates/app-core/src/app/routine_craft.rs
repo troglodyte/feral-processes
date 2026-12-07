@@ -44,16 +44,20 @@ pub struct RoutineDraft {
 
 impl App {
     pub(crate) fn drop_routine_craft_state(&mut self) {
-        self.routine_draft = RoutineDraft::default();
+        if let Some(run) = &mut self.run {
+            run.routine_draft = RoutineDraft::default();
+        }
     }
 
     pub(crate) fn handle_routine_build_key(&mut self, key: GameKey) {
-        let Some(game) = self.game() else { return };
-        let rows = game.build_rows(&self.routine_draft.parts);
+        let Some(run) = &self.run else { return };
+        let rows = run.game.build_rows(&run.routine_draft.parts);
         let Some(idx) = self.selected_index(key, BUILD_PAGE_ROWS) else {
             return;
         };
-        self.routine_draft.row = idx;
+        if let Some(run) = &mut self.run {
+            run.routine_draft.row = idx;
+        }
         match idx {
             NAME_ROW => self.mode = Mode::RoutineBuildName,
             COMPILE_ROW => self.compile_draft(),
@@ -63,7 +67,9 @@ impl App {
                     self.refuse(why);
                     return;
                 }
-                self.routine_draft.picking = Some(row.slot);
+                if let Some(run) = &mut self.run {
+                    run.routine_draft.picking = Some(row.slot);
+                }
                 self.menu_selected = 0;
                 self.mode = Mode::RoutineBuildPick;
             }
@@ -71,18 +77,18 @@ impl App {
     }
 
     fn compile_draft(&mut self) {
-        let draft = std::mem::take(&mut self.routine_draft);
-        let Some(game) = self.game_mut() else { return };
-        match game.build_routine(draft.name.as_str(), &draft.parts) {
+        let Some(run) = &mut self.run else { return };
+        let draft = std::mem::take(&mut run.routine_draft);
+        match run.game.build_routine(draft.name.as_str(), &draft.parts) {
             Ok(_) => {
-                self.routine_draft = RoutineDraft {
+                run.routine_draft = RoutineDraft {
                     row: COMPILE_ROW,
                     ..RoutineDraft::default()
                 };
                 self.status_line = None;
             }
             Err(e) => {
-                self.routine_draft = draft;
+                run.routine_draft = draft;
                 self.refuse(e);
             }
         }
@@ -93,19 +99,20 @@ impl App {
             self.leave_pick();
             return;
         }
-        let Some(slot) = self.routine_draft.picking else {
+        let Some(slot) = self.run.as_ref().and_then(|run| run.routine_draft.picking) else {
             self.leave_pick();
             return;
         };
-        let Some(game) = self.game() else { return };
-        let options = game.build_part_options(slot, &self.routine_draft.parts);
-        let cap = game.part_cap();
+        let Some(run) = &self.run else { return };
+        let options = run.game.build_part_options(slot, &run.routine_draft.parts);
+        let cap = run.game.part_cap();
         let Some(idx) = self.selected_index(key, options.len() + 1) else {
             return;
         };
-        let defaulted =
-            self.routine_draft.name.as_str() == default_routine_name(&self.routine_draft.parts);
-        let parts = &mut self.routine_draft.parts;
+        let Some(run) = &mut self.run else { return };
+        let draft = &mut run.routine_draft;
+        let defaulted = draft.name.as_str() == default_routine_name(&draft.parts);
+        let parts = &mut draft.parts;
         if idx == options.len() {
             parts.retain(|p| p.slot() != slot);
         } else {
@@ -127,10 +134,9 @@ impl App {
             }
         }
         self.prune_draft();
-        if defaulted {
-            self.routine_draft
-                .name
-                .set(default_routine_name(&self.routine_draft.parts));
+        if defaulted && let Some(run) = &mut self.run {
+            let name = default_routine_name(&run.routine_draft.parts);
+            run.routine_draft.name.set(name);
         }
         self.leave_pick();
     }
@@ -138,8 +144,8 @@ impl App {
     /// Drops every part the Core no longer takes, so changing the Core never
     /// leaves a build the engine would refuse.
     fn prune_draft(&mut self) {
-        let Some(game) = self.game() else { return };
-        let parts = &self.routine_draft.parts;
+        let Some(run) = &mut self.run else { return };
+        let parts = &run.routine_draft.parts;
         let core: Vec<Subroutine> = parts
             .iter()
             .copied()
@@ -150,29 +156,36 @@ impl App {
             .copied()
             .filter(|part| {
                 part.slot() == "Core"
-                    || game
+                    || run
+                        .game
                         .build_part_options(part.slot(), &core)
                         .iter()
                         .any(|o| o.part == *part)
             })
             .collect();
-        self.routine_draft.parts = kept;
+        run.routine_draft.parts = kept;
     }
 
     fn leave_pick(&mut self) {
-        self.routine_draft.picking = None;
-        self.menu_selected = self.routine_draft.row;
+        if let Some(run) = &mut self.run {
+            run.routine_draft.picking = None;
+            self.menu_selected = run.routine_draft.row;
+        }
         self.mode = Mode::RoutineBuild;
     }
 
     pub(crate) fn handle_routine_build_name_key(&mut self, key: GameKey) {
         match key {
             GameKey::Esc | GameKey::Enter => {
-                self.menu_selected = self.routine_draft.row;
+                if let Some(run) = &self.run {
+                    self.menu_selected = run.routine_draft.row;
+                }
                 self.mode = Mode::RoutineBuild;
             }
             key => {
-                self.routine_draft.name.edit(key, ROUTINE_NAME_MAX);
+                if let Some(run) = &mut self.run {
+                    run.routine_draft.name.edit(key, ROUTINE_NAME_MAX);
+                }
             }
         }
     }

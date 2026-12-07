@@ -67,13 +67,6 @@ impl App {
         // the app.
         let creation_catalogue = CreationCatalogue::load(&assets_dir).unwrap_or_default();
         Self {
-            depot_filter: None,
-            rig_tool: None,
-            machine_recipe: None,
-            splice_rig: None,
-            siphon: None,
-            routine_draft: RoutineDraft::default(),
-            design_draft: DesignDraft::default(),
             mode: Mode::MainMenu,
             run: None,
             status_line: profile_warning,

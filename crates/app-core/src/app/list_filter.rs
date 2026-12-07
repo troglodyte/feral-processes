@@ -14,7 +14,7 @@ use crate::app::inventory::{INVENTORY_SLOT_ROWS, inventory_visible};
 use crate::app::stack_market::market_visible;
 use crate::app::tactical::tactical_items_visible;
 use crate::app::trade::trade_visible;
-use crate::run::{game_of, game_of_mut};
+use crate::run::game_of;
 use crate::{App, GameKey, Mode};
 
 /// One screen's filter. `row` is the highlight to restore when the player
@@ -165,7 +165,8 @@ impl App {
         let filter = self.filter_text().to_owned();
         let structure = self.pending_trade_structure;
         let at_bench = self.craft_at_bench();
-        let game = game_of_mut(&mut self.run)?;
+        let run = self.run.as_mut()?;
+        let (game, design_draft) = (&mut run.game, &run.design_draft);
         match self.mode {
             Mode::TradeAction => Some(trade_visible(game, structure?, &filter).total()),
             Mode::StackMarket => {
@@ -176,7 +177,7 @@ impl App {
             Mode::DevItemPicker => Some(dev_item_visible(game, &filter).len()),
             Mode::Craft => Some(craft_visible(at_bench, game, &filter).len()),
             Mode::WeaponBuildPick => {
-                Some(design_pick_visible(game, &self.design_draft, &filter).len() + 1)
+                Some(design_pick_visible(game, design_draft, &filter).len() + 1)
             }
             Mode::PutDown => Some(put_down_visible(&game.put_down_options(), &filter).len()),
             Mode::TacticalItem => Some(tactical_items_visible(game, &filter).len()),

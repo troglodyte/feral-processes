@@ -1090,22 +1090,32 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
     // and `game` below borrows `app.game_mut()`. It is one Depot's rows, so
     // the clone is the item catalogue once per frame rather than per row.
     let depot_filter = match app.mode {
-        Mode::DepotFilter => app.depot_filter.clone(),
+        Mode::DepotFilter => app.run.as_ref().and_then(|run| run.depot_filter.clone()),
         _ => None,
     };
-    let siphon = app.siphon;
-    let routine_draft = app.routine_draft.clone();
-    let design_draft = app.design_draft.clone();
+    let siphon = app.run.as_ref().and_then(|run| run.siphon);
+    let routine_draft = app
+        .run
+        .as_ref()
+        .map(|run| run.routine_draft.clone())
+        .unwrap_or_default();
+    let design_draft = app
+        .run
+        .as_ref()
+        .map(|run| run.design_draft.clone())
+        .unwrap_or_default();
     let splice_rig = match app.mode {
-        Mode::SpliceRig => app.splice_rig.clone(),
+        Mode::SpliceRig => app.run.as_ref().and_then(|run| run.splice_rig.clone()),
         _ => None,
     };
     let rig_tool = match app.mode {
-        Mode::RigTool => app.rig_tool.clone(),
+        Mode::RigTool => app.run.as_ref().and_then(|run| run.rig_tool.clone()),
         _ => None,
     };
     let machine_recipe = match app.mode {
-        Mode::MachineRecipe | Mode::MachineRecipeConfirm => app.machine_recipe.clone(),
+        Mode::MachineRecipe | Mode::MachineRecipeConfirm => {
+            app.run.as_ref().and_then(|run| run.machine_recipe.clone())
+        }
         _ => None,
     };
     let excavate_brush = match app.mode {

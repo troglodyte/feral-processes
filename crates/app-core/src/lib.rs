@@ -2981,31 +2981,6 @@ pub struct App {
     /// opens it (`App::forge_pointer_click`). Cleared whenever the picker
     /// is entered.
     pub(crate) picker_clicked: Option<usize>,
-    /// The Depot whose allow/deny list `Mode::DepotFilter` is editing, and
-    /// what it last read of it — `None` whenever that screen is shut.
-    ///
-    /// Unlike the basket above this is not pending state: every keypress
-    /// writes through to the engine and re-reads, so what is here is a
-    /// cache of the answer rather than an edit waiting to be committed.
-    pub depot_filter: Option<DepotFilterScreen>,
-    /// The rig `Mode::RigTool` is fitting, and what it last read of it.
-    /// Session state, `depot_filter`'s reason — the screen acts on a
-    /// machine, so it is re-read after every edit rather than restored.
-    pub rig_tool: Option<RigToolScreen>,
-    /// The machine `Mode::MachineRecipe` is setting, and what it last read
-    /// of it. Session state, `rig_tool`'s reason.
-    pub machine_recipe: Option<MachineRecipeScreen>,
-    /// What `Mode::SpliceRig` last read of the player's implants, and the
-    /// install it is asking to confirm. Session state, `rig_tool`'s reason.
-    pub splice_rig: Option<SpliceRigScreen>,
-    /// The Power Siphon `Mode::Siphon` is acting on. Re-validated against
-    /// `Game::adjacent_structures` on every key, since the machine can be
-    /// destroyed or walked away from while the screen is open.
-    pub siphon: Option<Entity>,
-    /// The routine the Workbench's build page is designing.
-    pub routine_draft: RoutineDraft,
-    /// The weapon the Workbench's Build weapon page is designing.
-    pub design_draft: DesignDraft,
     /// How many of each caravan row the basket is holding, **index-aligned**
     /// with the drawn list: the wagon's offers first, then the cargo it will
     /// take, exactly as `caravan_row` resolves them.

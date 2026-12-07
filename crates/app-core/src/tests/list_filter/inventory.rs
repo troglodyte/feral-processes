@@ -100,7 +100,7 @@ fn enter_opens_the_filtered_row_and_esc_comes_back_to_it() {
     app.handle_key(GameKey::Enter);
     assert_eq!(app.mode(), Mode::InventoryItemAction);
     assert_eq!(
-        app.run.as_ref().unwrap().pending_inventory_item,
+        app.item_action().map(|s| s.copy.clone()),
         Some(pack(&app)[src].0.clone())
     );
     app.handle_key(GameKey::Esc);

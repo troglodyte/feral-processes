@@ -1120,10 +1120,8 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         .as_ref()
         .and_then(|run| run.pending_structure.clone());
     let build_category = app.run.as_ref().and_then(|run| run.build_category);
-    let pending_item = app
-        .run
-        .as_ref()
-        .and_then(|run| run.pending_inventory_item.clone());
+    let item_action = app.item_action().cloned();
+    let erase = app.erase().cloned();
     let mod_copy = app.run.as_ref().and_then(|run| run.mod_copy.clone());
     let refit_copy = app.run.as_ref().and_then(|run| run.refit_copy.clone());
     let pending_inspect = app.item_describe().map(|s| s.inspect.clone());
@@ -1645,14 +1643,11 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
             base_report::draw_popup_parent(popup_parent.as_ref(), painter, m);
             draw_compiling(game, run.compile_progress.as_ref(), refusal, painter, m)
         }
-        Mode::EraseQuantity => draw_erase_quantity(
-            game,
-            run.pending_erase.clone(),
-            &run.erase_quantity_input,
-            refusal,
-            painter,
-            m,
-        ),
+        Mode::EraseQuantity => {
+            if let Some(erase) = &erase {
+                draw_erase_quantity(game, &erase.copy, erase.input.text(), refusal, painter, m)
+            }
+        }
         Mode::WorkOrderPick => {
             base_report::draw_popup_parent(popup_parent.as_ref(), painter, m);
             draw_work_order_pick(&orderable, selected, refusal, painter, m)
@@ -1777,16 +1772,10 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
             m,
         ),
         Mode::InventoryItemAction => {
-            let zone = game.player_status().zone;
-            draw_inventory_item_action(
-                game,
-                pending_item.clone(),
-                zone,
-                selected,
-                refusal,
-                painter,
-                m,
-            )
+            if let Some(item) = &item_action {
+                let zone = game.player_status().zone;
+                draw_inventory_item_action(game, &item.copy, zone, selected, refusal, painter, m)
+            }
         }
         Mode::ItemDescribe => {
             if let Some(inspect) = &pending_inspect {

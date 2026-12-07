@@ -226,3 +226,8 @@ pub(crate) fn is_beside(app: &App, entity: Entity) -> bool {
         .iter()
         .any(|s| s.entity == entity)
 }
+
+/// Opens the pack's action page on `copy`, as picking its row does.
+pub(crate) fn open_item_action(app: &mut App, copy: GearCopy) {
+    app.enter(ScreenState::ItemAction(ItemActionScreen { copy }));
+}

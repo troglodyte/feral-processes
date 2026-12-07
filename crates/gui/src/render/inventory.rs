@@ -11,18 +11,17 @@ use feral_processes_app_core::{equip_swap_visible, inventory_visible};
 
 pub(super) fn draw_erase_quantity(
     game: &mut Game,
-    pending: Option<GearCopy>,
+    copy: &GearCopy,
     quantity_input: &str,
     refusal: Option<&str>,
     painter: &Painter,
     m: &Metrics,
 ) {
-    let Some(copy) = pending else { return };
     let status = game.player_status();
     let held = status
         .inventory
         .iter()
-        .find(|r| r.copy == copy)
+        .find(|r| r.copy == *copy)
         .map(|r| r.qty)
         .unwrap_or(0);
     let shown = if quantity_input.is_empty() {
@@ -36,7 +35,7 @@ pub(super) fn draw_erase_quantity(
         // notice which copy is highlighted.
         text_row(format!(
             "Erase how many {}{}?",
-            game.copy_name(&copy),
+            game.copy_name(copy),
             match copy.tier {
                 0 => String::new(),
                 tier => format!(" {}", item_fusion_note(tier)),
@@ -773,28 +772,17 @@ fn routine_mechanics(grant: &RoutineDetailView) -> Vec<String> {
 
 pub(super) fn draw_inventory_item_action(
     game: &mut Game,
-    copy: Option<GearCopy>,
+    copy: &GearCopy,
     zone_level: u32,
     selected: usize,
     refusal: Option<&str>,
     painter: &Painter,
     m: &Metrics,
 ) {
-    let Some(copy) = copy else {
-        draw_popup(
-            "Item",
-            PopupSize::Small,
-            &[text_row("Nothing selected.")],
-            refusal,
-            painter,
-            m,
-        );
-        return;
-    };
     let title = format!(
         "{}{}",
-        game.copy_name(&copy),
-        equip_preview_tag(game, &copy, zone_level)
+        game.copy_name(copy),
+        equip_preview_tag(game, copy, zone_level)
     );
     let mut rows = vec![Row::TextColored(title, TEXT)];
     // The same lines the list this screen was opened from carries, so the

@@ -90,7 +90,7 @@ fn dirty_the_screens(run: &mut Run) {
     run.command_return_row = Some(3);
     run.pending_trade_structure = Some(Entity::PLACEHOLDER);
     run.pending_trade_choice = Some(TradeChoice::Buy(ItemId::from("core_fragment")));
-    run.trade_origin = TradeOrigin::Inventory;
+    run.trade_origin = TradeOrigin::Inventory(None);
     run.pending_trade_program = Some(ProgramSaleOption {
         entity: Entity::PLACEHOLDER,
         name: "Sparkgrub".to_string(),
@@ -134,7 +134,6 @@ fn dirty_the_screens(run: &mut Run) {
     run.pending_outpost = Some((3, 4));
     run.outpost_name.set("half a name");
     let copy = GearCopy::plain(ItemId::from("core_fragment"));
-    run.pending_inventory_item = Some(copy.clone());
     run.mod_copy = Some(copy.clone());
     run.refit_copy = Some(copy.clone());
     run.pending_swap_slot = Some(EquipmentSlot::Weapon);
@@ -143,8 +142,6 @@ fn dirty_the_screens(run: &mut Run) {
     run.pending_memory_program = Some(Entity::PLACEHOLDER);
     run.memories_origin = Mode::Manifest;
     run.memories_return_row = 4;
-    run.pending_erase = Some(copy);
-    run.erase_quantity_input = "12".into();
     run.pending_battle_action = Some(ActionKind::Special);
     run.pending_party_attack = true;
     run.pending_special_ability = Some(1);
@@ -219,7 +216,6 @@ fn assert_screens_start_clean(run: &Run) {
     assert_eq!(run.pending_settlement, None);
     assert_eq!(run.pending_outpost, None);
     assert_eq!(run.outpost_name.as_str(), "");
-    assert_eq!(run.pending_inventory_item, None);
     assert_eq!(run.mod_copy, None);
     assert_eq!(run.refit_copy, None);
     assert_eq!(run.pending_swap_slot, None);
@@ -228,8 +224,6 @@ fn assert_screens_start_clean(run: &Run) {
     assert_eq!(run.pending_memory_program, None);
     assert_eq!(run.memories_origin, Mode::Companion);
     assert_eq!(run.memories_return_row, 0);
-    assert_eq!(run.pending_erase, None);
-    assert!(run.erase_quantity_input.is_empty());
     assert_eq!(run.pending_battle_action, None);
     assert!(!run.pending_party_attack);
     assert_eq!(run.pending_special_ability, None);

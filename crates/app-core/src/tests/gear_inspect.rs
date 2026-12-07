@@ -171,9 +171,7 @@ fn inspect_opens_from_a_traders_shelf() {
 #[test]
 fn describe_and_inspect_are_the_same_page() {
     let mut app = test_app(947);
-    app.run.as_mut().unwrap().pending_inventory_item =
-        Some(gear(&ItemId::from(ids::CORE_FRAGMENT), 0));
-    app.set_mode_for_test(Mode::InventoryItemAction);
+    open_item_action(&mut app, gear(&ItemId::from(ids::CORE_FRAGMENT), 0));
 
     app.handle_key(GameKey::Char('d'));
 

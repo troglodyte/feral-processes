@@ -54,7 +54,7 @@ fn lowercase_d_does_nothing_in_the_pack() {
         "lowercase d must neither open the downed programs screen nor pick a row"
     );
     assert_eq!(app.filter_text(), "d", "the letter is filter text");
-    assert_eq!(app.run.as_mut().unwrap().pending_inventory_item, None);
+    assert!(app.item_action().is_none());
 }
 
 /// The store is a top-level screen, not a pocket of the pack: a body downs

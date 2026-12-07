@@ -74,11 +74,7 @@ fn digits_leave_a_long_screen_where_it_was() {
     for c in '0'..='9' {
         app.handle_key(GameKey::Char(c));
         assert_eq!(app.mode(), Mode::Inventory, "[{c}] left the screen");
-        assert_eq!(
-            app.run.as_mut().unwrap().pending_inventory_item,
-            None,
-            "[{c}] picked a row"
-        );
+        assert!(app.item_action().is_none(), "[{c}] picked a row");
     }
     assert_eq!(app.filter_text(), "0123456789");
 }

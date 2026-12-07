@@ -7,9 +7,10 @@
 //! until it has a row; most share one with their kin.
 
 use crate::{
-    App, BreedScreen, DepotFilterScreen, DevelopScreen, DownedScreen, ExtractScreen,
-    FieldRoutineScreen, FuseScreen, ItemDescribeScreen, MachineRecipeScreen, Mode, RefactorScreen,
-    RenameScreen, RigToolScreen, RoutinesScreen, SiphonScreen, SpliceRigScreen,
+    App, BreedScreen, DepotFilterScreen, DevelopScreen, DownedScreen, EraseScreen, ExtractScreen,
+    FieldRoutineScreen, FuseScreen, ItemActionScreen, ItemDescribeScreen, MachineRecipeScreen,
+    Mode, RefactorScreen, RenameScreen, RigToolScreen, RoutinesScreen, SiphonScreen,
+    SpliceRigScreen,
 };
 
 /// The data a screen holds while it is open. A mode that holds nothing is
@@ -35,6 +36,8 @@ pub enum ScreenState {
     FieldRoutine(FieldRoutineScreen),
     Downed(DownedScreen),
     ItemDescribe(ItemDescribeScreen),
+    ItemAction(ItemActionScreen),
+    Erase(EraseScreen),
 }
 
 impl ScreenState {
@@ -57,6 +60,8 @@ impl ScreenState {
             ScreenState::FieldRoutine(s) => Some(s.mode()),
             ScreenState::Downed(_) => Some(Mode::DownedPrograms),
             ScreenState::ItemDescribe(_) => Some(Mode::ItemDescribe),
+            ScreenState::ItemAction(_) => Some(Mode::InventoryItemAction),
+            ScreenState::Erase(_) => Some(Mode::EraseQuantity),
         }
     }
 }
@@ -204,6 +209,8 @@ held! {
     FieldRoutine(FieldRoutineScreen): field_routine;
     Downed(DownedScreen): downed;
     ItemDescribe(ItemDescribeScreen): item_describe;
+    ItemAction(ItemActionScreen): item_action;
+    Erase(EraseScreen): erase;
 }
 
 held_mut! {
@@ -218,6 +225,7 @@ held_mut! {
     Develop(DevelopScreen): develop_mut;
     Extract(ExtractScreen): extract_mut;
     FieldRoutine(FieldRoutineScreen): field_routine_mut;
+    Erase(EraseScreen): erase_mut;
 }
 
 impl App {
@@ -473,7 +481,7 @@ pub fn screen(mode: Mode) -> Screen {
             holds_state: true,
             ..MAP
         },
-        Mode::ItemDescribe => Screen {
+        Mode::ItemDescribe | Mode::InventoryItemAction | Mode::EraseQuantity => Screen {
             holds_state: true,
             ..MAP
         },
@@ -533,11 +541,9 @@ pub fn screen(mode: Mode) -> Screen {
         | Mode::OutpostPost
         | Mode::OutpostName
         | Mode::PhaseKeys
-        | Mode::InventoryItemAction
         | Mode::ModCopy
         | Mode::RefitCopy
         | Mode::ModPickAffix
-        | Mode::EraseQuantity
         | Mode::Tools
         | Mode::Companion
         | Mode::CompanionEquip

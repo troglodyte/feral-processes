@@ -13,8 +13,7 @@ fn worn_plate() -> GearCopy {
 }
 
 fn open_item_menu(app: &mut App) {
-    app.run.as_mut().unwrap().pending_inventory_item = Some(worn_plate());
-    app.set_mode_for_test(Mode::InventoryItemAction);
+    open_item_action(app, worn_plate());
 }
 
 #[test]

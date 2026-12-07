@@ -3,10 +3,10 @@
 //! variant is named in one place.
 
 use crate::{
-    App, BreedScreen, DepotFilterScreen, DevelopScreen, DownedScreen, Entity, ExtractScreen,
-    FieldRoutineScreen, FuseScreen, Game, GearCopy, GearInspect, ItemDescribeScreen,
-    MachineRecipeScreen, Mode, RefactorScreen, RenameScreen, RigToolScreen, RoutinesScreen,
-    ScreenState, SiphonScreen, SpliceRigScreen, screen,
+    App, BreedScreen, DepotFilterScreen, DevelopScreen, DownedScreen, Entity, EraseScreen,
+    ExtractScreen, FieldRoutineScreen, FuseScreen, Game, GearCopy, GearInspect, ItemActionScreen,
+    ItemDescribeScreen, MachineRecipeScreen, Mode, QuantityInput, RefactorScreen, RenameScreen,
+    RigToolScreen, RoutinesScreen, ScreenState, SiphonScreen, SpliceRigScreen, screen,
 };
 use feral_processes_engine::items::ItemId;
 use feral_processes_engine::views::{DepotFilterView, MachineRecipeView, RigToolView};
@@ -114,6 +114,13 @@ pub fn sample_state(mode: Mode, game: &mut Game) -> Option<ScreenState> {
             })
         }
         Mode::DownedPrograms => ScreenState::Downed(DownedScreen { program: 0 }),
+        Mode::InventoryItemAction => ScreenState::ItemAction(ItemActionScreen {
+            copy: GearCopy::plain(ItemId::from("crash_handler")),
+        }),
+        Mode::EraseQuantity => ScreenState::Erase(EraseScreen {
+            copy: GearCopy::plain(ItemId::from("crash_handler")),
+            input: QuantityInput::default(),
+        }),
         Mode::ItemDescribe => ScreenState::ItemDescribe(ItemDescribeScreen {
             inspect: GearInspect {
                 copy: GearCopy::plain(ItemId::from("crash_handler")),

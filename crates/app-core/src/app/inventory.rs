@@ -28,6 +28,22 @@ pub fn equip_swap_visible(rows: &[SwapRow], filter: &str) -> Vec<usize> {
         .collect()
 }
 
+/// What the pack's action page holds: the cargo row picked, as
+/// `(item, fusion tier)` — a fused copy and its ordinary spares are separate
+/// rows and every action on one has to say which it meant.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ItemActionScreen {
+    pub copy: GearCopy,
+}
+
+/// The erase-quantity page: the copy picked for destruction and the digits
+/// typed so far.
+#[derive(Clone, Debug, PartialEq)]
+pub struct EraseScreen {
+    pub copy: GearCopy,
+    pub input: QuantityInput,
+}
+
 impl App {
     /// `[A]` on the inventory and companion equip pages. The report is a
     /// confirmation for the status line, like fuse-all's; only a refusal
@@ -138,10 +154,8 @@ impl App {
             return;
         }
         if let Some(row) = pack_row(idx) {
-            if let Some(run) = &mut self.run {
-                run.pending_inventory_item = Some(row.copy.clone());
-            }
-            self.go(Mode::InventoryItemAction);
+            let copy = row.copy.clone();
+            self.enter(ScreenState::ItemAction(ItemActionScreen { copy }));
         }
     }
 
@@ -297,7 +311,7 @@ impl App {
             _ => {
                 if let Some(run) = &mut self.run {
                     run.pending_trade_choice = Some(TradeChoice::Sell(copy));
-                    run.trade_origin = TradeOrigin::Inventory;
+                    run.trade_origin = TradeOrigin::Inventory(None);
                 }
                 self.go(Mode::Trade);
             }
@@ -305,21 +319,13 @@ impl App {
     }
 
     pub(crate) fn handle_inventory_item_action_key(&mut self, key: GameKey) {
+        let Some(copy) = self.place.item_action().map(|s| s.copy.clone()) else {
+            return;
+        };
         if key == GameKey::Esc {
-            if let Some(run) = &mut self.run {
-                run.pending_inventory_item = None;
-            }
             self.go(Mode::Inventory);
             return;
         }
-        let Some(copy) = self
-            .run
-            .as_ref()
-            .and_then(|run| run.pending_inventory_item.clone())
-        else {
-            self.go(Mode::Inventory);
-            return;
-        };
         let actions: Vec<char> = {
             let Some(game) = self.game_mut() else {
                 self.go(Mode::Inventory);
@@ -337,14 +343,10 @@ impl App {
                 _ => None,
             });
         if idx.map(|i| actions[i]) == Some('x') {
-            if let Some(run) = &mut self.run {
-                run.pending_erase = Some(copy);
-                run.erase_quantity_input.clear();
-            }
-            self.go(Mode::EraseQuantity);
-            if let Some(run) = &mut self.run {
-                run.pending_inventory_item = None;
-            }
+            self.enter(ScreenState::Erase(EraseScreen {
+                copy,
+                input: QuantityInput::default(),
+            }));
             return;
         }
         if idx.map(|i| actions[i]) == Some('s') {
@@ -352,15 +354,14 @@ impl App {
             return;
         }
         if idx.map(|i| actions[i]) == Some('d') || key == GameKey::Char('I') {
-            // `pending_inventory_item` deliberately survives: Esc comes back
-            // here, to the action list for this same copy.
+            // The look holds this page by value: Esc comes back here, to the
+            // action list for this same copy.
             self.open_gear_inspect(copy, None);
             return;
         }
         if idx.map(|i| actions[i]) == Some('m') {
             if let Some(run) = &mut self.run {
                 run.mod_copy = Some(copy);
-                run.pending_inventory_item = None;
             }
             self.status_line = None;
             self.go(Mode::ModCopy);
@@ -369,7 +370,6 @@ impl App {
         if idx.map(|i| actions[i]) == Some('r') {
             if let Some(run) = &mut self.run {
                 run.refit_copy = Some(copy);
-                run.pending_inventory_item = None;
             }
             self.status_line = None;
             self.go(Mode::RefitCopy);
@@ -378,7 +378,6 @@ impl App {
         if idx.map(|i| actions[i]) == Some('p') {
             if let Some(run) = &mut self.run {
                 run.pending_trap = Some(copy.item.clone());
-                run.pending_inventory_item = None;
             }
             self.status_line = None;
             self.go(Mode::TrapDirection);
@@ -388,9 +387,6 @@ impl App {
             let Some(game) = self.game_mut() else { return };
             game.use_item(&copy.item);
             self.status_line = None;
-            if let Some(run) = &mut self.run {
-                run.pending_inventory_item = None;
-            }
             self.go(Mode::Inventory);
             return;
         }
@@ -411,9 +407,6 @@ impl App {
         match outcome {
             Ok(msg) => self.status_line = msg,
             Err(e) => self.refuse(e),
-        }
-        if let Some(run) = &mut self.run {
-            run.pending_inventory_item = None;
         }
         self.go(Mode::Inventory);
     }
@@ -436,7 +429,7 @@ impl App {
             .filter(|e| e.can_trade)
             .collect();
         if let Some(run) = &mut self.run {
-            run.trade_origin = TradeOrigin::Inventory;
+            run.trade_origin = TradeOrigin::Inventory(Some(copy.clone()));
             run.pending_trade_choice = Some(TradeChoice::Sell(copy));
             run.trade_quantity_input.clear();
         }
@@ -457,59 +450,35 @@ impl App {
         }
     }
 
-    /// Second page of the erase flow: how many units of `pending_erase` to
+    /// Second page of the erase flow: how many units of the picked copy to
     /// destroy. `[A]` erases the whole stack, matching the pre-cap
     /// behavior. An empty input on Enter means 1.
     pub(crate) fn handle_erase_quantity_key(&mut self, key: GameKey) {
-        let Some(copy) = self.run.as_ref().and_then(|run| run.pending_erase.clone()) else {
-            self.go(Mode::Inventory);
+        let Some(screen) = self.place.erase_mut() else {
             return;
         };
-        let stack_qty = self
-            .game()
-            .map(|g| {
-                g.player_status()
-                    .inventory
-                    .iter()
-                    .find(|r| r.copy == copy)
-                    .map(|r| r.qty)
-                    .unwrap_or(0)
-            })
-            .unwrap_or(0);
-        let typed = self
-            .run
-            .as_ref()
-            .map(|run| run.erase_quantity_input.clone())
-            .unwrap_or_default();
+        if screen.input.edit(key) {
+            return;
+        }
+        let copy = screen.copy.clone();
+        let typed = screen.input.value();
         match key {
-            GameKey::Esc => {
-                if let Some(run) = &mut self.run {
-                    run.pending_erase = None;
-                    run.erase_quantity_input.clear();
-                }
-                self.go(Mode::Inventory);
-            }
-            GameKey::Backspace => {
-                if let Some(run) = &mut self.run {
-                    run.erase_quantity_input.pop();
-                }
-            }
-            GameKey::Char(c) if c.is_ascii_digit() && typed.len() < 4 => {
-                if let Some(run) = &mut self.run {
-                    run.erase_quantity_input.push(c);
-                }
-            }
+            GameKey::Esc => self.go(Mode::Inventory),
             GameKey::Char('a') | GameKey::Char('A') => {
+                let stack_qty = self
+                    .game()
+                    .map(|g| {
+                        g.player_status()
+                            .inventory
+                            .iter()
+                            .find(|r| r.copy == copy)
+                            .map(|r| r.qty)
+                            .unwrap_or(0)
+                    })
+                    .unwrap_or(0);
                 self.commit_erase(copy, stack_qty);
             }
-            GameKey::Enter => {
-                let quantity: u32 = if typed.is_empty() {
-                    1
-                } else {
-                    typed.parse().unwrap_or(0)
-                };
-                self.commit_erase(copy.clone(), quantity);
-            }
+            GameKey::Enter => self.commit_erase(copy, typed),
             _ => {}
         }
     }
@@ -518,10 +487,6 @@ impl App {
     /// quantity of 0 is a silent no-op rather than a round-trip to the
     /// engine for an error, matching `commit_craft`.
     fn commit_erase(&mut self, copy: GearCopy, quantity: u32) {
-        if let Some(run) = &mut self.run {
-            run.pending_erase = None;
-            run.erase_quantity_input.clear();
-        }
         self.go(Mode::Inventory);
         if quantity == 0 {
             return;

@@ -59,6 +59,8 @@ const HELD: &[Mode] = &[
     Mode::FieldRoutineAlly,
     Mode::FieldRoutineCell,
     Mode::ItemDescribe,
+    Mode::InventoryItemAction,
+    Mode::EraseQuantity,
 ];
 
 /// Modes that open on a bare `go` and may also be handed state.
@@ -106,6 +108,8 @@ fn a_state_names_a_mode_whose_row_holds_state() {
         a_sample(Mode::FieldRoutineAlly),
         a_sample(Mode::FieldRoutineCell),
         a_sample(Mode::ItemDescribe),
+        a_sample(Mode::InventoryItemAction),
+        a_sample(Mode::EraseQuantity),
     ];
     for state in states {
         let mode = state.mode().expect("a held state names its screen");

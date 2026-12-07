@@ -22,9 +22,7 @@ fn erasing_asks_for_a_quantity_and_removes_exactly_that_many() {
         .map(|r| r.qty)
         .unwrap();
 
-    app.run.as_mut().unwrap().pending_inventory_item =
-        Some(gear(&ItemId::from(ids::CORE_FRAGMENT), 0));
-    app.set_mode_for_test(Mode::InventoryItemAction);
+    open_item_action(&mut app, gear(&ItemId::from(ids::CORE_FRAGMENT), 0));
     app.handle_key(GameKey::Char('x'));
     assert_eq!(
         app.mode(),
@@ -49,11 +47,27 @@ fn erasing_asks_for_a_quantity_and_removes_exactly_that_many() {
 }
 
 #[test]
+fn the_erase_prompt_takes_typed_digits_and_backspace_and_stops_at_four() {
+    let mut app = test_app(907);
+    open_item_action(&mut app, gear(&ItemId::from(ids::CORE_FRAGMENT), 0));
+    app.handle_key(GameKey::Char('x'));
+    for c in ['1', '2', '3', '4', '5'] {
+        app.handle_key(GameKey::Char(c));
+    }
+    assert_eq!(
+        app.erase().unwrap().input.text(),
+        "1234",
+        "a fifth digit is dropped"
+    );
+    app.handle_key(GameKey::Backspace);
+    assert_eq!(app.erase().unwrap().input.text(), "123");
+    assert_eq!(app.mode(), Mode::EraseQuantity);
+}
+
+#[test]
 fn erase_all_dumps_the_whole_stack() {
     let mut app = test_app(901);
-    app.run.as_mut().unwrap().pending_inventory_item =
-        Some(gear(&ItemId::from(ids::CORE_FRAGMENT), 0));
-    app.set_mode_for_test(Mode::InventoryItemAction);
+    open_item_action(&mut app, gear(&ItemId::from(ids::CORE_FRAGMENT), 0));
     app.handle_key(GameKey::Char('x'));
     app.handle_key(GameKey::Char('a'));
 
@@ -72,9 +86,7 @@ fn erase_all_dumps_the_whole_stack() {
 fn escaping_the_erase_prompt_erases_nothing() {
     let mut app = test_app(902);
     let before = app.game().unwrap().player_status().inventory;
-    app.run.as_mut().unwrap().pending_inventory_item =
-        Some(gear(&ItemId::from(ids::CORE_FRAGMENT), 0));
-    app.set_mode_for_test(Mode::InventoryItemAction);
+    open_item_action(&mut app, gear(&ItemId::from(ids::CORE_FRAGMENT), 0));
     app.handle_key(GameKey::Char('x'));
     app.handle_key(GameKey::Esc);
 
@@ -158,19 +170,21 @@ fn a_plain_resource_offers_only_describe_and_erase() {
 #[test]
 fn describe_opens_a_page_and_esc_returns_to_the_action_list() {
     let mut app = test_app(906);
-    app.run.as_mut().unwrap().pending_inventory_item =
-        Some(gear(&ItemId::from(ids::CORE_FRAGMENT), 0));
-    app.set_mode_for_test(Mode::InventoryItemAction);
+    open_item_action(&mut app, gear(&ItemId::from(ids::CORE_FRAGMENT), 0));
 
     app.handle_key(GameKey::Char('d'));
     assert_eq!(app.mode(), Mode::ItemDescribe);
-    assert_eq!(
-        app.run.as_mut().unwrap().pending_inventory_item,
-        Some(gear(&ItemId::from(ids::CORE_FRAGMENT), 0)),
-        "the page needs to still know which item it is describing"
+    assert!(
+        app.item_describe().is_some_and(|s| s.origin.is_some()),
+        "the page holds the action list it came from, copy and all"
     );
 
     app.handle_key(GameKey::Esc);
+    assert_eq!(
+        app.item_action().map(|s| s.copy.clone()),
+        Some(gear(&ItemId::from(ids::CORE_FRAGMENT), 0)),
+        "and the action list is still about the same item"
+    );
     assert_eq!(
         app.mode(),
         Mode::InventoryItemAction,
@@ -197,9 +211,7 @@ fn the_describe_page_reads_the_authored_ron_description() {
 #[test]
 fn fusing_without_enough_copies_explains_why_instead_of_ignoring_the_key() {
     let mut app = test_app(903);
-    app.run.as_mut().unwrap().pending_inventory_item =
-        Some(gear(&ItemId::from(ids::OVERCLOCK_CORE), 0));
-    app.set_mode_for_test(Mode::InventoryItemAction);
+    open_item_action(&mut app, gear(&ItemId::from(ids::OVERCLOCK_CORE), 0));
     app.handle_key(GameKey::Char('u'));
 
     assert_eq!(

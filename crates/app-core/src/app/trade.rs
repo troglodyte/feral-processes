@@ -120,8 +120,7 @@ impl App {
     /// Picks a nearby trading-post structure to open a trade session with.
     pub(crate) fn handle_trade_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            let back = self.abandoned_trade_mode_from_picker();
-            self.go(back);
+            self.abandon_trader_picker();
             return;
         }
         let Some(game) = self.game_mut() else { return };
@@ -138,23 +137,15 @@ impl App {
             // decided, so picking the post is the last question — go
             // straight to the quantity rather than back through a list the
             // player didn't come here for.
-            self.go(
-                match self
-                    .run
-                    .as_ref()
-                    .map_or(TradeOrigin::Trader, |run| run.trade_origin)
-                {
-                    TradeOrigin::Inventory
-                        if self
-                            .run
-                            .as_ref()
-                            .is_some_and(|run| run.pending_trade_choice.is_some()) =>
-                    {
-                        Mode::TradeQuantity
-                    }
-                    _ => Mode::TradeAction,
-                },
-            );
+            let from_pack = self.run.as_ref().is_some_and(|run| {
+                matches!(run.trade_origin, TradeOrigin::Inventory(_))
+                    && run.pending_trade_choice.is_some()
+            });
+            self.go(if from_pack {
+                Mode::TradeQuantity
+            } else {
+                Mode::TradeAction
+            });
         }
     }
 
@@ -353,40 +344,43 @@ impl App {
     /// Backing out of the trader picker. Reached from the map with `t`, in
     /// which case there is nothing behind it but the map, or from `[S]ell`
     /// with several posts in range, in which case the item's action page is.
-    fn abandoned_trade_mode_from_picker(&mut self) -> Mode {
-        match self
-            .run
-            .as_ref()
-            .map_or(TradeOrigin::Trader, |run| run.trade_origin)
-        {
-            TradeOrigin::Inventory => {
+    fn abandon_trader_picker(&mut self) {
+        let origin = self.run.as_ref().map(|run| run.trade_origin.clone());
+        match origin {
+            Some(TradeOrigin::Inventory(copy)) => {
                 if let Some(run) = &mut self.run {
                     run.pending_trade_choice = None;
                     run.trade_origin = TradeOrigin::Trader;
                 }
-                Mode::InventoryItemAction
+                self.back_to_pack(copy);
             }
-            TradeOrigin::Trader => Mode::Playing,
+            _ => self.go(Mode::Playing),
         }
     }
 
     /// Where backing out of a trade lands, without the tick-and-game-over
     /// handling `return_to_trade_list` does — nothing was bought or sold, so
     /// there is no tick to have starved anyone.
-    fn abandoned_trade_mode(&mut self) -> Mode {
-        match self
-            .run
-            .as_ref()
-            .map_or(TradeOrigin::Trader, |run| run.trade_origin)
-        {
-            TradeOrigin::Inventory => {
+    fn abandon_trade(&mut self) {
+        let origin = self.run.as_ref().map(|run| run.trade_origin.clone());
+        match origin {
+            Some(TradeOrigin::Inventory(copy)) => {
                 if let Some(run) = &mut self.run {
                     run.pending_trade_structure = None;
                     run.trade_origin = TradeOrigin::Trader;
                 }
-                Mode::InventoryItemAction
+                self.back_to_pack(copy);
             }
-            TradeOrigin::Trader => Mode::TradeAction,
+            _ => self.go(Mode::TradeAction),
+        }
+    }
+
+    /// The pack screen a sale from the pack came from: the action page for
+    /// the copy, or the list when the sale began on its quick key.
+    fn back_to_pack(&mut self, copy: Option<GearCopy>) {
+        match copy {
+            Some(copy) => self.enter(ScreenState::ItemAction(ItemActionScreen { copy })),
+            None => self.go(Mode::Inventory),
         }
     }
 
@@ -401,9 +395,9 @@ impl App {
         let back = match self
             .run
             .as_ref()
-            .map_or(TradeOrigin::Trader, |run| run.trade_origin)
+            .map_or(TradeOrigin::Trader, |run| run.trade_origin.clone())
         {
-            TradeOrigin::Inventory => {
+            TradeOrigin::Inventory(_) => {
                 if let Some(run) = &mut self.run {
                     run.pending_trade_structure = None;
                     run.trade_origin = TradeOrigin::Trader;
@@ -423,8 +417,7 @@ impl App {
                     run.pending_trade_choice = None;
                     run.trade_quantity_input.clear();
                 }
-                let back = self.abandoned_trade_mode();
-                self.go(back);
+                self.abandon_trade();
             }
             GameKey::Backspace => {
                 if let Some(run) = &mut self.run {
@@ -474,8 +467,7 @@ impl App {
                 // Nothing traded and no tick spent, so this is the same
                 // step back Esc takes.
                 if quantity == 0 {
-                    let back = self.abandoned_trade_mode();
-                    self.go(back);
+                    self.abandon_trade();
                     return;
                 }
                 self.execute_trade(structure, choice, quantity);

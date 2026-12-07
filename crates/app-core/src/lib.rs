@@ -44,6 +44,7 @@ pub use app::gear_craft::{
 pub use app::group_menu::GroupMenuRow;
 pub use app::hub::HubTab;
 pub use app::hub::{FixedPage, Hub, HubKind, HubPage, HubPageKey};
+pub use app::inventory::{EraseScreen, ItemActionScreen};
 pub use app::inventory::{equip_swap_visible, inventory_visible};
 pub use app::inventory_hub::{
     BESIDE_SECTION, INVENTORY_PAGES, MEMBER_TABS, PARTY_SECTION, PROGRAMS_SECTION, ROSTER_TABS,
@@ -59,6 +60,7 @@ pub use app::map_keybar::{KeyGroup, MapLocale, locale_keybar};
 pub use app::outposts::OutpostPostRow;
 pub use app::party_screens::{DevelopScreen, RefactorScreen, RenameScreen};
 pub use app::pointer::{Direction, PointerEvent, PointerHit, Region};
+pub use app::quantity::QuantityInput;
 pub use app::reach_circles::{ReachCircle, ReachCircleStyle, ReachKind};
 pub use app::rig_tool::RigToolScreen;
 pub use app::routine_craft::{
@@ -2532,11 +2534,14 @@ impl Mode {
 /// there (see `App::return_to_trade_list`); one begun with `[S]ell` in the
 /// inventory has to go back to the inventory, because the trader's list is
 /// a screen that player never opened.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[derive(Clone, PartialEq, Debug, Default)]
 pub enum TradeOrigin {
     #[default]
     Trader,
-    Inventory,
+    /// The pack. Holds the copy of the item action page that began the sale,
+    /// which Esc reopens; `None` for the pack's quick `[S]`, which has no
+    /// such page behind it and so backs out to the pack list.
+    Inventory(Option<GearCopy>),
 }
 
 /// A line item picked in `Mode::TradeAction`, awaiting a quantity from

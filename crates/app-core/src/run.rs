@@ -241,10 +241,6 @@ pub struct Run {
     /// The ability index picked in `Mode::BattleSpecial`, awaiting a group
     /// from `Mode::BattleTarget` before it becomes a `BattleAction::Special`.
     pub pending_special_ability: Option<usize>,
-    /// The cargo row picked on `Mode::Inventory`, as `(item, fusion tier)`
-    /// — a fused copy and its ordinary spares are separate rows and every
-    /// action on one has to say which it meant.
-    pub pending_inventory_item: Option<GearCopy>,
     /// The copy `Mode::ModCopy` is editing. Re-keyed from the copy each
     /// apply or strip hands back, because a modded copy is a different
     /// ledger key from the one the screen was opened on.
@@ -280,11 +276,6 @@ pub struct Run {
     /// `menu_selected` as its scroll position (the history screen's
     /// mechanism) and put back on Esc.
     pub memories_return_row: usize,
-    /// The inventory item picked for erasure, awaiting a quantity from
-    /// `Mode::EraseQuantity`.
-    pub pending_erase: Option<GearCopy>,
-    /// Digits typed so far on the erase-quantity page.
-    pub erase_quantity_input: String,
     /// The settlement `Mode::Settlement` is showing, set from either of the
     /// two doors onto it: `Game::take_visit`, drained in
     /// `after_world_action` the tick a bump lands on the tile, or
@@ -526,7 +517,6 @@ impl Run {
             pending_battle_action: None,
             pending_party_attack: false,
             pending_special_ability: None,
-            pending_inventory_item: None,
             mod_copy: None,
             refit_copy: None,
             pending_swap_slot: None,
@@ -535,8 +525,6 @@ impl Run {
             pending_memory_program: None,
             memories_origin: Mode::Companion,
             memories_return_row: 0,
-            pending_erase: None,
-            erase_quantity_input: String::new(),
             pending_settlement: None,
             pending_outpost: None,
             outpost_name: TextField::default(),

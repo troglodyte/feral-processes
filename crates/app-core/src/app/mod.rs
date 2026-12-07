@@ -49,6 +49,7 @@ pub mod party_screens;
 mod playing;
 pub(crate) mod pointer;
 mod progression;
+pub mod quantity;
 pub(crate) mod reach_circles;
 mod refit_copy;
 pub mod rig_tool;

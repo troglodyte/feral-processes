@@ -2921,10 +2921,6 @@ pub struct App {
     /// back" work.
     pub help_stack: Vec<String>,
     pub quit: bool,
-    /// The category `Mode::Build` has open, or `None` on its top level.
-    /// Cleared whenever the Deploy tab is entered, so the menu never reopens
-    /// inside a category the player left by some other door.
-    pub build_category: Option<feral_processes_engine::structures::StructureCategory>,
     /// Which screen opened the screen that is up, if one did — where
     /// `App::close_screen` sends Esc. `None` for a screen reached straight
     /// from the map, and cleared the moment the map is reached again.
@@ -2996,18 +2992,6 @@ pub struct App {
     pub menu_selected: usize,
     /// Typed list filters, innermost last (see `app::list_filter`).
     pub(crate) list_filters: Vec<app::list_filter::ListFilter>,
-    /// The column half of `Mode::BaseStaff`'s cursor — `menu_selected` is
-    /// the row half, shared with every other menu. A second field rather
-    /// than widening `menu_selected` into a pair, since only this one
-    /// screen has a column to point at; reset to 0 whenever `BaseStaff` is
-    /// entered, `menu_selected`'s own rule.
-    pub work_column: usize,
-    /// The chunk at the middle of `Mode::WorldMap`'s grid. Set to the
-    /// party's chunk on opening and moved by the arrows; not saved.
-    pub world_map_center: (i32, i32),
-    /// Whether `Mode::WorldMap`'s arrows drive the place list rather than
-    /// pan the grid. Tab flips it; `open_world_map` clears it. Not saved.
-    pub world_map_list_focused: bool,
     /// Whether `Mode::HelpPage`'s Up/Down move `help_link_selected` through
     /// the further-reading links rather than scroll the prose. Tab flips it;
     /// every page change clears it. Not saved.

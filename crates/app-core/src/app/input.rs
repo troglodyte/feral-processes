@@ -531,12 +531,16 @@ impl App {
         // own reset rule — no other screen reads it, so there is no
         // `keeps_highlight` pair to preserve it across.
         if self.mode != mode_before && self.mode == Mode::BaseStaff {
-            self.work_column = 0;
+            if let Some(run) = &mut self.run {
+                run.work_column = 0;
+            }
         }
         // The Deploy tab opens on its list of categories, whichever way it
         // was reached; only its own keys open one.
         if self.mode != mode_before && self.mode == Mode::Build {
-            self.build_category = None;
+            if let Some(run) = &mut self.run {
+                run.build_category = None;
+            }
         }
         // A group menu's origin only outlives the screen it opened. Landing
         // on the map means the errand is over — completing an action drops

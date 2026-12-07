@@ -20,23 +20,29 @@ fn party_chunk(app: &mut App) -> (i32, i32) {
 fn opening_centres_on_the_party_chunk() {
     let mut app = open(910);
     let party = party_chunk(&mut app);
-    assert_eq!(app.world_map_center, party);
+    assert_eq!(app.run.as_mut().unwrap().world_map_center, party);
     assert_eq!(app.menu_selected, 0);
 }
 
 #[test]
 fn arrows_pan_and_p_recentres() {
     let mut app = open(911);
-    let home = app.world_map_center;
+    let home = app.run.as_mut().unwrap().world_map_center;
     app.handle_key(GameKey::Right);
     app.handle_key(GameKey::Down);
-    assert_eq!(app.world_map_center, (home.0 + 1, home.1 + 1));
+    assert_eq!(
+        app.run.as_mut().unwrap().world_map_center,
+        (home.0 + 1, home.1 + 1)
+    );
     app.handle_key(GameKey::Left);
     app.handle_key(GameKey::Up);
     app.handle_key(GameKey::Up);
-    assert_eq!(app.world_map_center, (home.0, home.1 - 1));
+    assert_eq!(
+        app.run.as_mut().unwrap().world_map_center,
+        (home.0, home.1 - 1)
+    );
     app.handle_key(GameKey::Char('P'));
-    assert_eq!(app.world_map_center, home);
+    assert_eq!(app.run.as_mut().unwrap().world_map_center, home);
     assert_eq!(app.mode, Mode::WorldMap);
 }
 
@@ -50,28 +56,31 @@ fn esc_returns_to_playing() {
 #[test]
 fn world_map_opens_with_map_focus_and_arrows_pan() {
     let mut app = open(913);
-    assert!(!app.world_map_list_focused);
+    assert!(!app.run.as_mut().unwrap().world_map_list_focused);
     assert!(app.world_map_marks().len() >= 2, "home and a town at least");
-    let home = app.world_map_center;
+    let home = app.run.as_mut().unwrap().world_map_center;
     app.handle_key(GameKey::Down);
     assert_eq!(app.menu_selected, 0, "Down pans, it does not move the row");
-    assert_eq!(app.world_map_center, (home.0, home.1 + 1));
+    assert_eq!(
+        app.run.as_mut().unwrap().world_map_center,
+        (home.0, home.1 + 1)
+    );
 }
 
 #[test]
 fn tab_moves_focus_to_the_list_where_up_down_move_the_highlight_and_the_centre_stays() {
     let mut app = open(918);
     assert!(app.world_map_marks().len() >= 2);
-    let home = app.world_map_center;
+    let home = app.run.as_mut().unwrap().world_map_center;
     app.handle_key(GameKey::Tab);
-    assert!(app.world_map_list_focused);
+    assert!(app.run.as_mut().unwrap().world_map_list_focused);
     app.handle_key(GameKey::Down);
     assert_eq!(app.menu_selected, 1);
     app.handle_key(GameKey::Up);
     app.handle_key(GameKey::Up);
     let last = app.world_map_marks().len() - 1;
     assert_eq!(app.menu_selected, last, "wraps");
-    assert_eq!(app.world_map_center, home);
+    assert_eq!(app.run.as_mut().unwrap().world_map_center, home);
     assert_eq!(app.mode, Mode::WorldMap);
 }
 
@@ -79,31 +88,34 @@ fn tab_moves_focus_to_the_list_where_up_down_move_the_highlight_and_the_centre_s
 fn shift_tab_moves_focus_like_tab_off_a_hub() {
     let mut app = open(922);
     app.handle_key(GameKey::ShiftTab);
-    assert!(app.world_map_list_focused);
+    assert!(app.run.as_mut().unwrap().world_map_list_focused);
     app.handle_key(GameKey::ShiftTab);
-    assert!(!app.world_map_list_focused);
+    assert!(!app.run.as_mut().unwrap().world_map_list_focused);
 }
 
 #[test]
 fn tab_again_returns_arrows_to_panning() {
     let mut app = open(919);
-    let home = app.world_map_center;
+    let home = app.run.as_mut().unwrap().world_map_center;
     app.handle_key(GameKey::Tab);
     app.handle_key(GameKey::Tab);
-    assert!(!app.world_map_list_focused);
+    assert!(!app.run.as_mut().unwrap().world_map_list_focused);
     app.handle_key(GameKey::Right);
-    assert_eq!(app.world_map_center, (home.0 + 1, home.1));
+    assert_eq!(
+        app.run.as_mut().unwrap().world_map_center,
+        (home.0 + 1, home.1)
+    );
     assert_eq!(app.menu_selected, 0);
 }
 
 #[test]
 fn clicking_a_list_row_lights_it_even_when_the_map_had_focus() {
     let mut app = open(921);
-    assert!(!app.world_map_list_focused);
+    assert!(!app.run.as_mut().unwrap().world_map_list_focused);
     app.pick_world_map_row(1);
     assert_eq!(app.menu_selected, 1);
     assert!(
-        app.world_map_list_focused,
+        app.run.as_mut().unwrap().world_map_list_focused,
         "the row drawn lit is the row clicked"
     );
 }
@@ -114,7 +126,7 @@ fn reopening_the_map_starts_on_the_map() {
     app.handle_key(GameKey::Tab);
     app.handle_key(GameKey::Esc);
     app.handle_key(GameKey::Char('g'));
-    assert!(!app.world_map_list_focused);
+    assert!(!app.run.as_mut().unwrap().world_map_list_focused);
 }
 
 #[test]
@@ -157,22 +169,22 @@ fn letters_pick_no_place() {
 #[test]
 fn enter_is_inert_on_the_map() {
     let mut app = open(922);
-    let home = app.world_map_center;
+    let home = app.run.as_mut().unwrap().world_map_center;
     app.handle_key(GameKey::Tab);
     app.handle_key(GameKey::Down);
     app.handle_key(GameKey::Enter);
     assert_eq!(app.mode, Mode::WorldMap);
     assert_eq!(app.menu_selected, 1);
-    assert_eq!(app.world_map_center, home);
+    assert_eq!(app.run.as_mut().unwrap().world_map_center, home);
 }
 
 #[test]
 fn an_empty_list_survives_tab_up_down_enter_c() {
     let mut app = open(923);
     // Panned far past anything walked: nothing is in view, so the list is empty.
-    app.world_map_center = (10_000, 10_000);
+    app.run.as_mut().unwrap().world_map_center = (10_000, 10_000);
     assert!(app.world_map_marks().is_empty());
-    let home = app.world_map_center;
+    let home = app.run.as_mut().unwrap().world_map_center;
     app.handle_key(GameKey::Tab);
     for k in [
         GameKey::Up,
@@ -182,7 +194,7 @@ fn an_empty_list_survives_tab_up_down_enter_c() {
     ] {
         app.handle_key(k);
     }
-    assert_eq!(app.world_map_center, home);
+    assert_eq!(app.run.as_mut().unwrap().world_map_center, home);
     assert_eq!(app.menu_selected, 0);
     assert_eq!(app.mode, Mode::WorldMap);
 }

@@ -809,7 +809,9 @@ pub fn draw(app: &mut App, fx: &mut Fx, painter: &Painter, reveal: bool, shortcu
                 Some(view) => world_map::draw_world_map(
                     &view,
                     app.menu_selected,
-                    app.world_map_list_focused,
+                    app.run
+                        .as_ref()
+                        .is_some_and(|run| run.world_map_list_focused),
                     pointing,
                     painter,
                     &m,
@@ -1012,7 +1014,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         .run
         .as_ref()
         .and_then(|run| run.pending_structure.clone());
-    let build_category = app.build_category;
+    let build_category = app.run.as_ref().and_then(|run| run.build_category);
     let pending_item = app
         .run
         .as_ref()
@@ -1077,7 +1079,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         commands: commands.as_deref(),
         work_orders: &work_orders,
         base_staff: base_staff.as_ref(),
-        work_column: app.work_column,
+        work_column: app.run.as_ref().map_or(0, |run| run.work_column),
         on_rail: app.hub_on_rail,
         perk_previews: &perk_previews,
     };

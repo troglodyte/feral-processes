@@ -529,6 +529,22 @@ pub struct Run {
     /// lands back with the highlight on it. Taken when the mode returns to a
     /// command page and cleared with `menu_origin`.
     pub(crate) command_return_row: Option<usize>,
+    /// The category `Mode::Build` has open, or `None` on its top level.
+    /// Cleared whenever the Deploy tab is entered, so the menu never reopens
+    /// inside a category the player left by some other door.
+    pub build_category: Option<feral_processes_engine::structures::StructureCategory>,
+    /// The column half of `Mode::BaseStaff`'s cursor — `menu_selected` is
+    /// the row half, shared with every other menu. A second field rather
+    /// than widening `menu_selected` into a pair, since only this one
+    /// screen has a column to point at; reset to 0 whenever `BaseStaff` is
+    /// entered, `menu_selected`'s own rule.
+    pub work_column: usize,
+    /// The chunk at the middle of `Mode::WorldMap`'s grid. Set to the
+    /// party's chunk on opening and moved by the arrows; not saved.
+    pub world_map_center: (i32, i32),
+    /// Whether `Mode::WorldMap`'s arrows drive the place list rather than
+    /// pan the grid. Tab flips it; `open_world_map` clears it. Not saved.
+    pub world_map_list_focused: bool,
 }
 
 impl Run {
@@ -654,6 +670,10 @@ impl Run {
             hub_last: [const { None }; Hub::ALL.len()],
             site_return: None,
             command_return_row: None,
+            build_category: None,
+            work_column: 0,
+            world_map_center: (0, 0),
+            world_map_list_focused: false,
             game,
         }
     }

@@ -58,7 +58,7 @@ fn hub_cases() -> Vec<(App, Mode)> {
         .expect("a fresh run offers a deploy category");
     app.mode = Mode::Build;
     app.settle_hub();
-    app.build_category = Some(category);
+    app.run.as_mut().unwrap().build_category = Some(category);
     cases.push((app, Mode::Build));
 
     // The pages whose footers only show in some world: Sorties needs a

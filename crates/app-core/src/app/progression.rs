@@ -205,7 +205,12 @@ impl App {
     /// and `Esc` when it steps back inside the page instead of to the rail.
     pub fn page_keys(&self) -> Vec<(&'static str, &'static str)> {
         let mut keys = Vec::new();
-        if self.mode == Mode::Build && self.build_category.is_some() {
+        if self.mode == Mode::Build
+            && self
+                .run
+                .as_ref()
+                .is_some_and(|run| run.build_category.is_some())
+        {
             keys.push(("Esc", "back"));
         }
         if self.mode == Mode::Research && self.training_offered(ResearchTree::Base) {

@@ -500,7 +500,7 @@ fn space_toggles_the_highlighted_cell() {
     app.mode = Mode::BaseStaff;
     app.hub_on_rail = false;
     app.menu_selected = 0;
-    app.work_column = 2; // Dig
+    app.run.as_mut().unwrap().work_column = 2; // Dig
 
     app.handle_key(GameKey::Char(' '));
 
@@ -571,12 +571,15 @@ fn space_and_a_toggle_the_drop_trooper_column() {
         app.handle_key(GameKey::Right);
     }
     let table = app.base_staff_table();
-    assert_eq!(app.work_column, table.columns.len() - 1);
     assert_eq!(
-        table.columns[app.work_column].key,
+        app.run.as_mut().unwrap().work_column,
+        table.columns.len() - 1
+    );
+    assert_eq!(
+        table.columns[app.run.as_mut().unwrap().work_column].key,
         WorkColumnKey::DropTrooper
     );
-    let trooper = app.work_column;
+    let trooper = app.run.as_mut().unwrap().work_column;
 
     app.handle_key(GameKey::Char(' '));
     let first = app.base_staff_table().rows[0].program.entity;
@@ -605,19 +608,23 @@ fn right_moves_the_column_cursor_and_stops_at_the_end() {
     stand_in_base(&mut app);
     app.mode = Mode::BaseStaff;
     app.hub_on_rail = false;
-    app.work_column = 0;
+    app.run.as_mut().unwrap().work_column = 0;
 
     for _ in 0..3 {
         app.handle_key(GameKey::Right);
     }
-    assert_eq!(app.work_column, 3, "BUILD, the last column");
+    assert_eq!(
+        app.run.as_mut().unwrap().work_column,
+        3,
+        "BUILD, the last column"
+    );
     app.handle_key(GameKey::Left);
-    assert_eq!(app.work_column, 2);
+    assert_eq!(app.run.as_mut().unwrap().work_column, 2);
 
     app.handle_key(GameKey::Right);
     app.handle_key(GameKey::Right);
     assert_eq!(app.mode, Mode::BaseStaff);
-    assert_eq!(app.work_column, 3);
+    assert_eq!(app.run.as_mut().unwrap().work_column, 3);
 }
 
 /// `A` toggles the whole highlighted column at once, off if every row in it
@@ -629,7 +636,7 @@ fn a_toggles_the_whole_highlighted_column() {
     stand_in_base(&mut app);
     app.mode = Mode::BaseStaff;
     app.hub_on_rail = false;
-    app.work_column = 1; // Guard
+    app.run.as_mut().unwrap().work_column = 1; // Guard
 
     app.handle_key(GameKey::Char('A'));
     let table = app.base_staff_table();
@@ -726,7 +733,7 @@ fn an_away_row_is_editable() {
     app.mode = Mode::BaseStaff;
     app.hub_on_rail = false;
     app.menu_selected = 0;
-    app.work_column = 0;
+    app.run.as_mut().unwrap().work_column = 0;
     assert_eq!(
         app.base_staff_table().rows[0].section,
         WorkSection::Away,
@@ -746,14 +753,14 @@ fn lowercase_a_does_nothing() {
     stand_in_base(&mut app);
     app.mode = Mode::BaseStaff;
     app.menu_selected = 0;
-    app.work_column = 1;
+    app.run.as_mut().unwrap().work_column = 1;
     let before = app.base_staff_table().rows[0].cells.clone();
 
     app.handle_key(GameKey::Char('a'));
 
     assert_eq!(app.base_staff_table().rows[0].cells, before);
     assert_eq!(app.menu_selected, 0);
-    assert_eq!(app.work_column, 1);
+    assert_eq!(app.run.as_mut().unwrap().work_column, 1);
 }
 
 /// The roster sorts the Home first and the node after it, so one Down from
@@ -1684,7 +1691,7 @@ fn a_deploy_category_opens_its_structures_and_esc_walks_back_up() {
         .expect("a fresh run has a category");
     pick_row(&mut app, row);
     assert_eq!(app.mode, Mode::Build);
-    assert_eq!(app.build_category, Some(category));
+    assert_eq!(app.run.as_mut().unwrap().build_category, Some(category));
     assert_eq!(app.menu_selected, 0, "the submenu opens at its top");
     let inner = app.build_menu().unwrap();
     assert!(!inner.rows.is_empty());
@@ -1701,7 +1708,7 @@ fn a_deploy_category_opens_its_structures_and_esc_walks_back_up() {
         Mode::Build,
         "Esc leaves the category, not the menu"
     );
-    assert_eq!(app.build_category, None);
+    assert_eq!(app.run.as_mut().unwrap().build_category, None);
     assert_eq!(app.menu_selected, row, "back on the category it opened");
     app.handle_key(GameKey::Esc);
     assert!(app.hub_on_rail, "Esc on the category list goes to the rail");
@@ -1710,7 +1717,8 @@ fn a_deploy_category_opens_its_structures_and_esc_walks_back_up() {
     app.handle_key(GameKey::Enter);
     assert_eq!(app.mode, Mode::Build);
     assert_eq!(
-        app.build_category, None,
+        app.run.as_mut().unwrap().build_category,
+        None,
         "the menu reopens on its categories"
     );
     pick_row(&mut app, row);

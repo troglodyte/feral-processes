@@ -559,6 +559,7 @@ fn page_keys_label_esc_back_inside_an_open_deploy_category() {
     let mut app = test_app(532);
     app.mode = Mode::Build;
     assert!(app.page_keys().iter().all(|(k, _)| *k != "Esc"));
-    app.build_category = Some(feral_processes_engine::structures::StructureCategory::Extractor);
+    app.run.as_mut().unwrap().build_category =
+        Some(feral_processes_engine::structures::StructureCategory::Extractor);
     assert!(app.page_keys().contains(&("Esc", "back")));
 }

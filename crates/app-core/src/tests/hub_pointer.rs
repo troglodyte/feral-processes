@@ -298,15 +298,15 @@ fn a_rail_click_takes_left_when_only_esc_is_claimed() {
     let utility = feral_processes_engine::structures::StructureCategory::Utility;
     let (mut mouse, mut kb) = pair(41217, &[Char('b'), Down, Right]);
     assert_eq!(mouse.mode, Mode::Build);
-    mouse.build_category = Some(utility);
-    kb.build_category = Some(utility);
+    mouse.run.as_mut().unwrap().build_category = Some(utility);
+    kb.run.as_mut().unwrap().build_category = Some(utility);
     assert!(mouse.screen_claims(Esc) && !mouse.screen_claims(Left));
     keys(&mut kb, &[Left]);
     assert!(kb.hub_on_rail, "the key reaches the rail");
     click(&mut mouse, PointerHit::Region(Region::Rail));
     assert_eq!(place(&mouse), place(&kb));
     let (mut mouse, _) = pair(41218, &[Char('b'), Down, Right]);
-    mouse.build_category = Some(utility);
+    mouse.run.as_mut().unwrap().build_category = Some(utility);
     click(&mut mouse, PointerHit::Page(HubPageKey::Named("Overview")));
     assert!(mouse.hub_on_rail);
     assert_eq!(mouse.mode, Mode::BaseOverview, "and turned the page");

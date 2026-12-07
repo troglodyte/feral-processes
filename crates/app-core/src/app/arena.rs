@@ -341,6 +341,7 @@ impl App {
     /// its screen would be the one the next visit silently fought.
     fn leave_arena(&mut self) {
         self.arena = None;
+        self.run = None;
         self.status_line = None;
         self.mode = Mode::MainMenu;
     }

@@ -520,7 +520,11 @@ impl App {
                     .and_then(|run| run.splice_rig.as_ref())
                     .is_some_and(|s| s.confirm.is_some())
                     || self.quit_unsaved_pending
-                    || (self.mode == Mode::Build && self.build_category.is_some())
+                    || (self.mode == Mode::Build
+                        && self
+                            .run
+                            .as_ref()
+                            .is_some_and(|run| run.build_category.is_some()))
             }
             // A manifest shown as a hub tab walks its faces with the arrows
             // (`step_manifest_face`); off its first face Left is still its
@@ -546,7 +550,10 @@ impl App {
             }
             // The duty table spends Left on its column cursor, so it only
             // leaves off its first column.
-            GameKey::Left => self.mode == Mode::BaseStaff && self.work_column > 0,
+            GameKey::Left => {
+                self.mode == Mode::BaseStaff
+                    && self.run.as_ref().map_or(0, |run| run.work_column) > 0
+            }
             _ => false,
         }
     }

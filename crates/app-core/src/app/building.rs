@@ -179,7 +179,10 @@ pub fn build_rows(defs: &[StructureDef], open: Option<StructureCategory>) -> Vec
 impl App {
     /// The deploy menu as it stands, opened on `build_category`.
     pub fn build_menu(&self) -> Option<BuildMenu> {
-        Some(BuildMenu::of(game_of(&self.run)?, self.build_category))
+        Some(BuildMenu::of(
+            game_of(&self.run)?,
+            self.run.as_ref().and_then(|run| run.build_category),
+        ))
     }
 
     /// What can be said about `pending_post_structure`: the standing work
@@ -307,7 +310,7 @@ impl App {
 
     pub(crate) fn handle_build_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            match self.build_category.take() {
+            match self.run.as_mut().and_then(|run| run.build_category.take()) {
                 Some(open) => {
                     let rows = self.build_menu().map(|m| m.rows).unwrap_or_default();
                     self.menu_selected = rows
@@ -327,11 +330,15 @@ impl App {
         };
         match menu.rows[idx] {
             BuildRow::Category(c) => {
-                self.build_category = Some(c);
+                if let Some(run) = &mut self.run {
+                    run.build_category = Some(c);
+                }
                 self.menu_selected = 0;
             }
             BuildRow::Structure(i) => {
-                self.build_category = None;
+                if let Some(run) = &mut self.run {
+                    run.build_category = None;
+                }
                 // The placing screens are outside the hub; Esc from them
                 // comes back to this tab.
                 if self.hub_at().is_some() {
@@ -1000,9 +1007,10 @@ impl App {
         let table = self.base_staff_table();
         let rows = table.rows.len();
         let columns = table.columns.len();
-        let Some(game) = game_of_mut(&mut self.run) else {
+        let Some(run) = &mut self.run else {
             return;
         };
+        let game = &mut run.game;
         match key {
             GameKey::Up if rows > 0 => {
                 self.menu_selected = (self.menu_selected + rows - 1) % rows;
@@ -1011,18 +1019,18 @@ impl App {
                 self.menu_selected = (self.menu_selected + 1) % rows;
             }
             GameKey::Left => {
-                self.work_column = self.work_column.saturating_sub(1);
+                run.work_column = run.work_column.saturating_sub(1);
             }
             GameKey::Right if columns > 0 => {
-                self.work_column = (self.work_column + 1).min(columns - 1);
+                run.work_column = (run.work_column + 1).min(columns - 1);
             }
             GameKey::Char(' ') => {
                 if let (Some(row), Some(column)) = (
                     table.rows.get(self.menu_selected),
-                    table.columns.get(self.work_column),
+                    table.columns.get(run.work_column),
                 ) {
                     let entity = row.program.entity;
-                    let on = !row.cells.get(self.work_column).copied().unwrap_or(true);
+                    let on = !row.cells.get(run.work_column).copied().unwrap_or(true);
                     let outcome = match column.key {
                         WorkColumnKey::Duty(duty) => game.set_duty(entity, duty, on),
                         WorkColumnKey::DropTrooper => game.set_drop_trooper(entity, on),
@@ -1056,11 +1064,11 @@ impl App {
                 }
             }
             GameKey::Char('A') => {
-                if let Some(column) = table.columns.get(self.work_column) {
+                if let Some(column) = table.columns.get(run.work_column) {
                     let any_off = table
                         .rows
                         .iter()
-                        .any(|r| !r.cells.get(self.work_column).copied().unwrap_or(true));
+                        .any(|r| !r.cells.get(run.work_column).copied().unwrap_or(true));
                     let outcome = match column.key {
                         WorkColumnKey::Duty(duty) => game.set_duty_column(duty, any_off),
                         WorkColumnKey::DropTrooper => table

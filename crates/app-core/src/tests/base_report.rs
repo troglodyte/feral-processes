@@ -464,7 +464,11 @@ fn the_duty_table_refuses_edits_underground() {
     assert_eq!(app.base_staff_table().rows[0].cells, before);
     app.handle_key(GameKey::Down);
     app.handle_key(GameKey::Right);
-    assert_eq!(app.work_column, 1, "moving the cursors is still reading");
+    assert_eq!(
+        app.run.as_mut().unwrap().work_column,
+        1,
+        "moving the cursors is still reading"
+    );
 }
 
 /// `work_column` is reset by the mode change, not by which key made it, so
@@ -476,14 +480,14 @@ fn stepping_back_into_the_duty_table_resets_its_column_cursor() {
     open_hub_screen(&mut app, Mode::BaseStaff);
     app.handle_key(GameKey::Right);
     app.handle_key(GameKey::Right);
-    assert_eq!(app.work_column, 2);
+    assert_eq!(app.run.as_mut().unwrap().work_column, 2);
 
     let columns = app.base_staff_table().columns.len();
     for _ in 3..columns {
         app.handle_key(GameKey::Right);
     }
     assert_eq!(
-        app.work_column,
+        app.run.as_mut().unwrap().work_column,
         columns - 1,
         "Right stops on the last column"
     );
@@ -496,7 +500,8 @@ fn stepping_back_into_the_duty_table_resets_its_column_cursor() {
 
     assert_eq!(app.mode, Mode::BaseStaff);
     assert_eq!(
-        app.work_column, 0,
+        app.run.as_mut().unwrap().work_column,
+        0,
         "a fresh entry starts at the first column"
     );
 }
@@ -708,10 +713,10 @@ fn left_walks_the_duty_table_columns_before_it_reaches_the_rail() {
     open_hub_screen(&mut app, Mode::BaseStaff);
     app.handle_key(GameKey::Right);
     app.handle_key(GameKey::Right);
-    assert_eq!(app.work_column, 2);
+    assert_eq!(app.run.as_mut().unwrap().work_column, 2);
     app.handle_key(GameKey::Left);
     app.handle_key(GameKey::Left);
-    assert_eq!(app.work_column, 0);
+    assert_eq!(app.run.as_mut().unwrap().work_column, 0);
     assert!(!app.hub_on_rail, "a column step is not a trip to the rail");
     app.handle_key(GameKey::Left);
     assert!(app.hub_on_rail);
@@ -775,10 +780,11 @@ fn no_mode_is_in_two_hubs() {
 #[test]
 fn the_deploy_tab_opens_on_its_category_list() {
     let mut app = test_app(30107);
-    app.build_category = Some(feral_processes_engine::structures::StructureCategory::Utility);
+    app.run.as_mut().unwrap().build_category =
+        Some(feral_processes_engine::structures::StructureCategory::Utility);
     open_hub_screen(&mut app, Mode::Build);
     assert_eq!(app.mode, Mode::Build);
-    assert_eq!(app.build_category, None);
+    assert_eq!(app.run.as_mut().unwrap().build_category, None);
 }
 
 #[test]
@@ -834,9 +840,9 @@ fn esc_in_a_deploy_category_closes_it_before_the_rail() {
         .position(|r| matches!(r, crate::app::building::BuildRow::Category(_)))
         .expect("a category row");
     pick_row(&mut app, category);
-    assert!(app.build_category.is_some());
+    assert!(app.run.as_mut().unwrap().build_category.is_some());
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.build_category, None);
+    assert_eq!(app.run.as_mut().unwrap().build_category, None);
     assert_eq!(app.mode, Mode::Build);
     assert!(!app.hub_on_rail);
     app.handle_key(GameKey::Esc);

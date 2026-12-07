@@ -447,8 +447,8 @@ impl App {
     /// engine holds the queue and this is its only reader, so a notification
     /// raised four frames down is still there when the party surfaces.
     ///
-    /// The **one writer** of `pending_notification` — and, ahead of it, of
-    /// `pending_level_up`.
+    /// The **one writer** of `NotificationScreen` — and, ahead of it, of
+    /// `LevelUpScreen`.
     ///
     /// The level-up check sits here rather than beside it so it inherits
     /// this door's whole gate for free: `Mode::Playing` only, and — since

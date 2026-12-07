@@ -7,14 +7,15 @@
 //! until it has a row; most share one with their kin.
 
 use crate::{
-    App, BoxScreen, BreedScreen, BuildProgramScreen, CaravanScreen, CompanionEquipScreen,
-    CompilingScreen, CraftQuantityScreen, DepotFilterScreen, DevelopScreen, DirectionScreen,
-    DownedScreen, EndingPages, EquipSwapScreen, EraseScreen, ExtractScreen, FarmRecipeScreen,
-    FieldRoutineScreen, FuseScreen, ItemActionScreen, ItemDescribeScreen, LevelUpScreen,
-    MachineRecipeScreen, ModCopyScreen, Mode, NotificationScreen, OutpostScreen, PerkBoughtScreen,
-    RefactorScreen, RefitCopyScreen, RemoveConfirmScreen, RenameScreen, RigToolScreen,
-    RouteCargoScreen, RoutinesScreen, SettlementScreen, SiphonScreen, SortieSquadScreen,
-    SpliceRigScreen, StaffScreen, TradeScreen, TransferScreen, WorkOrderScreen, WorldMapScreen,
+    App, BattlePickScreen, BoxScreen, BreedScreen, BuildProgramScreen, CaravanScreen,
+    CompanionEquipScreen, CompilingScreen, CraftQuantityScreen, DepotFilterScreen, DevelopScreen,
+    DirectionScreen, DownedScreen, EndingPages, EquipSwapScreen, EraseScreen, ExtractScreen,
+    FarmRecipeScreen, FieldRoutineScreen, FuseScreen, ItemActionScreen, ItemDescribeScreen,
+    LevelUpScreen, MachineRecipeScreen, ModCopyScreen, Mode, NotificationScreen, OutpostScreen,
+    PerkBoughtScreen, RefactorScreen, RefitCopyScreen, RemoveConfirmScreen, RenameScreen,
+    RigToolScreen, RouteCargoScreen, RoutinesScreen, SettlementScreen, SiphonScreen,
+    SortieSquadScreen, SpliceRigScreen, StaffScreen, TradeScreen, TransferScreen, WorkOrderScreen,
+    WorldMapScreen,
 };
 
 /// The data a screen holds while it is open. A mode that holds nothing is
@@ -67,6 +68,7 @@ pub enum ScreenState {
     LevelUp(LevelUpScreen),
     PerkBought(PerkBoughtScreen),
     Ending(EndingPages),
+    BattlePick(BattlePickScreen),
 }
 
 impl ScreenState {
@@ -116,6 +118,7 @@ impl ScreenState {
             ScreenState::LevelUp(_) => Some(Mode::LevelUp),
             ScreenState::PerkBought(_) => Some(Mode::PerkBought),
             ScreenState::Ending(_) => Some(Mode::Ending),
+            ScreenState::BattlePick(s) => Some(s.mode()),
         }
     }
 }
@@ -290,6 +293,7 @@ held! {
     LevelUp(LevelUpScreen): level_up;
     PerkBought(PerkBoughtScreen): perk_bought;
     Ending(EndingPages): ending;
+    BattlePick(BattlePickScreen): battle_pick;
 }
 
 held_mut! {
@@ -487,12 +491,14 @@ pub fn screen(mode: Mode) -> Screen {
             banner: true,
             ..OWN
         },
-        Mode::BattleTarget
-        | Mode::BattleItem
-        | Mode::BattleSpecial
-        | Mode::BattleAlly
-        | Mode::BattleEmulate => Screen {
+        Mode::BattleItem | Mode::BattleSpecial => Screen {
             battle: true,
+            under: Under::Battle,
+            ..OWN
+        },
+        Mode::BattleTarget | Mode::BattleAlly | Mode::BattleEmulate => Screen {
+            battle: true,
+            holds_state: true,
             under: Under::Battle,
             ..OWN
         },

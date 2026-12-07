@@ -18,6 +18,9 @@ pub const KEY_HINT_SEP: &str = "  ·  ";
 
 pub use app::arena::{ArenaRow, ArenaRowKind, DevTemplates};
 pub use app::base_report::{BASE_REPORT_PAGES, base_page_flag};
+/// One name rather than `pub mod app`: `train` needs the JSONL writer and
+/// nothing else of app-core's internals.
+pub use app::battle::{BattlePickScreen, TargetAim};
 pub use app::breeding::BreedScreen;
 pub use app::building::{
     BuildMenu, BuildProgramScreen, BuildRow, RemoveConfirmScreen, Roster, RosterRow, StaffAction,
@@ -54,8 +57,6 @@ pub use app::inventory_hub::{
     YOU_SECTION, YOU_TABS,
 };
 pub use app::item_describe::ItemDescribeScreen;
-/// One name rather than `pub mod app`: `train` needs the JSONL writer and
-/// nothing else of app-core's internals.
 pub use app::level_up::{LevelUpOrigin, LevelUpScreen};
 pub use app::list_filter::filter_matches;
 pub use app::machine_recipe::MachineRecipeScreen;

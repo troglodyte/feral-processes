@@ -111,6 +111,9 @@ const HELD: &[Mode] = &[
     Mode::LevelUp,
     Mode::PerkBought,
     Mode::Ending,
+    Mode::BattleTarget,
+    Mode::BattleAlly,
+    Mode::BattleEmulate,
 ];
 
 /// Modes that open on a bare `go` and may also be handed state.
@@ -192,6 +195,9 @@ fn a_state_names_a_mode_whose_row_holds_state() {
         a_sample(Mode::LevelUp),
         a_sample(Mode::PerkBought),
         a_sample(Mode::Ending),
+        a_sample(Mode::BattleTarget),
+        a_sample(Mode::BattleAlly),
+        a_sample(Mode::BattleEmulate),
     ];
     for state in states {
         let mode = state.mode().expect("a held state names its screen");

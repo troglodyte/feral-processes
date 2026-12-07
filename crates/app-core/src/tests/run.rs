@@ -77,9 +77,6 @@ fn dirty_the_screens(run: &mut Run) {
     run.pending_memory_program = Some(Entity::PLACEHOLDER);
     run.memories_origin = Mode::Manifest;
     run.memories_return_row = 4;
-    run.pending_battle_action = Some(ActionKind::Special);
-    run.pending_party_attack = true;
-    run.pending_special_ability = Some(1);
 }
 
 fn assert_screens_start_clean(run: &Run) {
@@ -104,9 +101,6 @@ fn assert_screens_start_clean(run: &Run) {
     assert_eq!(run.pending_memory_program, None);
     assert_eq!(run.memories_origin, Mode::Companion);
     assert_eq!(run.memories_return_row, 0);
-    assert_eq!(run.pending_battle_action, None);
-    assert!(!run.pending_party_attack);
-    assert_eq!(run.pending_special_ability, None);
 }
 
 #[test]

@@ -478,7 +478,7 @@ fn all_attack_with_one_group_resolves_without_opening_the_target_picker() {
         "one group means no choice, so all-attack shouldn't open the picker"
     );
     assert!(
-        app.run.as_mut().unwrap().pending_battle_action.is_none(),
+        app.battle_pick().is_none(),
         "nothing should be left pending once the round resolved"
     );
 }
@@ -511,7 +511,7 @@ fn a_targeted_action_stops_to_ask_which_group() {
     // Esc backs out without spending the round.
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode(), Mode::Battle);
-    assert!(app.run.as_mut().unwrap().pending_battle_action.is_none());
+    assert!(app.battle_pick().is_none());
 }
 
 /// Every action the engine offers must lead somewhere that can actually
@@ -649,8 +649,6 @@ fn an_unavailable_routine_is_refused_instead_of_opening_the_target_picker() {
         .expect("with no Breach Kits the player's Decompile row should be greyed");
 
     app.set_mode_for_test(Mode::BattleSpecial);
-    app.run.as_mut().unwrap().pending_battle_action = Some(ActionKind::Special);
-    app.run.as_mut().unwrap().pending_special_ability = None;
     app.menu_selected = idx;
     app.handle_key(GameKey::Enter);
 
@@ -659,9 +657,8 @@ fn an_unavailable_routine_is_refused_instead_of_opening_the_target_picker() {
         Mode::BattleSpecial,
         "an unavailable routine should leave the player on the picker it was refused from"
     );
-    assert_eq!(
-        app.run.as_mut().unwrap().pending_special_ability,
-        None,
+    assert!(
+        app.battle_pick().is_none(),
         "nothing was chosen, so nothing should be pending"
     );
     assert!(
@@ -675,47 +672,71 @@ fn an_unavailable_routine_is_refused_instead_of_opening_the_target_picker() {
 #[test]
 fn esc_from_the_target_picker_steps_back_to_the_ability_picker() {
     let mut app = battling_app();
-    app.set_mode_for_test(Mode::BattleTarget);
-    app.run.as_mut().unwrap().pending_battle_action = Some(ActionKind::Special);
-    app.run.as_mut().unwrap().pending_special_ability = Some(1);
+    app.enter(ScreenState::BattlePick(BattlePickScreen::Target(
+        TargetAim::Ability(1),
+    )));
 
     app.handle_key(GameKey::Esc);
 
     assert_eq!(app.mode(), Mode::BattleSpecial);
-    assert_eq!(
-        app.run.as_mut().unwrap().pending_special_ability,
-        None,
+    assert!(
+        app.battle_pick().is_none(),
         "the ability is re-picked on the way back, not kept"
-    );
-    assert_eq!(
-        app.run.as_mut().unwrap().pending_battle_action,
-        Some(ActionKind::Special),
-        "the action itself is still pending — only its ability was undone"
     );
 
     // A second Esc leaves the Special flow entirely.
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode(), Mode::Battle);
-    assert_eq!(app.run.as_mut().unwrap().pending_battle_action, None);
+}
+
+/// The party-wide attack has no ability to step back to: Esc is the roster.
+#[test]
+fn esc_from_the_all_attack_picker_returns_to_the_roster() {
+    let mut app = battling_app();
+    app.enter(ScreenState::BattlePick(BattlePickScreen::Target(
+        TargetAim::Party,
+    )));
+    assert_eq!(app.battle_target_title(), "Pick a target");
+
+    app.handle_key(GameKey::Esc);
+
+    assert_eq!(app.mode(), Mode::Battle);
+    assert!(app.battle_pick().is_none());
+}
+
+/// The title names what is being aimed, read off the picker's own state.
+#[test]
+fn the_target_picker_titles_the_action_it_aims() {
+    let mut app = battling_app();
+    app.handle_key(GameKey::Char('a'));
+    assert_eq!(app.mode(), Mode::BattleTarget);
+    assert_eq!(app.battle_target_title(), "Pick a target (attack)");
+}
+
+/// A committed pick leaves nothing behind to commit again.
+#[test]
+fn committing_a_target_drops_the_picker_so_a_second_enter_cannot_spend_twice() {
+    let mut app = battling_app();
+    app.handle_key(GameKey::Char('a'));
+    assert_eq!(app.mode(), Mode::BattleTarget);
+    app.menu_selected = 0;
+    app.handle_key(GameKey::Enter);
+    assert!(app.battle_pick().is_none());
+    assert!(app.mode().is_battle(), "never through a non-battle mode");
 }
 
 /// The ally picker is the other second step, and backs out the same way.
 #[test]
 fn esc_from_the_ally_picker_steps_back_to_the_ability_picker() {
     let mut app = battling_app();
-    app.set_mode_for_test(Mode::BattleAlly);
-    app.run.as_mut().unwrap().pending_battle_action = Some(ActionKind::Special);
-    app.run.as_mut().unwrap().pending_special_ability = Some(0);
+    app.enter(ScreenState::BattlePick(BattlePickScreen::Ally {
+        ability: 0,
+    }));
 
     app.handle_key(GameKey::Esc);
 
     assert_eq!(app.mode(), Mode::BattleSpecial);
-    assert_eq!(app.run.as_mut().unwrap().pending_special_ability, None);
-    assert_eq!(
-        app.run.as_mut().unwrap().pending_battle_action,
-        Some(ActionKind::Special),
-        "only the ability was undone, not the whole action"
-    );
+    assert!(app.battle_pick().is_none());
 }
 
 /// Choosing Emulate from the ability picker opens its own image picker
@@ -730,12 +751,14 @@ fn choosing_emulate_opens_the_image_picker() {
         .expect("the fixture installed Emulate");
 
     app.set_mode_for_test(Mode::BattleSpecial);
-    app.run.as_mut().unwrap().pending_battle_action = Some(ActionKind::Special);
     app.menu_selected = idx;
     app.handle_key(GameKey::Enter);
 
     assert_eq!(app.mode(), Mode::BattleEmulate);
-    assert_eq!(app.run.as_mut().unwrap().pending_special_ability, Some(idx));
+    assert_eq!(
+        app.battle_pick(),
+        Some(&BattlePickScreen::Emulate { ability: idx })
+    );
 }
 
 /// The image picker's rows are `Game::emulation_options()`, and a lowercase
@@ -754,9 +777,9 @@ fn a_lowercase_letter_invokes_the_image_it_names() {
         .iter()
         .position(|o| o.name == "Emulate")
         .expect("the fixture installed Emulate");
-    app.set_mode_for_test(Mode::BattleEmulate);
-    app.run.as_mut().unwrap().pending_battle_action = Some(ActionKind::Special);
-    app.run.as_mut().unwrap().pending_special_ability = Some(ability_idx);
+    app.enter(ScreenState::BattlePick(BattlePickScreen::Emulate {
+        ability: ability_idx,
+    }));
     let row = 9; // `Char('a')`, the first row past the nine digit rows.
     let chosen = app.game().unwrap().emulation_options()[row].species.clone();
 
@@ -767,7 +790,7 @@ fn a_lowercase_letter_invokes_the_image_it_names() {
         Mode::Battle,
         "committing an action returns to the roster, same as any other Special"
     );
-    assert_eq!(app.run.as_mut().unwrap().pending_special_ability, None);
+    assert!(app.battle_pick().is_none());
     // Only reachable while `components::Emulation` is present — the row
     // both proves the invocation landed and doubles as
     // `revert_is_only_offered_while_emulating`'s positive half.
@@ -806,19 +829,26 @@ fn battle_pickers_take_digits_and_letters() {
         .or_else(|| options.iter().position(|o| o.unavailable.is_none()))
         .expect("an installed routine is on offer");
     app.set_mode_for_test(Mode::BattleSpecial);
-    app.run.as_mut().unwrap().pending_battle_action = Some(ActionKind::Special);
     app.handle_key(GameKey::Char(menu_shortcut(idx)));
-    assert_eq!(
-        app.run.as_mut().unwrap().pending_special_ability,
-        Some(options[idx].index),
+    assert_ne!(
+        app.mode(),
+        Mode::BattleSpecial,
         "the special picker takes its row's digit"
     );
+    if let Some(
+        BattlePickScreen::Ally { ability }
+        | BattlePickScreen::Emulate { ability }
+        | BattlePickScreen::Target(TargetAim::Ability(ability)),
+    ) = app.battle_pick()
+    {
+        assert_eq!(*ability, options[idx].index, "the ability rides along");
+    }
 
     // Ally: a digit commits and leaves the picker.
     let mut app = battling_app();
-    app.set_mode_for_test(Mode::BattleAlly);
-    app.run.as_mut().unwrap().pending_battle_action = Some(ActionKind::Special);
-    app.run.as_mut().unwrap().pending_special_ability = Some(0);
+    app.enter(ScreenState::BattlePick(BattlePickScreen::Ally {
+        ability: 0,
+    }));
     app.handle_key(GameKey::Char('1'));
     assert_ne!(
         app.mode(),
@@ -864,9 +894,9 @@ fn battle_pickers_take_digits_and_letters() {
             .iter()
             .position(|o| o.name == "Emulate")
             .expect("the fixture installed Emulate");
-        app.set_mode_for_test(Mode::BattleEmulate);
-        app.run.as_mut().unwrap().pending_battle_action = Some(ActionKind::Special);
-        app.run.as_mut().unwrap().pending_special_ability = Some(ability);
+        app.enter(ScreenState::BattlePick(BattlePickScreen::Emulate {
+            ability,
+        }));
         let chosen = app.game().unwrap().emulation_options()[row].species.clone();
         app.handle_key(GameKey::Char(key));
         let name = app.game().unwrap().species_name(&chosen).to_string();
@@ -892,19 +922,14 @@ fn esc_from_the_image_picker_steps_back_to_the_ability_picker_spending_nothing()
         .iter()
         .position(|o| o.name == "Emulate")
         .expect("the fixture installed Emulate");
-    app.set_mode_for_test(Mode::BattleEmulate);
-    app.run.as_mut().unwrap().pending_battle_action = Some(ActionKind::Special);
-    app.run.as_mut().unwrap().pending_special_ability = Some(idx);
+    app.enter(ScreenState::BattlePick(BattlePickScreen::Emulate {
+        ability: idx,
+    }));
 
     app.handle_key(GameKey::Esc);
 
     assert_eq!(app.mode(), Mode::BattleSpecial);
-    assert_eq!(app.run.as_mut().unwrap().pending_special_ability, None);
-    assert_eq!(
-        app.run.as_mut().unwrap().pending_battle_action,
-        Some(ActionKind::Special),
-        "only the ability was undone, not the whole action"
-    );
+    assert!(app.battle_pick().is_none());
     assert!(
         !app.game()
             .unwrap()
@@ -963,10 +988,9 @@ fn every_battle_screen_counts_as_being_in_a_battle() {
 #[test]
 fn a_failed_commit_still_returns_to_the_roster() {
     let mut app = battling_app();
-    app.set_mode_for_test(Mode::BattleAlly);
-    // The state each picker leaves behind before it commits.
-    app.run.as_mut().unwrap().pending_battle_action = None;
-    app.run.as_mut().unwrap().pending_special_ability = None;
+    app.enter(ScreenState::BattlePick(BattlePickScreen::Ally {
+        ability: 0,
+    }));
     app.game_mut().unwrap().battle_flee();
 
     app.commit_battle_action(0, BattleAction::Defend);
@@ -1007,7 +1031,7 @@ fn using_an_item_in_battle_spends_it_and_costs_the_round() {
     app.handle_key(GameKey::Char('1'));
 
     assert!(
-        app.run.as_mut().unwrap().pending_battle_action.is_none(),
+        app.battle_pick().is_none(),
         "the pending action should have been consumed, not left dangling"
     );
     assert_eq!(
@@ -1066,7 +1090,7 @@ fn shift_t_in_the_item_picker_throws_rather_than_picking_a_row() {
         "the picker should close back onto the roster, as Esc does"
     );
     assert!(
-        app.run.as_mut().unwrap().pending_battle_action.is_none(),
+        app.battle_pick().is_none(),
         "a pending UseItem left dangling would strand the next picker"
     );
 }
@@ -1114,7 +1138,7 @@ fn pressing_special_with_nothing_installed_does_nothing() {
     app.handle_key(GameKey::Char('s'));
 
     assert_eq!(app.mode(), Mode::Battle, "no picker should have opened");
-    assert!(app.run.as_mut().unwrap().pending_battle_action.is_none());
+    assert!(app.battle_pick().is_none());
 }
 
 /// The reveal must be driven by an injected delta, never a wall clock —

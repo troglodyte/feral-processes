@@ -3,16 +3,17 @@
 //! variant is named in one place.
 
 use crate::{
-    App, BoxScreen, BoxTool, BreedScreen, BuildProgramScreen, CaravanScreen, CompanionEquipScreen,
-    CompilingScreen, CraftQuantityScreen, DepotFilterScreen, DevelopScreen, DirectionScreen,
-    DownedScreen, EndingPages, Entity, EquipSwapScreen, EraseScreen, ExtractScreen,
-    FarmRecipeScreen, FieldRoutineScreen, FuseScreen, Game, GearCopy, GearInspect,
+    App, BattlePickScreen, BoxScreen, BoxTool, BreedScreen, BuildProgramScreen, CaravanScreen,
+    CompanionEquipScreen, CompilingScreen, CraftQuantityScreen, DepotFilterScreen, DevelopScreen,
+    DirectionScreen, DownedScreen, EndingPages, Entity, EquipSwapScreen, EraseScreen,
+    ExtractScreen, FarmRecipeScreen, FieldRoutineScreen, FuseScreen, Game, GearCopy, GearInspect,
     ItemActionScreen, ItemDescribeScreen, LevelUpOrigin, LevelUpScreen, MENU_SCAN_RADIUS,
     MachineRecipeScreen, ModCopyScreen, Mode, NotificationScreen, OutpostScreen, PendingBuild,
     PerkBoughtScreen, QuantityInput, RefactorScreen, RefitCopyScreen, RemoveConfirmScreen,
     RenameScreen, RigToolScreen, RouteCargoScreen, RouteDestinationId, RoutinesScreen, ScreenState,
-    SettlementScreen, SiphonScreen, SortieSquadScreen, SpliceRigScreen, StaffScreen, TextField,
-    TradeChoice, TradeOrigin, TradeScreen, TransferScreen, WorkOrderScreen, WorldMapScreen, screen,
+    SettlementScreen, SiphonScreen, SortieSquadScreen, SpliceRigScreen, StaffScreen, TargetAim,
+    TextField, TradeChoice, TradeOrigin, TradeScreen, TransferScreen, WorkOrderScreen,
+    WorldMapScreen, screen,
 };
 use feral_processes_engine::items::{EquipmentSlot, ItemId};
 use feral_processes_engine::notifications::Notification;
@@ -305,6 +306,9 @@ pub fn sample_state(mode: Mode, game: &mut Game) -> Option<ScreenState> {
             screens: game.ending_screens(),
             page: 0,
         }),
+        Mode::BattleTarget => ScreenState::BattlePick(BattlePickScreen::Target(TargetAim::Party)),
+        Mode::BattleAlly => ScreenState::BattlePick(BattlePickScreen::Ally { ability: 0 }),
+        Mode::BattleEmulate => ScreenState::BattlePick(BattlePickScreen::Emulate { ability: 0 }),
         _ => return None,
     })
 }

@@ -153,16 +153,6 @@ pub struct Run {
     /// the screen opens; the allocation's methods take it as an argument.
     pub allocation_spent:
         std::collections::BTreeMap<feral_processes_engine::attributes::AttributeId, u32>,
-    /// The action kind picked in `Mode::Battle`, awaiting an enemy group
-    /// from `Mode::BattleTarget` before it becomes a `BattleAction`.
-    pub pending_battle_action: Option<ActionKind>,
-    /// Set when `Mode::BattleTarget` was opened by the party-wide `[A]ll
-    /// attack` rather than by one slot's Attack — the group picked then plans
-    /// every open slot instead of just `battle_active_slot`.
-    pub pending_party_attack: bool,
-    /// The ability index picked in `Mode::BattleSpecial`, awaiting a group
-    /// from `Mode::BattleTarget` before it becomes a `BattleAction::Special`.
-    pub pending_special_ability: Option<usize>,
     /// The program `Mode::CompanionMemories` is showing the memories of,
     /// picked with `R` on the roster.
     ///
@@ -246,9 +236,6 @@ impl Run {
             allocation_origin: AllocationOrigin::default(),
             manifest_origin: ManifestOrigin::default(),
             allocation_spent: Default::default(),
-            pending_battle_action: None,
-            pending_party_attack: false,
-            pending_special_ability: None,
             pending_memory_program: None,
             memories_origin: Mode::Companion,
             memories_return_row: 0,

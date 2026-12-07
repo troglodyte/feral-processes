@@ -32,7 +32,7 @@ impl App {
     ///
     /// `Enter` opens the Points screen on the banked stat points - the
     /// report is the page that says growth is now the player's to place.
-    /// `Esc` closes to wherever `level_up_origin` says. Uppercase `P` —
+    /// `Esc` closes to wherever the screen's origin says. Uppercase `P` —
     /// lowercase letters are row selectors, and this page has none — closes
     /// the page and opens `Mode::Perks` directly. Every close keeps the
     /// report in `last_level_up` for `reopen_level_up`.

@@ -1520,9 +1520,9 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
             base_report::draw_popup_parent(popup_parent.as_ref(), painter, m);
             draw_craft_quantity(
                 game,
-                app.pending_craft.clone(),
+                run.pending_craft.clone(),
                 craft_quantity,
-                app.careful_craft,
+                run.careful_craft,
                 refusal,
                 painter,
                 m,
@@ -1548,9 +1548,9 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
             base_report::draw_popup_parent(popup_parent.as_ref(), painter, m);
             draw_work_order_quantity(
                 game,
-                app.pending_order.clone(),
-                &app.order_quantity_input,
-                app.standing_order,
+                run.pending_order.clone(),
+                &run.order_quantity_input,
+                run.standing_order,
                 refusal,
                 painter,
                 m,

@@ -472,6 +472,32 @@ pub struct Run {
     /// same reason: a toggle left set would silently commit the next basket
     /// to repeat.
     pub route_standing: bool,
+    /// The recipe result picked in `Mode::Craft`, awaiting a quantity from
+    /// `Mode::CraftQuantity` before `Game::craft` is actually called.
+    pub pending_craft: Option<ItemId>,
+    /// Digits typed so far on the craft-quantity page.
+    pub craft_quantity_input: String,
+    /// Whether the pending compile spends extra material for a better
+    /// quality floor — see `Game::craft`.
+    ///
+    /// Cleared when the quantity page opens rather than when it closes, so
+    /// a toggle can never outlive the batch it was set for: the next
+    /// compile would otherwise quietly charge half again for a floor the
+    /// player did not ask for, on a page that had stopped mentioning it.
+    pub careful_craft: bool,
+    /// The item picked in `Mode::WorkOrderPick`, awaiting a quantity from
+    /// `Mode::WorkOrderQuantity` before `Game::queue_work_order` is called.
+    /// The same two-page shape the compile flow uses.
+    pub pending_order: Option<ItemId>,
+    /// Digits typed so far on the work-order quantity page.
+    pub order_quantity_input: String,
+    /// Whether the pending order is a level the base holds forever rather
+    /// than a batch it makes once — see `WorkOrder::standing`.
+    ///
+    /// Cleared where `careful_craft` is and for its reason: a flag that
+    /// outlived its page would turn the next batch into a standing order on
+    /// a screen that had gone back to saying nothing about it.
+    pub standing_order: bool,
 }
 
 impl Run {
@@ -583,6 +609,12 @@ impl Run {
             pending_dispatch_destination: None,
             route_cargo_amounts: Vec::new(),
             route_standing: false,
+            pending_craft: None,
+            craft_quantity_input: String::new(),
+            careful_craft: false,
+            pending_order: None,
+            order_quantity_input: String::new(),
+            standing_order: false,
             game,
         }
     }

@@ -847,12 +847,15 @@ fn open_order_quantity_page(app: &mut App) {
 fn the_standing_toggle_files_an_order_that_holds_a_level() {
     let mut app = app_inside_a_small_base(252, false);
     open_order_quantity_page(&mut app);
-    assert!(!app.standing_order, "an order is a batch unless asked");
+    assert!(
+        !app.run.as_mut().unwrap().standing_order,
+        "an order is a batch unless asked"
+    );
 
     app.handle_key(GameKey::Char('s'));
-    assert!(app.standing_order, "[S] turns it on");
+    assert!(app.run.as_mut().unwrap().standing_order, "[S] turns it on");
     app.handle_key(GameKey::Char('s'));
-    assert!(!app.standing_order, "and off again");
+    assert!(!app.run.as_mut().unwrap().standing_order, "and off again");
 
     app.handle_key(GameKey::Char('s'));
     app.handle_key(GameKey::Char('3'));
@@ -877,14 +880,20 @@ fn the_standing_flag_does_not_outlive_its_order() {
     let mut app = app_inside_a_small_base(253, false);
     open_order_quantity_page(&mut app);
     app.handle_key(GameKey::Char('s'));
-    assert!(app.standing_order, "precondition: the flag is set");
+    assert!(
+        app.run.as_mut().unwrap().standing_order,
+        "precondition: the flag is set"
+    );
 
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode, Mode::WorkOrderPick, "Esc backs into the picker");
     pick_row(&mut app, 0);
 
     assert_eq!(app.mode, Mode::WorkOrderQuantity);
-    assert!(!app.standing_order, "and a fresh order opens as a batch");
+    assert!(
+        !app.run.as_mut().unwrap().standing_order,
+        "and a fresh order opens as a batch"
+    );
 }
 
 /// Two orders filed straight into the queue, told apart by quantity, with

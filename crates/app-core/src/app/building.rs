@@ -853,8 +853,10 @@ impl App {
             if self.refuse_outside_base() {
                 return;
             }
-            self.pending_order = None;
-            self.order_quantity_input.clear();
+            if let Some(run) = &mut self.run {
+                run.pending_order = None;
+                run.order_quantity_input.clear();
+            }
             self.mode = Mode::WorkOrderPick;
             self.menu_selected = 0;
         }
@@ -888,13 +890,17 @@ impl App {
         }
         let items = self.orderable_items();
         if let Some(idx) = self.selected_index(key, items.len()) {
-            self.pending_order = Some(items[idx].0.clone());
-            self.order_quantity_input.clear();
+            if let Some(run) = &mut self.run {
+                run.pending_order = Some(items[idx].0.clone());
+                run.order_quantity_input.clear();
+            }
             // Cleared on the way in rather than on the way out, exactly as
             // `careful_craft` is: a flag left set would file the next batch
             // as a level the base holds forever, from a page that had gone
             // back to saying nothing about it.
-            self.standing_order = false;
+            if let Some(run) = &mut self.run {
+                run.standing_order = false;
+            }
             self.mode = Mode::WorkOrderQuantity;
         }
     }
@@ -906,27 +912,47 @@ impl App {
     pub(crate) fn handle_work_order_quantity_key(&mut self, key: GameKey) {
         match key {
             GameKey::Esc => {
-                self.pending_order = None;
-                self.order_quantity_input.clear();
+                if let Some(run) = &mut self.run {
+                    run.pending_order = None;
+                    run.order_quantity_input.clear();
+                }
                 self.mode = Mode::WorkOrderPick;
             }
             GameKey::Backspace => {
-                self.order_quantity_input.pop();
+                if let Some(run) = &mut self.run {
+                    run.order_quantity_input.pop();
+                }
             }
-            GameKey::Char(c) if c.is_ascii_digit() && self.order_quantity_input.len() < 4 => {
-                self.order_quantity_input.push(c);
+            GameKey::Char(c)
+                if c.is_ascii_digit()
+                    && self
+                        .run
+                        .as_ref()
+                        .is_some_and(|run| run.order_quantity_input.len() < 4) =>
+            {
+                if let Some(run) = &mut self.run {
+                    run.order_quantity_input.push(c);
+                }
             }
             GameKey::Char('s') | GameKey::Char('S') => {
-                self.standing_order = !self.standing_order;
+                if let Some(run) = &mut self.run {
+                    run.standing_order = !run.standing_order;
+                }
             }
             GameKey::Enter => {
-                let Some(item) = self.pending_order.take() else {
+                let Some(item) = self.run.as_mut().and_then(|run| run.pending_order.take()) else {
                     self.mode = Mode::WorkOrders;
                     return;
                 };
-                let qty: u32 = self.order_quantity_input.parse().unwrap_or(1).max(1);
-                self.order_quantity_input.clear();
-                let order = if self.standing_order {
+                let typed = self
+                    .run
+                    .as_ref()
+                    .map_or("", |run| run.order_quantity_input.as_str());
+                let qty: u32 = typed.parse().unwrap_or(1).max(1);
+                if let Some(run) = &mut self.run {
+                    run.order_quantity_input.clear();
+                }
+                let order = if self.run.as_ref().is_some_and(|run| run.standing_order) {
                     WorkOrder::level(item, qty)
                 } else {
                     WorkOrder::batch(item, qty)

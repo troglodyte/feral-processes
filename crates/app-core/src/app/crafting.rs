@@ -68,9 +68,11 @@ impl App {
         let recipes = craft_list(at_bench, game);
         let visible = craft_visible(at_bench, game, self.filter_text());
         if let Some(pos) = self.selected_index(key, visible.len()) {
-            self.pending_craft = Some(recipes[visible[pos]].result.clone());
-            self.craft_quantity_input.clear();
-            self.careful_craft = false;
+            if let Some(run) = &mut self.run {
+                run.pending_craft = Some(recipes[visible[pos]].result.clone());
+                run.craft_quantity_input.clear();
+                run.careful_craft = false;
+            }
             self.mode = Mode::CraftQuantity;
         }
     }
@@ -84,10 +86,14 @@ impl App {
     /// figure, and its own empty-buffer branch was a second copy of the rule
     /// rather than a call to the one the keys are answering.
     pub fn craft_quantity(&self) -> u32 {
-        if self.craft_quantity_input.is_empty() {
+        let typed = self
+            .run
+            .as_ref()
+            .map_or("", |run| run.craft_quantity_input.as_str());
+        if typed.is_empty() {
             1
         } else {
-            self.craft_quantity_input.parse().unwrap_or(0)
+            typed.parse().unwrap_or(0)
         }
     }
 
@@ -108,15 +114,27 @@ impl App {
     pub(crate) fn handle_craft_quantity_key(&mut self, key: GameKey) {
         match key {
             GameKey::Esc => {
-                self.pending_craft = None;
-                self.craft_quantity_input.clear();
+                if let Some(run) = &mut self.run {
+                    run.pending_craft = None;
+                    run.craft_quantity_input.clear();
+                }
                 self.mode = Mode::Craft;
             }
             GameKey::Backspace => {
-                self.craft_quantity_input.pop();
+                if let Some(run) = &mut self.run {
+                    run.craft_quantity_input.pop();
+                }
             }
-            GameKey::Char(c) if c.is_ascii_digit() && self.craft_quantity_input.len() < 4 => {
-                self.craft_quantity_input.push(c);
+            GameKey::Char(c)
+                if c.is_ascii_digit()
+                    && self
+                        .run
+                        .as_ref()
+                        .is_some_and(|run| run.craft_quantity_input.len() < 4) =>
+            {
+                if let Some(run) = &mut self.run {
+                    run.craft_quantity_input.push(c);
+                }
             }
             GameKey::Left => self.step_craft_quantity(|n, _| n.saturating_sub(1)),
             GameKey::Right => self.step_craft_quantity(|n, _| n.saturating_add(1)),
@@ -125,23 +143,31 @@ impl App {
             GameKey::CtrlLeft => self.step_craft_quantity(|n, _| halve(n, 0)),
             GameKey::CtrlRight => self.step_craft_quantity(halve),
             GameKey::Char('c') | GameKey::Char('C') => {
-                self.careful_craft = !self.careful_craft;
+                if let Some(run) = &mut self.run {
+                    run.careful_craft = !run.careful_craft;
+                }
             }
             GameKey::Char('o') | GameKey::Char('O') => self.order_missing(),
             GameKey::Char('f') | GameKey::Char('F') => {
-                let Some(result) = self.pending_craft.take() else {
+                let Some(result) = self.run.as_mut().and_then(|run| run.pending_craft.take())
+                else {
                     self.mode = self.compile_exit_mode();
                     return;
                 };
-                self.craft_quantity_input.clear();
+                if let Some(run) = &mut self.run {
+                    run.craft_quantity_input.clear();
+                }
                 self.commit_craft(result, 5);
             }
             GameKey::Char('m') | GameKey::Char('M') => {
-                let Some(result) = self.pending_craft.take() else {
+                let Some(result) = self.run.as_mut().and_then(|run| run.pending_craft.take())
+                else {
                     self.mode = self.compile_exit_mode();
                     return;
                 };
-                self.craft_quantity_input.clear();
+                if let Some(run) = &mut self.run {
+                    run.craft_quantity_input.clear();
+                }
                 let Some(game) = game_of(&self.run) else {
                     self.mode = self.compile_exit_mode();
                     return;
@@ -149,16 +175,24 @@ impl App {
                 // Nothing affordable still commits one, so the refusal is
                 // `begin_hand_craft`'s: it knows whether the pack or the
                 // reserve is short, and a line written here did not.
-                let max = game.max_craftable(&result, self.careful_craft).max(1);
+                let max = game
+                    .max_craftable(
+                        &result,
+                        self.run.as_ref().is_some_and(|run| run.careful_craft),
+                    )
+                    .max(1);
                 self.commit_craft(result, max);
             }
             GameKey::Enter => {
-                let Some(result) = self.pending_craft.take() else {
+                let Some(result) = self.run.as_mut().and_then(|run| run.pending_craft.take())
+                else {
                     self.mode = self.compile_exit_mode();
                     return;
                 };
                 let quantity = self.craft_quantity();
-                self.craft_quantity_input.clear();
+                if let Some(run) = &mut self.run {
+                    run.craft_quantity_input.clear();
+                }
                 self.commit_craft(result, quantity);
             }
             _ => {}
@@ -170,17 +204,20 @@ impl App {
     /// and anything the base cannot make keeps the page open, naming why.
     fn order_missing(&mut self) {
         let quantity = self.craft_quantity();
-        let careful = self.careful_craft;
-        let (Some(game), Some(result)) = (game_of_mut(&mut self.run), &self.pending_craft) else {
+        let Some(run) = &mut self.run else { return };
+        let Some(result) = run.pending_craft.as_ref() else {
             return;
         };
-        let outcome = match game.order_craft_shortfall(result, quantity, careful) {
+        let outcome = match run
+            .game
+            .order_craft_shortfall(result, quantity, run.careful_craft)
+        {
             Ok(outcome) => outcome,
             Err(e) => return self.refuse(e),
         };
         if outcome.refused.is_empty() {
-            self.pending_craft = None;
-            self.craft_quantity_input.clear();
+            run.pending_craft = None;
+            run.craft_quantity_input.clear();
             self.status_line = None;
             self.mode = self.compile_exit_mode();
             return;
@@ -188,7 +225,7 @@ impl App {
         let reasons: Vec<String> = outcome
             .refused
             .iter()
-            .map(|(item, reason)| format!("Can't order {}: {reason}", game.item_name(item)))
+            .map(|(item, reason)| format!("Can't order {}: {reason}", run.game.item_name(item)))
             .collect();
         self.refuse(reasons.join(" "));
     }
@@ -198,8 +235,14 @@ impl App {
     /// right-hand modifiers head for, so the number an arrow reaches and the
     /// number the page prints are one call rather than two.
     fn craft_ceiling(&self) -> u32 {
-        match (game_of(&self.run), &self.pending_craft) {
-            (Some(game), Some(result)) => game.max_craftable(result, self.careful_craft),
+        match (
+            game_of(&self.run),
+            self.run.as_ref().and_then(|run| run.pending_craft.as_ref()),
+        ) {
+            (Some(game), Some(result)) => game.max_craftable(
+                result,
+                self.run.as_ref().is_some_and(|run| run.careful_craft),
+            ),
             _ => 0,
         }
     }
@@ -216,7 +259,9 @@ impl App {
     fn step_craft_quantity(&mut self, f: impl FnOnce(u32, u32) -> u32) {
         let max = self.craft_ceiling();
         let n = f(self.craft_quantity(), max).min(CRAFT_QUANTITY_MAX);
-        self.craft_quantity_input = n.to_string();
+        if let Some(run) = &mut self.run {
+            run.craft_quantity_input = n.to_string();
+        }
     }
 
     /// Arms `Game::begin_hand_craft` and opens `Mode::Compiling`, shared by
@@ -234,11 +279,13 @@ impl App {
             self.mode = self.compile_exit_mode();
             return;
         }
-        let Some(game) = game_of_mut(&mut self.run) else {
+        let Some(run) = &mut self.run else {
             self.mode = self.compile_exit_mode();
             return;
         };
-        let outcome = game.begin_hand_craft(&result, quantity, self.careful_craft);
+        let outcome = run
+            .game
+            .begin_hand_craft(&result, quantity, run.careful_craft);
         let armed = outcome.is_ok();
         self.report(outcome);
         if armed {

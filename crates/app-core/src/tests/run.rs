@@ -86,6 +86,12 @@ fn dirty_the_screens(run: &mut Run) {
             body: Vec::new(),
         });
     run.ending_page = 1;
+    run.pending_craft = Some(ItemId::from("core_fragment"));
+    run.craft_quantity_input = "12".into();
+    run.careful_craft = true;
+    run.pending_order = Some(ItemId::from("core_fragment"));
+    run.order_quantity_input = "12".into();
+    run.standing_order = true;
     run.caravan_amounts.push(2);
     run.settlement_amounts.push(2);
     run.pending_dispatch_site = Some(SortieId("a site".into()));
@@ -213,6 +219,12 @@ fn assert_screens_start_clean(run: &Run) {
     assert!(run.pending_perk_report.is_none());
     assert!(run.ending_screens.is_empty());
     assert_eq!(run.ending_page, 0);
+    assert_eq!(run.pending_craft, None);
+    assert!(run.craft_quantity_input.is_empty());
+    assert!(!run.careful_craft);
+    assert_eq!(run.pending_order, None);
+    assert!(run.order_quantity_input.is_empty());
+    assert!(!run.standing_order);
     assert!(run.caravan_amounts.is_empty());
     assert!(run.settlement_amounts.is_empty());
     assert_eq!(run.pending_dispatch_site, None);

@@ -71,12 +71,15 @@ fn open_quantity_page(app: &mut App) {
 fn careful_compiling_toggles_on_the_quantity_page_and_never_leaks() {
     let mut app = test_app(700);
     open_quantity_page(&mut app);
-    assert!(!app.careful_craft, "a page opens uncareful");
+    assert!(
+        !app.run.as_mut().unwrap().careful_craft,
+        "a page opens uncareful"
+    );
 
     app.handle_key(GameKey::Char('c'));
-    assert!(app.careful_craft, "[C] turns it on");
+    assert!(app.run.as_mut().unwrap().careful_craft, "[C] turns it on");
     app.handle_key(GameKey::Char('c'));
-    assert!(!app.careful_craft, "and off again");
+    assert!(!app.run.as_mut().unwrap().careful_craft, "and off again");
 
     app.handle_key(GameKey::Char('c'));
     app.handle_key(GameKey::Esc);
@@ -85,7 +88,7 @@ fn careful_compiling_toggles_on_the_quantity_page_and_never_leaks() {
     assert!(app.hub_on_rail, "Esc on the Compile tab goes to the rail");
     open_quantity_page(&mut app);
     assert!(
-        !app.careful_craft,
+        !app.run.as_mut().unwrap().careful_craft,
         "the next compile starts from the same place the last one did"
     );
 }

@@ -15,11 +15,12 @@ fn a_sample(mode: Mode) -> ScreenState {
             place_settlement_east_of_player(&mut app);
             app
         }
-        Mode::OutpostVisit | Mode::OutpostPost | Mode::OutpostName => {
+        Mode::OutpostVisit | Mode::OutpostPost | Mode::OutpostName | Mode::RouteCargo => {
             let mut app = test_app(7100);
             place_outpost_east_of_player(&mut app);
             app
         }
+        Mode::SortieSquad => super::dispatch::app_at_a_relay(7100, &ids::CORE_FRAGMENT.into(), 1),
         _ => app_in_base_with_programs(7100, 2),
     };
     sample_state(mode, app.game_mut().unwrap()).expect("a held mode has a sample")
@@ -103,6 +104,8 @@ const HELD: &[Mode] = &[
     Mode::OutpostVisit,
     Mode::OutpostPost,
     Mode::OutpostName,
+    Mode::SortieSquad,
+    Mode::RouteCargo,
 ];
 
 /// Modes that open on a bare `go` and may also be handed state.
@@ -177,6 +180,8 @@ fn a_state_names_a_mode_whose_row_holds_state() {
         a_sample(Mode::OutpostVisit),
         a_sample(Mode::OutpostPost),
         a_sample(Mode::OutpostName),
+        a_sample(Mode::SortieSquad),
+        a_sample(Mode::RouteCargo),
     ];
     for state in states {
         let mode = state.mode().expect("a held state names its screen");
@@ -314,6 +319,7 @@ fn a_screen_that_holds_data_has_a_sample_and_the_rest_have_none() {
     place_settlement_east_of_player(&mut town);
     let mut post = test_app(7119);
     place_outpost_east_of_player(&mut post);
+    let mut relay = super::dispatch::app_at_a_relay(7120, &ids::CORE_FRAGMENT.into(), 1);
     for &mode in Mode::ALL {
         let at_a_post = matches!(
             mode,
@@ -328,9 +334,11 @@ fn a_screen_that_holds_data_has_a_sample_and_the_rest_have_none() {
             town.game_mut().unwrap()
         } else if matches!(
             mode,
-            Mode::OutpostVisit | Mode::OutpostPost | Mode::OutpostName
+            Mode::OutpostVisit | Mode::OutpostPost | Mode::OutpostName | Mode::RouteCargo
         ) {
             post.game_mut().unwrap()
+        } else if mode == Mode::SortieSquad {
+            relay.game_mut().unwrap()
         } else {
             app.game_mut().unwrap()
         };

@@ -202,31 +202,6 @@ pub struct Run {
     pub routine_draft: RoutineDraft,
     /// The weapon the Workbench's Build weapon page is designing.
     pub design_draft: DesignDraft,
-    /// The sortie site picked with `[S]` on `Mode::Dispatch`, awaiting a
-    /// squad from `Mode::SortieSquad` before `Game::dispatch_sortie` is
-    /// called. The whole id rather than a board index — `sortie_board`'s
-    /// three-state rule means the board can shrink under this page, and the
-    /// id is what still finds the same row (or says it is gone).
-    pub pending_dispatch_site: Option<SortieId>,
-    /// The squad being built on `Mode::SortieSquad` — every base-staff
-    /// program `[X]` has toggled in, in toggle order. Cleared on the way in
-    /// and on the way out, `careful_craft`'s reason: a squad left standing
-    /// from an earlier visit would silently dispatch programs the player is
-    /// no longer looking at.
-    pub dispatch_squad: Vec<Entity>,
-    /// The destination picked with `[C]` on `Mode::Dispatch`, awaiting a
-    /// cargo basket from `Mode::RouteCargo` before `Game::dispatch_route` or
-    /// `Game::dispatch_outpost_route` is called.
-    pub pending_dispatch_destination: Option<RouteDestinationId>,
-    /// How many of each `Game::base_stock` row the cargo basket is holding —
-    /// `settlement_amounts`' shape exactly, index-aligned with that list the
-    /// same way.
-    pub route_cargo_amounts: Vec<u32>,
-    /// Whether the pending route is a standing arrangement rather than a
-    /// one-off — `standing_order`'s shape, cleared on the way in for the
-    /// same reason: a toggle left set would silently commit the next basket
-    /// to repeat.
-    pub route_standing: bool,
     /// The screen last on screen in each hub that `HubKind::remembers`,
     /// indexed by `Hub::slot`, so `b` and `i` reopen where the player left
     /// off. `None` until a hub has been opened, which lands on its first
@@ -311,11 +286,6 @@ impl Run {
             memories_return_row: 0,
             routine_draft: RoutineDraft::default(),
             design_draft: DesignDraft::default(),
-            pending_dispatch_site: None,
-            dispatch_squad: Vec::new(),
-            pending_dispatch_destination: None,
-            route_cargo_amounts: Vec::new(),
-            route_standing: false,
             hub_last: [const { None }; Hub::ALL.len()],
             site_return: None,
             command_return_row: None,

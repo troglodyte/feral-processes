@@ -460,14 +460,7 @@ impl App {
             self.refuse(line);
             return;
         }
-        if let Some(run) = &mut self.run {
-            run.pending_dispatch_destination = Some(site);
-            run.route_cargo_amounts.clear();
-            run.route_standing = false;
-        }
-        self.remember_site_tab();
-        self.status_line = None;
-        self.go(Mode::RouteCargo);
+        self.launch_from_site(ScreenState::RouteCargo(RouteCargoScreen::new(site)));
     }
 
     fn post_from_hub(&mut self, tile: (i32, i32)) {

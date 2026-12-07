@@ -32,7 +32,7 @@ pub use app::depot_filter::DepotFilterScreen;
 pub use app::dev_console::{DEV_CONSOLE_KEY, DEV_CONSOLE_TICKS, DevAction, DevConsoleRow};
 pub use app::dev_item_picker::dev_item_visible;
 pub use app::direction::DirectionScreen;
-pub use app::dispatch::{RouteCargoBasket, SortieSquadRow};
+pub use app::dispatch::{RouteCargoBasket, RouteCargoScreen, SortieSquadRow, SortieSquadScreen};
 pub use app::excavate::{BoxScreen, BoxTool, BrushRow, CropRow, FarmRecipeScreen};
 pub use app::extraction::DownedScreen;
 pub use app::field::FieldRoutineScreen;

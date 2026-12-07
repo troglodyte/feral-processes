@@ -649,13 +649,7 @@ fn right_builds_a_manifest_and_enter_dispatches_the_route() {
 
     app.handle_key(GameKey::Enter);
     assert_eq!(app.mode(), Mode::SiteRoutes, "back on the tab it came from");
-    assert!(
-        app.run
-            .as_mut()
-            .unwrap()
-            .pending_dispatch_destination
-            .is_none()
-    );
+    assert!(app.place.route_cargo().is_none());
     let reports = app.game().unwrap().route_reports();
     assert!(
         reports
@@ -673,9 +667,9 @@ fn t_toggles_standing_and_an_empty_basket_is_refused() {
     let mut app = app_beside_birch(7141);
     open_routes_tab(&mut app, site(TOWN_A), Mode::SiteRoutes);
     app.handle_key(GameKey::Enter);
-    assert!(!app.run.as_mut().unwrap().route_standing);
+    assert!(!app.place.route_cargo().unwrap().standing);
     app.handle_key(GameKey::Char('T'));
-    assert!(app.run.as_mut().unwrap().route_standing);
+    assert!(app.place.route_cargo().unwrap().standing);
     app.handle_key(GameKey::Enter);
     assert_eq!(app.mode(), Mode::RouteCargo);
     assert!(app.status_line.is_some());

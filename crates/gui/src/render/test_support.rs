@@ -159,8 +159,8 @@ pub(super) fn game_beside_a_trading_post(seed: u32) -> Game {
     Game::load(&path, &test_assets_dir()).unwrap()
 }
 
-/// A `Game` with a town and an outpost standing near the party, so the
-/// settlement and outpost pages have a place to read. Both are written into
+/// A `Game` with a town, an outpost and a Relay standing near the party, so
+/// the settlement, outpost and dispatch pages have a place to read. Both are written into
 /// the save, `game_beside_a_trading_post`'s reason: the engine offers no
 /// cheaper way to stand either up from outside its crate.
 pub(super) fn game_beside_a_town_and_an_outpost(seed: u32) -> Game {
@@ -204,6 +204,29 @@ pub(super) fn game_beside_a_town_and_an_outpost(seed: u32) -> Game {
         stock: Vec::new(),
         stale_ticks: 0,
         cycle_progress: 0,
+    });
+    data.structures.push(save::StructureSave {
+        recipe: None,
+        kind: "relay".to_string(),
+        position: (0, 1),
+        durability: None,
+        tier: None,
+        stock_input: Vec::new(),
+        stock_output: Vec::new(),
+        standing_work: false,
+        standing_guard: false,
+        denied_items: Vec::new(),
+        power_fuel: feral_processes_engine::tuning::POWER_UPKEEP_TICKS,
+        build_quality: 1.0,
+        racked: Vec::new(),
+        hopper: Vec::new(),
+        hopper_progress: 0,
+        standing_tool: None,
+        pod_charged: None,
+        battery_charge: 0,
+        refit_charge: 0,
+        incubating: Vec::new(),
+        study_yield: None,
     });
     save::save_to_file(&path, &data).unwrap();
     Game::load(&path, &test_assets_dir()).unwrap()

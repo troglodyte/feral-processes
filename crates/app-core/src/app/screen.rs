@@ -12,8 +12,8 @@ use crate::{
     DownedScreen, EquipSwapScreen, EraseScreen, ExtractScreen, FarmRecipeScreen,
     FieldRoutineScreen, FuseScreen, ItemActionScreen, ItemDescribeScreen, MachineRecipeScreen,
     ModCopyScreen, Mode, OutpostScreen, RefactorScreen, RefitCopyScreen, RemoveConfirmScreen,
-    RenameScreen, RigToolScreen, RoutinesScreen, SettlementScreen, SiphonScreen, SpliceRigScreen,
-    StaffScreen, TradeScreen, TransferScreen, WorkOrderScreen,
+    RenameScreen, RigToolScreen, RouteCargoScreen, RoutinesScreen, SettlementScreen, SiphonScreen,
+    SortieSquadScreen, SpliceRigScreen, StaffScreen, TradeScreen, TransferScreen, WorkOrderScreen,
 };
 
 /// The data a screen holds while it is open. A mode that holds nothing is
@@ -59,6 +59,8 @@ pub enum ScreenState {
     FarmRecipe(FarmRecipeScreen),
     Settlement(SettlementScreen),
     Outpost(OutpostScreen),
+    SortieSquad(SortieSquadScreen),
+    RouteCargo(RouteCargoScreen),
 }
 
 impl ScreenState {
@@ -101,6 +103,8 @@ impl ScreenState {
             ScreenState::FarmRecipe(_) => Some(Mode::FarmRecipe),
             ScreenState::Settlement(s) => Some(s.mode()),
             ScreenState::Outpost(s) => Some(s.mode()),
+            ScreenState::SortieSquad(_) => Some(Mode::SortieSquad),
+            ScreenState::RouteCargo(_) => Some(Mode::RouteCargo),
         }
     }
 }
@@ -268,6 +272,8 @@ held! {
     FarmRecipe(FarmRecipeScreen): farm_recipe;
     Settlement(SettlementScreen): settlement;
     Outpost(OutpostScreen): outpost;
+    SortieSquad(SortieSquadScreen): sortie_squad;
+    RouteCargo(RouteCargoScreen): route_cargo;
 }
 
 held_mut! {
@@ -293,6 +299,8 @@ held_mut! {
     Box(BoxScreen): box_screen_mut;
     Settlement(SettlementScreen): settlement_mut;
     Outpost(OutpostScreen): outpost_mut;
+    SortieSquad(SortieSquadScreen): sortie_squad_mut;
+    RouteCargo(RouteCargoScreen): route_cargo_mut;
 }
 
 impl App {
@@ -519,7 +527,16 @@ pub fn screen(mode: Mode) -> Screen {
             holds_state: true,
             ..MAP
         },
-        Mode::RouteCargo | Mode::AllocateStats => Screen {
+        Mode::RouteCargo => Screen {
+            modified_arrows: true,
+            holds_state: true,
+            ..MAP
+        },
+        Mode::SortieSquad => Screen {
+            holds_state: true,
+            ..MAP
+        },
+        Mode::AllocateStats => Screen {
             modified_arrows: true,
             ..MAP
         },
@@ -675,7 +692,6 @@ pub fn screen(mode: Mode) -> Screen {
         | Mode::Develop
         | Mode::Extract
         | Mode::Dispatch
-        | Mode::SortieSquad
         | Mode::Perks
         | Mode::Research
         | Mode::RoutineResearch

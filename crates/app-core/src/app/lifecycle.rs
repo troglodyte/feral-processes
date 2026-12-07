@@ -664,14 +664,12 @@ impl App {
 
     /// How many of each stock row the route's cargo basket holds.
     pub fn route_cargo_amounts(&self) -> &[u32] {
-        self.run
-            .as_ref()
-            .map_or(&[], |run| &run.route_cargo_amounts)
+        self.place.route_cargo().map_or(&[], |s| &s.amounts)
     }
 
     /// The programs toggled into the squad being built for a sortie.
     pub fn dispatch_squad(&self) -> &[Entity] {
-        self.run.as_ref().map_or(&[], |run| &run.dispatch_squad)
+        self.place.sortie_squad().map_or(&[], |s| &s.squad)
     }
 
     /// Whose stat sheet `Mode::Manifest` is showing.

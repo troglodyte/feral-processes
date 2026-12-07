@@ -9,9 +9,9 @@ use crate::{
     FieldRoutineScreen, FuseScreen, Game, GearCopy, GearInspect, ItemActionScreen,
     ItemDescribeScreen, MENU_SCAN_RADIUS, MachineRecipeScreen, ModCopyScreen, Mode, OutpostScreen,
     PendingBuild, QuantityInput, RefactorScreen, RefitCopyScreen, RemoveConfirmScreen,
-    RenameScreen, RigToolScreen, RoutinesScreen, ScreenState, SettlementScreen, SiphonScreen,
-    SpliceRigScreen, StaffScreen, TextField, TradeChoice, TradeOrigin, TradeScreen, TransferScreen,
-    WorkOrderScreen, screen,
+    RenameScreen, RigToolScreen, RouteCargoScreen, RouteDestinationId, RoutinesScreen, ScreenState,
+    SettlementScreen, SiphonScreen, SortieSquadScreen, SpliceRigScreen, StaffScreen, TextField,
+    TradeChoice, TradeOrigin, TradeScreen, TransferScreen, WorkOrderScreen, screen,
 };
 use feral_processes_engine::items::{EquipmentSlot, ItemId};
 use feral_processes_engine::views::{DepotFilterView, MachineRecipeView, RigToolView};
@@ -222,6 +222,13 @@ pub fn sample_state(mode: Mode, game: &mut Game) -> Option<ScreenState> {
                 }
             })
         }
+        Mode::SortieSquad => ScreenState::SortieSquad(SortieSquadScreen {
+            site: game.sortie_board()?.into_iter().next()?.id,
+            squad: Vec::new(),
+        }),
+        Mode::RouteCargo => ScreenState::RouteCargo(RouteCargoScreen::new(
+            RouteDestinationId::Outpost(game.outpost_marks().first()?.tile),
+        )),
         Mode::Direction => ScreenState::Direction(DirectionScreen::Build {
             structure: "extractor".into(),
         }),

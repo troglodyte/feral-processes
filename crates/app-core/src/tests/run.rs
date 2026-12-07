@@ -79,11 +79,6 @@ fn dirty_the_screens(run: &mut Run) {
     run.hub_last[Hub::Base.slot()] = Some((HubPageKey::Named("Breed"), Mode::Breed));
     run.site_return = Some((HubPageKey::Named("Breed"), Mode::Breed));
     run.command_return_row = Some(3);
-    run.pending_dispatch_site = Some(SortieId("a site".into()));
-    run.dispatch_squad.push(Entity::PLACEHOLDER);
-    run.pending_dispatch_destination = Some(RouteDestinationId::Outpost((1, 1)));
-    run.route_cargo_amounts.push(2);
-    run.route_standing = true;
     run.routine_draft.name.set("half a name");
     run.routine_draft.row = 3;
     run.design_draft.name.set("half a name");
@@ -121,11 +116,6 @@ fn assert_screens_start_clean(run: &Run) {
     assert!(run.hub_last.iter().all(Option::is_none));
     assert_eq!(run.site_return, None);
     assert_eq!(run.command_return_row, None);
-    assert_eq!(run.pending_dispatch_site, None);
-    assert!(run.dispatch_squad.is_empty());
-    assert_eq!(run.pending_dispatch_destination, None);
-    assert!(run.route_cargo_amounts.is_empty());
-    assert!(!run.route_standing);
     assert_eq!(run.routine_draft, RoutineDraft::default());
     assert_eq!(run.design_draft, DesignDraft::default());
     assert_eq!(run.pending_memory_program, None);

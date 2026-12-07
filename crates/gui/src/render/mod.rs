@@ -1219,7 +1219,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         _ => None,
     };
     let rig_tool = match app.mode() {
-        Mode::RigTool => app.run.as_ref().and_then(|run| run.rig_tool.clone()),
+        Mode::RigTool => app.rig_tool().cloned(),
         _ => None,
     };
     let machine_recipe = match app.mode() {

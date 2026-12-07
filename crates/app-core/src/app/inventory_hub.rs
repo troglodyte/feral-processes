@@ -96,9 +96,11 @@ impl HubKind for InventoryHub {
     }
 
     fn show_tab(&self, app: &mut App, page: &HubPage, tab: usize) {
-        app.go(page.tabs[tab].mode);
         // Whatever a structure's page held goes when the hold leaves it,
         // wherever the leaving came from (a turn, a tick, a demolition).
+        // A structure's page opens through its own opener, which sets the
+        // mode: a bare `go` here would name a screen that holds data without
+        // its data.
         if let HubPageKey::Structure(entity) = page.key {
             match app.beside_page(entity, tab) {
                 Some(structure_page) => app.enter_structure_page(entity, structure_page),
@@ -106,6 +108,7 @@ impl HubKind for InventoryHub {
             }
             return;
         }
+        app.go(page.tabs[tab].mode);
         app.drop_page_state();
         if let HubPageKey::Member(member) = page.key {
             app.select_member(member);

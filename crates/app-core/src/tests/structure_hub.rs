@@ -223,7 +223,7 @@ fn a_page_whose_structure_is_gone_leaves_for_you_instead_of_keeping_the_last_pag
 
     assert_eq!(app.hub_page(), Some(&HubPageKey::Named("You")));
     assert!(app.held_structure().is_none());
-    assert!(app.run.as_mut().unwrap().rig_tool.is_none());
+    assert!(app.rig_tool().is_none());
 }
 
 /// Opens the hub, removes the structure under it and re-enters its `page`.

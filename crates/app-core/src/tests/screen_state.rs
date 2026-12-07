@@ -1,0 +1,95 @@
+//! `App::go` and `App::enter`: a screen that holds data is opened with its
+//! data, and leaves with it.
+
+use super::support::*;
+use crate::*;
+use feral_processes_engine::views::RigToolView;
+
+fn a_rig_screen() -> ScreenState {
+    ScreenState::RigTool(RigToolScreen {
+        rig: Entity::PLACEHOLDER,
+        view: RigToolView {
+            tile: (1, 1),
+            name: "rig".into(),
+            installed: None,
+            candidates: Vec::new(),
+            built_in: false,
+        },
+    })
+}
+
+#[test]
+fn enter_opens_the_mode_the_state_names() {
+    let mut app = test_app(7101);
+    app.enter(a_rig_screen());
+    assert_eq!(app.mode(), Mode::RigTool);
+    assert!(app.rig_tool().is_some());
+}
+
+#[test]
+fn go_drops_what_the_last_screen_held() {
+    let mut app = test_app(7102);
+    app.enter(a_rig_screen());
+    app.go(Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
+    assert!(app.rig_tool().is_none());
+}
+
+#[cfg(debug_assertions)]
+#[test]
+#[should_panic(expected = "holds state")]
+fn go_refuses_a_screen_that_holds_data() {
+    let mut app = test_app(7103);
+    app.go(Mode::RigTool);
+}
+
+/// Every mode whose row says it holds state, so a mode marked in the table
+/// without a `ScreenState` variant (or the reverse) fails here.
+const HELD: &[Mode] = &[Mode::RigTool];
+
+#[test]
+fn the_table_marks_exactly_the_screens_that_hold_state() {
+    for mode in Mode::ALL {
+        assert_eq!(
+            screen(*mode).holds_state,
+            HELD.contains(mode),
+            "{mode:?}'s row and `HELD` disagree"
+        );
+    }
+}
+
+#[test]
+fn a_state_names_a_mode_whose_row_holds_state() {
+    let states = [a_rig_screen()];
+    for state in states {
+        let mode = state.mode().expect("a held state names its screen");
+        assert!(screen(mode).holds_state, "{mode:?}");
+    }
+}
+
+#[test]
+fn the_tool_holder_does_not_survive_a_turn_away_and_back() {
+    let mut app = app_beside_a_teardown_rig_holding(7104, Vec::new());
+    app.handle_key(GameKey::Char('c'));
+    assert_eq!(app.mode(), Mode::RigTool);
+    app.handle_key(GameKey::Tab);
+    assert_ne!(app.mode(), Mode::RigTool, "Tab turned to another page");
+    assert!(app.rig_tool().is_none(), "the page's data went with it");
+    app.handle_key(GameKey::ShiftTab);
+    assert_eq!(app.mode(), Mode::RigTool);
+    assert!(app.rig_tool().is_some(), "and the way back re-reads it");
+}
+
+#[test]
+fn a_remembered_tool_holder_reopens_with_its_data() {
+    let mut app = app_beside_a_teardown_rig_holding(7105, Vec::new());
+    app.handle_key(GameKey::Char('c'));
+    assert_eq!(app.mode(), Mode::RigTool);
+    app.handle_key(GameKey::Esc);
+    assert_eq!(app.mode(), Mode::Playing);
+
+    app.open_hub(Hub::Inventory);
+
+    assert_eq!(app.mode(), Mode::RigTool, "the hub reopens where it was");
+    assert!(app.rig_tool().is_some(), "through the page's own opener");
+}

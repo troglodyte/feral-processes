@@ -304,7 +304,15 @@ impl App {
         match last {
             Some((key, mode)) => {
                 self.hub_place = Some(HubPlace { hub, key });
-                self.go(mode);
+                match pages.iter().find(|p| p.key == key) {
+                    // A structure's page holds data and opens through its
+                    // opener, never by a bare mode.
+                    Some(page) if matches!(key, HubPageKey::Structure(_)) => {
+                        let tab = page.tabs.iter().position(|t| t.mode == mode).unwrap_or(0);
+                        kind.show_tab(self, page, tab);
+                    }
+                    _ => self.go(mode),
+                }
             }
             None => {
                 self.hub_place = Some(HubPlace {

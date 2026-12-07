@@ -6,30 +6,112 @@
 //! row each here. `screen` has no `_` arm, so a new mode is a compile error
 //! until it has a row; most share one with their kin.
 
-use crate::{App, Mode};
+use crate::{App, Mode, RigToolScreen};
 
-/// The open screen: which mode, and (from the next step) the data it holds.
-/// Both fields are private to this module, so `App::go` and `App::enter`
-/// are the only writers and a screen cannot be open without its data.
+/// The data a screen holds while it is open. A mode that holds nothing is
+/// `Legacy`: its data still lives on `Run`, and migrates here one family at a
+/// time (ADR 0014). A family may share one variant, its struct deriving the
+/// `Mode` from its own fields (`MachineRecipeScreen`).
+#[derive(Debug, Clone, Default)]
+pub enum ScreenState {
+    #[default]
+    Legacy,
+    RigTool(RigToolScreen),
+}
+
+impl ScreenState {
+    /// The screen this state is, `None` for `Legacy`.
+    pub fn mode(&self) -> Option<Mode> {
+        match self {
+            ScreenState::Legacy => None,
+            ScreenState::RigTool(_) => Some(Mode::RigTool),
+        }
+    }
+}
+
+/// The open screen: which mode, and the data it holds. Both fields are
+/// private to this module, so `App::go` and `App::enter` are the only
+/// writers and a screen that holds data cannot be open without it.
+///
+/// Handlers reach their state through `App::place` rather than a `&mut self`
+/// method, so a borrow of it and a borrow of `self.run` are disjoint fields:
+/// `self.place.rig_tool_mut()` beside `self.run.as_mut()` compiles.
 #[derive(Debug, Clone)]
 pub struct Place {
     mode: Mode,
+    state: ScreenState,
 }
 
 impl Place {
     pub(crate) fn new(mode: Mode) -> Self {
-        Self { mode }
-    }
-
-    /// `App::go` on the field alone, for a handler that holds a borrow of
-    /// `self.run` and so cannot call a `&mut self` method.
-    pub(crate) fn go(&mut self, mode: Mode) {
-        *self = Self::new(mode);
+        Self {
+            mode,
+            state: ScreenState::Legacy,
+        }
     }
 
     pub fn mode(&self) -> Mode {
         self.mode
     }
+
+    /// `App::go` on the field alone, for a handler that holds a borrow of
+    /// `self.run` and so cannot call a `&mut self` method.
+    pub(crate) fn go(&mut self, mode: Mode) {
+        debug_assert!(
+            !screen(mode).holds_state,
+            "{mode:?} holds state: open it with `enter`"
+        );
+        *self = Self::new(mode);
+    }
+
+    /// `App::enter` on the field alone.
+    pub(crate) fn enter(&mut self, state: ScreenState) {
+        let mode = state
+            .mode()
+            .expect("`enter` takes the state of a screen that holds data");
+        debug_assert!(
+            screen(mode).holds_state,
+            "{mode:?} has no row marked `holds_state`"
+        );
+        *self = Self { mode, state };
+    }
+}
+
+/// One `Option<&T>` reader and writer per `ScreenState` variant, on `Place`
+/// for a handler that holds a borrow of `run`, and the reader on `App` for the
+/// renderer and the tests.
+macro_rules! held {
+    ($($variant:ident($ty:ty): $get:ident, $get_mut:ident;)*) => {
+        impl Place {
+            $(
+                pub(crate) fn $get(&self) -> Option<&$ty> {
+                    match &self.state {
+                        ScreenState::$variant(s) => Some(s),
+                        _ => None,
+                    }
+                }
+
+                pub(crate) fn $get_mut(&mut self) -> Option<&mut $ty> {
+                    match &mut self.state {
+                        ScreenState::$variant(s) => Some(s),
+                        _ => None,
+                    }
+                }
+            )*
+        }
+
+        impl App {
+            $(
+                pub fn $get(&self) -> Option<&$ty> {
+                    self.place.$get()
+                }
+            )*
+        }
+    };
+}
+
+held! {
+    RigTool(RigToolScreen): rig_tool, rig_tool_mut;
 }
 
 impl App {
@@ -37,13 +119,19 @@ impl App {
         self.place.mode
     }
 
-    /// Opens a screen that needs no data.
+    /// Opens a screen that needs no data, and drops whatever the last one
+    /// held.
     pub fn go(&mut self, mode: Mode) {
         self.place.go(mode);
     }
 
+    /// Opens a screen that holds data: the only way to one.
+    pub fn enter(&mut self, state: ScreenState) {
+        self.place.enter(state);
+    }
+
     /// The one way for a test or a gui fixture to put the app on a screen
-    /// without going through its door. Production code calls `go`.
+    /// without going through its door. Production code calls `go` or `enter`.
     #[doc(hidden)]
     pub fn set_mode_for_test(&mut self, mode: Mode) {
         self.place = Place::new(mode);
@@ -106,6 +194,9 @@ pub struct Screen {
     /// The hub screen this popup is a child of: the hub's frame stays up
     /// behind it, though the nav never sees its keys.
     pub popup_parent: Option<Mode>,
+    /// Its data lives in a `ScreenState` variant, so `App::enter` opens it
+    /// and `App::go` refuses to.
+    pub holds_state: bool,
     pub under: Under,
 }
 
@@ -117,6 +208,7 @@ const OWN: Screen = Screen {
     filter_home: false,
     opens_on: 0,
     popup_parent: None,
+    holds_state: false,
     under: Under::Nothing,
 };
 
@@ -236,6 +328,10 @@ pub fn screen(mode: Mode) -> Screen {
             popup_parent: Some(Mode::MachineRecipe),
             ..MAP
         },
+        Mode::RigTool => Screen {
+            holds_state: true,
+            ..MAP
+        },
         Mode::RoutineBuildPick | Mode::RoutineBuildName => Screen {
             popup_parent: Some(Mode::RoutineBuild),
             ..MAP
@@ -257,15 +353,14 @@ pub fn screen(mode: Mode) -> Screen {
         | Mode::TacticalEmulate
         | Mode::TacticalResult
         | Mode::DepotFilter
-        | Mode::RigTool
         | Mode::MachineRecipe
         | Mode::SpliceRig
+        | Mode::Siphon
         | Mode::Build
         | Mode::BuildDirection
         | Mode::BuildProgram
         | Mode::PinSubject
         | Mode::PinPrisoner
-        | Mode::Siphon
         | Mode::RoutineBuild
         | Mode::BuiltRoutines
         | Mode::WeaponBuild

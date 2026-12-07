@@ -354,7 +354,6 @@ impl App {
         if let Some(run) = &mut self.run {
             run.depot_filter = None;
             run.machine_recipe = None;
-            run.rig_tool = None;
             run.siphon = None;
             run.splice_rig = None;
             run.pending_plot = None;

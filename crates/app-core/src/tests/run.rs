@@ -51,6 +51,16 @@ fn dirty_the_run(app: &mut App) {
     run.tactical_carry = 0.25;
     run.tactical_auto = true;
     dirty_the_screens(run);
+    app.enter(ScreenState::RigTool(RigToolScreen {
+        rig: Entity::PLACEHOLDER,
+        view: feral_processes_engine::views::RigToolView {
+            tile: (1, 1),
+            name: "rig".into(),
+            installed: None,
+            candidates: Vec::new(),
+            built_in: false,
+        },
+    }));
 }
 
 /// The per-screen state the player leaves half-filled, every field set to
@@ -127,16 +137,6 @@ fn dirty_the_screens(run: &mut Run) {
             tile: (1, 1),
             room: 3,
             rows: Vec::new(),
-        },
-    });
-    run.rig_tool = Some(RigToolScreen {
-        rig: Entity::PLACEHOLDER,
-        view: feral_processes_engine::views::RigToolView {
-            tile: (1, 1),
-            name: "rig".into(),
-            installed: None,
-            candidates: Vec::new(),
-            built_in: false,
         },
     });
     run.machine_recipe = Some(MachineRecipeScreen {
@@ -267,7 +267,6 @@ fn assert_screens_start_clean(run: &Run) {
     assert!(run.route_cargo_amounts.is_empty());
     assert!(!run.route_standing);
     assert!(run.depot_filter.is_none());
-    assert!(run.rig_tool.is_none());
     assert!(run.machine_recipe.is_none());
     assert!(run.splice_rig.is_none());
     assert_eq!(run.siphon, None);
@@ -342,6 +341,11 @@ fn loading_a_second_save_leaves_the_run_bookkeeping_at_its_start() {
     assert_eq!(run.tactical_carry, 0.0);
     assert!(!run.tactical_auto);
     assert_screens_start_clean(run);
+    assert_eq!(app.mode(), Mode::Playing);
+    assert!(
+        app.rig_tool().is_none(),
+        "the load dropped the open screen's data"
+    );
 }
 
 /// The slot a run saves to is the file it was loaded from, and the next
@@ -375,6 +379,8 @@ fn a_new_game_after_leaving_a_run_starts_at_the_same_values() {
 
     app.leave_run();
     assert!(app.run.is_none(), "leaving drops the run whole");
+    assert!(app.rig_tool().is_none(), "and the screen it had open");
+    assert_eq!(app.mode(), Mode::MainMenu);
     std::fs::create_dir_all(&app.saves_dir).unwrap();
     app.start_new_game(DifficultyMode::Forgiving, &CharacterChoice::default());
 
@@ -389,6 +395,10 @@ fn a_new_game_after_leaving_a_run_starts_at_the_same_values() {
     assert_eq!(run.tactical_cursor, None);
     assert!(!run.tactical_auto);
     assert_screens_start_clean(run);
+    assert!(
+        app.rig_tool().is_none(),
+        "the new run opens no screen's data"
+    );
     // Its own slot, claimed by the immediate save: not the old run's.
     let slot = run
         .current_save_path

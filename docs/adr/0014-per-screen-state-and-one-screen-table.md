@@ -1,6 +1,6 @@
 # 0014 Per-screen state and one exhaustive screen table
 
-- Status: Accepted (next release)
+- Status: Accepted (0.21.62)
 - Decided by: Claude, delegated by the user
 - Date: 2026-10-21 (agreed 2026-12-07)
 - Pattern: State; table-driven dispatch

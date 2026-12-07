@@ -53,6 +53,10 @@ had reached 669 KB:
 When this file passes 200 KB, move its oldest releases into a new file of
 the same kind and list it here.
 
+## 0.21.62
+
+**Three screens no longer leave you on a dead page.** Ordering `[A]ll attack` and being refused, pressing Esc after `[S]` in the pack with several traders in range, and running a routine that needs a cell to aim from when you have none each opened a page that could only close. You now stay on the target picker, return to the pack, and stay on the routine list. Each screen now carries the choices it was opened with, so it cannot open without them.
+
 ## 0.21.61
 
 **The camera no longer follows the wrong program after you leave or load a run.** If you were watching a program when you left, the camera could pick up an unrelated one in the next run. Everything that belongs to one run is now kept together and dropped with it, so nothing left half-done on a screen carries over either.

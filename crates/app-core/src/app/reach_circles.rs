@@ -50,7 +50,7 @@ impl App {
                 }
                 self.hover_circle(hover, view.siege_origin)
             }
-            Mode::BuildDirection => self.deploy_previews(),
+            Mode::Direction => self.deploy_previews(),
             Mode::StructureManifest => self.info_tab_circles(),
             _ => Vec::new(),
         }
@@ -91,9 +91,10 @@ impl App {
             return Vec::new();
         };
         let game = &run.game;
-        let Some(kind) = run.pending_structure.as_deref() else {
+        let Some(DirectionScreen::Build { structure: kind }) = self.place.direction() else {
             return Vec::new();
         };
+        let kind = kind.as_str();
         let (Some((radius, kind)), Some((px, py))) = (
             game.shield_radius_for(kind, 1)
                 .map(|r| (r, ReachKind::Shield))

@@ -402,7 +402,7 @@ fn inspecting_a_direction_still_lands_on_the_manifest() {
     let (_, direction) = a_wild_program_and_its_direction(&mut app);
 
     app.handle_key(GameKey::Char('x'));
-    assert_eq!(app.mode(), Mode::InspectDirection);
+    assert!(matches!(app.direction(), Some(DirectionScreen::Inspect)));
     app.handle_key(direction);
     assert_eq!(app.mode(), Mode::Manifest);
     assert!(
@@ -480,7 +480,7 @@ fn inspecting_toward_a_structure_opens_the_structure_sheet() {
     stand_in_base_at(&mut app, -1, 0);
 
     app.handle_key(GameKey::Char('x'));
-    assert_eq!(app.mode(), Mode::InspectDirection);
+    assert!(matches!(app.direction(), Some(DirectionScreen::Inspect)));
     app.handle_key(GameKey::Right);
     assert_eq!(
         app.mode(),

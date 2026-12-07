@@ -9,8 +9,8 @@ use crate::fx::Fx;
 use crate::paint::{Color, GRAY, Painter, Rect, TextRun, WHITE};
 use crate::text::{Metrics, map_cell, ui_metrics};
 use feral_processes_app_core::{
-    App, ArenaRow, BattlePane, Direction, GearInspect, MENU_SCAN_RADIUS, Mode, PointerHit,
-    Staffing, SwapChoice, SwapRow, TradeChoice, TradeScreen, TransferEntry, Under,
+    App, ArenaRow, BattlePane, Direction, DirectionScreen, GearInspect, MENU_SCAN_RADIUS, Mode,
+    PointerHit, Staffing, SwapChoice, SwapRow, TradeChoice, TradeScreen, TransferEntry, Under,
     equip_preview_tag, equip_swap_rows, inventory_item_actions, item_fusion_note, menu_shortcut,
     qty_column, screen, stat_summary,
 };
@@ -882,7 +882,7 @@ pub fn draw(app: &mut App, fx: &mut Fx, painter: &Painter, reveal: bool, shortcu
         | Mode::MachineRecipeConfirm
         | Mode::SpliceRig
         | Mode::Build
-        | Mode::BuildDirection
+        | Mode::Direction
         | Mode::BuildProgram
         | Mode::PinSubject
         | Mode::PinPrisoner
@@ -906,9 +906,6 @@ pub fn draw(app: &mut App, fx: &mut Fx, painter: &Painter, reveal: bool, shortcu
         | Mode::WorkOrderQuantity
         | Mode::BaseStaff
         | Mode::RemoveConfirm
-        | Mode::RemoveDirection
-        | Mode::TrapDirection
-        | Mode::InspectDirection
         | Mode::Manifest
         | Mode::Dossier
         | Mode::StructureManifest
@@ -1115,10 +1112,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
     let level_up_reopenable = app.level_up_reopenable();
     let field_routine = app.field_routine().map(|s| s.index);
     let pending_downed_program = app.downed().map(|s| s.program);
-    let pending_structure = app
-        .run
-        .as_ref()
-        .and_then(|run| run.pending_structure.clone());
+    let direction = app.direction().cloned();
     let build_category = app.run.as_ref().and_then(|run| run.build_category);
     let trade = app.trade().cloned();
     let item_action = app.item_action().cloned();
@@ -1567,9 +1561,36 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
             dev_pickers::draw_dev_zone_picker(&dev_zone_rows, selected, refusal, painter, m)
         }
         Mode::Build => draw_build_menu(game, build_category, selected, refusal, painter, m),
-        Mode::BuildDirection => {
-            draw_build_direction(game, pending_structure.as_deref(), refusal, painter, m)
-        }
+        Mode::Direction => match direction.as_ref() {
+            Some(DirectionScreen::Build { structure }) => {
+                draw_build_direction(game, structure, refusal, painter, m)
+            }
+            Some(DirectionScreen::Inspect) => draw_direction_prompt(
+                "Inspect direction",
+                "Choose a direction to inspect",
+                refusal,
+                painter,
+                m,
+            ),
+            // Names the cascade the way the picker's own header does: this route
+            // reaches Home in one keypress, so the warning cannot wait for the
+            // confirmation screen to be the first mention of it.
+            Some(DirectionScreen::Remove) => draw_direction_prompt(
+                "Demolish direction",
+                "Demolish which neighbour? Removing Home destroys the whole base.",
+                refusal,
+                painter,
+                m,
+            ),
+            Some(DirectionScreen::Trap { .. }) => draw_direction_prompt(
+                "Place direction",
+                "Place the honeypot which way?",
+                refusal,
+                painter,
+                m,
+            ),
+            None => {}
+        },
         Mode::BuildProgram => draw_build_program(game, build_commit, selected, refusal, painter, m),
         Mode::PinSubject => draw_pin_subject(game, selected, refusal, painter, m),
         Mode::PinPrisoner => draw_pin_prisoner(game, selected, refusal, painter, m),
@@ -1667,30 +1688,6 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
             }
         }
         Mode::RemoveConfirm => draw_remove_confirm(selected, refusal, painter, m),
-        Mode::InspectDirection => draw_direction_prompt(
-            "Inspect direction",
-            "Choose a direction to inspect",
-            refusal,
-            painter,
-            m,
-        ),
-        // Names the cascade the way the picker's own header does: this route
-        // reaches Home in one keypress, so the warning cannot wait for the
-        // confirmation screen to be the first mention of it.
-        Mode::RemoveDirection => draw_direction_prompt(
-            "Demolish direction",
-            "Demolish which neighbour? Removing Home destroys the whole base.",
-            refusal,
-            painter,
-            m,
-        ),
-        Mode::TrapDirection => draw_direction_prompt(
-            "Place direction",
-            "Place the honeypot which way?",
-            refusal,
-            painter,
-            m,
-        ),
         Mode::Manifest => {
             // Only advertise ←/→ when they actually do something. A wild
             // program reached via `x` is not in the owned list, so cycling

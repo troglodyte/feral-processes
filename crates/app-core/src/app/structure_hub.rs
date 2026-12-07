@@ -258,10 +258,9 @@ impl App {
                 self.go(Mode::FarmRecipe);
             }
             StructurePage::Rebuild => {
-                if let Some(run) = &mut self.run {
-                    run.pending_build = Some(PendingBuild::Rebuild { site: entity });
-                }
-                self.go(Mode::BuildProgram);
+                self.enter(ScreenState::BuildProgram(BuildProgramScreen {
+                    pending: PendingBuild::Rebuild { site: entity },
+                }));
             }
             StructurePage::Build => self.go(Mode::RoutineBuild),
             StructurePage::Weapon => self.go(Mode::WeaponBuild),
@@ -358,10 +357,5 @@ impl App {
         }
         self.drop_routine_craft_state();
         self.drop_gear_craft_state();
-        if let Some(run) = &mut self.run
-            && matches!(run.pending_build, Some(PendingBuild::Rebuild { .. }))
-        {
-            run.pending_build = None;
-        }
     }
 }

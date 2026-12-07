@@ -7,7 +7,7 @@ pub(super) const CENSUS_REFUSAL: &str = "Requires Zone 3 first.";
 /// Each draws nothing at all here, so the census can say where a refusal
 /// must *not* appear on them but not where it must. Their `draw_popup`
 /// calls are threaded the same way every other one is.
-const NEEDS_PENDING_STATE: [Mode; 22] = [
+const NEEDS_PENDING_STATE: [Mode; 21] = [
     // A member's page needs a held member, which a fresh run has not got.
     Mode::PartyMember,
     // The Sites tabs are shared by every site, so `settle_hub` cannot adopt
@@ -38,7 +38,6 @@ const NEEDS_PENDING_STATE: [Mode; 22] = [
     Mode::Stockpile,
     Mode::WallBox,
     Mode::StackMarket,
-    Mode::StructureAssign,
     // The market needs a settlement actually adjacent, which the
     // census app never places — `StackMarket`'s case, one vendor over.
     Mode::SettlementMarket,
@@ -193,13 +192,15 @@ fn a_refusal_over_the_tree_in_the_hub_is_drawn_once_above_the_tree() {
 fn an_empty_program_picker_says_why_it_is_empty() {
     let mut app = census_app();
     let mut fx = Fx::new();
-    app.set_mode_for_test(Mode::BuildProgram);
-    app.run.as_mut().unwrap().pending_build =
-        Some(feral_processes_app_core::PendingBuild::Deploy {
-            structure: "extractor".to_string(),
-            dx: 1,
-            dy: 0,
-        });
+    app.enter(feral_processes_app_core::ScreenState::BuildProgram(
+        feral_processes_app_core::BuildProgramScreen {
+            pending: feral_processes_app_core::PendingBuild::Deploy {
+                structure: "extractor".to_string(),
+                dx: 1,
+                dy: 0,
+            },
+        },
+    ));
     app.status_line = None;
     let (_, shapes) = crate::paint::with_painter(|p| draw(&mut app, &mut fx, p, false, false));
     let drawn = crate::paint::painted_text(&shapes);
@@ -249,12 +250,14 @@ fn an_upgrade_prompt_names_the_real_structure_it_would_spend_a_program_on() {
         .find(|s| s.label.starts_with("Extractor"))
         .expect("the fixture placed an Extractor within scan range")
         .entity;
-    app.set_mode_for_test(Mode::BuildProgram);
-    app.run.as_mut().unwrap().pending_build =
-        Some(feral_processes_app_core::PendingBuild::Upgrade {
-            structure,
-            to_tier: 2,
-        });
+    app.enter(feral_processes_app_core::ScreenState::BuildProgram(
+        feral_processes_app_core::BuildProgramScreen {
+            pending: feral_processes_app_core::PendingBuild::Upgrade {
+                structure,
+                to_tier: 2,
+            },
+        },
+    ));
     app.status_line = None;
     let (_, shapes) = crate::paint::with_painter(|p| draw(&mut app, &mut fx, p, false, false));
     let drawn = crate::paint::painted_text(&shapes);

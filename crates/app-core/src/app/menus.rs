@@ -325,10 +325,9 @@ impl App {
         let Some(target) = roster.target_of(roster.rows[idx]) else {
             return;
         };
-        if let Some(run) = &mut self.run {
-            run.pending_post_structure = Some(target.entity);
-        }
-        self.go(Mode::StructureAssign);
+        self.enter(ScreenState::Staff(StaffScreen {
+            structure: target.entity,
+        }));
     }
 
     /// The map closes on any key, like the help screen: it is something you

@@ -363,11 +363,10 @@ impl App {
             return;
         }
         if idx.map(|i| actions[i]) == Some('p') {
-            if let Some(run) = &mut self.run {
-                run.pending_trap = Some(copy.item.clone());
-            }
             self.status_line = None;
-            self.go(Mode::TrapDirection);
+            self.enter(ScreenState::Direction(DirectionScreen::Trap {
+                item: copy.item.clone(),
+            }));
             return;
         }
         if idx.map(|i| actions[i]) == Some('c') {

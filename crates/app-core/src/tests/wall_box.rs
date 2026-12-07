@@ -96,5 +96,8 @@ fn a_door_still_asks_for_a_direction() {
 
     pick_structure(&mut app, "door");
 
-    assert_eq!(app.mode(), Mode::BuildDirection);
+    assert!(matches!(
+        app.direction(),
+        Some(DirectionScreen::Build { .. })
+    ));
 }

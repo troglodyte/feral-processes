@@ -77,8 +77,10 @@ fn place_opens_the_direction_prompt_and_holds_the_item() {
 
     app.handle_key(GameKey::Char('p'));
 
-    assert_eq!(app.mode(), Mode::TrapDirection);
-    assert_eq!(app.run.as_mut().unwrap().pending_trap, Some(honeypot()));
+    assert!(matches!(
+        app.direction(),
+        Some(DirectionScreen::Trap { item }) if *item == honeypot()
+    ));
 }
 
 #[test]
@@ -89,11 +91,7 @@ fn a_direction_places_one_and_returns_to_the_map() {
     app.handle_key(GameKey::Right);
 
     assert_eq!(app.mode(), Mode::Playing);
-    assert_eq!(
-        app.run.as_mut().unwrap().pending_trap,
-        None,
-        "the commit clears the held item"
-    );
+    assert!(app.direction().is_none(), "the commit clears the held item");
     assert_eq!(held(&app, &honeypot()), 1, "one unit is spent");
     assert_eq!(traps_standing(&mut app), 1);
 }
@@ -105,11 +103,7 @@ fn esc_from_the_direction_prompt_places_nothing() {
 
     app.handle_key(GameKey::Esc);
 
-    assert_eq!(
-        app.run.as_mut().unwrap().pending_trap,
-        None,
-        "and nothing is left held"
-    );
+    assert!(app.direction().is_none(), "and nothing is left held");
     assert_eq!(held(&app, &honeypot()), 1);
     assert_eq!(traps_standing(&mut app), 0);
 }
@@ -146,7 +140,7 @@ fn d_on_the_surface_opens_the_direction_prompt() {
 
     app.handle_key(GameKey::Char('d'));
 
-    assert_eq!(app.mode(), Mode::RemoveDirection);
+    assert!(matches!(app.direction(), Some(DirectionScreen::Remove)));
 }
 
 #[test]

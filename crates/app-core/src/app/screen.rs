@@ -7,11 +7,12 @@
 //! until it has a row; most share one with their kin.
 
 use crate::{
-    App, BreedScreen, CaravanScreen, CompanionEquipScreen, CompilingScreen, CraftQuantityScreen,
-    DepotFilterScreen, DevelopScreen, DownedScreen, EquipSwapScreen, EraseScreen, ExtractScreen,
-    FieldRoutineScreen, FuseScreen, ItemActionScreen, ItemDescribeScreen, MachineRecipeScreen,
-    ModCopyScreen, Mode, RefactorScreen, RefitCopyScreen, RenameScreen, RigToolScreen,
-    RoutinesScreen, SiphonScreen, SpliceRigScreen, TradeScreen, TransferScreen, WorkOrderScreen,
+    App, BreedScreen, BuildProgramScreen, CaravanScreen, CompanionEquipScreen, CompilingScreen,
+    CraftQuantityScreen, DepotFilterScreen, DevelopScreen, DirectionScreen, DownedScreen,
+    EquipSwapScreen, EraseScreen, ExtractScreen, FieldRoutineScreen, FuseScreen, ItemActionScreen,
+    ItemDescribeScreen, MachineRecipeScreen, ModCopyScreen, Mode, RefactorScreen, RefitCopyScreen,
+    RemoveConfirmScreen, RenameScreen, RigToolScreen, RoutinesScreen, SiphonScreen,
+    SpliceRigScreen, StaffScreen, TradeScreen, TransferScreen, WorkOrderScreen,
 };
 
 /// The data a screen holds while it is open. A mode that holds nothing is
@@ -49,6 +50,10 @@ pub enum ScreenState {
     WorkOrder(WorkOrderScreen),
     Transfer(TransferScreen),
     Caravan(CaravanScreen),
+    Direction(DirectionScreen),
+    BuildProgram(BuildProgramScreen),
+    RemoveConfirm(RemoveConfirmScreen),
+    Staff(StaffScreen),
 }
 
 impl ScreenState {
@@ -83,6 +88,10 @@ impl ScreenState {
             ScreenState::WorkOrder(_) => Some(Mode::WorkOrderQuantity),
             ScreenState::Transfer(_) => Some(Mode::Transfer),
             ScreenState::Caravan(_) => Some(Mode::Caravan),
+            ScreenState::Direction(_) => Some(Mode::Direction),
+            ScreenState::BuildProgram(_) => Some(Mode::BuildProgram),
+            ScreenState::RemoveConfirm(_) => Some(Mode::RemoveConfirm),
+            ScreenState::Staff(_) => Some(Mode::StructureAssign),
         }
     }
 }
@@ -242,6 +251,10 @@ held! {
     WorkOrder(WorkOrderScreen): work_order;
     Transfer(TransferScreen): transfer;
     Caravan(CaravanScreen): caravan;
+    Direction(DirectionScreen): direction;
+    BuildProgram(BuildProgramScreen): build_program;
+    RemoveConfirm(RemoveConfirmScreen): remove_confirm;
+    Staff(StaffScreen): staff;
 }
 
 held_mut! {
@@ -532,6 +545,15 @@ pub fn screen(mode: Mode) -> Screen {
         },
         Mode::StructureAssign => Screen {
             popup_parent: Some(Mode::Structures),
+            holds_state: true,
+            ..MAP
+        },
+        Mode::Direction | Mode::BuildProgram => Screen {
+            holds_state: true,
+            ..MAP
+        },
+        Mode::RemoveConfirm => Screen {
+            holds_state: true,
             ..MAP
         },
         Mode::MachineRecipeConfirm => Screen {
@@ -593,8 +615,6 @@ pub fn screen(mode: Mode) -> Screen {
         | Mode::TacticalEmulate
         | Mode::TacticalResult
         | Mode::Build
-        | Mode::BuildDirection
-        | Mode::BuildProgram
         | Mode::PinSubject
         | Mode::PinPrisoner
         | Mode::RoutineBuild
@@ -605,10 +625,6 @@ pub fn screen(mode: Mode) -> Screen {
         | Mode::DevZonePicker
         | Mode::WorkOrders
         | Mode::BaseStaff
-        | Mode::RemoveConfirm
-        | Mode::RemoveDirection
-        | Mode::TrapDirection
-        | Mode::InspectDirection
         | Mode::Manifest
         | Mode::Dossier
         | Mode::StructureManifest

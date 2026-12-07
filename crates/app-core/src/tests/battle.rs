@@ -1234,9 +1234,8 @@ fn a_key_pressed_while_map_news_scrolls_in_still_acts() {
 
     app.handle_key(GameKey::Char('x'));
 
-    assert_eq!(
-        app.mode(),
-        Mode::InspectDirection,
+    assert!(
+        matches!(app.direction(), Some(DirectionScreen::Inspect)),
         "the key was eaten by the map log's reveal"
     );
 }

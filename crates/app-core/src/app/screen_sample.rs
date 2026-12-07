@@ -3,12 +3,13 @@
 //! variant is named in one place.
 
 use crate::{
-    App, BreedScreen, CaravanScreen, CompanionEquipScreen, CompilingScreen, CraftQuantityScreen,
-    DepotFilterScreen, DevelopScreen, DownedScreen, Entity, EquipSwapScreen, EraseScreen,
-    ExtractScreen, FieldRoutineScreen, FuseScreen, Game, GearCopy, GearInspect, ItemActionScreen,
-    ItemDescribeScreen, MENU_SCAN_RADIUS, MachineRecipeScreen, ModCopyScreen, Mode, QuantityInput,
-    RefactorScreen, RefitCopyScreen, RenameScreen, RigToolScreen, RoutinesScreen, ScreenState,
-    SiphonScreen, SpliceRigScreen, TradeChoice, TradeOrigin, TradeScreen, TransferScreen,
+    App, BreedScreen, BuildProgramScreen, CaravanScreen, CompanionEquipScreen, CompilingScreen,
+    CraftQuantityScreen, DepotFilterScreen, DevelopScreen, DirectionScreen, DownedScreen, Entity,
+    EquipSwapScreen, EraseScreen, ExtractScreen, FieldRoutineScreen, FuseScreen, Game, GearCopy,
+    GearInspect, ItemActionScreen, ItemDescribeScreen, MENU_SCAN_RADIUS, MachineRecipeScreen,
+    ModCopyScreen, Mode, PendingBuild, QuantityInput, RefactorScreen, RefitCopyScreen,
+    RemoveConfirmScreen, RenameScreen, RigToolScreen, RoutinesScreen, ScreenState, SiphonScreen,
+    SpliceRigScreen, StaffScreen, TradeChoice, TradeOrigin, TradeScreen, TransferScreen,
     WorkOrderScreen, screen,
 };
 use feral_processes_engine::items::{EquipmentSlot, ItemId};
@@ -180,6 +181,25 @@ pub fn sample_state(mode: Mode, game: &mut Game) -> Option<ScreenState> {
             source: crate::TransferSource::Base(feral_processes_engine::TransferAt::PackOnly),
         }),
         Mode::Caravan => ScreenState::Caravan(CaravanScreen::default()),
+        Mode::Direction => ScreenState::Direction(DirectionScreen::Build {
+            structure: "extractor".into(),
+        }),
+        Mode::BuildProgram => ScreenState::BuildProgram(BuildProgramScreen {
+            pending: PendingBuild::Deploy {
+                structure: "extractor".into(),
+                dx: 1,
+                dy: 0,
+            },
+        }),
+        Mode::RemoveConfirm | Mode::StructureAssign => {
+            // A real structure: the staffing page reads its report row.
+            let structure = game.structure_report().into_iter().next()?.entity;
+            if mode == Mode::StructureAssign {
+                ScreenState::Staff(StaffScreen { structure })
+            } else {
+                ScreenState::RemoveConfirm(RemoveConfirmScreen { home: structure })
+            }
+        }
         Mode::ItemDescribe => ScreenState::ItemDescribe(ItemDescribeScreen {
             inspect: GearInspect {
                 copy: GearCopy::plain(ItemId::from("crash_handler")),

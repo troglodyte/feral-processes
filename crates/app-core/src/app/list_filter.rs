@@ -61,7 +61,7 @@ pub(crate) fn filter_lives(home: Mode, now: Mode) -> bool {
                     | Mode::TradeQuantity
                     | Mode::ModCopy
                     | Mode::RefitCopy
-                    | Mode::TrapDirection
+                    | Mode::Direction
                     | Mode::ItemDescribe
                     | Mode::EquipSwap
                     | Mode::Trade

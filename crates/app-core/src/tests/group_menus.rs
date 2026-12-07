@@ -65,7 +65,10 @@ fn esc_from_a_screen_opened_by_a_hub_tab_returns_to_it() {
     open_command(&mut app, "Deploy a structure");
     assert_eq!(app.mode(), Mode::Build);
     pick_row(&mut app, 0);
-    assert_eq!(app.mode(), Mode::BuildDirection);
+    assert!(matches!(
+        app.direction(),
+        Some(DirectionScreen::Build { .. })
+    ));
 
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode(), Mode::Build, "Esc walks back up one level");
@@ -97,7 +100,10 @@ fn completing_an_action_lands_on_the_map_and_forgets_the_menu() {
     stand_in_base(&mut app);
     open_command(&mut app, "Deploy a structure");
     pick_row(&mut app, 0);
-    assert_eq!(app.mode(), Mode::BuildDirection);
+    assert!(matches!(
+        app.direction(),
+        Some(DirectionScreen::Build { .. })
+    ));
     app.handle_key(GameKey::Char('l'));
     // Founding fires the base tutorial; it is not the menu the origin
     // belongs to.
@@ -159,7 +165,7 @@ fn i_opens_the_pack_and_x_inspects() {
 
     let mut app = test_app(4013);
     app.handle_key(GameKey::Char('x'));
-    assert_eq!(app.mode(), Mode::InspectDirection);
+    assert!(matches!(app.direction(), Some(DirectionScreen::Inspect)));
 }
 
 /// The party-side action deliberately left flat, because it is pressed

@@ -407,7 +407,7 @@ fn shift_z_on_the_surface_does_nothing() {
 fn x_underground_opens_a_cell_description() {
     let mut app = app_underground(606);
     app.handle_key(GameKey::Char('x'));
-    assert_eq!(app.mode(), Mode::InspectDirection);
+    assert!(matches!(app.direction(), Some(DirectionScreen::Inspect)));
 
     app.handle_key(GameKey::Up);
     assert_eq!(app.mode(), Mode::CellDescribe);

@@ -75,7 +75,7 @@ fn examining_an_outpost_opens_the_same_page() {
     let tile = place_outpost_east_of_player(&mut app);
 
     app.handle_key(GameKey::Char('x'));
-    assert_eq!(app.mode(), Mode::InspectDirection);
+    assert!(matches!(app.direction(), Some(DirectionScreen::Inspect)));
     app.handle_key(GameKey::Right);
 
     assert_eq!(app.mode(), Mode::OutpostVisit);

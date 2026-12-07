@@ -112,13 +112,13 @@ pub struct Run {
     /// lose a companion in before they have read the board.
     pub tactical_auto: bool,
     /// Whose stat sheet `Mode::Manifest` is showing — the player, a program
-    /// you own, or the wild one `Mode::InspectDirection` just found.
+    /// you own, or the wild one `Mode::Direction` (examining) just found.
     pub pending_manifest: Option<Entity>,
     /// Which face of an owned program's sheet is up. Reset by
     /// `leave_manifest`; paging between programs keeps it.
     pub manifest_tab: ManifestTab,
     /// Which structure `Mode::StructureManifest` is showing — whatever the
-    /// inspector found in the direction you pointed. Not `pending_structure`:
+    /// inspector found in the direction you pointed. Not a structure kind:
     /// that one is a structure *kind* awaiting placement in `Mode::Build`.
     pub pending_structure_manifest: Option<Entity>,
     /// What `Mode::CellDescribe` is showing. Held rather than re-derived per
@@ -174,25 +174,6 @@ pub struct Run {
     /// the screen opens; the allocation's methods take it as an argument.
     pub allocation_spent:
         std::collections::BTreeMap<feral_processes_engine::attributes::AttributeId, u32>,
-    /// Which structure *kind* `Mode::BuildDirection` is about to place. Public
-    /// because that screen names it: the build menu's row is off screen by
-    /// then, so a renderer without this can only draw an anonymous compass.
-    pub pending_structure: Option<String>,
-    /// Which item `Mode::TrapDirection` is about to place — `pending_structure`'s
-    /// shape one verb over. Cleared by the commit and by Esc alike, so a
-    /// cancelled placement leaves nothing behind to be spent later.
-    pub pending_trap: Option<ItemId>,
-    /// The order awaiting a program pick on `Mode::BuildProgram` — see
-    /// `PendingBuild`. `None` on every other screen, and cleared the moment
-    /// the picker resolves it, Esc included: nothing about this is a "last
-    /// build" memory, it exists only while that one screen is up.
-    pub pending_build: Option<PendingBuild>,
-    /// Which structure `Mode::StructureAssign` is setting standing orders on
-    /// — the row that was highlighted on the roster.
-    pub(crate) pending_post_structure: Option<Entity>,
-    /// The Home picked for demolition, awaiting `Mode::RemoveConfirm` (see
-    /// `Game::remove_structure`).
-    pub(crate) pending_remove_structure: Option<Entity>,
     /// Where the box cursor is aimed, in field coordinates, shared
     /// by `Mode::Excavate`, `Mode::Stockpile` and `Mode::WallBox`. `None`
     /// outside those and
@@ -374,11 +355,6 @@ impl Run {
             allocation_origin: AllocationOrigin::default(),
             manifest_origin: ManifestOrigin::default(),
             allocation_spent: Default::default(),
-            pending_structure: None,
-            pending_trap: None,
-            pending_build: None,
-            pending_post_structure: None,
-            pending_remove_structure: None,
             excavate_cursor: None,
             excavate_anchor: None,
             excavate_brush: None,

@@ -70,7 +70,10 @@ fn founding_a_home_bypasses_the_program_picker() {
     let mut app = test_app(879);
     open_command(&mut app, "Deploy a structure");
     app.handle_key(GameKey::Enter); // Home sorts first — see `StructureDef::category`
-    assert_eq!(app.mode(), Mode::BuildDirection);
+    assert!(matches!(
+        app.direction(),
+        Some(DirectionScreen::Build { .. })
+    ));
 
     app.handle_key(GameKey::Up);
     // Not `Mode::Playing` yet — founding fires the base tutorial, which
@@ -124,7 +127,7 @@ fn build_menu_number_key_reaches_the_direction_picker_and_can_place_a_structure(
             }
             app.handle_key(GameKey::Enter);
             assert!(
-                app.mode() == Mode::BuildDirection,
+                matches!(app.direction(), Some(DirectionScreen::Build { .. })),
                 "picking structure {n} via Down+Enter should move to the direction picker"
             );
 
@@ -162,9 +165,8 @@ fn the_demolish_key_removes_the_structure_next_to_you() {
     );
 
     app.handle_key(GameKey::Char('d'));
-    assert_eq!(
-        app.mode(),
-        Mode::RemoveDirection,
+    assert!(
+        matches!(app.direction(), Some(DirectionScreen::Remove)),
         "the key opens a direction prompt rather than a list"
     );
 
@@ -246,7 +248,7 @@ fn the_demolish_key_opens_in_the_stack_and_the_direction_refuses() {
     let before = structure_count(&mut app);
 
     app.handle_key(GameKey::Char('d'));
-    assert_eq!(app.mode(), Mode::RemoveDirection);
+    assert!(matches!(app.direction(), Some(DirectionScreen::Remove)));
 
     app.handle_key(GameKey::Right);
 
@@ -989,7 +991,7 @@ fn deploy_second_structure(app: &mut App) {
 }
 
 /// Opens the build menu and picks the row for `id`, leaving the app on
-/// `Mode::BuildDirection`.
+/// `Mode::Direction`.
 ///
 /// Found by id rather than by a fixed row index, because every structure
 /// dropped into `assets/structures/` renumbers whatever sorts after it.
@@ -1018,9 +1020,8 @@ fn choose_build_row(app: &mut App, id: &str) {
         app.handle_key(GameKey::Down);
     }
     app.handle_key(GameKey::Enter);
-    assert_eq!(
-        app.mode(),
-        Mode::BuildDirection,
+    assert!(
+        matches!(app.direction(), Some(DirectionScreen::Build { .. })),
         "the row for {id} was picked"
     );
 }
@@ -1094,7 +1095,7 @@ fn escaping_the_picker_files_nothing_and_spends_nothing() {
         "precondition: the picker is actually up before Esc is asked to leave it"
     );
     app.handle_key(GameKey::Esc);
-    assert!(app.run.as_mut().unwrap().pending_build.is_none());
+    assert!(app.build_program().is_none());
     assert!(
         app.game_mut().unwrap().adjacent_build_site(1, 0).is_none(),
         "escaping files nothing"
@@ -1213,7 +1214,7 @@ fn upgrading_a_structure_asks_which_program_to_spend() {
         Mode::BuildProgram,
         "the picker is the confirm step"
     );
-    match app.run.as_mut().unwrap().pending_build {
+    match app.build_program().map(|s| s.pending.clone()) {
         Some(PendingBuild::Upgrade { to_tier, .. }) => {
             assert_eq!(to_tier, 2, "Mk1 upgrades to Mk2 — current tier + 1")
         }
@@ -1238,7 +1239,7 @@ fn escaping_the_upgrade_picker_files_nothing_and_spends_nothing() {
         "precondition: the picker is actually up before Esc is asked to leave it"
     );
     app.handle_key(GameKey::Esc);
-    assert!(app.run.as_mut().unwrap().pending_build.is_none());
+    assert!(app.build_program().is_none());
     assert_eq!(
         app.game_mut().unwrap().owned_pets().len(),
         2,
@@ -1741,14 +1742,17 @@ fn a_deploy_category_opens_its_structures_and_esc_walks_back_up() {
     );
     pick_row(&mut app, row);
     pick_row(&mut app, 0);
-    assert_eq!(app.mode(), Mode::BuildDirection);
+    assert!(matches!(
+        app.direction(),
+        Some(DirectionScreen::Build { .. })
+    ));
     let BuildRow::Structure(i) = inner.rows[0] else {
         unreachable!()
     };
-    assert_eq!(
-        app.run.as_mut().unwrap().pending_structure.as_deref(),
-        Some(&*inner.defs[i].id)
-    );
+    assert!(matches!(
+        app.direction(),
+        Some(DirectionScreen::Build { structure }) if *structure == *inner.defs[i].id
+    ));
 }
 
 fn a_downed_record() -> feral_processes_engine::items::DownedProgram {

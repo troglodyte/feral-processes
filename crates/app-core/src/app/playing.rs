@@ -208,12 +208,12 @@ impl App {
             // perks moving into the party hub freed the key a player would
             // guess for it anyway.
             GameKey::Char('x') => {
-                self.go(Mode::InspectDirection);
+                self.enter(ScreenState::Direction(DirectionScreen::Inspect));
                 return;
             }
             // Demolish, aimed rather than picked from a list.
             GameKey::Char('d') => {
-                self.go(Mode::RemoveDirection);
+                self.enter(ScreenState::Direction(DirectionScreen::Remove));
                 return;
             }
             // Flat despite belonging to the party, like `c` and `t` below:

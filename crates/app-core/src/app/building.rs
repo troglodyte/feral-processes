@@ -185,7 +185,7 @@ impl App {
         ))
     }
 
-    /// What can be said about `pending_post_structure`: the standing work
+    /// What can be said about the structure `StaffScreen` names: the standing work
     /// instruction, and — if you are standing beside it — the offer to work
     /// it yourself.
     ///
@@ -199,7 +199,7 @@ impl App {
     /// the question `Game::set_standing_job` refuses on, asked here so the
     /// screen cannot list a row the engine would reject.
     pub fn staffing(&mut self) -> Option<Staffing> {
-        let structure = self.run.as_ref()?.pending_post_structure?;
+        let structure = self.place.staff()?.structure;
         let row = self
             .game_mut()
             .map(|g| g.structure_report())
@@ -241,8 +241,7 @@ impl App {
             self.leave_staffing();
             return;
         }
-        let Some(structure) = self.run.as_ref().and_then(|run| run.pending_post_structure) else {
-            self.go(Mode::Structures);
+        let Some(structure) = self.place.staff().map(|s| s.structure) else {
             return;
         };
         let rows = self.staffing().map(|s| s.rows).unwrap_or_default();
@@ -273,10 +272,7 @@ impl App {
     /// by entity rather than by a remembered index because the roster is
     /// rebuilt from `Game::structure_report` on the way back in.
     fn leave_staffing(&mut self) {
-        let structure = self
-            .run
-            .as_mut()
-            .and_then(|run| run.pending_post_structure.take());
+        let structure = self.place.staff().map(|s| s.structure);
         self.go(Mode::Structures);
         let Some(structure) = structure else { return };
         if let Some(row) = self
@@ -359,25 +355,15 @@ impl App {
                     }
                     // Underground the direction prompt stays, so the
                     // engine's own refusal is what the player reads.
-                    None => {
-                        if let Some(run) = &mut self.run {
-                            run.pending_structure = Some(id.clone());
-                        }
-                        self.go(Mode::BuildDirection);
-                    }
+                    None => self.enter(ScreenState::Direction(DirectionScreen::Build {
+                        structure: id.clone(),
+                    })),
                 }
             }
         }
     }
 
-    pub(crate) fn handle_build_direction_key(&mut self, key: GameKey) {
-        if key == GameKey::Esc {
-            if let Some(run) = &mut self.run {
-                run.pending_structure = None;
-            }
-            self.close_screen();
-            return;
-        }
+    pub(crate) fn handle_build_direction_key(&mut self, id: String, key: GameKey) {
         let dir = match key {
             GameKey::Up | GameKey::Char('k') => Some((0, -1)),
             GameKey::Down | GameKey::Char('j') => Some((0, 1)),
@@ -386,14 +372,6 @@ impl App {
             _ => None,
         };
         let Some((dx, dy)) = dir else { return };
-        let Some(id) = self
-            .run
-            .as_mut()
-            .and_then(|run| run.pending_structure.take())
-        else {
-            self.go(Mode::Playing);
-            return;
-        };
         // A structure that costs no program — the Home, and anything that
         // runs no job for a program to be posted to — takes this direct path
         // rather than detouring through a picker that has nothing to
@@ -420,35 +398,30 @@ impl App {
             self.go(Mode::Playing);
             return;
         }
-        if let Some(run) = &mut self.run {
-            run.pending_build = Some(PendingBuild::Deploy {
+        self.enter(ScreenState::BuildProgram(BuildProgramScreen {
+            pending: PendingBuild::Deploy {
                 structure: id,
                 dx,
                 dy,
-            });
-        }
-        self.go(Mode::BuildProgram);
+            },
+        }));
     }
 
-    /// Confirms the order `Run::pending_build` describes by spending the
+    /// Confirms the order `BuildProgramScreen` holds by spending the
     /// picked program on it — `Mode::BuildProgram`, reached from
-    /// `Mode::BuildDirection` (a deploy) or `U` on a structure's Info
+    /// `Mode::Direction` (a deploy) or `U` on a structure's Info
     /// tab (an upgrade).
     ///
     /// **Nothing is spent until this resolves.** `place_structure` and
     /// `upgrade_structure` are the one place either commit actually happens,
-    /// so Esc here can simply drop `pending_build` — there is nothing to
+    /// so Esc here can simply drop the screen — there is nothing to
     /// undo, because nothing has happened yet.
     pub(crate) fn handle_build_program_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            if let Some(run) = &mut self.run {
-                run.pending_build = None;
-            }
             self.close_screen();
             return;
         }
-        let Some(pending) = self.run.as_ref().and_then(|run| run.pending_build.clone()) else {
-            self.go(Mode::Playing);
+        let Some(pending) = self.place.build_program().map(|s| s.pending.clone()) else {
             return;
         };
         // The tier this order demands, the roster floor, and now the order
@@ -494,9 +467,6 @@ impl App {
             PendingBuild::Rebuild { site } => game.commit_rebuild_program(site, chosen),
         };
         self.report(outcome);
-        if let Some(run) = &mut self.run {
-            run.pending_build = None;
-        }
         self.go(Mode::Playing);
     }
 
@@ -584,11 +554,7 @@ impl App {
     pub fn pending_build_kind(
         &mut self,
     ) -> Option<feral_processes_engine::structures::StructureId> {
-        match self
-            .run
-            .as_ref()
-            .and_then(|run| run.pending_build.clone())?
-        {
+        match self.place.build_program()?.pending.clone() {
             PendingBuild::Deploy { structure, .. } => Some(structure),
             PendingBuild::Upgrade { structure, .. } => {
                 game_of(&self.run)?.structure_kind(structure)
@@ -604,14 +570,7 @@ impl App {
 
     /// `[P]lace` + a direction: drop the held placeable on that neighbouring
     /// tile. `handle_build_direction_key`'s exact shape one verb over.
-    pub(crate) fn handle_trap_direction_key(&mut self, key: GameKey) {
-        if key == GameKey::Esc {
-            if let Some(run) = &mut self.run {
-                run.pending_trap = None;
-            }
-            self.close_screen();
-            return;
-        }
+    pub(crate) fn handle_trap_direction_key(&mut self, item: ItemId, key: GameKey) {
         let dir = match key {
             GameKey::Up | GameKey::Char('k') => Some((0, -1)),
             GameKey::Down | GameKey::Char('j') => Some((0, 1)),
@@ -620,10 +579,6 @@ impl App {
             _ => None,
         };
         let Some((dx, dy)) = dir else { return };
-        let Some(item) = self.run.as_mut().and_then(|run| run.pending_trap.take()) else {
-            self.go(Mode::Playing);
-            return;
-        };
         if let Some(game) = game_of_mut(&mut self.run) {
             let outcome = game.place_trap(&item, dx, dy);
             self.report(outcome);
@@ -640,10 +595,6 @@ impl App {
     /// uses, read off the same `is_home` field, so the two ways in cannot
     /// disagree about what cascades.
     pub(crate) fn handle_remove_direction_key(&mut self, key: GameKey) {
-        if key == GameKey::Esc {
-            self.close_screen();
-            return;
-        }
         let Some(dir) = direction_of(key) else {
             return;
         };
@@ -680,10 +631,9 @@ impl App {
     /// asks first, off the same `is_home` field for every way in.
     pub(crate) fn demolish_found(&mut self, found: EntityView) {
         if found.is_home {
-            if let Some(run) = &mut self.run {
-                run.pending_remove_structure = Some(found.entity);
-            }
-            self.go(Mode::RemoveConfirm);
+            self.enter(ScreenState::RemoveConfirm(RemoveConfirmScreen {
+                home: found.entity,
+            }));
             return;
         }
         let Some(game) = game_of_mut(&mut self.run) else {
@@ -723,44 +673,31 @@ impl App {
         };
         // `Game::upgrade_structure`'s own `let next = tier + 1;` for the
         // very machine this points at.
-        if let Some(run) = &mut self.run {
-            run.pending_build = Some(PendingBuild::Upgrade {
+        self.enter(ScreenState::BuildProgram(BuildProgramScreen {
+            pending: PendingBuild::Upgrade {
                 structure: found.entity,
                 to_tier: tier + 1,
-            });
-        }
-        self.go(Mode::BuildProgram);
+            },
+        }));
     }
 
     pub(crate) fn handle_remove_confirm_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            if let Some(run) = &mut self.run {
-                run.pending_remove_structure = None;
-            }
             self.close_screen();
             return;
         }
+        let Some(home) = self.place.remove_confirm().map(|s| s.home) else {
+            return;
+        };
         match self.yes_no(key) {
             Some(true) => {
-                if let Some(structure) = self
-                    .run
-                    .as_mut()
-                    .and_then(|run| run.pending_remove_structure.take())
-                {
-                    let Some(game) = game_of_mut(&mut self.run) else {
-                        return;
-                    };
-                    let outcome = game.remove_structure(structure);
+                if let Some(game) = game_of_mut(&mut self.run) {
+                    let outcome = game.remove_structure(home);
                     self.report(outcome);
                 }
                 self.go(Mode::Playing);
             }
-            Some(false) => {
-                if let Some(run) = &mut self.run {
-                    run.pending_remove_structure = None;
-                }
-                self.go(Mode::Playing);
-            }
+            Some(false) => self.go(Mode::Playing),
             _ => {}
         }
     }
@@ -790,6 +727,25 @@ impl WorkOrderScreen {
             standing: false,
         }
     }
+}
+
+/// `Mode::StructureAssign`'s data: the roster row's structure.
+#[derive(Clone, Debug)]
+pub struct StaffScreen {
+    pub structure: Entity,
+}
+
+/// `Mode::BuildProgram`'s data: the order the program pick will confirm.
+/// Nothing is spent until it resolves, so Esc drops it with the screen.
+#[derive(Clone, Debug)]
+pub struct BuildProgramScreen {
+    pub pending: PendingBuild,
+}
+
+/// `Mode::RemoveConfirm`'s data: the Home picked for demolition.
+#[derive(Clone, Debug)]
+pub struct RemoveConfirmScreen {
+    pub home: Entity,
 }
 
 /// One row on `Mode::WorkOrders` — either a queued order or the trailing

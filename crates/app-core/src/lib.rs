@@ -20,8 +20,8 @@ pub use app::arena::{ArenaRow, ArenaRowKind, DevTemplates};
 pub use app::base_report::{BASE_REPORT_PAGES, base_page_flag};
 pub use app::breeding::BreedScreen;
 pub use app::building::{
-    BuildMenu, BuildRow, Roster, RosterRow, StaffAction, StaffRow, Staffing, WorkOrderRow,
-    WorkOrderScreen, roster_rows,
+    BuildMenu, BuildProgramScreen, BuildRow, RemoveConfirmScreen, Roster, RosterRow, StaffAction,
+    StaffRow, StaffScreen, Staffing, WorkOrderRow, WorkOrderScreen, roster_rows,
 };
 pub use app::canvas_editor::{CanvasFocus, CanvasView, Tool};
 pub use app::caravan::CaravanScreen;
@@ -31,6 +31,7 @@ pub use app::creation::{CREATION_COLOURS, CREATION_ICONS};
 pub use app::depot_filter::DepotFilterScreen;
 pub use app::dev_console::{DEV_CONSOLE_KEY, DEV_CONSOLE_TICKS, DevAction, DevConsoleRow};
 pub use app::dev_item_picker::dev_item_visible;
+pub use app::direction::DirectionScreen;
 pub use app::dispatch::{RouteCargoBasket, SortieSquadRow};
 pub use app::excavate::{BrushRow, CropRow};
 pub use app::extraction::DownedScreen;
@@ -1738,16 +1739,22 @@ modes! {
     /// with `Mode::GameOver`, which is the screen a permadeath death wants.
     BattleResult,
     Build,
-    BuildDirection,
+    /// Aiming at one of the four neighbouring tiles, for whatever
+    /// `DirectionScreen` says: placing a structure (`Build`), placing a
+    /// trapping item (`Trap`, from the pack's item page), demolishing
+    /// (`Remove`, `d`) or examining (`Inspect`, `x`). One mode because the
+    /// four share every row of the screen table and every key; the state is
+    /// what differs, and Esc is the same `close_screen` for all of them.
+    Direction,
     /// Picking which owned program pays for the order assembled in
-    /// `Run::pending_build` — see `Game::programs_for_build`. Reached from
-    /// `Mode::BuildDirection` for a deploy or from `U` on a structure's Info
+    /// `BuildProgramScreen` — see `Game::programs_for_build`. Reached from
+    /// `Mode::Direction` for a deploy or from `U` on a structure's Info
     /// tab for an upgrade, and never for a Home: a fresh run owns zero programs, so a
     /// Home that needed one to found would be unfoundable, and
     /// `handle_build_direction_key` still calls `place_structure(.., None)`
     /// straight for it. Nothing is spent reaching this screen — the commit
     /// happens inside the engine, on confirm, and Esc discards
-    /// `pending_build` without ever calling `place_structure` or
+    /// the screen's order without ever calling `place_structure` or
     /// `upgrade_structure`.
     BuildProgram,
     /// Picking a program to pin in a Research Station's pen, or — "at most
@@ -1838,20 +1845,6 @@ modes! {
     /// Warns that demolishing the Home destroys every other base structure
     /// too, before `Game::remove_structure` is actually called.
     RemoveConfirm,
-    /// Aiming the demolish key at one of the four neighbouring tiles, reached
-    /// with `d` from `Mode::Playing`, or `X` on a structure's Info tab. A
-    /// structure has to be *adjacent*, so a single keypress can never take
-    /// down something off the far side of the screen. Home routes into
-    /// `Mode::RemoveConfirm`.
-    RemoveDirection,
-    /// Aiming a placeable item at one of the four neighbouring tiles,
-    /// reached with `[P]lace` from `Mode::InventoryItemAction`. The item is
-    /// held in `Run::pending_trap` until the direction commits it, and Esc
-    /// clears it. `Mode::BuildDirection`'s exact shape one verb over — a
-    /// popup like every other picker, so it does not join
-    /// `Screen::banner`.
-    TrapDirection,
-    InspectDirection,
     /// The party's own map of the Stack frame they are standing in — see
     /// `Game::frame_map`. Underground only, opened with `g` — a no-op on the
     /// surface, where the two screens never both apply.
@@ -1873,7 +1866,7 @@ modes! {
     /// `needs_status_banner`.
     Dossier,
     /// A read-only detail sheet for one structure, opened when
-    /// `Mode::InspectDirection` finds a structure nearer than any creature.
+    /// `Mode::Direction` (examining) finds a structure nearer than any creature.
     /// `Run::pending_structure_manifest` is the subject. Separate from `Mode::Manifest`
     /// rather than a subject variant of it because the two share almost no
     /// fields — a structure has no HP, level, XP or stats.
@@ -2570,16 +2563,16 @@ pub enum TradeChoice {
 
 /// The order being assembled, held between the direction step (a deploy) or
 /// the roster pick (an upgrade) and the program picker (`Mode::BuildProgram`)
-/// that confirms it — see `Run::pending_build`.
+/// that confirms it — see `BuildProgramScreen`.
 ///
 /// Home is never held here: it takes the old direct path straight from
 /// `handle_build_direction_key`, so this enum only ever describes an order
 /// that costs a program.
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub enum PendingBuild {
     /// A new structure, at the offset from the party picked in
-    /// `Mode::BuildDirection`. `structure` is a def id, `Game::place_structure`'s
-    /// own currency for "which kind" — the same string `Run::pending_structure`
+    /// `Mode::Direction`. `structure` is a def id, `Game::place_structure`'s
+    /// own currency for "which kind" — the same string `DirectionScreen::Build`
     /// carries while the direction is still being asked.
     Deploy { structure: String, dx: i32, dy: i32 },
     /// An existing structure, and the tier its crew would raise it to.

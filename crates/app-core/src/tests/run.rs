@@ -103,14 +103,6 @@ fn dirty_the_screens(run: &mut Run) {
     run.excavate_brush = Some(FinishOrder::Strip);
     run.excavate_plot = true;
     run.pending_plot = Some(Entity::PLACEHOLDER);
-    run.pending_structure = Some("wall".into());
-    run.pending_trap = Some(ItemId::from("core_fragment"));
-    run.pending_build = Some(PendingBuild::Upgrade {
-        structure: Entity::PLACEHOLDER,
-        to_tier: 2,
-    });
-    run.pending_post_structure = Some(Entity::PLACEHOLDER);
-    run.pending_remove_structure = Some(Entity::PLACEHOLDER);
 }
 
 fn assert_screens_start_clean(run: &Run) {
@@ -160,11 +152,6 @@ fn assert_screens_start_clean(run: &Run) {
     assert_eq!(run.excavate_brush, None);
     assert!(!run.excavate_plot);
     assert_eq!(run.pending_plot, None);
-    assert_eq!(run.pending_structure, None);
-    assert_eq!(run.pending_trap, None);
-    assert!(run.pending_build.is_none());
-    assert_eq!(run.pending_post_structure, None);
-    assert_eq!(run.pending_remove_structure, None);
 }
 
 #[test]

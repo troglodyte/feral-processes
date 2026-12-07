@@ -255,7 +255,7 @@ fn the_structure_launcher_verbs_act_on_the_entry_they_are_pressed_on() {
     let node = on_the_info_tab_of(&mut app, "Extractor");
     app.handle_key(GameKey::Char('U'));
     assert_eq!(app.mode(), Mode::BuildProgram, "the program picker is up");
-    match app.run.as_mut().unwrap().pending_build {
+    match app.build_program().map(|s| s.pending.clone()) {
         Some(PendingBuild::Upgrade { structure, .. }) => assert_eq!(structure, node),
         _ => panic!("U leaves an upgrade of the Extractor pending"),
     }

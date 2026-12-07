@@ -31,13 +31,13 @@ fn c_beside_one_awaiting_site_opens_the_picker_and_commits() {
     open_structure_page(&mut app);
     assert_eq!(app.mode(), Mode::BuildProgram);
     assert!(matches!(
-        app.run.as_mut().unwrap().pending_build,
+        app.build_program().map(|s| &s.pending),
         Some(PendingBuild::Rebuild { .. })
     ));
     pick_row(&mut app, 0);
     assert_eq!(app.mode(), Mode::Playing);
     assert_eq!(site_count(&mut app), 0, "the program was committed");
-    assert!(app.run.as_mut().unwrap().pending_build.is_none());
+    assert!(app.build_program().is_none());
 }
 
 #[test]
@@ -47,7 +47,7 @@ fn escaping_the_rebuild_picker_commits_nothing() {
     app.handle_key(GameKey::Esc);
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode(), Mode::Playing);
-    assert!(app.run.as_mut().unwrap().pending_build.is_none());
+    assert!(app.build_program().is_none());
     assert!(app.held_structure().is_none());
     assert_eq!(site_count(&mut app), 1);
 }

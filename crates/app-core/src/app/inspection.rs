@@ -12,10 +12,6 @@ impl App {
     /// engine finds stepping that way from the player, rather than picking
     /// from a numbered list of grid coordinates.
     pub(crate) fn handle_inspect_direction_key(&mut self, key: GameKey) {
-        if key == GameKey::Esc {
-            self.close_screen();
-            return;
-        }
         let Some(run) = &mut self.run else { return };
         let game = &mut run.game;
         // Underground the four keys are read in view space and describe a

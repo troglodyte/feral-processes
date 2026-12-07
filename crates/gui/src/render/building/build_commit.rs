@@ -229,7 +229,7 @@ impl BuildCommit {
 /// dropping the whole prompt: the *tier* is the part the player cannot
 /// afford to lose, and it is carried on `PendingBuild` itself.
 pub(crate) fn build_commit(app: &mut App) -> Option<BuildCommit> {
-    let pending = app.run.as_ref().and_then(|run| run.pending_build.clone())?;
+    let pending = app.build_program()?.pending.clone();
     let (label, to_tier, cost) = match pending.clone() {
         PendingBuild::Deploy { structure, .. } => (
             app.game()

@@ -14,7 +14,7 @@ fn bumping_an_outpost_opens_its_page_with_the_tile_set() {
     walk(&mut app, GameKey::Right);
 
     assert_eq!(app.mode(), Mode::OutpostVisit);
-    assert_eq!(app.run.as_mut().unwrap().pending_outpost, Some(tile));
+    assert_eq!(app.outpost().map(|s| s.tile()), Some(tile));
 }
 
 /// The tile does not admit you, `Game::move_player`'s outpost arm returning
@@ -42,7 +42,7 @@ fn esc_returns_to_playing_and_clears_the_pending_outpost() {
     app.handle_key(GameKey::Esc);
 
     assert_eq!(app.mode(), Mode::Playing);
-    assert_eq!(app.run.as_mut().unwrap().pending_outpost, None);
+    assert_eq!(app.outpost().map(|s| s.tile()), None);
 }
 
 /// The drain, `an_unrelated_action_after_esc_does_not_reopen_the_page`'s own
@@ -79,7 +79,7 @@ fn examining_an_outpost_opens_the_same_page() {
     app.handle_key(GameKey::Right);
 
     assert_eq!(app.mode(), Mode::OutpostVisit);
-    assert_eq!(app.run.as_mut().unwrap().pending_outpost, Some(tile));
+    assert_eq!(app.outpost().map(|s| s.tile()), Some(tile));
 }
 
 /// `[P]` opens the staff picker, and Enter posts the highlighted
@@ -268,11 +268,18 @@ fn esc_from_the_outposts_transfer_picker_returns_to_the_visit_page() {
     let mut app = test_app(980);
     place_outpost_with_stock(&mut app, &[("raw_trace", 4)]);
     walk(&mut app, GameKey::Right);
+    let tile = app.outpost().map(|s| s.tile());
     app.handle_key(GameKey::Char('C'));
+    assert!(app.outpost().is_none(), "the basket replaced the page");
 
     app.handle_key(GameKey::Esc);
 
     assert_eq!(app.mode(), Mode::OutpostVisit);
+    assert_eq!(
+        app.outpost().map(|s| s.tile()),
+        tile,
+        "the page comes back on the same outpost"
+    );
 }
 
 /// `C` opens transfer and lowercase `c` does nothing, so the highlight
@@ -339,7 +346,7 @@ fn n_on_the_visit_page_opens_the_field_and_enter_renames_and_returns() {
     app.handle_key(GameKey::Char('N'));
     assert_eq!(app.mode(), Mode::OutpostName);
     let default = app.game().unwrap().outpost_destination_name(tile);
-    assert_eq!(app.run.as_mut().unwrap().outpost_name.as_str(), default);
+    assert_eq!(outpost_name_text(&app), default);
     for _ in 0..default.chars().count() {
         app.handle_key(GameKey::Backspace);
     }
@@ -349,7 +356,7 @@ fn n_on_the_visit_page_opens_the_field_and_enter_renames_and_returns() {
     app.handle_key(GameKey::Enter);
 
     assert_eq!(app.mode(), Mode::OutpostVisit);
-    assert_eq!(app.run.as_mut().unwrap().pending_outpost, Some(tile));
+    assert_eq!(app.outpost().map(|s| s.tile()), Some(tile));
     let game = app.game().unwrap();
     assert_eq!(game.outpost_destination_name(tile), "Mine");
     assert_eq!(

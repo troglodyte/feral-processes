@@ -1,5 +1,5 @@
 //! `Mode::OutpostVisit` and `Mode::OutpostPost` — an outpost's own page and
-//! its staff picker. `Run::pending_outpost` is set once, from the bump cue
+//! its staff picker. `OutpostScreen` is entered once, from the bump cue
 //! `after_world_action` drains (`playing.rs`'s `Visit::Outpost` arm), and
 //! every figure on the page comes from `Game::outpost_report`.
 
@@ -15,13 +15,49 @@ pub struct OutpostPostRow {
     pub name: String,
 }
 
+/// The outpost screens. An outpost is a record with no entity, so each holds
+/// the tile it is about.
+#[derive(Clone, Debug)]
+pub enum OutpostScreen {
+    /// `Mode::OutpostVisit`: the outpost's own page.
+    Visit { tile: (i32, i32) },
+    /// `Mode::OutpostPost`: the staff picker.
+    Post { tile: (i32, i32) },
+    /// `Mode::OutpostName`: the name field, holding the current name from the
+    /// moment it opens.
+    Name { tile: (i32, i32), name: TextField },
+}
+
+impl OutpostScreen {
+    pub fn tile(&self) -> (i32, i32) {
+        match self {
+            OutpostScreen::Visit { tile }
+            | OutpostScreen::Post { tile }
+            | OutpostScreen::Name { tile, .. } => *tile,
+        }
+    }
+
+    pub fn mode(&self) -> Mode {
+        match self {
+            OutpostScreen::Visit { .. } => Mode::OutpostVisit,
+            OutpostScreen::Post { .. } => Mode::OutpostPost,
+            OutpostScreen::Name { .. } => Mode::OutpostName,
+        }
+    }
+
+    /// The outpost's page, opened on `tile`.
+    pub fn visit(tile: (i32, i32)) -> ScreenState {
+        ScreenState::Outpost(OutpostScreen::Visit { tile })
+    }
+}
+
 impl App {
-    /// `Mode::OutpostVisit`'s one derivation, read off `pending_outpost` —
+    /// `Mode::OutpostVisit`'s one derivation, read off the screen's tile —
     /// `None` once the player has walked away and the record can no longer
     /// be found (an outpost cannot move, so this only ever happens if the
     /// tile's own record vanished, which nothing yet does to it).
     pub fn outpost_report(&mut self) -> Option<OutpostReport> {
-        let tile = self.run.as_ref()?.pending_outpost?;
+        let tile = self.place.outpost()?.tile();
         game_of_mut(&mut self.run)?.outpost_report(tile)
     }
 
@@ -43,15 +79,11 @@ impl App {
 
     pub(crate) fn handle_outpost_visit_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            if let Some(run) = &mut self.run {
-                run.pending_outpost = None;
-            }
             self.status_line = None;
             self.go(Mode::Playing);
             return;
         }
-        let Some(tile) = self.run.as_ref().and_then(|run| run.pending_outpost) else {
-            self.go(Mode::Playing);
+        let Some(tile) = self.place.outpost().map(OutpostScreen::tile) else {
             return;
         };
         let crew_len = self.outpost_report().map(|r| r.crew.len()).unwrap_or(0);
@@ -78,7 +110,7 @@ impl App {
             // they somehow reach it with nobody home.
             GameKey::Char('P') => {
                 self.menu_selected = 0;
-                self.go(Mode::OutpostPost);
+                self.enter(ScreenState::Outpost(OutpostScreen::Post { tile }));
             }
             // `[U]` recalls the highlighted crew row.
             GameKey::Char('U') => {
@@ -112,57 +144,54 @@ impl App {
         let Some(run) = &mut self.run else {
             return;
         };
-        let name = run.game.outpost_destination_name(tile);
-        run.outpost_name.set(name);
-        run.pending_outpost = Some(tile);
+        let mut name = TextField::default();
+        name.set(run.game.outpost_destination_name(tile));
+        let screen = ScreenState::Outpost(OutpostScreen::Name { tile, name });
         if from_hub {
-            self.launch_from_site(Mode::OutpostName);
+            self.launch_from_site(screen);
         } else {
             self.status_line = None;
-            self.go(Mode::OutpostName);
+            self.enter(screen);
         }
     }
 
     pub(crate) fn handle_outpost_name_key(&mut self, key: GameKey) {
-        let Some(tile) = self.run.as_ref().and_then(|run| run.pending_outpost) else {
-            self.go(Mode::Playing);
+        let Some(OutpostScreen::Name { tile, name }) = self.place.outpost_mut() else {
             return;
         };
+        let tile = *tile;
         match key {
             GameKey::Esc => {
                 self.status_line = None;
-                self.leave_site_screen(Mode::OutpostVisit);
+                self.leave_site_screen(move |app| app.enter(OutpostScreen::visit(tile)));
             }
             GameKey::Enter => {
                 let Some(run) = &mut self.run else {
                     return;
                 };
-                match run.game.rename_outpost(tile, run.outpost_name.as_str()) {
+                match run.game.rename_outpost(tile, name.as_str()) {
                     Ok(()) => {
                         self.status_line = None;
-                        self.leave_site_screen(Mode::OutpostVisit);
+                        self.leave_site_screen(move |app| app.enter(OutpostScreen::visit(tile)));
                     }
                     Err(e) => self.refuse(e),
                 }
             }
             key => {
-                if let Some(run) = &mut self.run {
-                    run.outpost_name.edit(key, OUTPOST_NAME_MAX);
-                }
+                name.edit(key, OUTPOST_NAME_MAX);
             }
         }
     }
 
     pub(crate) fn handle_outpost_post_key(&mut self, key: GameKey) {
-        if key == GameKey::Esc {
-            self.status_line = None;
-            self.leave_site_screen(Mode::OutpostVisit);
-            return;
-        }
-        let Some(tile) = self.run.as_ref().and_then(|run| run.pending_outpost) else {
-            self.go(Mode::Playing);
+        let Some(tile) = self.place.outpost().map(OutpostScreen::tile) else {
             return;
         };
+        if key == GameKey::Esc {
+            self.status_line = None;
+            self.leave_site_screen(move |app| app.enter(OutpostScreen::visit(tile)));
+            return;
+        }
         let candidates = self.outpost_post_candidates();
         match key {
             GameKey::Enter => {
@@ -179,7 +208,7 @@ impl App {
                 match game.post_to_outpost(tile, entity) {
                     Ok(()) => {
                         self.status_line = None;
-                        self.leave_site_screen(Mode::OutpostVisit);
+                        self.leave_site_screen(move |app| app.enter(OutpostScreen::visit(tile)));
                     }
                     Err(e) => self.refuse(e),
                 }

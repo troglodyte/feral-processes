@@ -341,7 +341,7 @@ impl App {
                 run.route_cargo_amounts.clear();
             }
             self.status_line = None;
-            self.leave_site_screen(Mode::Playing);
+            self.leave_site_screen_to_map();
             return;
         }
         match self
@@ -353,7 +353,7 @@ impl App {
                 self.handle_settlement_cargo_key(destination, key)
             }
             Some(RouteDestinationId::Outpost(tile)) => self.handle_outpost_cargo_key(tile, key),
-            None => self.leave_site_screen(Mode::Playing),
+            None => self.leave_site_screen_to_map(),
         }
     }
 
@@ -401,7 +401,7 @@ impl App {
                             run.route_standing = false;
                         }
                         self.status_line = None;
-                        self.leave_site_screen(Mode::Playing);
+                        self.leave_site_screen_to_map();
                     }
                     Err(e) => {
                         let line = route_refusal_line(game, e);
@@ -433,7 +433,7 @@ impl App {
                             run.route_standing = false;
                         }
                         self.status_line = None;
-                        self.leave_site_screen(Mode::Playing);
+                        self.leave_site_screen_to_map();
                     }
                     Err(e) => {
                         let line = route_refusal_line(game, e);

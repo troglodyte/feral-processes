@@ -7,7 +7,21 @@ use crate::*;
 use feral_processes_engine::items::ids;
 
 fn a_sample(mode: Mode) -> ScreenState {
-    let mut app = app_in_base_with_programs(7100, 2);
+    // A town page reads a settlement and an outpost page an outpost, so each
+    // is sampled beside one, on the surface where they stand.
+    let mut app = match mode {
+        Mode::Settlement | Mode::SettlementMarket | Mode::SettlementBoard => {
+            let mut app = test_app(7100);
+            place_settlement_east_of_player(&mut app);
+            app
+        }
+        Mode::OutpostVisit | Mode::OutpostPost | Mode::OutpostName => {
+            let mut app = test_app(7100);
+            place_outpost_east_of_player(&mut app);
+            app
+        }
+        _ => app_in_base_with_programs(7100, 2),
+    };
     sample_state(mode, app.game_mut().unwrap()).expect("a held mode has a sample")
 }
 
@@ -83,6 +97,12 @@ const HELD: &[Mode] = &[
     Mode::Stockpile,
     Mode::WallBox,
     Mode::FarmRecipe,
+    Mode::Settlement,
+    Mode::SettlementMarket,
+    Mode::SettlementBoard,
+    Mode::OutpostVisit,
+    Mode::OutpostPost,
+    Mode::OutpostName,
 ];
 
 /// Modes that open on a bare `go` and may also be handed state.
@@ -151,6 +171,12 @@ fn a_state_names_a_mode_whose_row_holds_state() {
         a_sample(Mode::Stockpile),
         a_sample(Mode::WallBox),
         a_sample(Mode::FarmRecipe),
+        a_sample(Mode::Settlement),
+        a_sample(Mode::SettlementMarket),
+        a_sample(Mode::SettlementBoard),
+        a_sample(Mode::OutpostVisit),
+        a_sample(Mode::OutpostPost),
+        a_sample(Mode::OutpostName),
     ];
     for state in states {
         let mode = state.mode().expect("a held state names its screen");
@@ -284,6 +310,10 @@ fn a_screen_that_holds_data_has_a_sample_and_the_rest_have_none() {
     let mut app = app_in_base_with_programs(7113, 2);
     // The trade pages read a post's stock, so they are sampled beside one.
     let mut trader = app_at_a_trading_post(7117, &[(ids::CORE_FRAGMENT, 5)]);
+    let mut town = test_app(7118);
+    place_settlement_east_of_player(&mut town);
+    let mut post = test_app(7119);
+    place_outpost_east_of_player(&mut post);
     for &mode in Mode::ALL {
         let at_a_post = matches!(
             mode,
@@ -291,6 +321,16 @@ fn a_screen_that_holds_data_has_a_sample_and_the_rest_have_none() {
         );
         let game = if at_a_post {
             trader.game_mut().unwrap()
+        } else if matches!(
+            mode,
+            Mode::Settlement | Mode::SettlementMarket | Mode::SettlementBoard
+        ) {
+            town.game_mut().unwrap()
+        } else if matches!(
+            mode,
+            Mode::OutpostVisit | Mode::OutpostPost | Mode::OutpostName
+        ) {
+            post.game_mut().unwrap()
         } else {
             app.game_mut().unwrap()
         };

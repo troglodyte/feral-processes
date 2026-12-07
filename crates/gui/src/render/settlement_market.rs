@@ -22,14 +22,14 @@ pub(super) struct SettlementMarketBasket {
 
 pub(super) fn draw_settlement_market(
     game: &mut Game,
-    key: Option<SettlementKey>,
+    key: SettlementKey,
     basket: Option<SettlementMarketBasket>,
     selected: usize,
     refusal: Option<&str>,
     painter: &Painter,
     m: &Metrics,
 ) {
-    let (Some(key), Some(basket)) = (key, basket) else {
+    let Some(basket) = basket else {
         return;
     };
     // The settlement's own name, off the same door the hub page reads it

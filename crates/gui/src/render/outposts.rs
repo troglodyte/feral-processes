@@ -129,13 +129,13 @@ pub(super) const GROWTH_BAR_WIDTH: usize = 20;
 /// owns.
 pub(super) fn draw_outpost_visit(
     game: &mut Game,
-    tile: Option<(i32, i32)>,
+    tile: (i32, i32),
     selected: usize,
     refusal: Option<&str>,
     painter: &Painter,
     m: &Metrics,
 ) {
-    let report = tile.and_then(|t| game.outpost_report(t));
+    let report = game.outpost_report(tile);
     let Some(report) = report else {
         draw_popup(
             "Outpost",

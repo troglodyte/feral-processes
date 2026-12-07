@@ -58,6 +58,7 @@ pub(crate) mod routine_craft;
 pub mod routines;
 pub mod screen;
 pub mod screen_sample;
+pub(crate) mod settlement;
 pub(crate) mod settlement_board;
 pub(crate) mod settlement_market;
 pub mod shortcuts;

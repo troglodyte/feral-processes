@@ -246,3 +246,11 @@ pub(crate) fn trade_choice(app: &App) -> Option<TradeChoice> {
         _ => None,
     }
 }
+
+/// The text in the outpost name field, `""` off that screen.
+pub(crate) fn outpost_name_text(app: &App) -> String {
+    match app.outpost() {
+        Some(OutpostScreen::Name { name, .. }) => name.as_str().to_string(),
+        _ => String::new(),
+    }
+}

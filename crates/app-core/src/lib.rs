@@ -60,7 +60,7 @@ pub use app::list_filter::filter_matches;
 pub use app::machine_recipe::MachineRecipeScreen;
 pub use app::map_keybar::{KeyGroup, MapLocale, locale_keybar};
 pub use app::mod_copy::ModCopyScreen;
-pub use app::outposts::OutpostPostRow;
+pub use app::outposts::{OutpostPostRow, OutpostScreen};
 pub use app::party_screens::{CompanionEquipScreen, DevelopScreen, RefactorScreen, RenameScreen};
 pub use app::pointer::{Direction, PointerEvent, PointerHit, Region};
 pub use app::quantity::QuantityInput;
@@ -73,6 +73,7 @@ pub use app::routine_craft::{
 pub use app::routines::{ExtractScreen, RoutinesScreen};
 pub use app::screen::{Place, Screen, ScreenState, Under, screen};
 pub use app::screen_sample::sample_state;
+pub use app::settlement::SettlementScreen;
 pub use app::shortcuts::{ShortcutArea, ShortcutGroup, ShortcutSheet, shortcut_sheet_for};
 pub use app::siphon::SiphonScreen;
 pub use app::sites_hub::{CARAVAN_TABS, OUTPOST_TABS, SORTIE_TABS, TOWN_TABS, sites_screen_keys};

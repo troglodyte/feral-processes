@@ -79,18 +79,20 @@ impl App {
             // doors render through, so the bump and `x` cannot drift into
             // two derivations of the same town.
             Some(InspectTarget::Settlement(entity)) => {
-                run.pending_settlement = game.settlement_key(entity);
+                let key = game.settlement_key(entity);
                 self.status_line = None;
-                self.go(Mode::Settlement);
+                match key {
+                    Some(key) => self.enter(SettlementScreen::page(key)),
+                    None => self.go(Mode::Playing),
+                }
             }
             // An outpost takes `Settlement`'s own shape one fixture over —
             // its own page, `Mode::OutpostVisit`, the same one a bump opens.
             // `InspectTarget::Outpost` already carries the tile, so there is
             // no entity-to-key bridge to reach through here.
             Some(InspectTarget::Outpost(tile)) => {
-                run.pending_outpost = Some(tile);
                 self.status_line = None;
-                self.go(Mode::OutpostVisit);
+                self.enter(OutpostScreen::visit(tile));
             }
             // Nothing standing there — but on the field the ray may still
             // have run into a wall, and a wall is now something with a name.
@@ -215,11 +217,9 @@ impl App {
     /// happens to start a line with, if this page ever grows rows of its
     /// own.
     pub(crate) fn handle_settlement_key(&mut self, key: GameKey) {
+        let town = self.place.settlement().map(SettlementScreen::key);
         match key {
             GameKey::Esc => {
-                if let Some(run) = &mut self.run {
-                    run.pending_settlement = None;
-                }
                 self.status_line = None;
                 self.go(Mode::Playing);
             }
@@ -233,38 +233,30 @@ impl App {
             // board and trading at it are two questions.
             GameKey::Char('M') => {
                 let reachable = self.run.as_mut().is_some_and(|run| {
-                    run.pending_settlement
-                        .is_some_and(|key| run.game.settlement_view(key).is_some())
+                    town.is_some_and(|key| run.game.settlement_view(key).is_some())
                 });
-                if !reachable {
+                let Some(key) = town.filter(|_| reachable) else {
                     self.refuse(WALK_TO_TRADE);
                     return;
-                }
-                if let (Some(key), Some(game)) = (
-                    self.run.as_ref().and_then(|run| run.pending_settlement),
-                    self.game_mut(),
-                ) {
+                };
+                if let Some(game) = self.game_mut() {
                     game.record_shelf_seen(key);
                 }
-                if let Some(run) = &mut self.run {
-                    run.settlement_amounts.clear();
-                }
-                self.go(Mode::SettlementMarket);
+                self.enter(SettlementScreen::market(key));
             }
             // `[J]` for jobs, and the same reach check for the same reason:
             // `Game::settlement_board` answers `None` from across the map,
             // which the screen would draw as a board with nothing on it.
             GameKey::Char('J') => {
                 let reachable = self.run.as_mut().is_some_and(|run| {
-                    run.pending_settlement
-                        .is_some_and(|key| run.game.settlement_board(key).is_some())
+                    town.is_some_and(|key| run.game.settlement_board(key).is_some())
                 });
-                if !reachable {
+                let Some(key) = town.filter(|_| reachable) else {
                     self.refuse(WALK_TO_BOARD);
                     return;
-                }
+                };
                 self.menu_selected = 0;
-                self.go(Mode::SettlementBoard);
+                self.enter(SettlementScreen::board(key));
             }
             // `[G]` for a gift, and **no reach check of its own**, unlike
             // `[M]` and `[J]` above. Those two open a *screen* whose view
@@ -272,7 +264,7 @@ impl App {
             // empty market; this calls a door that refuses in its own words
             // and puts the reach rule in one place rather than two.
             GameKey::Char('G') => {
-                let Some(key) = self.run.as_ref().and_then(|run| run.pending_settlement) else {
+                let Some(key) = town else {
                     return;
                 };
                 let outcome = match self.game_mut() {
@@ -285,7 +277,7 @@ impl App {
             // party is no longer standing there, and a page left open would
             // be describing a town on the other side of the map.
             GameKey::Char('T') => {
-                let Some(key) = self.run.as_ref().and_then(|run| run.pending_settlement) else {
+                let Some(key) = town else {
                     return;
                 };
                 let outcome = match self.game_mut() {
@@ -295,9 +287,6 @@ impl App {
                 let went = outcome.is_ok();
                 self.report(outcome);
                 if went {
-                    if let Some(run) = &mut self.run {
-                        run.pending_settlement = None;
-                    }
                     self.go(Mode::Playing);
                     // **`after_world_action` itself, not a copy of it** —
                     // `finish_compile`'s rule, and travel is the same kind

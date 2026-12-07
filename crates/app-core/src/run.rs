@@ -198,33 +198,10 @@ pub struct Run {
     /// `menu_selected` as its scroll position (the history screen's
     /// mechanism) and put back on Esc.
     pub memories_return_row: usize,
-    /// The settlement `Mode::Settlement` is showing, set from either of the
-    /// two doors onto it: `Game::take_visit`, drained in
-    /// `after_world_action` the tick a bump lands on the tile, or
-    /// `Game::settlement_key` off the `Entity` an `x` toward one resolves
-    /// to. A key rather than an `Entity` because the bump cue already hands
-    /// back one — `Game::settlement_report`'s own reason for taking the
-    /// same type.
-    pub pending_settlement: Option<SettlementKey>,
-    /// The outpost tile `Mode::OutpostVisit` is showing, set from
-    /// `Game::take_visit`'s `Visit::Outpost` arm the tick a bump lands on
-    /// it — `pending_settlement`'s own shape, one tile of content over. A
-    /// tile rather than an `Entity` because an outpost is a record with no
-    /// entity at all (design spec §2), so there is nothing else to hold.
-    pub pending_outpost: Option<(i32, i32)>,
-    /// The text `Mode::OutpostName` is editing, for the outpost in
-    /// `pending_outpost`.
-    pub outpost_name: TextField,
     /// The routine the Workbench's build page is designing.
     pub routine_draft: RoutineDraft,
     /// The weapon the Workbench's Build weapon page is designing.
     pub design_draft: DesignDraft,
-    /// How many of each settlement market row the basket is holding —
-    /// the caravan basket's shape exactly, index-aligned with
-    /// `Game::settlement_view`'s drawn list the same way. Index alignment is
-    /// safe for the same reason: editing costs no tick and neither list can
-    /// change without one.
-    pub settlement_amounts: Vec<u32>,
     /// The sortie site picked with `[S]` on `Mode::Dispatch`, awaiting a
     /// squad from `Mode::SortieSquad` before `Game::dispatch_sortie` is
     /// called. The whole id rather than a board index — `sortie_board`'s
@@ -332,12 +309,8 @@ impl Run {
             pending_memory_program: None,
             memories_origin: Mode::Companion,
             memories_return_row: 0,
-            pending_settlement: None,
-            pending_outpost: None,
-            outpost_name: TextField::default(),
             routine_draft: RoutineDraft::default(),
             design_draft: DesignDraft::default(),
-            settlement_amounts: Vec::new(),
             pending_dispatch_site: None,
             dispatch_squad: Vec::new(),
             pending_dispatch_destination: None,

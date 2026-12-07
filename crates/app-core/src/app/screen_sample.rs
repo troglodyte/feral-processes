@@ -7,10 +7,11 @@ use crate::{
     CompilingScreen, CraftQuantityScreen, DepotFilterScreen, DevelopScreen, DirectionScreen,
     DownedScreen, Entity, EquipSwapScreen, EraseScreen, ExtractScreen, FarmRecipeScreen,
     FieldRoutineScreen, FuseScreen, Game, GearCopy, GearInspect, ItemActionScreen,
-    ItemDescribeScreen, MENU_SCAN_RADIUS, MachineRecipeScreen, ModCopyScreen, Mode, PendingBuild,
-    QuantityInput, RefactorScreen, RefitCopyScreen, RemoveConfirmScreen, RenameScreen,
-    RigToolScreen, RoutinesScreen, ScreenState, SiphonScreen, SpliceRigScreen, StaffScreen,
-    TradeChoice, TradeOrigin, TradeScreen, TransferScreen, WorkOrderScreen, screen,
+    ItemDescribeScreen, MENU_SCAN_RADIUS, MachineRecipeScreen, ModCopyScreen, Mode, OutpostScreen,
+    PendingBuild, QuantityInput, RefactorScreen, RefitCopyScreen, RemoveConfirmScreen,
+    RenameScreen, RigToolScreen, RoutinesScreen, ScreenState, SettlementScreen, SiphonScreen,
+    SpliceRigScreen, StaffScreen, TextField, TradeChoice, TradeOrigin, TradeScreen, TransferScreen,
+    WorkOrderScreen, screen,
 };
 use feral_processes_engine::items::{EquipmentSlot, ItemId};
 use feral_processes_engine::views::{DepotFilterView, MachineRecipeView, RigToolView};
@@ -194,6 +195,33 @@ pub fn sample_state(mode: Mode, game: &mut Game) -> Option<ScreenState> {
         Mode::FarmRecipe => ScreenState::FarmRecipe(FarmRecipeScreen {
             plot: game.structure_report().into_iter().next()?.entity,
         }),
+        Mode::Settlement | Mode::SettlementMarket | Mode::SettlementBoard => {
+            // A real town in range: the pages read its record, and the report
+            // refuses a key it does not know.
+            let entities: Vec<Entity> = game
+                .view_entities(MENU_SCAN_RADIUS, MENU_SCAN_RADIUS)
+                .into_iter()
+                .map(|e| e.entity)
+                .collect();
+            let key = entities.into_iter().find_map(|e| game.settlement_key(e))?;
+            match mode {
+                Mode::Settlement => SettlementScreen::page(key),
+                Mode::SettlementMarket => SettlementScreen::market(key),
+                _ => SettlementScreen::board(key),
+            }
+        }
+        Mode::OutpostVisit | Mode::OutpostPost | Mode::OutpostName => {
+            let tile = game.outpost_marks().first()?.tile;
+            ScreenState::Outpost(match mode {
+                Mode::OutpostVisit => OutpostScreen::Visit { tile },
+                Mode::OutpostPost => OutpostScreen::Post { tile },
+                _ => {
+                    let mut name = TextField::default();
+                    name.set(game.outpost_destination_name(tile));
+                    OutpostScreen::Name { tile, name }
+                }
+            })
+        }
         Mode::Direction => ScreenState::Direction(DirectionScreen::Build {
             structure: "extractor".into(),
         }),

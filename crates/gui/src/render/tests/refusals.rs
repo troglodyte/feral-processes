@@ -7,7 +7,7 @@ pub(super) const CENSUS_REFUSAL: &str = "Requires Zone 3 first.";
 /// Each draws nothing at all here, so the census can say where a refusal
 /// must *not* appear on them but not where it must. Their `draw_popup`
 /// calls are threaded the same way every other one is.
-const NEEDS_PENDING_STATE: [Mode; 21] = [
+const NEEDS_PENDING_STATE: [Mode; 20] = [
     // A member's page needs a held member, which a fresh run has not got.
     Mode::PartyMember,
     // The Sites tabs are shared by every site, so `settle_hub` cannot adopt
@@ -41,9 +41,6 @@ const NEEDS_PENDING_STATE: [Mode; 21] = [
     Mode::Stockpile,
     Mode::WallBox,
     Mode::StackMarket,
-    // The market needs a settlement actually adjacent, which the
-    // census app never places — `StackMarket`'s case, one vendor over.
-    Mode::SettlementMarket,
 ];
 
 /// `b`'s site pages: they draw only when the rail holds a site,
@@ -92,6 +89,10 @@ fn every_screen_draws_a_refusal_exactly_once() {
     let mut trader = crate::render::test_support::playing_app_around(
         crate::render::test_support::game_beside_a_trading_post(CENSUS_SEED),
     );
+    // The town and outpost pages read a place standing near the party.
+    let mut town = crate::render::test_support::playing_app_around(
+        crate::render::test_support::game_beside_a_town_and_an_outpost(CENSUS_SEED),
+    );
     let mut fx = Fx::new();
     let sampled = |app: &mut feral_processes_app_core::App, mode: Mode| {
         app.game_mut()
@@ -106,8 +107,10 @@ fn every_screen_draws_a_refusal_exactly_once() {
             &mut app
         } else if sampled(&mut owner, mode) {
             &mut owner
-        } else {
+        } else if sampled(&mut trader, mode) {
             &mut trader
+        } else {
+            &mut town
         };
         let drawn = refusals_drawn(target, &mut fx, mode);
         if SITE_PAGES.contains(&mode) {

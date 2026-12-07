@@ -12,7 +12,7 @@ fn bumping_a_settlement_opens_its_page_with_the_key_set() {
     walk(&mut app, GameKey::Right);
 
     assert_eq!(app.mode(), Mode::Settlement);
-    assert_eq!(app.run.as_mut().unwrap().pending_settlement, Some(key));
+    assert_eq!(app.settlement().map(|s| s.key()), Some(key));
 }
 
 /// The tile does not admit you — `Game::move_player`'s settlement arm
@@ -40,7 +40,7 @@ fn esc_returns_to_playing_and_clears_the_pending_settlement() {
     app.handle_key(GameKey::Esc);
 
     assert_eq!(app.mode(), Mode::Playing);
-    assert_eq!(app.run.as_mut().unwrap().pending_settlement, None);
+    assert_eq!(app.settlement().map(|s| s.key()), None);
 }
 
 /// The drain, asserted from the app's side. `Game::take_visit`
@@ -141,5 +141,5 @@ fn examining_a_settlement_opens_the_same_page() {
     app.handle_key(GameKey::Right);
 
     assert_eq!(app.mode(), Mode::Settlement);
-    assert_eq!(app.run.as_mut().unwrap().pending_settlement, Some(key));
+    assert_eq!(app.settlement().map(|s| s.key()), Some(key));
 }

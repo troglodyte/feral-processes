@@ -656,7 +656,10 @@ impl App {
 
     /// How many of each settlement market row the basket holds.
     pub fn settlement_amounts(&self) -> &[u32] {
-        self.run.as_ref().map_or(&[], |run| &run.settlement_amounts)
+        match self.place.settlement() {
+            Some(SettlementScreen::Market { amounts, .. }) => amounts,
+            _ => &[],
+        }
     }
 
     /// How many of each stock row the route's cargo basket holds.

@@ -159,6 +159,56 @@ pub(super) fn game_beside_a_trading_post(seed: u32) -> Game {
     Game::load(&path, &test_assets_dir()).unwrap()
 }
 
+/// A `Game` with a town and an outpost standing near the party, so the
+/// settlement and outpost pages have a place to read. Both are written into
+/// the save, `game_beside_a_trading_post`'s reason: the engine offers no
+/// cheaper way to stand either up from outside its crate.
+pub(super) fn game_beside_a_town_and_an_outpost(seed: u32) -> Game {
+    let mut game = new_game(seed);
+    let path = scratch_path("town_and_outpost", seed);
+    let _cleanup = RemoveOnDrop(&path);
+    game.save(&path).unwrap();
+    let mut data = save::load_from_file(&path).unwrap();
+    data.locale = Locale::Surface;
+    data.player.position = (0, 0);
+    let town = (2, 0);
+    let outpost = (-1, 0);
+    let near = |(x, y): (i32, i32), at: (i32, i32)| (x - at.0).abs().max((y - at.1).abs()) <= 2;
+    data.creatures
+        .retain(|c| !near(c.position, town) && !near(c.position, outpost));
+    data.nests
+        .retain(|n| !near(n.position, town) && !near(n.position, outpost));
+    data.link_sites
+        .retain(|&site| !near(site, town) && !near(site, outpost));
+    data.settlements.0.insert(
+        feral_processes_engine::settlements::SettlementKey { rx: 0, ry: 0 },
+        feral_processes_engine::resources::KnownSettlement {
+            tile: town,
+            def: feral_processes_engine::settlements::SettlementDef {
+                id: "test_settlement".to_string(),
+                name: "Test Settlement".to_string(),
+                blurb: "A settlement placed for a test.".to_string(),
+                kind: feral_processes_engine::settlements::SettlementKind::Server,
+                specialty: feral_processes_engine::settlements::Specialty::Materials,
+                temperament: feral_processes_engine::settlements::Temperament::Open,
+            },
+            visited: false,
+        },
+    );
+    data.outposts.push(save::OutpostSave {
+        name: String::new(),
+        tile: outpost,
+        biome: feral_processes_engine::world::Biome::Deadlock,
+        growth: 0,
+        integrity: feral_processes_engine::tuning::OUTPOST_MAX_INTEGRITY,
+        stock: Vec::new(),
+        stale_ticks: 0,
+        cycle_progress: 0,
+    });
+    save::save_to_file(&path, &data).unwrap();
+    Game::load(&path, &test_assets_dir()).unwrap()
+}
+
 /// A `Game` carrying one tamed program already in party slot 0, at `rarity`.
 ///
 /// The only route to a rare-tier *party member*: `Game::adopt_program`

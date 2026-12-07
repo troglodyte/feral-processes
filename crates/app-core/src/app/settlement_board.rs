@@ -19,7 +19,7 @@ impl App {
     /// contract, and asked by the handler and the renderer alike so row 2
     /// cannot mean two different jobs.
     pub fn settlement_board_sections(&mut self) -> (Vec<ContractRow>, Vec<ContractRow>) {
-        let Some(key) = self.run.as_ref().and_then(|run| run.pending_settlement) else {
+        let Some(key) = self.place.settlement().map(SettlementScreen::key) else {
             return (Vec::new(), Vec::new());
         };
         let Some(game) = self.game_mut() else {
@@ -35,14 +35,14 @@ impl App {
     }
 
     pub(crate) fn handle_settlement_board_key(&mut self, key: GameKey) {
-        if key == GameKey::Esc {
-            self.status_line = None;
-            self.leave_site_screen(Mode::Settlement);
-            return;
-        }
-        let Some(town) = self.run.as_ref().and_then(|run| run.pending_settlement) else {
+        let Some(town) = self.place.settlement().map(SettlementScreen::key) else {
             return;
         };
+        if key == GameKey::Esc {
+            self.status_line = None;
+            self.leave_site_screen(move |app| app.enter(SettlementScreen::page(town)));
+            return;
+        }
         let (active, offers) = self.settlement_board_sections();
 
         // Uppercase, `handle_contracts_key`'s reason: a shifted letter that

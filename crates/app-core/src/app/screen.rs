@@ -11,9 +11,9 @@ use crate::{
     CompilingScreen, CraftQuantityScreen, DepotFilterScreen, DevelopScreen, DirectionScreen,
     DownedScreen, EquipSwapScreen, EraseScreen, ExtractScreen, FarmRecipeScreen,
     FieldRoutineScreen, FuseScreen, ItemActionScreen, ItemDescribeScreen, MachineRecipeScreen,
-    ModCopyScreen, Mode, RefactorScreen, RefitCopyScreen, RemoveConfirmScreen, RenameScreen,
-    RigToolScreen, RoutinesScreen, SiphonScreen, SpliceRigScreen, StaffScreen, TradeScreen,
-    TransferScreen, WorkOrderScreen,
+    ModCopyScreen, Mode, OutpostScreen, RefactorScreen, RefitCopyScreen, RemoveConfirmScreen,
+    RenameScreen, RigToolScreen, RoutinesScreen, SettlementScreen, SiphonScreen, SpliceRigScreen,
+    StaffScreen, TradeScreen, TransferScreen, WorkOrderScreen,
 };
 
 /// The data a screen holds while it is open. A mode that holds nothing is
@@ -57,6 +57,8 @@ pub enum ScreenState {
     Staff(StaffScreen),
     Box(BoxScreen),
     FarmRecipe(FarmRecipeScreen),
+    Settlement(SettlementScreen),
+    Outpost(OutpostScreen),
 }
 
 impl ScreenState {
@@ -97,6 +99,8 @@ impl ScreenState {
             ScreenState::Staff(_) => Some(Mode::StructureAssign),
             ScreenState::Box(s) => Some(s.mode()),
             ScreenState::FarmRecipe(_) => Some(Mode::FarmRecipe),
+            ScreenState::Settlement(s) => Some(s.mode()),
+            ScreenState::Outpost(s) => Some(s.mode()),
         }
     }
 }
@@ -262,6 +266,8 @@ held! {
     Staff(StaffScreen): staff;
     Box(BoxScreen): box_screen;
     FarmRecipe(FarmRecipeScreen): farm_recipe;
+    Settlement(SettlementScreen): settlement;
+    Outpost(OutpostScreen): outpost;
 }
 
 held_mut! {
@@ -285,6 +291,8 @@ held_mut! {
     Transfer(TransferScreen): transfer_mut;
     Caravan(CaravanScreen): caravan_mut;
     Box(BoxScreen): box_screen_mut;
+    Settlement(SettlementScreen): settlement_mut;
+    Outpost(OutpostScreen): outpost_mut;
 }
 
 impl App {
@@ -498,7 +506,20 @@ pub fn screen(mode: Mode) -> Screen {
             may_hold_state: true,
             ..MAP
         },
-        Mode::SettlementMarket | Mode::RouteCargo | Mode::AllocateStats => Screen {
+        Mode::SettlementMarket => Screen {
+            modified_arrows: true,
+            holds_state: true,
+            ..MAP
+        },
+        Mode::Settlement
+        | Mode::SettlementBoard
+        | Mode::OutpostVisit
+        | Mode::OutpostPost
+        | Mode::OutpostName => Screen {
+            holds_state: true,
+            ..MAP
+        },
+        Mode::RouteCargo | Mode::AllocateStats => Screen {
             modified_arrows: true,
             ..MAP
         },
@@ -643,11 +664,6 @@ pub fn screen(mode: Mode) -> Screen {
         | Mode::Dossier
         | Mode::StructureManifest
         | Mode::CellDescribe
-        | Mode::Settlement
-        | Mode::SettlementBoard
-        | Mode::OutpostVisit
-        | Mode::OutpostPost
-        | Mode::OutpostName
         | Mode::PhaseKeys
         | Mode::Tools
         | Mode::Companion

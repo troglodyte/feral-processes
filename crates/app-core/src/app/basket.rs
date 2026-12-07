@@ -263,10 +263,11 @@ impl App {
     /// opened from `Mode::OutpostVisit`, so it closes back onto that screen
     /// rather than dropping the player onto the raw map underneath it.
     pub(crate) fn leave_basket(&mut self) {
-        let fallback = match self.place.transfer().map(|s| s.source) {
-            Some(TransferSource::Outpost(_)) => Mode::OutpostVisit,
-            _ => Mode::Playing,
-        };
-        self.leave_site_screen(fallback);
+        match self.place.transfer().map(|s| s.source) {
+            Some(TransferSource::Outpost(tile)) => {
+                self.leave_site_screen(move |app| app.enter(OutpostScreen::visit(tile)))
+            }
+            _ => self.leave_site_screen_to_map(),
+        }
     }
 }

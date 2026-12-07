@@ -734,18 +734,8 @@ impl App {
             && !entered_battle
         {
             match visit {
-                Visit::Settlement(key) => {
-                    if let Some(run) = &mut self.run {
-                        run.pending_settlement = Some(key);
-                    }
-                    self.go(Mode::Settlement);
-                }
-                Visit::Outpost(tile) => {
-                    if let Some(run) = &mut self.run {
-                        run.pending_outpost = Some(tile);
-                    }
-                    self.go(Mode::OutpostVisit);
-                }
+                Visit::Settlement(key) => self.enter(SettlementScreen::page(key)),
+                Visit::Outpost(tile) => self.enter(OutpostScreen::visit(tile)),
             }
         }
         // `entered_battle`'s own cue is already queued by

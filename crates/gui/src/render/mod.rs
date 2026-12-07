@@ -10,9 +10,9 @@ use crate::paint::{Color, GRAY, Painter, Rect, TextRun, WHITE};
 use crate::text::{Metrics, map_cell, ui_metrics};
 use feral_processes_app_core::{
     App, ArenaRow, BattlePane, Direction, DirectionScreen, GearInspect, MENU_SCAN_RADIUS, Mode,
-    PointerHit, Staffing, SwapChoice, SwapRow, TradeChoice, TradeScreen, TransferEntry, Under,
-    equip_preview_tag, equip_swap_rows, inventory_item_actions, item_fusion_note, menu_shortcut,
-    qty_column, screen, stat_summary,
+    OutpostScreen, PointerHit, Staffing, SwapChoice, SwapRow, TradeChoice, TradeScreen,
+    TransferEntry, Under, equip_preview_tag, equip_swap_rows, inventory_item_actions,
+    item_fusion_note, menu_shortcut, qty_column, screen, stat_summary,
 };
 use feral_processes_engine::components::{GlyphColor, MachineStatus, Rarity, TaskKind};
 use feral_processes_engine::items::{EquipmentSlot, GearCopy, ItemId, QualityBand, quality_band};
@@ -1300,27 +1300,25 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
     // `caravan`'s shape exactly, one door over: `App::settlement_ceiling`
     // takes `&self`, so it has to run before `game` below takes `&mut
     // app.game`.
+    let settlement_key = app.settlement().map(|s| s.key());
+    let outpost = app.outpost().cloned();
     let settlement_market = match app.mode() {
-        Mode::SettlementMarket => app
-            .run
-            .as_ref()
-            .and_then(|run| run.pending_settlement)
-            .and_then(|key| {
-                app.game_mut()
-                    .and_then(|g| g.settlement_view(key))
-                    .map(|view| {
-                        let cells = (0..view.offers.len() + view.sells.len())
-                            .map(|row| {
-                                (
-                                    app.settlement_amounts().get(row).copied().unwrap_or(0),
-                                    app.settlement_ceiling(&view, row),
-                                )
-                            })
-                            .collect();
-                        let purse = app.settlement_purse_after(&view);
-                        SettlementMarketBasket { view, cells, purse }
-                    })
-            }),
+        Mode::SettlementMarket => settlement_key.and_then(|key| {
+            app.game_mut()
+                .and_then(|g| g.settlement_view(key))
+                .map(|view| {
+                    let cells = (0..view.offers.len() + view.sells.len())
+                        .map(|row| {
+                            (
+                                app.settlement_amounts().get(row).copied().unwrap_or(0),
+                                app.settlement_ceiling(&view, row),
+                            )
+                        })
+                        .collect();
+                    let purse = app.settlement_purse_after(&view);
+                    SettlementMarketBasket { view, cells, purse }
+                })
+        }),
         _ => None,
     };
     // The hub's sortie list, `settlement_market`'s reason one rung up:
@@ -1715,29 +1713,39 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         Mode::CellDescribe => {
             stack::draw_cell_describe(run.pending_description.as_deref(), refusal, painter, m)
         }
-        Mode::Settlement => draw_settlement(game, run.pending_settlement, refusal, painter, m),
-        Mode::SettlementBoard => settlement_board::draw_settlement_board(
-            game,
-            run.pending_settlement,
-            (&town_active, &town_offers),
-            selected,
-            refusal,
-            painter,
-            m,
-        ),
-        Mode::SettlementMarket => draw_settlement_market(
-            game,
-            run.pending_settlement,
-            settlement_market,
-            selected,
-            refusal,
-            painter,
-            m,
-        ),
-        Mode::OutpostVisit => {
-            draw_outpost_visit(game, run.pending_outpost, selected, refusal, painter, m)
+        Mode::Settlement => {
+            if let Some(key) = settlement_key {
+                draw_settlement(game, key, refusal, painter, m)
+            }
         }
-        Mode::OutpostName => outposts::draw_outpost_name(&run.outpost_name, refusal, painter, m),
+        Mode::SettlementBoard => {
+            if let Some(key) = settlement_key {
+                settlement_board::draw_settlement_board(
+                    game,
+                    key,
+                    (&town_active, &town_offers),
+                    selected,
+                    refusal,
+                    painter,
+                    m,
+                )
+            }
+        }
+        Mode::SettlementMarket => {
+            if let Some(key) = settlement_key {
+                draw_settlement_market(game, key, settlement_market, selected, refusal, painter, m)
+            }
+        }
+        Mode::OutpostVisit => {
+            if let Some(tile) = outpost.as_ref().map(OutpostScreen::tile) {
+                draw_outpost_visit(game, tile, selected, refusal, painter, m)
+            }
+        }
+        Mode::OutpostName => {
+            if let Some(OutpostScreen::Name { name, .. }) = &outpost {
+                outposts::draw_outpost_name(name, refusal, painter, m)
+            }
+        }
         Mode::OutpostPost => {
             draw_outpost_post(&outpost_post_candidates, selected, refusal, painter, m)
         }

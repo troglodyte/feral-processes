@@ -19,7 +19,7 @@ use super::*;
 /// they could be handed over swapped.
 pub(super) fn draw_settlement_board(
     game: &mut Game,
-    key: Option<SettlementKey>,
+    key: SettlementKey,
     sections: (&[ContractRow], &[ContractRow]),
     selected: usize,
     refusal: Option<&str>,
@@ -27,20 +27,6 @@ pub(super) fn draw_settlement_board(
     m: &Metrics,
 ) {
     let (active, offers) = sections;
-    // `draw_settlement`'s fallback, and for its reason: the subject is set
-    // from either door the instant the screen opens, so `None` is "the
-    // subject is gone" rather than a state a player reaches by playing.
-    let Some(key) = key else {
-        draw_popup(
-            "Jobs",
-            PopupSize::Small,
-            &[text_row("Nothing to report.")],
-            refusal,
-            painter,
-            m,
-        );
-        return;
-    };
     let view = game.settlement_report(key);
     let rows = board_rows(&view, active, offers, selected);
     draw_popup("Jobs", PopupSize::Large, &rows, refusal, painter, m);

@@ -241,12 +241,6 @@ pub struct Run {
     /// The ability index picked in `Mode::BattleSpecial`, awaiting a group
     /// from `Mode::BattleTarget` before it becomes a `BattleAction::Special`.
     pub pending_special_ability: Option<usize>,
-    /// The copy `Mode::ModCopy` is editing. Re-keyed from the copy each
-    /// apply or strip hands back, because a modded copy is a different
-    /// ledger key from the one the screen was opened on.
-    pub mod_copy: Option<GearCopy>,
-    /// The copy `Mode::RefitCopy` is showing.
-    pub refit_copy: Option<GearCopy>,
     /// The equipment slot picked on `Mode::Inventory` or
     /// `Mode::CompanionEquip`, awaiting a replacement (or an unequip) from
     /// `Mode::EquipSwap`.
@@ -517,8 +511,6 @@ impl Run {
             pending_battle_action: None,
             pending_party_attack: false,
             pending_special_ability: None,
-            mod_copy: None,
-            refit_copy: None,
             pending_swap_slot: None,
             pending_swap_target: None,
             pending_equip_program: None,

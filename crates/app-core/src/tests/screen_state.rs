@@ -61,6 +61,9 @@ const HELD: &[Mode] = &[
     Mode::ItemDescribe,
     Mode::InventoryItemAction,
     Mode::EraseQuantity,
+    Mode::ModCopy,
+    Mode::ModPickAffix,
+    Mode::RefitCopy,
 ];
 
 /// Modes that open on a bare `go` and may also be handed state.
@@ -110,6 +113,9 @@ fn a_state_names_a_mode_whose_row_holds_state() {
         a_sample(Mode::ItemDescribe),
         a_sample(Mode::InventoryItemAction),
         a_sample(Mode::EraseQuantity),
+        a_sample(Mode::ModCopy),
+        a_sample(Mode::ModPickAffix),
+        a_sample(Mode::RefitCopy),
     ];
     for state in states {
         let mode = state.mode().expect("a held state names its screen");

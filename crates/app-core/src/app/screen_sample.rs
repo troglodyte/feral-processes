@@ -5,8 +5,9 @@
 use crate::{
     App, BreedScreen, DepotFilterScreen, DevelopScreen, DownedScreen, Entity, EraseScreen,
     ExtractScreen, FieldRoutineScreen, FuseScreen, Game, GearCopy, GearInspect, ItemActionScreen,
-    ItemDescribeScreen, MachineRecipeScreen, Mode, QuantityInput, RefactorScreen, RenameScreen,
-    RigToolScreen, RoutinesScreen, ScreenState, SiphonScreen, SpliceRigScreen, screen,
+    ItemDescribeScreen, MachineRecipeScreen, ModCopyScreen, Mode, QuantityInput, RefactorScreen,
+    RefitCopyScreen, RenameScreen, RigToolScreen, RoutinesScreen, ScreenState, SiphonScreen,
+    SpliceRigScreen, screen,
 };
 use feral_processes_engine::items::ItemId;
 use feral_processes_engine::views::{DepotFilterView, MachineRecipeView, RigToolView};
@@ -120,6 +121,14 @@ pub fn sample_state(mode: Mode, game: &mut Game) -> Option<ScreenState> {
         Mode::EraseQuantity => ScreenState::Erase(EraseScreen {
             copy: GearCopy::plain(ItemId::from("crash_handler")),
             input: QuantityInput::default(),
+        }),
+        Mode::ModCopy | Mode::ModPickAffix => {
+            let mut screen = ModCopyScreen::new(GearCopy::plain(ItemId::from("nullsteel_plate")));
+            screen.picking = mode == Mode::ModPickAffix;
+            ScreenState::ModCopy(screen)
+        }
+        Mode::RefitCopy => ScreenState::RefitCopy(RefitCopyScreen {
+            copy: GearCopy::plain(ItemId::from("nullsteel_plate")),
         }),
         Mode::ItemDescribe => ScreenState::ItemDescribe(ItemDescribeScreen {
             inspect: GearInspect {

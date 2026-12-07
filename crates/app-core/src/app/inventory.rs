@@ -242,14 +242,13 @@ impl App {
                 (None, None) => self.refuse("That slot is empty."),
                 (None, Some(copy)) => {
                     if let Some(run) = &mut self.run {
-                        run.refit_copy = Some(copy);
                         run.pending_swap_slot = None;
                     }
                     // Esc from the bench returns to the inventory, so land
                     // on this slot's row as backing out of here would.
                     self.menu_selected = Self::slot_row(slot);
                     self.status_line = None;
-                    self.go(Mode::RefitCopy);
+                    self.enter(ScreenState::RefitCopy(RefitCopyScreen { copy }));
                 }
             }
             return;
@@ -360,19 +359,13 @@ impl App {
             return;
         }
         if idx.map(|i| actions[i]) == Some('m') {
-            if let Some(run) = &mut self.run {
-                run.mod_copy = Some(copy);
-            }
             self.status_line = None;
-            self.go(Mode::ModCopy);
+            self.enter(ScreenState::ModCopy(ModCopyScreen::new(copy)));
             return;
         }
         if idx.map(|i| actions[i]) == Some('r') {
-            if let Some(run) = &mut self.run {
-                run.refit_copy = Some(copy);
-            }
             self.status_line = None;
-            self.go(Mode::RefitCopy);
+            self.enter(ScreenState::RefitCopy(RefitCopyScreen { copy }));
             return;
         }
         if idx.map(|i| actions[i]) == Some('p') {

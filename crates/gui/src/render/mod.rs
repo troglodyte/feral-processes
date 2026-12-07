@@ -1122,8 +1122,8 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
     let build_category = app.run.as_ref().and_then(|run| run.build_category);
     let item_action = app.item_action().cloned();
     let erase = app.erase().cloned();
-    let mod_copy = app.run.as_ref().and_then(|run| run.mod_copy.clone());
-    let refit_copy = app.run.as_ref().and_then(|run| run.refit_copy.clone());
+    let mod_copy = app.mod_copy().map(|s| s.copy.clone());
+    let refit_copy = app.refit_copy().map(|s| s.copy.clone());
     let pending_inspect = app.item_describe().map(|s| s.inspect.clone());
     // Rows off `app` before `app.game` is borrowed, `command_rows`' reason.
     let allocation_rows = match app.mode() {
@@ -1969,11 +1969,21 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
             m,
             dev_console,
         ),
-        Mode::ModCopy => draw_mod_copy(game, mod_copy.clone(), selected, refusal, painter, m),
-        Mode::ModPickAffix => {
-            draw_mod_pick_affix(game, mod_copy.clone(), selected, refusal, painter, m)
+        Mode::ModCopy => {
+            if let Some(copy) = &mod_copy {
+                draw_mod_copy(game, copy, selected, refusal, painter, m)
+            }
         }
-        Mode::RefitCopy => draw_refit_copy(game, refit_copy.clone(), refusal, painter, m),
+        Mode::ModPickAffix => {
+            if let Some(copy) = &mod_copy {
+                draw_mod_pick_affix(game, copy, selected, refusal, painter, m)
+            }
+        }
+        Mode::RefitCopy => {
+            if let Some(copy) = &refit_copy {
+                draw_refit_copy(game, copy, refusal, painter, m)
+            }
+        }
         _ if hub_frame.is_some() => {
             if let Some(frame) = &hub_frame {
                 base_report::draw_base_report(

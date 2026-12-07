@@ -9,8 +9,8 @@
 use crate::{
     App, BreedScreen, DepotFilterScreen, DevelopScreen, DownedScreen, EraseScreen, ExtractScreen,
     FieldRoutineScreen, FuseScreen, ItemActionScreen, ItemDescribeScreen, MachineRecipeScreen,
-    Mode, RefactorScreen, RenameScreen, RigToolScreen, RoutinesScreen, SiphonScreen,
-    SpliceRigScreen,
+    ModCopyScreen, Mode, RefactorScreen, RefitCopyScreen, RenameScreen, RigToolScreen,
+    RoutinesScreen, SiphonScreen, SpliceRigScreen,
 };
 
 /// The data a screen holds while it is open. A mode that holds nothing is
@@ -38,6 +38,8 @@ pub enum ScreenState {
     ItemDescribe(ItemDescribeScreen),
     ItemAction(ItemActionScreen),
     Erase(EraseScreen),
+    ModCopy(ModCopyScreen),
+    RefitCopy(RefitCopyScreen),
 }
 
 impl ScreenState {
@@ -62,6 +64,8 @@ impl ScreenState {
             ScreenState::ItemDescribe(_) => Some(Mode::ItemDescribe),
             ScreenState::ItemAction(_) => Some(Mode::InventoryItemAction),
             ScreenState::Erase(_) => Some(Mode::EraseQuantity),
+            ScreenState::ModCopy(s) => Some(s.mode()),
+            ScreenState::RefitCopy(_) => Some(Mode::RefitCopy),
         }
     }
 }
@@ -211,6 +215,8 @@ held! {
     ItemDescribe(ItemDescribeScreen): item_describe;
     ItemAction(ItemActionScreen): item_action;
     Erase(EraseScreen): erase;
+    ModCopy(ModCopyScreen): mod_copy;
+    RefitCopy(RefitCopyScreen): refit_copy;
 }
 
 held_mut! {
@@ -226,6 +232,7 @@ held_mut! {
     Extract(ExtractScreen): extract_mut;
     FieldRoutine(FieldRoutineScreen): field_routine_mut;
     Erase(EraseScreen): erase_mut;
+    ModCopy(ModCopyScreen): mod_copy_mut;
 }
 
 impl App {
@@ -481,7 +488,12 @@ pub fn screen(mode: Mode) -> Screen {
             holds_state: true,
             ..MAP
         },
-        Mode::ItemDescribe | Mode::InventoryItemAction | Mode::EraseQuantity => Screen {
+        Mode::ItemDescribe
+        | Mode::InventoryItemAction
+        | Mode::EraseQuantity
+        | Mode::ModCopy
+        | Mode::ModPickAffix
+        | Mode::RefitCopy => Screen {
             holds_state: true,
             ..MAP
         },
@@ -541,9 +553,6 @@ pub fn screen(mode: Mode) -> Screen {
         | Mode::OutpostPost
         | Mode::OutpostName
         | Mode::PhaseKeys
-        | Mode::ModCopy
-        | Mode::RefitCopy
-        | Mode::ModPickAffix
         | Mode::Tools
         | Mode::Companion
         | Mode::CompanionEquip

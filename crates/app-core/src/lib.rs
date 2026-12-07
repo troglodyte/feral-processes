@@ -57,11 +57,13 @@ pub use app::level_up::LevelUpOrigin;
 pub use app::list_filter::filter_matches;
 pub use app::machine_recipe::MachineRecipeScreen;
 pub use app::map_keybar::{KeyGroup, MapLocale, locale_keybar};
+pub use app::mod_copy::ModCopyScreen;
 pub use app::outposts::OutpostPostRow;
 pub use app::party_screens::{DevelopScreen, RefactorScreen, RenameScreen};
 pub use app::pointer::{Direction, PointerEvent, PointerHit, Region};
 pub use app::quantity::QuantityInput;
 pub use app::reach_circles::{ReachCircle, ReachCircleStyle, ReachKind};
+pub use app::refit_copy::RefitCopyScreen;
 pub use app::rig_tool::RigToolScreen;
 pub use app::routine_craft::{
     BUILD_PAGE_ROWS, COMPILE_ROW, NAME_ROW, ROUTINE_NAME_MAX, RoutineDraft,
@@ -1955,16 +1957,16 @@ modes! {
     /// the things you might want that slot to become, not a separate errand.
     EquipSwap,
     InventoryItemAction,
-    /// The Mod Bench screen for `Run::mod_copy`: one row per affix slot,
+    /// The Mod Bench screen for `ModCopyScreen::copy`: one row per affix slot,
     /// filled rows strippable with `R`, empty rows opening
     /// `Mode::ModPickAffix` with Enter. Reached with `[M]` from
     /// `Mode::InventoryItemAction`.
     ModCopy,
-    /// The Refit Bench view for `Run::refit_copy`: the copy's condition and
+    /// The Refit Bench view for `RefitCopyScreen::copy`: the copy's condition and
     /// the bench's repair points and cores. Read-only. Reached with `[R]`
     /// from `Mode::InventoryItemAction` or a slot's swap screen.
     RefitCopy,
-    /// The researched affixes that fit `Run::mod_copy`, each with its stats
+    /// The researched affixes that fit `ModCopyScreen::copy`, each with its stats
     /// and `apply_cost`. A row applies it; a refusal stays here on the
     /// status line.
     ModPickAffix,

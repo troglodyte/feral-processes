@@ -133,9 +133,6 @@ fn dirty_the_screens(run: &mut Run) {
     run.pending_settlement = Some(SettlementKey { rx: 5, ry: 5 });
     run.pending_outpost = Some((3, 4));
     run.outpost_name.set("half a name");
-    let copy = GearCopy::plain(ItemId::from("core_fragment"));
-    run.mod_copy = Some(copy.clone());
-    run.refit_copy = Some(copy.clone());
     run.pending_swap_slot = Some(EquipmentSlot::Weapon);
     run.pending_swap_target = Some(Entity::PLACEHOLDER);
     run.pending_equip_program = Some(Entity::PLACEHOLDER);
@@ -216,8 +213,6 @@ fn assert_screens_start_clean(run: &Run) {
     assert_eq!(run.pending_settlement, None);
     assert_eq!(run.pending_outpost, None);
     assert_eq!(run.outpost_name.as_str(), "");
-    assert_eq!(run.mod_copy, None);
-    assert_eq!(run.refit_copy, None);
     assert_eq!(run.pending_swap_slot, None);
     assert_eq!(run.pending_swap_target, None);
     assert_eq!(run.pending_equip_program, None);

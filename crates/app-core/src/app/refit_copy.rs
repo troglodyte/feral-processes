@@ -3,13 +3,16 @@
 
 use crate::*;
 
+/// What the Refit Bench view holds: the copy it is showing.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RefitCopyScreen {
+    pub copy: GearCopy,
+}
+
 impl App {
     /// Esc leaves; every other key is ignored.
     pub(crate) fn handle_refit_copy_key(&mut self, key: GameKey) {
-        if key == GameKey::Esc || self.run.as_ref().is_none_or(|run| run.refit_copy.is_none()) {
-            if let Some(run) = &mut self.run {
-                run.refit_copy = None;
-            }
+        if key == GameKey::Esc {
             self.go(Mode::Inventory);
         }
     }

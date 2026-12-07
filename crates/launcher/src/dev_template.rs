@@ -442,7 +442,7 @@ mod tests {
     /// that loaded without either would test nothing.
     #[test]
     fn the_bounty_template_holds_a_bounty_with_its_quarry_on_the_compass() {
-        let out = std::env::temp_dir().join("feral_processes_template_bounty.bin");
+        let out = std::env::temp_dir().join("feral_processes_template_bounty_quarry.bin");
         generate("bounty", &out).unwrap();
         let mut game = Game::load(&out, &assets_dir()).unwrap();
         let _ = std::fs::remove_file(&out);

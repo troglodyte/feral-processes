@@ -11,11 +11,11 @@ Tick the box here in the phase's last commit.
 - [x] 1. The table
 - [x] 2. The door, and the structure pages
 - [x] 3. Program screens
-- [ ] 4. Pack, trade and craft
+- [x] 4. Pack, trade and craft
 - [ ] 5. Build, dig, towns and dispatch
 - [ ] 6. Manifest, fights and reports; close out
 
-Gate per phase: `cargo fmt`; `cargo clippy --workspace --all-targets`; `cargo test --workspace`; one opus review of the phase's diff.
+Gate per phase: `cargo fmt`; `cargo clippy --workspace --all-targets`; `cargo test --workspace`. One opus review of the whole series happens after phase 6, not per phase.
 Read the `seams` skill's screens section before phase 1; the hub rule (`handle_hub_nav`, `settle_hub`) must not change.
 
 ## Interfaces
@@ -44,7 +44,7 @@ On `App`, from phase 2:
 - **State lives on `App`, inside `Place`, not in `Run`.** This departs from the run-struct plan's "inside `Run`": mode and state in two owners could disagree. `install_game` and `leave_run` reset the state, so ADR 0013's guarantee holds. Amend both records in phase 2.
 - **A child holds its parent's state by value** when `Esc` must return to it. ADR 0007's stack replaces that later; build no stack here.
 - **The direction prompts collapse; the quantity prompts do not.** The four quantity modes differ in parent, arrow keys and filter, so one mode would make the table read state. They share one input struct instead.
-- **Only a screen's data moves.** Drafts, preferences and memory that outlive the screen stay in `Run`: `routine_draft`, `design_draft`, `hub_last`, `site_return`, `last_level_up`, `careful_craft`, `info_tab`.
+- **Only a screen's data moves.** Drafts, preferences and memory that outlive the screen stay in `Run`: `routine_draft`, `design_draft`, `hub_last`, `site_return`, `last_level_up`, `info_tab`. (`careful_craft` and `standing_order` were listed here but are page-lifetime data with no outside reader, so they moved into their quantity screens in phase 4.)
 
 ## Phase 1: the table
 
@@ -79,6 +79,10 @@ Departures from the plan above: `Place::go`/`enter`/`resync` and the `holds_stat
 
 Departures: the five party-menu pages (rename, routines, refactor, develop, extract) landed in one commit, not five; structs for rename, refactor and develop live in `app/party_screens.rs`. `Screen` gained `may_hold_state` for a page that opens bare *and* with a pick: `Mode::Breed` (a hub page whose bay may come from a sheet) and `Mode::DownedPrograms` (the list, with `DownedScreen { program }` for the drill-down); `enter` accepts either flag, `go` refuses only `holds_state`. `RespecTalentsConfirm` is `DevelopScreen { respec }`; `RoutineInstall` is `RoutinesScreen { installing }`; the extract confirm is `ExtractScreen { index: Some }`; the Ally and Cell pickers are `FieldRoutineScreen` (Cell when `cursor` is set), and a Cell routine with no party cell now stays on the list rather than opening a picker that bounced on the next key. `handle_key`'s tail no longer clears the downed pick. The census (`every_screen_draws_a_refusal_exactly_once`) opens screens that name programs on a second app built around `game_with_a_free_and_a_wielded_program`; `NEEDS_PENDING_STATE` lost seven-plus entries (it is down to the ones that need a world, a structure or a trade).
 
+### Phase 4 as built
+
+Departures: the gear inspect page went first, because its origin capture is generic (`Place::snapshot()` returns the held state boxed, and `ItemDescribeScreen { inspect, origin }` re-`enter`s it on Esc, or does a plain `go` when the origin held nothing); every later family needed no inspect change, and the `handle_key` tail's caravan check is gone. `app/quantity.rs` holds `QuantityInput`, shared by the erase, trade, compile and work-order prompts (they stay separate modes). `TradeOrigin` is `Trader | Inventory(Option<GearCopy>)`: the copy is what Esc reopens on the pack's action page, `None` is the quick `[S]` path. Trade is one `TradeScreen` enum (picker, action, quantity, program confirm) that derives its mode; `Mode::Trade` is `may_hold_state` (the map's `t` opens it bare). `ProgramSaleOption`, `TradeChoice` and `HandCraftProgress` gained `Debug`/`Clone`. `careful_craft` and `standing_order` moved into `CraftQuantityScreen` and `WorkOrderScreen`. `Compiling` holds `CompilingScreen { progress, ticks_carry }`, still paced by `advance_compile` and `after_tick`. The transfer basket is `TransferScreen`, and `take_available`, `put_available`, `edit_row`, `basket_request` moved from `Run` onto it; `drop_page_state` no longer clears it, `go` does. `Mode::Caravan` is `may_hold_state`: a bare `go` is an empty basket and the handler `enter`s the state on its first key. The gui census gained `owner` and `trader` apps (`game_beside_a_trading_post`) for samples that need a structure.
+
 ## Phases 3 to 6: migrate by family
 
 One commit per family. Recipe (each): struct in the family's own module with its `Mode` derived if it spans several; a `ScreenState` variant, its `held!` (and `held_mut!` if edited in place) line, `ScreenState::mode` arm, and `holds_state: true` on its rows in `screen()`; `enter` at every door (the `go` assert finds a missed one, and a hub's `show_tab`/`open_hub`/`enter_hub_at` are doors); read it as `self.place.x()`; add the mode to `HELD` (or `MAY_HOLD`) and a sample arm to `screen_sample::sample_state`, plus the line in `a_state_names_a_mode_whose_row_holds_state`; a painter takes the screen's fields, not an `Option`, and gui clones the state before `game` borrows the app (`let x = app.x().cloned()`); a "turn away and back" test. For each: struct in the family's own `app/` module, `ScreenState` variant, `enter` at each door, delete the `Run` fields, delete the handler's "missing data" branch and the painter's `Option`, remove its `NEEDS_PENDING_STATE` entries, and have the census `enter` a sample. A family's state carries every earlier pick (naming a fusion holds both programs).
@@ -93,7 +97,7 @@ One commit per family. Recipe (each): struct in the family's own module with its
 Traps:
 
 - **Phase 3:** `handle_key`'s tail clears `pending_downed_program_index` on leaving `DownedPrograms`, and `hub.rs` reads it. `go` now does the clearing.
-- **Phase 4:** the same tail keeps `caravan_amounts` while a gear look is open over the caravan. Make the look hold the basket; delete the check.
+- **Phase 4 (done):** a gear look holds its origin by value, so the caravan basket survives it.
 - **Phase 4:** `Compiling` is paced by `advance_compile` on `dt`. Keep that, and `after_tick`.
 - **Phase 5:** `pending_settlement` is read by the sites hub pages as well as the town popups; migrate both in one commit.
 - **Phase 6:** `pending_manifest` has the most uses (about 80) and several return paths. Do it last.

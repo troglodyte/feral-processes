@@ -6,7 +6,9 @@
 //! row each here. `screen` has no `_` arm, so a new mode is a compile error
 //! until it has a row; most share one with their kin.
 
-use crate::{App, DepotFilterScreen, MachineRecipeScreen, Mode, RigToolScreen, SpliceRigScreen};
+use crate::{
+    App, DepotFilterScreen, MachineRecipeScreen, Mode, RigToolScreen, SiphonScreen, SpliceRigScreen,
+};
 
 /// The data a screen holds while it is open. A mode that holds nothing is
 /// `Legacy`: its data still lives on `Run`, and migrates here one family at a
@@ -20,6 +22,7 @@ pub enum ScreenState {
     DepotFilter(DepotFilterScreen),
     MachineRecipe(MachineRecipeScreen),
     SpliceRig(SpliceRigScreen),
+    Siphon(SiphonScreen),
 }
 
 impl ScreenState {
@@ -31,6 +34,7 @@ impl ScreenState {
             ScreenState::DepotFilter(_) => Some(Mode::DepotFilter),
             ScreenState::MachineRecipe(s) => Some(s.mode()),
             ScreenState::SpliceRig(_) => Some(Mode::SpliceRig),
+            ScreenState::Siphon(_) => Some(Mode::Siphon),
         }
     }
 }
@@ -91,22 +95,15 @@ impl Place {
     }
 }
 
-/// One `Option<&T>` reader and writer per `ScreenState` variant, on `Place`
-/// for a handler that holds a borrow of `run`, and the reader on `App` for the
-/// renderer and the tests.
+/// One `Option<&T>` reader per `ScreenState` variant, on `Place` for a
+/// handler that holds a borrow of `run`, and on `App` for the renderer and the
+/// tests.
 macro_rules! held {
-    ($($variant:ident($ty:ty): $get:ident, $get_mut:ident;)*) => {
+    ($($variant:ident($ty:ty): $get:ident;)*) => {
         impl Place {
             $(
                 pub(crate) fn $get(&self) -> Option<&$ty> {
                     match &self.state {
-                        ScreenState::$variant(s) => Some(s),
-                        _ => None,
-                    }
-                }
-
-                pub(crate) fn $get_mut(&mut self) -> Option<&mut $ty> {
-                    match &mut self.state {
                         ScreenState::$variant(s) => Some(s),
                         _ => None,
                     }
@@ -124,11 +121,36 @@ macro_rules! held {
     };
 }
 
+/// The in-place writers, for the screens that re-read or edit what they hold.
+/// A write that changes which `Mode` the state is calls `Place::resync`.
+macro_rules! held_mut {
+    ($($variant:ident($ty:ty): $get_mut:ident;)*) => {
+        impl Place {
+            $(
+                pub(crate) fn $get_mut(&mut self) -> Option<&mut $ty> {
+                    match &mut self.state {
+                        ScreenState::$variant(s) => Some(s),
+                        _ => None,
+                    }
+                }
+            )*
+        }
+    };
+}
+
 held! {
-    RigTool(RigToolScreen): rig_tool, rig_tool_mut;
-    DepotFilter(DepotFilterScreen): depot_filter, depot_filter_mut;
-    MachineRecipe(MachineRecipeScreen): machine_recipe, machine_recipe_mut;
-    SpliceRig(SpliceRigScreen): splice_rig, splice_rig_mut;
+    RigTool(RigToolScreen): rig_tool;
+    DepotFilter(DepotFilterScreen): depot_filter;
+    MachineRecipe(MachineRecipeScreen): machine_recipe;
+    SpliceRig(SpliceRigScreen): splice_rig;
+    Siphon(SiphonScreen): siphon;
+}
+
+held_mut! {
+    RigTool(RigToolScreen): rig_tool_mut;
+    DepotFilter(DepotFilterScreen): depot_filter_mut;
+    MachineRecipe(MachineRecipeScreen): machine_recipe_mut;
+    SpliceRig(SpliceRigScreen): splice_rig_mut;
 }
 
 impl App {
@@ -346,7 +368,11 @@ pub fn screen(mode: Mode) -> Screen {
             holds_state: true,
             ..MAP
         },
-        Mode::RigTool | Mode::DepotFilter | Mode::MachineRecipe | Mode::SpliceRig => Screen {
+        Mode::RigTool
+        | Mode::DepotFilter
+        | Mode::MachineRecipe
+        | Mode::SpliceRig
+        | Mode::Siphon => Screen {
             holds_state: true,
             ..MAP
         },
@@ -370,7 +396,6 @@ pub fn screen(mode: Mode) -> Screen {
         | Mode::TacticalRoutine
         | Mode::TacticalEmulate
         | Mode::TacticalResult
-        | Mode::Siphon
         | Mode::Build
         | Mode::BuildDirection
         | Mode::BuildProgram

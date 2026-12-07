@@ -6,21 +6,21 @@
 
 use crate::*;
 
+/// The Power Siphon the page is acting on.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SiphonScreen {
+    pub siphon: Entity,
+}
+
 impl App {
     /// Opens the screen on one siphon, the hub's Siphon page.
     pub(crate) fn open_siphon_for(&mut self, siphon: Entity) {
-        if let Some(run) = &mut self.run {
-            run.siphon = Some(siphon);
-        }
+        self.enter(ScreenState::Siphon(SiphonScreen { siphon }));
         self.menu_selected = 0;
-        self.go(Mode::Siphon);
     }
 
     /// Ends the page's work: back to the map, the hub with it.
     pub(crate) fn leave_siphon(&mut self) {
-        if let Some(run) = &mut self.run {
-            run.siphon = None;
-        }
         self.go(Mode::Playing);
     }
 
@@ -29,7 +29,7 @@ impl App {
     /// an occupied siphon shows one row that releases its program, an empty
     /// one is the `Game::base_staff` picker.
     pub(crate) fn handle_siphon_key(&mut self, key: GameKey) {
-        let Some(siphon) = self.run.as_ref().and_then(|run| run.siphon) else {
+        let Some(siphon) = self.place.siphon().map(|s| s.siphon) else {
             return;
         };
         let Some(game) = self.game() else { return };

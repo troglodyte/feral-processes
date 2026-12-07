@@ -1203,7 +1203,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         Mode::DepotFilter => app.depot_filter().cloned(),
         _ => None,
     };
-    let siphon = app.run.as_ref().and_then(|run| run.siphon);
+    let siphon = app.siphon().map(|s| s.siphon);
     let routine_draft = app
         .run
         .as_ref()

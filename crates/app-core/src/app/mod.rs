@@ -55,7 +55,7 @@ pub mod screen;
 pub(crate) mod settlement_board;
 pub(crate) mod settlement_market;
 pub mod shortcuts;
-mod siphon;
+pub mod siphon;
 pub(crate) mod sites_hub;
 pub mod splice_rig;
 pub(crate) mod sprite_editor;

@@ -60,6 +60,7 @@ pub use app::routine_craft::{
 };
 pub use app::screen::{Place, Screen, ScreenState, Under, screen};
 pub use app::shortcuts::{ShortcutArea, ShortcutGroup, ShortcutSheet, shortcut_sheet_for};
+pub use app::siphon::SiphonScreen;
 pub use app::sites_hub::{CARAVAN_TABS, OUTPOST_TABS, SORTIE_TABS, TOWN_TABS, sites_screen_keys};
 pub use app::splice_rig::SpliceRigScreen;
 pub use app::sprite_editor::{
@@ -1666,7 +1667,7 @@ modes! {
     TacticalResult,
     Transfer,
     /// One Depot's allow/deny list, a tab of a Depot's BESIDE YOU entry in `i`,
-    /// opened from it — see `Run::depot_filter`.
+    /// opened from it — see `DepotFilterScreen`.
     ///
     /// A screen of its own rather than a section of the picker: the picker
     /// is a basket of quantities committed in one action, and this is a
@@ -1678,12 +1679,12 @@ modes! {
     /// which is the player's own slots: a rig's tool is the *rig's*.
     RigTool,
     /// What the Extractor, Factory, Assembler or Printer beside the party
-    /// makes — `[c]` beside it. See `Run::machine_recipe`.
+    /// makes — `[c]` beside it. See `MachineRecipeScreen`.
     MachineRecipe,
     /// Asks before a recipe change empties a set machine.
     MachineRecipeConfirm,
     /// Build an implant into the player or cut one out — the Splice
-    /// page of a Splice Rig's hub. See `Run::splice_rig`.
+    /// page of a Splice Rig's hub. See `SpliceRigScreen`.
     SpliceRig,
     /// Picking an action for the party member in `Game::battle_active_slot`.
     /// The menu comes from `Game::battle_action_options`, so the action set

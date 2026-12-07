@@ -332,6 +332,13 @@ impl App {
             // Now, not at the next key: a tick can take the structure while
             // no key is pressed, and the screen would draw its stale page.
             self.settle_hub();
+            // A page that holds data is left by opening another screen, and
+            // `settle_hub` found none to move to: close rather than keep
+            // drawing the gone structure's last read.
+            if self.held_structure() == Some(held) {
+                self.go(Mode::Playing);
+                self.settle_hub();
+            }
             return;
         };
         let stranded = STRUCTURE_PAGES
@@ -352,7 +359,6 @@ impl App {
     pub(crate) fn drop_page_state(&mut self) {
         self.clear_basket();
         if let Some(run) = &mut self.run {
-            run.siphon = None;
             run.pending_plot = None;
             run.pending_breed_bay = None;
             run.pending_breed_first = None;

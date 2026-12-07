@@ -403,10 +403,6 @@ pub struct Run {
     /// already legible from the rows — a pack-side carrier with nowhere to
     /// put it simply will not move.
     pub basket_rack_room: u32,
-    /// The Power Siphon `Mode::Siphon` is acting on. Re-validated against
-    /// `Game::adjacent_structures` on every key, since the machine can be
-    /// destroyed or walked away from while the screen is open.
-    pub siphon: Option<Entity>,
     /// The routine the Workbench's build page is designing.
     pub routine_draft: RoutineDraft,
     /// The weapon the Workbench's Build weapon page is designing.
@@ -625,7 +621,6 @@ impl Run {
             basket_room: None,
             transfer_source: TransferSource::Base(TransferAt::PackOnly),
             basket_rack_room: 0,
-            siphon: None,
             routine_draft: RoutineDraft::default(),
             design_draft: DesignDraft::default(),
             caravan_amounts: Vec::new(),

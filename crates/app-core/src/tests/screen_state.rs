@@ -84,6 +84,7 @@ const HELD: &[Mode] = &[
     Mode::MachineRecipe,
     Mode::MachineRecipeConfirm,
     Mode::SpliceRig,
+    Mode::Siphon,
 ];
 
 #[test]
@@ -109,6 +110,9 @@ fn a_state_names_a_mode_whose_row_holds_state() {
         asking,
         idle,
         a_splice_screen(&test_app(7110)),
+        ScreenState::Siphon(SiphonScreen {
+            siphon: Entity::PLACEHOLDER,
+        }),
     ];
     for state in states {
         let mode = state.mode().expect("a held state names its screen");
@@ -199,4 +203,37 @@ fn the_splice_page_does_not_survive_a_turn_away_and_back() {
     app.handle_key(GameKey::ShiftTab);
     assert_eq!(app.mode(), Mode::SpliceRig);
     assert!(app.splice_rig().is_some(), "and the way back re-reads it");
+}
+
+#[test]
+fn the_siphon_page_does_not_survive_a_turn_away_and_back() {
+    let mut app = app_owning_a_program_and_a_station_of("siphon", "power_siphon", 7111);
+    stand_beside_the_extractor(&mut app);
+    open_structure_page(&mut app);
+    assert_eq!(app.mode(), Mode::Siphon);
+    assert!(app.siphon().is_some());
+    app.handle_key(GameKey::Tab);
+    assert_ne!(app.mode(), Mode::Siphon);
+    assert!(app.siphon().is_none(), "the page's data went with it");
+    app.handle_key(GameKey::ShiftTab);
+    assert_eq!(app.mode(), Mode::Siphon);
+    assert!(app.siphon().is_some(), "and the way back re-reads it");
+}
+
+/// `settle_hub` moves a vanished entry's hold only when it remembers the rail
+/// it saw; without that it leaves the page where it was, which for a page
+/// that holds data must not be a gone structure's last read.
+#[test]
+fn a_held_page_the_hub_cannot_move_off_closes_when_its_structure_goes() {
+    let mut app = app_owning_a_program_and_a_station_of("siphon", "power_siphon", 7112);
+    stand_beside_the_extractor(&mut app);
+    open_structure_page(&mut app);
+    assert_eq!(app.mode(), Mode::Siphon);
+    app.hub_rail_seen = None;
+
+    stand_in_base_at(&mut app, 40, 40);
+    app.refresh_beside();
+
+    assert!(app.siphon().is_none());
+    assert_eq!(app.mode(), Mode::Playing);
 }

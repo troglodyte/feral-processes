@@ -86,6 +86,21 @@ fn dirty_the_screens(run: &mut Run) {
             body: Vec::new(),
         });
     run.ending_page = 1;
+    run.pending_trade_structure = Some(Entity::PLACEHOLDER);
+    run.pending_trade_choice = Some(TradeChoice::Buy(ItemId::from("core_fragment")));
+    run.trade_origin = TradeOrigin::Inventory;
+    run.pending_trade_program = Some(ProgramSaleOption {
+        entity: Entity::PLACEHOLDER,
+        name: "Sparkgrub".to_string(),
+        level: 4,
+        power: 62,
+        payout: 6,
+        fusions: 0,
+        rarity: Default::default(),
+        activity: "in party".to_string(),
+        detaches: Vec::new(),
+    });
+    run.trade_quantity_input = "12".into();
     run.pending_craft = Some(ItemId::from("core_fragment"));
     run.craft_quantity_input = "12".into();
     run.careful_craft = true;
@@ -219,6 +234,11 @@ fn assert_screens_start_clean(run: &Run) {
     assert!(run.pending_perk_report.is_none());
     assert!(run.ending_screens.is_empty());
     assert_eq!(run.ending_page, 0);
+    assert_eq!(run.pending_trade_structure, None);
+    assert!(run.pending_trade_choice.is_none());
+    assert_eq!(run.trade_origin, TradeOrigin::Trader);
+    assert!(run.pending_trade_program.is_none());
+    assert!(run.trade_quantity_input.is_empty());
     assert_eq!(run.pending_craft, None);
     assert!(run.craft_quantity_input.is_empty());
     assert!(!run.careful_craft);

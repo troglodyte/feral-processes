@@ -163,7 +163,10 @@ impl App {
     /// restored highlight can't land past its end.
     fn filtered_len(&mut self) -> Option<usize> {
         let filter = self.filter_text().to_owned();
-        let structure = self.pending_trade_structure;
+        let structure = self
+            .run
+            .as_ref()
+            .and_then(|run| run.pending_trade_structure);
         let at_bench = self.craft_at_bench();
         let run = self.run.as_mut()?;
         let (game, design_draft) = (&mut run.game, &run.design_draft);

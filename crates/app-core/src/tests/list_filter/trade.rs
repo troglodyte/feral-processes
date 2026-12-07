@@ -23,7 +23,7 @@ fn trade_app(seed: u32) -> App {
 }
 
 fn vis(app: &mut App) -> TradeVisible {
-    let structure = app.pending_trade_structure.unwrap();
+    let structure = app.run.as_mut().unwrap().pending_trade_structure.unwrap();
     let filter = app.filter_text().to_owned();
     trade_visible(app.game_mut().unwrap(), structure, &filter)
 }
@@ -63,7 +63,8 @@ fn enter_picks_the_filtered_row_of_its_own_section() {
     let mut app = filtered(1302);
     app.handle_key(GameKey::Enter);
     assert_eq!(app.mode, Mode::TradeQuantity);
-    let Some(TradeChoice::Sell(copy)) = app.pending_trade_choice.clone() else {
+    let Some(TradeChoice::Sell(copy)) = app.run.as_mut().unwrap().pending_trade_choice.clone()
+    else {
         panic!("first visible row is the sale");
     };
     assert_eq!(copy.item.as_str(), ids::ICE_BREAKER);
@@ -73,7 +74,8 @@ fn enter_picks_the_filtered_row_of_its_own_section() {
 
     app.handle_key(GameKey::Down);
     app.handle_key(GameKey::Enter);
-    let Some(TradeChoice::Buy(item)) = app.pending_trade_choice.clone() else {
+    let Some(TradeChoice::Buy(item)) = app.run.as_mut().unwrap().pending_trade_choice.clone()
+    else {
         panic!("second visible row is the purchase");
     };
     assert_eq!(item.as_str(), ids::ICE_BREAKER);
@@ -171,7 +173,7 @@ fn a_filtered_trade_screen_inside_a_filtered_inventory_gives_the_pack_back_intac
     assert_eq!(app.mode, Mode::Trade);
     // Take the pending sale away so the post's own list opens, as the trader
     // picker does when there is no sale to carry.
-    app.pending_trade_choice = None;
+    app.run.as_mut().unwrap().pending_trade_choice = None;
     pick_row(&mut app, 0);
     assert_eq!(app.mode, Mode::TradeAction);
     type_text(&mut app, FILTER);

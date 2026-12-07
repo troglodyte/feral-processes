@@ -266,8 +266,10 @@ impl App {
                 }
                 // Opening the trader list from the map is a fresh visit, not
                 // the tail of a sale begun in the inventory.
-                self.trade_origin = TradeOrigin::Trader;
-                self.pending_trade_choice = None;
+                if let Some(run) = &mut self.run {
+                    run.trade_origin = TradeOrigin::Trader;
+                    run.pending_trade_choice = None;
+                }
                 self.mode = Mode::Trade;
                 return;
             }

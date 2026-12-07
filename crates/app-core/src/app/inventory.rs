@@ -325,8 +325,10 @@ impl App {
                 self.execute_trade(structure, TradeChoice::Sell(copy), 1);
             }
             _ => {
-                self.pending_trade_choice = Some(TradeChoice::Sell(copy));
-                self.trade_origin = TradeOrigin::Inventory;
+                if let Some(run) = &mut self.run {
+                    run.pending_trade_choice = Some(TradeChoice::Sell(copy));
+                    run.trade_origin = TradeOrigin::Inventory;
+                }
                 self.mode = Mode::Trade;
             }
         }
@@ -463,16 +465,22 @@ impl App {
             .into_iter()
             .filter(|e| e.can_trade)
             .collect();
-        self.trade_origin = TradeOrigin::Inventory;
-        self.pending_trade_choice = Some(TradeChoice::Sell(copy));
-        self.trade_quantity_input.clear();
+        if let Some(run) = &mut self.run {
+            run.trade_origin = TradeOrigin::Inventory;
+            run.pending_trade_choice = Some(TradeChoice::Sell(copy));
+            run.trade_quantity_input.clear();
+        }
         match posts.as_slice() {
             [] => {
-                self.pending_trade_choice = None;
+                if let Some(run) = &mut self.run {
+                    run.pending_trade_choice = None;
+                }
                 self.mode = Mode::Inventory;
             }
             [only] => {
-                self.pending_trade_structure = Some(only.entity);
+                if let Some(run) = &mut self.run {
+                    run.pending_trade_structure = Some(only.entity);
+                }
                 self.mode = Mode::TradeQuantity;
             }
             _ => self.mode = Mode::Trade,

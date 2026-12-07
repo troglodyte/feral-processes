@@ -90,12 +90,12 @@ fn selling_an_item_lands_back_on_the_traders_list() {
 
     assert_eq!(app.mode, Mode::TradeAction, "the visit continues");
     assert!(
-        app.pending_trade_structure.is_some(),
+        app.run.as_mut().unwrap().pending_trade_structure.is_some(),
         "staying on the list means staying with the trader that drew it"
     );
     assert_eq!(held(&app, ids::CORE_FRAGMENT), 4, "one fragment sold");
     assert!(held(&app, ids::CREDITS) > 4, "and paid for");
-    assert!(app.pending_trade_choice.is_none());
+    assert!(app.run.as_mut().unwrap().pending_trade_choice.is_none());
 }
 
 /// Rows shift as stock sells out, so the highlight goes back to the top
@@ -125,7 +125,7 @@ fn the_sell_list_hides_credits_and_offers_the_salvage() {
 
     assert_eq!(app.mode, Mode::TradeQuantity);
     assert!(
-        matches!(&app.pending_trade_choice, Some(TradeChoice::Sell(copy))
+        matches!(&app.run.as_mut().unwrap().pending_trade_choice, Some(TradeChoice::Sell(copy))
             if copy.item.as_str() == ids::CORE_FRAGMENT),
         "the first sell row is the salvage, not the money"
     );
@@ -137,16 +137,16 @@ fn the_sell_list_hides_credits_and_offers_the_salvage() {
 fn selling_a_program_lands_back_on_the_traders_list() {
     let mut app = app_at_a_trading_post(923, &[(ids::CREDITS, 4)]);
     open_the_trading_post(&mut app);
-    let structure = app.pending_trade_structure.unwrap();
+    let structure = app.run.as_mut().unwrap().pending_trade_structure.unwrap();
     let programs = app.game_mut().unwrap().program_sale_options(structure);
     assert_eq!(programs.len(), 1, "the fixture owns exactly one program");
 
-    app.pending_trade_program = Some(programs[0].clone());
+    app.run.as_mut().unwrap().pending_trade_program = Some(programs[0].clone());
     app.mode = Mode::TradeProgramConfirm;
     app.handle_key(GameKey::Char('y'));
 
     assert_eq!(app.mode, Mode::TradeAction);
-    assert!(app.pending_trade_structure.is_some());
+    assert!(app.run.as_mut().unwrap().pending_trade_structure.is_some());
     assert!(held(&app, ids::CREDITS) > 4, "the program sold");
 }
 
@@ -161,7 +161,7 @@ fn selling_a_program_lands_back_on_the_traders_list() {
 fn escaping_the_program_sale_confirmation_sells_nothing() {
     let mut app = test_app(910);
     app.mode = Mode::TradeProgramConfirm;
-    app.pending_trade_program = Some(ProgramSaleOption {
+    app.run.as_mut().unwrap().pending_trade_program = Some(ProgramSaleOption {
         entity: Entity::from_raw_u32(1).unwrap(),
         name: "Sparkgrub".to_string(),
         level: 4,
@@ -177,7 +177,7 @@ fn escaping_the_program_sale_confirmation_sells_nothing() {
 
     assert_eq!(app.mode, Mode::TradeAction);
     assert!(
-        app.pending_trade_program.is_none(),
+        app.run.as_mut().unwrap().pending_trade_program.is_none(),
         "backing out has to drop the pending sale, not leave it armed"
     );
 }
@@ -188,7 +188,7 @@ fn escaping_the_program_sale_confirmation_sells_nothing() {
 fn declining_the_program_sale_confirmation_sells_nothing() {
     let mut app = test_app(911);
     app.mode = Mode::TradeProgramConfirm;
-    app.pending_trade_program = Some(ProgramSaleOption {
+    app.run.as_mut().unwrap().pending_trade_program = Some(ProgramSaleOption {
         entity: Entity::from_raw_u32(1).unwrap(),
         name: "Sparkgrub".to_string(),
         level: 4,
@@ -203,7 +203,7 @@ fn declining_the_program_sale_confirmation_sells_nothing() {
     app.handle_key(GameKey::Char('n'));
 
     assert_eq!(app.mode, Mode::TradeAction);
-    assert!(app.pending_trade_program.is_none());
+    assert!(app.run.as_mut().unwrap().pending_trade_program.is_none());
 }
 
 /// The buyback shelf slots between the buy list and the programs, so both
@@ -274,7 +274,7 @@ fn capital_s_sells_one_unit_from_the_highlighted_row() {
 fn capital_b_buys_one_unit_from_the_highlighted_row() {
     let mut app = app_at_a_trading_post(946, &[(ids::CREDITS, 500), (ids::POWER_CELL, 1)]);
     open_the_trading_post(&mut app);
-    let structure = app.pending_trade_structure.unwrap();
+    let structure = app.run.as_mut().unwrap().pending_trade_structure.unwrap();
     let buy = app
         .game_mut()
         .unwrap()
@@ -324,7 +324,7 @@ fn the_wrong_direction_key_transacts_nothing_and_says_why() {
 fn capital_s_on_a_program_row_still_asks_for_confirmation() {
     let mut app = app_at_a_trading_post(942, &[]);
     open_the_trading_post(&mut app);
-    let structure = app.pending_trade_structure.unwrap();
+    let structure = app.run.as_mut().unwrap().pending_trade_structure.unwrap();
     let game = app.game_mut().unwrap();
     // Programs are the last rows; with an empty pack and an untouched
     // shelf, everything before them is the trader's own buy list.
@@ -339,7 +339,7 @@ fn capital_s_on_a_program_row_still_asks_for_confirmation() {
         Mode::TradeProgramConfirm,
         "a program sale must be confirmed, however it was reached"
     );
-    let structure = app.pending_trade_structure.unwrap();
+    let structure = app.run.as_mut().unwrap().pending_trade_structure.unwrap();
     assert_eq!(
         app.game_mut()
             .unwrap()
@@ -424,7 +424,7 @@ fn capital_s_with_two_traders_in_range_asks_which_one() {
 
     assert_eq!(app.mode, Mode::Trade, "the trader picker opens");
     assert!(
-        matches!(&app.pending_trade_choice, Some(TradeChoice::Sell(copy))
+        matches!(&app.run.as_mut().unwrap().pending_trade_choice, Some(TradeChoice::Sell(copy))
             if copy.item.as_str() == ids::CORE_FRAGMENT),
         "the item is already decided; only the shop is in question"
     );
@@ -454,7 +454,7 @@ fn the_sell_list_hides_a_banked_item() {
 
     assert_eq!(app.mode, Mode::TradeQuantity);
     assert!(
-        matches!(&app.pending_trade_choice, Some(TradeChoice::Sell(copy))
+        matches!(&app.run.as_mut().unwrap().pending_trade_choice, Some(TradeChoice::Sell(copy))
             if copy.item.as_str() == ids::CORE_FRAGMENT),
         "the first sell row must be the salvage — Research Data is banked and \
          Credits are the currency, so neither is a sell row"
@@ -503,5 +503,5 @@ fn an_unrelated_key_leaves_the_sale_confirm_open() {
     app.handle_key(GameKey::Char('k'));
 
     assert_eq!(app.mode, Mode::TradeProgramConfirm);
-    assert!(app.pending_trade_program.is_some());
+    assert!(app.run.as_mut().unwrap().pending_trade_program.is_some());
 }

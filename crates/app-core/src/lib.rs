@@ -2981,23 +2981,6 @@ pub struct App {
     /// opens it (`App::forge_pointer_click`). Cleared whenever the picker
     /// is entered.
     pub(crate) picker_clicked: Option<usize>,
-    /// The trading post picked in `Mode::Trade`, awaiting a line-item pick
-    /// from `Mode::TradeAction`.
-    pub pending_trade_structure: Option<Entity>,
-    /// The sell/buy line item picked in `Mode::TradeAction`, awaiting a
-    /// quantity from `Mode::TradeQuantity` before `Game::sell_item`/
-    /// `Game::buy_item` is actually called.
-    pub pending_trade_choice: Option<TradeChoice>,
-    /// Which screen the in-flight trade was started from — see
-    /// `TradeOrigin`. Set when a trade begins, read when it ends.
-    pub trade_origin: TradeOrigin,
-    /// The program picked in `Mode::TradeAction`, awaiting confirmation in
-    /// `Mode::TradeProgramConfirm`. Holds the whole priced row rather than
-    /// just the entity, so the confirmation shows the payout and detach list
-    /// the player was actually offered.
-    pub pending_trade_program: Option<ProgramSaleOption>,
-    /// Digits typed so far on the trade-quantity page.
-    pub trade_quantity_input: String,
     /// How many screen characters render each world tile along each axis.
     pub zoom: u16,
     /// How close the Stack's corner map is drawn in: `STACK_MAP_MIN_ZOOM`

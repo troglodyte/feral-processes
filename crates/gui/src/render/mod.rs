@@ -1805,7 +1805,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         Mode::Trade => draw_trade_menu(game, selected, refusal, painter, m),
         Mode::TradeAction => draw_trade_action_menu(
             game,
-            app.pending_trade_structure,
+            run.pending_trade_structure,
             &list_filter,
             selected,
             refusal,
@@ -1814,9 +1814,9 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         ),
         Mode::TradeQuantity => draw_trade_quantity_menu(
             game,
-            app.pending_trade_structure,
-            app.pending_trade_choice.clone(),
-            &app.trade_quantity_input,
+            run.pending_trade_structure,
+            run.pending_trade_choice.clone(),
+            run.trade_quantity_input.as_str(),
             refusal,
             painter,
             m,
@@ -1824,7 +1824,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         Mode::TradeProgramConfirm => {
             let money = game.item_name(&game.trade_currency()).to_string();
             draw_trade_program_confirm(
-                app.pending_trade_program.as_ref(),
+                run.pending_trade_program.as_ref(),
                 &money,
                 selected,
                 refusal,

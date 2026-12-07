@@ -3,17 +3,21 @@
 //! variant is named in one place.
 
 use crate::{
-    App, DepotFilterScreen, Entity, Game, MachineRecipeScreen, Mode, RigToolScreen, ScreenState,
-    SiphonScreen, SpliceRigScreen, screen,
+    App, DepotFilterScreen, Entity, FuseScreen, Game, MachineRecipeScreen, Mode, RigToolScreen,
+    ScreenState, SiphonScreen, SpliceRigScreen, screen,
 };
 use feral_processes_engine::items::ItemId;
 use feral_processes_engine::views::{DepotFilterView, MachineRecipeView, RigToolView};
 
-/// The state a screen that holds data opens with, drawn from the fresh run
-/// `game` where it can be. Entities are `PLACEHOLDER`s: a painter reads the
-/// view, not the entity. `None` for a mode whose row holds nothing.
+/// The state a screen that holds data opens with, drawn from `game`.
+/// Entities are `PLACEHOLDER`s where a painter reads only the view, and real
+/// ones where it looks the entity up: a screen that names programs takes them
+/// from the game's own roster, so `None` is a mode that holds nothing *or* a
+/// game that owns too few to name. A census needing the second answer puts
+/// programs in the game rather than a dangling entity in the state.
 #[doc(hidden)]
-pub fn sample_state(mode: Mode, game: &Game) -> Option<ScreenState> {
+pub fn sample_state(mode: Mode, game: &mut Game) -> Option<ScreenState> {
+    let pets: Vec<Entity> = game.owned_pets().iter().map(|p| p.entity).collect();
     let recipe = |pending| {
         ScreenState::MachineRecipe(MachineRecipeScreen {
             machine: Entity::PLACEHOLDER,
@@ -55,6 +59,15 @@ pub fn sample_state(mode: Mode, game: &Game) -> Option<ScreenState> {
         Mode::Siphon => ScreenState::Siphon(SiphonScreen {
             siphon: Entity::PLACEHOLDER,
         }),
+        Mode::FuseSecond | Mode::FuseName => ScreenState::Fuse(FuseScreen {
+            first: *pets.first()?,
+            second: if mode == Mode::FuseName {
+                Some(*pets.get(1)?)
+            } else {
+                None
+            },
+            name: String::new(),
+        }),
         _ => return None,
     })
 }
@@ -70,10 +83,11 @@ impl App {
         }
         let game = self
             .run
-            .as_ref()
-            .map(|run| &run.game)
+            .as_mut()
+            .map(|run| &mut run.game)
             .expect("a screen that holds data is sampled from a run");
-        let state = sample_state(mode, game).expect("every held mode has a sample");
+        let state = sample_state(mode, game)
+            .unwrap_or_else(|| panic!("{mode:?} has no sample in this game"));
         self.enter(state);
     }
 }

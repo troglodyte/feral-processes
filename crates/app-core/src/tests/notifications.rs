@@ -125,7 +125,7 @@ fn only_esc_or_enter_dismisses_a_notification() {
 /// so a mode added tomorrow is covered without being named anywhere.
 #[test]
 fn only_the_map_gives_up_the_screen() {
-    for guarded in [Mode::Battle, Mode::Build, Mode::FuseName, Mode::Excavate] {
+    for guarded in [Mode::Battle, Mode::Build, Mode::Fuse, Mode::Excavate] {
         let mut app = test_app(9103);
         queue(
             &mut app,

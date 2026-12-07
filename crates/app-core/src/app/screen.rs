@@ -7,7 +7,8 @@
 //! until it has a row; most share one with their kin.
 
 use crate::{
-    App, DepotFilterScreen, MachineRecipeScreen, Mode, RigToolScreen, SiphonScreen, SpliceRigScreen,
+    App, DepotFilterScreen, FuseScreen, MachineRecipeScreen, Mode, RigToolScreen, SiphonScreen,
+    SpliceRigScreen,
 };
 
 /// The data a screen holds while it is open. A mode that holds nothing is
@@ -23,6 +24,7 @@ pub enum ScreenState {
     MachineRecipe(MachineRecipeScreen),
     SpliceRig(SpliceRigScreen),
     Siphon(SiphonScreen),
+    Fuse(FuseScreen),
 }
 
 impl ScreenState {
@@ -35,6 +37,7 @@ impl ScreenState {
             ScreenState::MachineRecipe(s) => Some(s.mode()),
             ScreenState::SpliceRig(_) => Some(Mode::SpliceRig),
             ScreenState::Siphon(_) => Some(Mode::Siphon),
+            ScreenState::Fuse(s) => Some(s.mode()),
         }
     }
 }
@@ -166,6 +169,7 @@ held! {
     MachineRecipe(MachineRecipeScreen): machine_recipe;
     SpliceRig(SpliceRigScreen): splice_rig;
     Siphon(SiphonScreen): siphon;
+    Fuse(FuseScreen): fuse;
 }
 
 held_mut! {
@@ -173,6 +177,7 @@ held_mut! {
     DepotFilter(DepotFilterScreen): depot_filter_mut;
     MachineRecipe(MachineRecipeScreen): machine_recipe_mut;
     SpliceRig(SpliceRigScreen): splice_rig_mut;
+    Fuse(FuseScreen): fuse_mut;
 }
 
 impl App {
@@ -409,6 +414,10 @@ pub fn screen(mode: Mode) -> Screen {
             holds_state: true,
             ..MAP
         },
+        Mode::FuseSecond | Mode::FuseName => Screen {
+            holds_state: true,
+            ..MAP
+        },
         Mode::RoutineBuildPick | Mode::RoutineBuildName => Screen {
             popup_parent: Some(Mode::RoutineBuild),
             ..MAP
@@ -468,8 +477,6 @@ pub fn screen(mode: Mode) -> Screen {
         | Mode::CompanionEquip
         | Mode::CompanionMemories
         | Mode::Fuse
-        | Mode::FuseSecond
-        | Mode::FuseName
         | Mode::Breed
         | Mode::RenamePet
         | Mode::RoutineTarget

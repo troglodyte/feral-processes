@@ -7,7 +7,7 @@ pub(super) const CENSUS_REFUSAL: &str = "Requires Zone 3 first.";
 /// Each draws nothing at all here, so the census can say where a refusal
 /// must *not* appear on them but not where it must. Their `draw_popup`
 /// calls are threaded the same way every other one is.
-const NEEDS_PENDING_STATE: [Mode; 42] = [
+const NEEDS_PENDING_STATE: [Mode; 40] = [
     // A member's page needs a held member, which a fresh run has not got.
     Mode::PartyMember,
     // The Sites tabs are shared by every site, so `settle_hub` cannot adopt
@@ -44,8 +44,6 @@ const NEEDS_PENDING_STATE: [Mode; 42] = [
     // nothing, same as every other pending-state screen here.
     Mode::Compiling,
     Mode::EraseQuantity,
-    Mode::FuseSecond,
-    Mode::FuseName,
     Mode::BreedSecond,
     Mode::BreedConfirm,
     Mode::RenamePet,
@@ -105,9 +103,20 @@ fn refusals_drawn(app: &mut feral_processes_app_core::App, fx: &mut Fx, mode: Mo
 #[test]
 fn every_screen_draws_a_refusal_exactly_once() {
     let mut app = census_app();
+    // A fresh run owns no programs, so a screen that names two of them is
+    // opened on a run that does.
+    let mut owner = crate::render::test_support::playing_app_around(
+        crate::render::test_support::game_with_a_free_and_a_wielded_program(CENSUS_SEED),
+    );
     let mut fx = Fx::new();
     for &mode in Mode::ALL {
-        let drawn = refusals_drawn(&mut app, &mut fx, mode);
+        let needs_programs = feral_processes_app_core::screen(mode).holds_state
+            && app
+                .game_mut()
+                .and_then(|g| feral_processes_app_core::sample_state(mode, g))
+                .is_none();
+        let target = if needs_programs { &mut owner } else { &mut app };
+        let drawn = refusals_drawn(target, &mut fx, mode);
         if SITE_PAGES.contains(&mode) {
             // Which site pages have a site to draw depends on the map: a
             // seed with a town on the rail draws the refusal, one without

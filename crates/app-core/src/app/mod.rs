@@ -24,6 +24,7 @@ pub(crate) mod excavate;
 mod extraction;
 mod field;
 pub(crate) mod floor_hands;
+pub mod fuse;
 pub(crate) mod game_menu;
 pub(crate) mod gear_craft;
 pub(crate) mod group_menu;

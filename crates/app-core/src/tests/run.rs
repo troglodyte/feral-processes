@@ -66,9 +66,6 @@ fn dirty_the_run(app: &mut App) {
 /// The per-screen state the player leaves half-filled, every field set to
 /// something a fresh run never starts at.
 fn dirty_the_screens(run: &mut Run) {
-    run.pending_fuse_first = Some(Entity::PLACEHOLDER);
-    run.pending_fuse_second = Some(Entity::PLACEHOLDER);
-    run.fuse_name_input = "half a name".into();
     run.pending_rename = Some(Entity::PLACEHOLDER);
     run.rename_input = "half a name".into();
     run.pending_routine_holder = Some(Entity::PLACEHOLDER);
@@ -185,9 +182,6 @@ fn dirty_the_screens(run: &mut Run) {
 }
 
 fn assert_screens_start_clean(run: &Run) {
-    assert_eq!(run.pending_fuse_first, None);
-    assert_eq!(run.pending_fuse_second, None);
-    assert!(run.fuse_name_input.is_empty());
     assert_eq!(run.pending_rename, None);
     assert!(run.rename_input.is_empty());
     assert_eq!(run.pending_routine_holder, None);

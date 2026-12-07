@@ -6,7 +6,8 @@ use crate::app::screen::landing;
 use crate::*;
 
 fn a_sample(mode: Mode) -> ScreenState {
-    sample_state(mode, test_app(7100).game().unwrap()).expect("a held mode has a sample")
+    let mut app = app_in_base_with_programs(7100, 2);
+    sample_state(mode, app.game_mut().unwrap()).expect("a held mode has a sample")
 }
 
 #[test]
@@ -43,6 +44,8 @@ const HELD: &[Mode] = &[
     Mode::MachineRecipeConfirm,
     Mode::SpliceRig,
     Mode::Siphon,
+    Mode::FuseSecond,
+    Mode::FuseName,
 ];
 
 #[test]
@@ -65,6 +68,8 @@ fn a_state_names_a_mode_whose_row_holds_state() {
         a_sample(Mode::MachineRecipe),
         a_sample(Mode::SpliceRig),
         a_sample(Mode::Siphon),
+        a_sample(Mode::FuseSecond),
+        a_sample(Mode::FuseName),
     ];
     for state in states {
         let mode = state.mode().expect("a held state names its screen");
@@ -192,8 +197,8 @@ fn a_held_page_the_hub_cannot_move_off_closes_when_its_structure_goes() {
 
 #[test]
 fn a_screen_that_holds_data_has_a_sample_and_the_rest_have_none() {
-    let app = test_app(7113);
-    let game = app.game().unwrap();
+    let mut app = app_in_base_with_programs(7113, 2);
+    let game = app.game_mut().unwrap();
     for &mode in Mode::ALL {
         assert_eq!(
             sample_state(mode, game).is_some(),

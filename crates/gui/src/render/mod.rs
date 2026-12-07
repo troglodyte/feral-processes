@@ -1204,6 +1204,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         _ => None,
     };
     let siphon = app.siphon().map(|s| s.siphon);
+    let fuse = app.fuse().cloned();
     let routine_draft = app
         .run
         .as_ref()
@@ -1795,17 +1796,15 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         ),
         Mode::Fuse => draw_fuse_menu(game, selected, refusal, painter, m),
         Mode::FuseSecond => {
-            draw_fuse_second_menu(game, run.pending_fuse_first, selected, refusal, painter, m)
+            if let Some(fuse) = &fuse {
+                draw_fuse_second_menu(game, fuse.first, selected, refusal, painter, m)
+            }
         }
-        Mode::FuseName => draw_fuse_name_menu(
-            game,
-            run.pending_fuse_first,
-            run.pending_fuse_second,
-            &run.fuse_name_input,
-            refusal,
-            painter,
-            m,
-        ),
+        Mode::FuseName => {
+            if let Some(fuse) = &fuse {
+                draw_fuse_name_menu(game, fuse, refusal, painter, m)
+            }
+        }
         Mode::Breed => draw_breed_menu(game, breeding_bay, selected, refusal, painter, m),
         Mode::BreedSecond => {
             base_report::draw_popup_parent(popup_parent.as_ref(), painter, m);

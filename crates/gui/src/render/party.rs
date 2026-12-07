@@ -3,7 +3,7 @@
 use super::inventory::equipped_row;
 use super::popup::*;
 use super::*;
-use feral_processes_app_core::ProgramRole;
+use feral_processes_app_core::{FuseScreen, ProgramRole};
 
 /// The roster's keys, as the hub's keybar names them.
 ///
@@ -546,13 +546,12 @@ pub(super) fn draw_fuse_menu(
 
 pub(super) fn draw_fuse_second_menu(
     game: &mut Game,
-    first: Option<Entity>,
+    first: Entity,
     selected: usize,
     refusal: Option<&str>,
     painter: &Painter,
     m: &Metrics,
 ) {
-    let Some(first) = first else { return };
     let pets = game.owned_pets();
     let first_label = pets
         .iter()
@@ -577,16 +576,20 @@ pub(super) fn draw_fuse_second_menu(
 /// Blank and Enter keeps the default species name.
 pub(super) fn draw_fuse_name_menu(
     game: &mut Game,
-    first: Option<Entity>,
-    second: Option<Entity>,
-    name_input: &str,
+    fuse: &FuseScreen,
     refusal: Option<&str>,
     painter: &Painter,
     m: &Metrics,
 ) {
-    let (Some(first), Some(second)) = (first, second) else {
+    let FuseScreen {
+        first,
+        second: Some(second),
+        name: name_input,
+    } = fuse
+    else {
         return;
     };
+    let (first, second) = (*first, *second);
     let pets = game.owned_pets();
     let label_of = |e: Entity| {
         pets.iter()

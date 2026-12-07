@@ -446,25 +446,6 @@ impl App {
         }
     }
 
-    /// Picks the first of two tamed programs to fuse together. Draws from
-    /// the whole roster rather than what's within `MENU_SCAN_RADIUS`:
-    /// `Game::fuse_companions` has no distance requirement, so scanning by
-    /// distance only hid programs left working across the map.
-    pub(crate) fn handle_fuse_key(&mut self, key: GameKey) {
-        if key == GameKey::Esc {
-            self.close_screen();
-            return;
-        }
-        let Some(game) = self.game_mut() else { return };
-        let candidates = game.owned_pets();
-        if let Some(idx) = self.selected_index(key, candidates.len()) {
-            if let Some(run) = &mut self.run {
-                run.pending_fuse_first = Some(candidates[idx].entity);
-            }
-            self.go(Mode::FuseSecond);
-        }
-    }
-
     /// Picks which program to develop, then goes on to the one page that
     /// spends on it. Two pages for the same reason the refactor flow has two:
     /// which program is a separate decision from what to do to it.
@@ -638,96 +619,6 @@ impl App {
                 // at. `handle_trade_key` clamps for the same reason.
                 self.menu_selected = self.menu_selected.min(left - 1);
             }
-        }
-    }
-
-    /// Picks the second program to fuse with the one from `handle_fuse_key`,
-    /// then actually runs the fusion.
-    pub(crate) fn handle_fuse_second_key(&mut self, key: GameKey) {
-        if key == GameKey::Esc {
-            if let Some(run) = &mut self.run {
-                run.pending_fuse_first = None;
-            }
-            self.close_screen();
-            return;
-        }
-        let Some(first) = self.run.as_ref().and_then(|run| run.pending_fuse_first) else {
-            self.go(Mode::Playing);
-            return;
-        };
-        let Some(game) = self.game_mut() else { return };
-        let candidates: Vec<_> = game
-            .owned_pets()
-            .into_iter()
-            .filter(|p| p.entity != first)
-            .collect();
-        if let Some(idx) = self.selected_index(key, candidates.len()) {
-            if let Some(run) = &mut self.run {
-                run.pending_fuse_second = Some(candidates[idx].entity);
-                run.fuse_name_input.clear();
-            }
-            self.go(Mode::FuseName);
-        }
-    }
-
-    /// Types a name (up to `feral_processes_engine::MAX_CUSTOM_NAME_LEN`
-    /// characters) for the program that'll result from fusing
-    /// `pending_fuse_first`/`pending_fuse_second`; Enter runs the fusion
-    /// (blank keeps the default species name). Esc backs up one step to
-    /// re-pick the second program, rather than aborting the whole fusion —
-    /// the first pick is still good.
-    pub(crate) fn handle_fuse_name_key(&mut self, key: GameKey) {
-        match key {
-            GameKey::Esc => {
-                if let Some(run) = &mut self.run {
-                    run.pending_fuse_second = None;
-                    run.fuse_name_input.clear();
-                }
-                self.go(Mode::FuseSecond);
-            }
-            GameKey::Backspace => {
-                if let Some(run) = &mut self.run {
-                    run.fuse_name_input.pop();
-                }
-            }
-            GameKey::Char(c)
-                if !c.is_control()
-                    && self.run.as_ref().is_some_and(|run| {
-                        run.fuse_name_input.chars().count()
-                            < feral_processes_engine::MAX_CUSTOM_NAME_LEN
-                    }) =>
-            {
-                if let Some(run) = &mut self.run {
-                    run.fuse_name_input.push(c);
-                }
-            }
-            GameKey::Enter => {
-                let (Some(first), Some(second)) = (
-                    self.run
-                        .as_mut()
-                        .and_then(|run| run.pending_fuse_first.take()),
-                    self.run
-                        .as_mut()
-                        .and_then(|run| run.pending_fuse_second.take()),
-                ) else {
-                    self.go(Mode::Playing);
-                    return;
-                };
-                let name = self
-                    .run
-                    .as_ref()
-                    .map(|run| &run.fuse_name_input)
-                    .filter(|name| !name.is_empty())
-                    .cloned();
-                if let Some(run) = &mut self.run {
-                    run.fuse_name_input.clear();
-                }
-                let Some(game) = self.game_mut() else { return };
-                let outcome = game.fuse_companions(first, second, name);
-                self.report(outcome);
-                self.go(Mode::Playing);
-            }
-            _ => {}
         }
     }
 }

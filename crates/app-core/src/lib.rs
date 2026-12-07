@@ -32,6 +32,7 @@ pub use app::dev_item_picker::dev_item_visible;
 pub use app::dispatch::{RouteCargoBasket, SortieSquadRow};
 pub use app::excavate::{BrushRow, CropRow};
 pub use app::floor_hands::put_down_visible;
+pub use app::fuse::FuseScreen;
 pub use app::gear_craft::{
     DESIGN_AFFIX_ROW, DESIGN_COMPILE_ROW, DESIGN_NAME_MAX, DESIGN_NAME_ROW, DESIGN_PAGE_ROWS,
     DesignDraft, DesignPicking, affix_label, design_pick_labels, design_pick_visible,

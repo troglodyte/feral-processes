@@ -121,15 +121,6 @@ pub struct Run {
     /// more: a fight the player did not open hands-off is a fight they can
     /// lose a companion in before they have read the board.
     pub tactical_auto: bool,
-    /// The first program picked in `Mode::Fuse`, awaiting a second from
-    /// `Mode::FuseSecond` before `Game::fuse_companions` is actually called.
-    pub pending_fuse_first: Option<Entity>,
-    /// The second program picked in `Mode::FuseSecond`, awaiting a name
-    /// from `Mode::FuseName` before `Game::fuse_companions` is actually
-    /// called.
-    pub pending_fuse_second: Option<Entity>,
-    /// Characters typed so far on the fuse-naming page (see `Mode::FuseName`).
-    pub fuse_name_input: String,
     /// The program being renamed in `Mode::RenamePet`, captured when `N` is
     /// pressed rather than re-read from the highlight on Enter — the roster
     /// reorders itself around a name change, so the row index is not a
@@ -555,9 +546,6 @@ impl Run {
             pending_tactical_emulate: None,
             tactical_carry: 0.0,
             tactical_auto: false,
-            pending_fuse_first: None,
-            pending_fuse_second: None,
-            fuse_name_input: String::new(),
             pending_rename: None,
             rename_input: String::new(),
             pending_routine_holder: None,

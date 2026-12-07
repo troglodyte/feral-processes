@@ -39,6 +39,16 @@ fn hub_cases() -> Vec<(App, Mode)> {
     let mut cases = Vec::new();
     for &mode in Mode::ALL {
         let mut app = census_app();
+        // A screen that names programs cannot be sampled on a fresh run, and
+        // none of those is a hub page.
+        if feral_processes_app_core::screen(mode).holds_state
+            && app
+                .game_mut()
+                .and_then(|g| feral_processes_app_core::sample_state(mode, g))
+                .is_none()
+        {
+            continue;
+        }
         app.open_for_test(mode);
         app.settle_hub();
         if base_report::HubFrame::of(&app, mode).is_some() {

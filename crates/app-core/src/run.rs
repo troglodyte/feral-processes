@@ -267,21 +267,8 @@ pub struct Run {
     pub routine_draft: RoutineDraft,
     /// The weapon the Workbench's Build weapon page is designing.
     pub design_draft: DesignDraft,
-    /// How many of each caravan row the basket is holding, **index-aligned**
-    /// with the drawn list: the wagon's offers first, then the cargo it will
-    /// take, exactly as `caravan_row` resolves them.
-    ///
-    /// Unsigned, unlike `basket_amounts`: the sign is fixed by which section
-    /// a row is in, so there is no direction for a number to carry. An offer
-    /// row is `0..=1` — a shelf slot is spent whole and `CaravanOffer::qty`
-    /// is part of the price the player was quoted.
-    ///
-    /// Index alignment is safe because **editing costs no tick** and neither
-    /// list can change without one. Cleared on commit and on leaving, so a
-    /// reopened wagon never shows a stale basket.
-    pub caravan_amounts: Vec<u32>,
     /// How many of each settlement market row the basket is holding —
-    /// `caravan_amounts`' shape exactly, index-aligned with
+    /// the caravan basket's shape exactly, index-aligned with
     /// `Game::settlement_view`'s drawn list the same way. Index alignment is
     /// safe for the same reason: editing costs no tick and neither list can
     /// change without one.
@@ -408,7 +395,6 @@ impl Run {
             outpost_name: TextField::default(),
             routine_draft: RoutineDraft::default(),
             design_draft: DesignDraft::default(),
-            caravan_amounts: Vec::new(),
             settlement_amounts: Vec::new(),
             pending_dispatch_site: None,
             dispatch_squad: Vec::new(),

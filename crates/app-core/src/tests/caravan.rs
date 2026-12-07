@@ -236,12 +236,7 @@ fn a_cursor_past_the_end_still_resolves_to_a_row() {
     app.menu_selected = 999;
     app.handle_key(GameKey::ShiftRight);
     assert!(
-        app.run
-            .as_mut()
-            .unwrap()
-            .caravan_amounts
-            .iter()
-            .any(|n| *n > 0),
+        app.caravan_amounts().iter().any(|n| *n > 0),
         "a cursor past the end resolved to nothing, so the key was dead"
     );
 }
@@ -274,10 +269,7 @@ fn a_trader_that_rolls_away_leaves_the_tab_empty() {
     }
 
     assert_eq!(app.mode(), Mode::Playing, "Esc leaves the hub");
-    assert!(
-        app.run.as_mut().unwrap().caravan_amounts.is_empty(),
-        "the basket went with it"
-    );
+    assert!(app.caravan_amounts().is_empty(), "the basket went with it");
 }
 
 /// Esc goes to the rail and Esc again leaves the hub, neither reaching the
@@ -290,18 +282,13 @@ fn leaving_the_trader_tab_empties_the_basket() {
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode(), Mode::Caravan, "the first Esc is the rail's");
     assert!(
-        app.run
-            .as_mut()
-            .unwrap()
-            .caravan_amounts
-            .iter()
-            .any(|n| *n > 0),
+        app.caravan_amounts().iter().any(|n| *n > 0),
         "still on the tab"
     );
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode(), Mode::Playing);
     assert!(
-        app.run.as_mut().unwrap().caravan_amounts.is_empty(),
+        app.caravan_amounts().is_empty(),
         "the basket was left behind"
     );
 }
@@ -313,12 +300,12 @@ fn inspecting_gear_from_the_trader_keeps_the_basket() {
     let mut app = a_caravan();
     open_hub_screen(&mut app, Mode::Caravan);
     fill_a_sell_row(&mut app);
-    let kept = app.run.as_mut().unwrap().caravan_amounts.clone();
+    let kept = app.caravan_amounts().to_vec();
     app.handle_key(GameKey::Char('I'));
     assert_eq!(app.mode(), Mode::ItemDescribe);
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode(), Mode::Caravan);
-    assert_eq!(app.run.as_mut().unwrap().caravan_amounts, kept);
+    assert_eq!(app.caravan_amounts(), kept.as_slice());
 }
 
 /// Walks to the first sell row and raises it by one.
@@ -329,12 +316,7 @@ fn fill_a_sell_row(app: &mut App) {
     }
     app.handle_key(GameKey::Right);
     assert!(
-        app.run
-            .as_mut()
-            .unwrap()
-            .caravan_amounts
-            .iter()
-            .any(|n| *n > 0),
+        app.caravan_amounts().iter().any(|n| *n > 0),
         "the basket holds a row"
     );
 }
@@ -366,7 +348,7 @@ fn a_sell_rows_ceiling_is_static() {
     app.menu_selected = row;
     app.handle_key(GameKey::ShiftRight);
     assert_eq!(
-        app.run.as_mut().unwrap().caravan_amounts[row],
+        app.caravan_amounts()[row],
         before,
         "the row filled to its stack"
     );
@@ -398,7 +380,7 @@ fn a_pending_buy_lowers_the_other_rows_budget_but_not_its_own() {
     app.menu_selected = 0;
     app.handle_key(GameKey::ShiftRight);
     assert_eq!(
-        app.run.as_mut().unwrap().caravan_amounts[0],
+        app.caravan_amounts()[0],
         1,
         "an offer row is all or nothing"
     );
@@ -418,10 +400,10 @@ fn a_pending_buy_lowers_the_other_rows_budget_but_not_its_own() {
 
     // Which is the property that matters: lowered and raised, at the ceiling.
     app.handle_key(GameKey::ShiftLeft);
-    assert_eq!(app.run.as_mut().unwrap().caravan_amounts[0], 0);
+    assert_eq!(app.caravan_amounts()[0], 0);
     app.handle_key(GameKey::ShiftRight);
     assert_eq!(
-        app.run.as_mut().unwrap().caravan_amounts[0],
+        app.caravan_amounts()[0],
         1,
         "the row went dead once lowered"
     );
@@ -442,12 +424,7 @@ fn enter_commits_the_basket_and_stays_on_the_wagon() {
 
     assert_eq!(app.mode(), Mode::Caravan, "the wagon closed on a commit");
     assert!(
-        app.run
-            .as_mut()
-            .unwrap()
-            .caravan_amounts
-            .iter()
-            .all(|n| *n == 0),
+        app.caravan_amounts().iter().all(|n| *n == 0),
         "a committed basket must not still be holding what it spent"
     );
     assert_eq!(
@@ -472,12 +449,12 @@ fn shift_left_empties_a_sell_row_in_one_press() {
     app.menu_selected = row;
 
     app.handle_key(GameKey::ShiftRight);
-    let filled = app.run.as_mut().unwrap().caravan_amounts[row];
+    let filled = app.caravan_amounts()[row];
     assert!(filled > 1, "the fixture needs a stack deeper than one");
 
     app.handle_key(GameKey::ShiftLeft);
     assert_eq!(
-        app.run.as_mut().unwrap().caravan_amounts[row],
+        app.caravan_amounts()[row],
         0,
         "Shift+Left stepped by one, so the modifier never reached this screen"
     );
@@ -496,21 +473,14 @@ fn a_fills_the_sell_rows_and_leaves_the_offers_alone() {
     app.handle_key(GameKey::Char('A'));
 
     assert!(
-        app.run.as_mut().unwrap().caravan_amounts[..offers]
-            .iter()
-            .all(|n| *n == 0),
+        app.caravan_amounts()[..offers].iter().all(|n| *n == 0),
         "[A] spent the purse on the wagon's stock"
     );
     assert!(
-        app.run.as_mut().unwrap().caravan_amounts[offers..]
-            .iter()
-            .any(|n| *n > 0),
+        app.caravan_amounts()[offers..].iter().any(|n| *n > 0),
         "[A] filled nothing at all"
     );
-    for (i, n) in app.run.as_mut().unwrap().caravan_amounts[offers..]
-        .iter()
-        .enumerate()
-    {
+    for (i, n) in app.caravan_amounts()[offers..].iter().enumerate() {
         assert_eq!(*n, view.sells[i].held, "a cargo row is filled to the stack");
     }
 }

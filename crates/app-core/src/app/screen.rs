@@ -7,7 +7,7 @@
 //! until it has a row; most share one with their kin.
 
 use crate::{
-    App, BreedScreen, CompanionEquipScreen, CompilingScreen, CraftQuantityScreen,
+    App, BreedScreen, CaravanScreen, CompanionEquipScreen, CompilingScreen, CraftQuantityScreen,
     DepotFilterScreen, DevelopScreen, DownedScreen, EquipSwapScreen, EraseScreen, ExtractScreen,
     FieldRoutineScreen, FuseScreen, ItemActionScreen, ItemDescribeScreen, MachineRecipeScreen,
     ModCopyScreen, Mode, RefactorScreen, RefitCopyScreen, RenameScreen, RigToolScreen,
@@ -48,6 +48,7 @@ pub enum ScreenState {
     Compiling(CompilingScreen),
     WorkOrder(WorkOrderScreen),
     Transfer(TransferScreen),
+    Caravan(CaravanScreen),
 }
 
 impl ScreenState {
@@ -81,6 +82,7 @@ impl ScreenState {
             ScreenState::Compiling(_) => Some(Mode::Compiling),
             ScreenState::WorkOrder(_) => Some(Mode::WorkOrderQuantity),
             ScreenState::Transfer(_) => Some(Mode::Transfer),
+            ScreenState::Caravan(_) => Some(Mode::Caravan),
         }
     }
 }
@@ -239,6 +241,7 @@ held! {
     Compiling(CompilingScreen): compiling;
     WorkOrder(WorkOrderScreen): work_order;
     Transfer(TransferScreen): transfer;
+    Caravan(CaravanScreen): caravan;
 }
 
 held_mut! {
@@ -260,6 +263,7 @@ held_mut! {
     Compiling(CompilingScreen): compiling_mut;
     WorkOrder(WorkOrderScreen): work_order_mut;
     Transfer(TransferScreen): transfer_mut;
+    Caravan(CaravanScreen): caravan_mut;
 }
 
 impl App {
@@ -468,7 +472,12 @@ pub fn screen(mode: Mode) -> Screen {
             holds_state: true,
             ..MAP
         },
-        Mode::Caravan | Mode::SettlementMarket | Mode::RouteCargo | Mode::AllocateStats => Screen {
+        Mode::Caravan => Screen {
+            modified_arrows: true,
+            may_hold_state: true,
+            ..MAP
+        },
+        Mode::SettlementMarket | Mode::RouteCargo | Mode::AllocateStats => Screen {
             modified_arrows: true,
             ..MAP
         },

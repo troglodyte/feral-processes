@@ -651,7 +651,7 @@ impl App {
 
     /// How many of each caravan row the basket holds; empty with no run.
     pub fn caravan_amounts(&self) -> &[u32] {
-        self.run.as_ref().map_or(&[], |run| &run.caravan_amounts)
+        self.place.caravan().map_or(&[], |basket| &basket.amounts)
     }
 
     /// How many of each settlement market row the basket holds.

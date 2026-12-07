@@ -3,7 +3,7 @@
 //! variant is named in one place.
 
 use crate::{
-    App, BreedScreen, CompanionEquipScreen, CompilingScreen, CraftQuantityScreen,
+    App, BreedScreen, CaravanScreen, CompanionEquipScreen, CompilingScreen, CraftQuantityScreen,
     DepotFilterScreen, DevelopScreen, DownedScreen, Entity, EquipSwapScreen, EraseScreen,
     ExtractScreen, FieldRoutineScreen, FuseScreen, Game, GearCopy, GearInspect, ItemActionScreen,
     ItemDescribeScreen, MENU_SCAN_RADIUS, MachineRecipeScreen, ModCopyScreen, Mode, QuantityInput,
@@ -179,6 +179,7 @@ pub fn sample_state(mode: Mode, game: &mut Game) -> Option<ScreenState> {
             rack_room: 0,
             source: crate::TransferSource::Base(feral_processes_engine::TransferAt::PackOnly),
         }),
+        Mode::Caravan => ScreenState::Caravan(CaravanScreen::default()),
         Mode::ItemDescribe => ScreenState::ItemDescribe(ItemDescribeScreen {
             inspect: GearInspect {
                 copy: GearCopy::plain(ItemId::from("crash_handler")),

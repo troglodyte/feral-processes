@@ -24,6 +24,7 @@ pub use app::building::{
     WorkOrderScreen, roster_rows,
 };
 pub use app::canvas_editor::{CanvasFocus, CanvasView, Tool};
+pub use app::caravan::CaravanScreen;
 pub use app::caravan::TRADER_ABSENCE_LINES;
 pub use app::crafting::{CompilingScreen, CraftQuantityScreen, craft_list, craft_visible};
 pub use app::creation::{CREATION_COLOURS, CREATION_ICONS};

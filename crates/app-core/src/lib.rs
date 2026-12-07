@@ -2023,8 +2023,8 @@ modes! {
     CompanionMemories,
     Fuse,
     FuseSecond,
-    /// Typing a name (`Run::fuse_name_input`) for the program that'll
-    /// result from fusing `pending_fuse_first`/`pending_fuse_second` —
+    /// Typing a name (`FuseScreen::name`) for the program that'll
+    /// result from fusing the two it holds —
     /// blank keeps the default species name. Reached after picking both
     /// programs in `Mode::Fuse`/`Mode::FuseSecond`; Enter actually runs the
     /// fusion.
@@ -2039,7 +2039,7 @@ modes! {
     /// The seed cost and the last chance to back out; Enter runs
     /// `Game::breed`.
     BreedConfirm,
-    /// Typing a new display name (`Run::rename_input`) for the program
+    /// Typing a new display name (`RenameScreen::input`) for the program
     /// highlighted on the roster — the same text-entry idiom
     /// `Mode::FuseName` uses. Blank and Enter clears the name back to the
     /// species. Reached with `N` from `Mode::Companion`.
@@ -2073,7 +2073,7 @@ modes! {
     /// standing in. Entered from `Mode::FieldRoutine` when the chosen row's
     /// `FieldRoutineView::second_pick` is `FieldRoutinePick::Cell`.
     ///
-    /// The cursor (`Run::field_cursor`) starts on the party's own cell,
+    /// The cursor (`FieldRoutineScreen::cursor`) starts on the party's own cell,
     /// walks with the same keys the map already walks with, and is clamped
     /// to the frame's bounds — an out-of-bounds coordinate is unreachable
     /// rather than lethal. Enter commits, Esc backs out spending nothing,
@@ -2196,7 +2196,7 @@ modes! {
     /// and this one takes all of it back at once.
     RespecPerksConfirm,
     /// Confirming a talent respec on the program held in
-    /// `Run::pending_develop_target`.
+    /// `DevelopScreen`.
     RespecTalentsConfirm,
     /// The research tree (see `Game::research_nodes`). Stays open after each
     /// unlock so several nodes can be taken in one visit.

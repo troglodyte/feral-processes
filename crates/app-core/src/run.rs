@@ -79,7 +79,7 @@ pub struct Run {
     /// Where the cell cursor is aimed in `Mode::TacticalAim`, in **battle
     /// map** coordinates.
     ///
-    /// A separate coordinate space from `field_cursor`'s frame and the
+    /// A separate coordinate space from the Stack's frame cursor and the
     /// map's field coordinates. `None` outside
     /// that mode; opening it puts the cursor on the acting body's own cell.
     pub tactical_cursor: Option<(i32, i32)>,
@@ -210,7 +210,7 @@ pub struct Run {
     /// opening the mode puts it on the party's own cell and leaving clears
     /// it.
     ///
-    /// A different coordinate space from `Run::field_cursor` above, which is
+    /// A different coordinate space from the field-routine cursor (`FieldRoutineScreen::cursor`), which is
     /// in Stack frame coordinates. Nothing converts between them and nothing
     /// should: the two modes are reachable from different locales.
     pub excavate_cursor: Option<(i32, i32)>,

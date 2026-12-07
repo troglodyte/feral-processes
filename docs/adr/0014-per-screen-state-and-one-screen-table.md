@@ -45,7 +45,7 @@ Phase 2 migrated the structure pages: the tool holder, depot filter, recipe menu
 
 A screen cannot be entered without its data, so the recovery handlers and `NEEDS_PENDING_STATE` go.
 Adding a screen is one module and one table row, and a missed row is a compile error.
-The six `*Direction` and four `*Quantity` modes can each collapse to one screen with a return target.
+The `*Direction` modes and the four `*Quantity` modes can each collapse to one screen with a return target; phase 5 collapsed the four direction prompts into `Mode::Direction` (state says what the aim is for).
 Screens migrate one at a time behind a `Legacy` arm.
 [0007](0007-navigation-is-a-stack.md) builds on this.
 

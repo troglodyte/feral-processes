@@ -1882,7 +1882,7 @@ modes! {
     CellDescribe,
     /// A settlement's identity page — name, kind, specialty, temperament,
     /// blurb — the whole of `Game::settlement_report`. Reached two ways that
-    /// land on the same screen and the same `Run::pending_settlement`:
+    /// land on the same screen and the same `SettlementScreen`:
     /// walking into the tile drains `Game::take_visit` in
     /// `App::after_world_action`, and `x` toward one resolves
     /// `InspectTarget::Settlement` through `Game::settlement_key`. A plain
@@ -1904,11 +1904,11 @@ modes! {
     Settlement,
     /// A settlement's shelf, opened with `[M]` from `Mode::Settlement` —
     /// Phase 3's market. `Mode::Caravan`'s shape exactly: one basket
-    /// (`Run::settlement_amounts`), Left/Right edits the highlighted row,
+    /// (`SettlementScreen::Market`'s basket), Left/Right edits the highlighted row,
     /// Enter commits both halves in one turn through
     /// `Game::commit_settlement_basket`, and the screen stays open after a
     /// commit rather than dropping to the map. It differs in two ways a
-    /// caravan's page does not: `Run::pending_settlement` is the subject
+    /// caravan's page does not: `SettlementScreen` is the subject
     /// (shared with the hub page rather than a fresh field, since a
     /// settlement — unlike a wagon — never rolls away while its basket is
     /// open), and Esc returns to `Mode::Settlement` rather than the map,
@@ -1922,7 +1922,7 @@ modes! {
     /// **this town's jobs alone**, because a contract is delivered where it
     /// was signed and a row that could not act reads as a broken key.
     SettlementBoard,
-    /// An outpost's own page, opened from `Run::pending_outpost` — the
+    /// An outpost's own page, opened from `OutpostScreen::Visit` — the
     /// bump cue's `Visit::Outpost` arm, drained in `after_world_action`
     /// exactly like `Mode::Settlement`'s own settlement key. Every figure
     /// comes from one derivation, `Game::outpost_report`.
@@ -2170,7 +2170,7 @@ modes! {
     /// Cargo routes are sent from `b`'s site pages.
     Dispatch,
     /// Multi-select over `Game::base_staff`, opened with `[S]` from
-    /// `Mode::Dispatch`. `Run::dispatch_squad` is the toggled set — `[X]`
+    /// `Mode::Dispatch`. `SortieSquadScreen::squad` is the toggled set — `[X]`
     /// toggles the highlighted candidate, Enter dispatches through
     /// `Game::dispatch_sortie`. Every refusal lands before anything is
     /// spent, so a squad picked past the base's own provisioning just says
@@ -2179,8 +2179,8 @@ modes! {
     /// A cargo basket over `Game::base_stock`, opened with `[C]` from
     /// `Mode::Dispatch` — `Mode::SettlementMarket`'s basket shape, one
     /// door over: Left/Right edits the highlighted row,
-    /// `Run::route_cargo_amounts` is the basket, Enter dispatches through
-    /// `Game::dispatch_route`. `Run::route_standing` is a toggle for
+    /// `RouteCargoScreen::amounts` is the basket, Enter dispatches through
+    /// `Game::dispatch_route`. `RouteCargoScreen::standing` is a toggle for
     /// whether the trip repeats — the engine's own `RouteRefusal::
     /// NoStandingRoutes` is what refuses it below Warm, so this screen
     /// never pre-filters the toggle into invisibility.

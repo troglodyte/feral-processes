@@ -2981,16 +2981,6 @@ pub struct App {
     /// opens it (`App::forge_pointer_click`). Cleared whenever the picker
     /// is entered.
     pub(crate) picker_clicked: Option<usize>,
-    /// The action kind picked in `Mode::Battle`, awaiting an enemy group
-    /// from `Mode::BattleTarget` before it becomes a `BattleAction`.
-    pub pending_battle_action: Option<ActionKind>,
-    /// Set when `Mode::BattleTarget` was opened by the party-wide `[A]ll
-    /// attack` rather than by one slot's Attack — the group picked then plans
-    /// every open slot instead of just `battle_active_slot`.
-    pub pending_party_attack: bool,
-    /// The ability index picked in `Mode::BattleSpecial`, awaiting a group
-    /// from `Mode::BattleTarget` before it becomes a `BattleAction::Special`.
-    pub pending_special_ability: Option<usize>,
     /// The cargo row picked on `Mode::Inventory`, as `(item, fusion tier)`
     /// — a fused copy and its ordinary spares are separate rows and every
     /// action on one has to say which it meant.

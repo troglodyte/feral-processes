@@ -279,6 +279,16 @@ pub struct Run {
     pub excavate_plot: bool,
     /// The plot `Mode::FarmRecipe` is choosing a recipe for.
     pub pending_plot: Option<Entity>,
+    /// The action kind picked in `Mode::Battle`, awaiting an enemy group
+    /// from `Mode::BattleTarget` before it becomes a `BattleAction`.
+    pub pending_battle_action: Option<ActionKind>,
+    /// Set when `Mode::BattleTarget` was opened by the party-wide `[A]ll
+    /// attack` rather than by one slot's Attack — the group picked then plans
+    /// every open slot instead of just `battle_active_slot`.
+    pub pending_party_attack: bool,
+    /// The ability index picked in `Mode::BattleSpecial`, awaiting a group
+    /// from `Mode::BattleTarget` before it becomes a `BattleAction::Special`.
+    pub pending_special_ability: Option<usize>,
 }
 
 impl Run {
@@ -352,6 +362,9 @@ impl Run {
             excavate_brush: None,
             excavate_plot: false,
             pending_plot: None,
+            pending_battle_action: None,
+            pending_party_attack: false,
+            pending_special_ability: None,
             game,
         }
     }

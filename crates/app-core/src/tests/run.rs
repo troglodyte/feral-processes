@@ -86,6 +86,9 @@ fn dirty_the_screens(run: &mut Run) {
             body: Vec::new(),
         });
     run.ending_page = 1;
+    run.pending_battle_action = Some(ActionKind::Special);
+    run.pending_party_attack = true;
+    run.pending_special_ability = Some(1);
     run.excavate_cursor = Some((4, 5));
     run.excavate_anchor = Some((1, 2));
     run.excavate_brush = Some(FinishOrder::Strip);
@@ -134,6 +137,9 @@ fn assert_screens_start_clean(run: &Run) {
     assert!(run.pending_perk_report.is_none());
     assert!(run.ending_screens.is_empty());
     assert_eq!(run.ending_page, 0);
+    assert_eq!(run.pending_battle_action, None);
+    assert!(!run.pending_party_attack);
+    assert_eq!(run.pending_special_ability, None);
     assert_eq!(run.excavate_cursor, None);
     assert_eq!(run.excavate_anchor, None);
     assert_eq!(run.excavate_brush, None);

@@ -1223,9 +1223,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         _ => None,
     };
     let machine_recipe = match app.mode() {
-        Mode::MachineRecipe | Mode::MachineRecipeConfirm => {
-            app.run.as_ref().and_then(|run| run.machine_recipe.clone())
-        }
+        Mode::MachineRecipe | Mode::MachineRecipeConfirm => app.machine_recipe().cloned(),
         _ => None,
     };
     let excavate_brush = match app.mode() {

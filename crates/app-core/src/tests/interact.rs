@@ -78,7 +78,7 @@ fn c_with_a_depot_and_a_machine_opens_the_machine_and_its_recipe_is_a_page() {
 
     app.handle_key(GameKey::Tab);
     assert_eq!(app.mode(), Mode::MachineRecipe);
-    assert!(app.run.as_mut().unwrap().machine_recipe.is_some());
+    assert!(app.machine_recipe().is_some());
 
     app.handle_key(GameKey::Char(']'));
     assert_eq!(app.mode(), Mode::Transfer, "the Depot is west");

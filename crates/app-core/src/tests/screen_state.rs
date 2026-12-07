@@ -3,7 +3,8 @@
 
 use super::support::*;
 use crate::*;
-use feral_processes_engine::views::{DepotFilterView, RigToolView};
+use feral_processes_engine::items::ItemId;
+use feral_processes_engine::views::{DepotFilterView, MachineRecipeView, RigToolView};
 
 fn a_rig_screen() -> ScreenState {
     ScreenState::RigTool(RigToolScreen {
@@ -26,6 +27,20 @@ fn a_filter_screen() -> ScreenState {
             room: 3,
             rows: Vec::new(),
         },
+    })
+}
+
+fn a_recipe_screen(pending: Option<ItemId>) -> ScreenState {
+    ScreenState::MachineRecipe(MachineRecipeScreen {
+        machine: Entity::PLACEHOLDER,
+        view: MachineRecipeView {
+            tile: (1, 1),
+            name: "machine".into(),
+            current: None,
+            held: 0,
+            rows: Vec::new(),
+        },
+        pending,
     })
 }
 
@@ -56,7 +71,12 @@ fn go_refuses_a_screen_that_holds_data() {
 
 /// Every mode whose row says it holds state, so a mode marked in the table
 /// without a `ScreenState` variant (or the reverse) fails here.
-const HELD: &[Mode] = &[Mode::RigTool, Mode::DepotFilter];
+const HELD: &[Mode] = &[
+    Mode::RigTool,
+    Mode::DepotFilter,
+    Mode::MachineRecipe,
+    Mode::MachineRecipeConfirm,
+];
 
 #[test]
 fn the_table_marks_exactly_the_screens_that_hold_state() {
@@ -71,7 +91,11 @@ fn the_table_marks_exactly_the_screens_that_hold_state() {
 
 #[test]
 fn a_state_names_a_mode_whose_row_holds_state() {
-    let states = [a_rig_screen(), a_filter_screen()];
+    let (asking, idle) = (
+        a_recipe_screen(Some(ItemId::from("core_fragment"))),
+        a_recipe_screen(None),
+    );
+    let states = [a_rig_screen(), a_filter_screen(), asking, idle];
     for state in states {
         let mode = state.mode().expect("a held state names its screen");
         assert!(screen(mode).holds_state, "{mode:?}");
@@ -118,4 +142,33 @@ fn the_filter_does_not_survive_a_turn_away_and_back() {
     app.handle_key(GameKey::Tab);
     assert_eq!(app.mode(), Mode::DepotFilter);
     assert!(app.depot_filter().is_some(), "and the way back re-reads it");
+}
+
+#[test]
+fn a_recipe_screen_is_its_confirm_while_a_pick_is_pending() {
+    let mut app = test_app(7107);
+    app.enter(a_recipe_screen(Some(ItemId::from("core_fragment"))));
+    assert_eq!(app.mode(), Mode::MachineRecipeConfirm);
+    app.enter(a_recipe_screen(None));
+    assert_eq!(app.mode(), Mode::MachineRecipe);
+}
+
+#[test]
+fn the_recipe_page_does_not_survive_a_turn_away_and_back() {
+    let mut app = app_beside_a_machine(7108, "factory", None);
+    open_structure_page(&mut app);
+    app.handle_key(GameKey::Tab);
+    assert_eq!(app.mode(), Mode::MachineRecipe);
+    assert!(app.machine_recipe().is_some());
+    app.handle_key(GameKey::ShiftTab);
+    assert!(
+        app.machine_recipe().is_none(),
+        "the page's data went with it"
+    );
+    app.handle_key(GameKey::Tab);
+    assert_eq!(app.mode(), Mode::MachineRecipe);
+    assert!(
+        app.machine_recipe().is_some(),
+        "and the way back re-reads it"
+    );
 }

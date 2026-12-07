@@ -254,7 +254,7 @@ fn a_recipe_page_whose_machine_is_gone_leaves_for_you() {
     );
     assert_eq!(app.hub_page(), Some(&HubPageKey::Named("You")));
     assert!(app.held_structure().is_none());
-    assert!(app.run.as_ref().unwrap().machine_recipe.is_none());
+    assert!(app.machine_recipe().is_none());
 }
 
 #[test]

@@ -21,6 +21,16 @@ pub struct MachineRecipeScreen {
 }
 
 impl MachineRecipeScreen {
+    /// The recipe list, or its confirm while a pick awaits its answer. The
+    /// mode is read off `pending`, so the two cannot disagree.
+    pub fn mode(&self) -> Mode {
+        if self.pending.is_some() {
+            Mode::MachineRecipeConfirm
+        } else {
+            Mode::MachineRecipe
+        }
+    }
+
     /// The question the confirm page asks, naming what the change empties.
     /// `None` when nothing is pending.
     pub fn confirm_prompt(&self) -> Option<String> {
@@ -44,60 +54,36 @@ impl MachineRecipeScreen {
 
 impl App {
     /// Opens the recipe menu on one adjacent machine, the hub's Recipe page.
+    /// `false` when the machine is gone, leaving the screen unopened.
     pub(crate) fn open_machine_recipe_for(&mut self, machine: Entity) -> bool {
-        let shown = self.show_machine_recipe(machine);
-        if shown {
-            self.menu_selected = 0;
-            self.go(Mode::MachineRecipe);
-        }
-        shown
-    }
-
-    /// Re-reads one machine into the screen, reporting whether it is still
-    /// there. `false` leaves the screen empty; the hub's refresh closes it.
-    fn show_machine_recipe(&mut self, machine: Entity) -> bool {
-        let view = self.game().and_then(|g| g.machine_recipe_view(machine));
-        let Some(view) = view else {
-            if let Some(run) = &mut self.run {
-                run.machine_recipe = None;
-            }
+        let Some(view) = self.game().and_then(|g| g.machine_recipe_view(machine)) else {
             return false;
         };
-        let pending = self
-            .run
-            .as_mut()
-            .and_then(|run| run.machine_recipe.take())
-            .and_then(|s| s.pending);
-        if let Some(run) = &mut self.run {
-            run.machine_recipe = Some(MachineRecipeScreen {
-                machine,
-                view,
-                pending,
-            });
-        }
+        self.enter(ScreenState::MachineRecipe(MachineRecipeScreen {
+            machine,
+            view,
+            pending: None,
+        }));
+        self.menu_selected = 0;
         true
     }
 
-    /// Re-reads the open machine, answering it while the screen is still
-    /// good.
+    /// Re-reads the open machine into the screen in place, a pending pick
+    /// kept, answering it while the machine is still there. A machine that
+    /// has gone leaves the last read up until the hub's refresh closes the
+    /// page.
     fn revalidate_machine_recipe(&mut self) -> Option<Entity> {
-        let machine = self
-            .run
-            .as_ref()
-            .and_then(|run| run.machine_recipe.as_ref())?
-            .machine;
-        self.show_machine_recipe(machine).then_some(machine)
+        let machine = self.place.machine_recipe()?.machine;
+        let view = self.game()?.machine_recipe_view(machine)?;
+        self.place.machine_recipe_mut()?.view = view;
+        Some(machine)
     }
 
     pub(crate) fn handle_machine_recipe_key(&mut self, key: GameKey) {
         let Some(machine) = self.revalidate_machine_recipe() else {
             return;
         };
-        let rows = self
-            .run
-            .as_ref()
-            .and_then(|run| run.machine_recipe.as_ref())
-            .map_or(0, |s| s.view.rows.len());
+        let rows = self.place.machine_recipe().map_or(0, |s| s.view.rows.len());
         match key {
             GameKey::Up | GameKey::Down | GameKey::PageUp | GameKey::PageDown => {
                 self.scroll(key, rows)
@@ -113,11 +99,7 @@ impl App {
     }
 
     fn pick_machine_recipe(&mut self, machine: Entity) {
-        let Some(screen) = self
-            .run
-            .as_ref()
-            .and_then(|run| run.machine_recipe.as_ref())
-        else {
+        let Some(screen) = self.place.machine_recipe() else {
             return;
         };
         let Some(row) = screen.view.rows.get(self.menu_selected) else {
@@ -127,17 +109,14 @@ impl App {
         if screen.view.current.is_none() {
             self.apply_machine_recipe(machine, &item);
         } else {
-            if let Some(screen) = self
-                .run
-                .as_mut()
-                .and_then(|run| run.machine_recipe.as_mut())
-            {
+            if let Some(screen) = self.place.machine_recipe_mut() {
                 screen.pending = Some(item);
             }
+            // A pending pick is what makes this the confirm screen.
+            self.place.resync();
             // The confirm's two rows are picked from the top, and a cursor
             // left on a deep recipe row would sit past them.
             self.menu_selected = 0;
-            self.go(Mode::MachineRecipeConfirm);
         }
     }
 
@@ -147,14 +126,10 @@ impl App {
         };
         let outcome = game.set_machine_recipe(machine, item);
         self.report(outcome);
-        if let Some(screen) = self
-            .run
-            .as_mut()
-            .and_then(|run| run.machine_recipe.as_mut())
-        {
+        if let Some(screen) = self.place.machine_recipe_mut() {
             screen.pending = None;
         }
-        self.go(Mode::MachineRecipe);
+        self.place.resync();
         self.revalidate_machine_recipe();
         self.after_tick();
     }
@@ -163,13 +138,7 @@ impl App {
         let Some(machine) = self.revalidate_machine_recipe() else {
             return;
         };
-        let pending = self
-            .run
-            .as_ref()
-            .and_then(|run| run.machine_recipe.as_ref())
-            .and_then(|s| s.pending.clone());
-        let Some(item) = pending else {
-            self.go(Mode::MachineRecipe);
+        let Some(item) = self.place.machine_recipe().and_then(|s| s.pending.clone()) else {
             return;
         };
         if key == GameKey::Esc {
@@ -184,16 +153,12 @@ impl App {
     }
 
     fn decline_machine_recipe(&mut self) {
-        if let Some(screen) = self
-            .run
-            .as_mut()
-            .and_then(|run| run.machine_recipe.as_mut())
-        {
+        if let Some(screen) = self.place.machine_recipe_mut() {
             let asked = screen.pending.take();
             self.menu_selected = asked
                 .and_then(|item| screen.view.rows.iter().position(|r| r.item == item))
                 .unwrap_or(0);
         }
-        self.go(Mode::MachineRecipe);
+        self.place.resync();
     }
 }

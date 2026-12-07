@@ -6,7 +6,7 @@
 //! row each here. `screen` has no `_` arm, so a new mode is a compile error
 //! until it has a row; most share one with their kin.
 
-use crate::{App, DepotFilterScreen, Mode, RigToolScreen};
+use crate::{App, DepotFilterScreen, MachineRecipeScreen, Mode, RigToolScreen};
 
 /// The data a screen holds while it is open. A mode that holds nothing is
 /// `Legacy`: its data still lives on `Run`, and migrates here one family at a
@@ -18,6 +18,7 @@ pub enum ScreenState {
     Legacy,
     RigTool(RigToolScreen),
     DepotFilter(DepotFilterScreen),
+    MachineRecipe(MachineRecipeScreen),
 }
 
 impl ScreenState {
@@ -27,6 +28,7 @@ impl ScreenState {
             ScreenState::Legacy => None,
             ScreenState::RigTool(_) => Some(Mode::RigTool),
             ScreenState::DepotFilter(_) => Some(Mode::DepotFilter),
+            ScreenState::MachineRecipe(s) => Some(s.mode()),
         }
     }
 }
@@ -77,6 +79,14 @@ impl Place {
         );
         *self = Self { mode, state };
     }
+
+    /// Re-derives the mode from the held state, after an in-place write that
+    /// moved a family between its screens (a recipe asking its confirm).
+    pub(crate) fn resync(&mut self) {
+        if let Some(mode) = self.state.mode() {
+            self.mode = mode;
+        }
+    }
 }
 
 /// One `Option<&T>` reader and writer per `ScreenState` variant, on `Place`
@@ -115,6 +125,7 @@ macro_rules! held {
 held! {
     RigTool(RigToolScreen): rig_tool, rig_tool_mut;
     DepotFilter(DepotFilterScreen): depot_filter, depot_filter_mut;
+    MachineRecipe(MachineRecipeScreen): machine_recipe, machine_recipe_mut;
 }
 
 impl App {
@@ -329,9 +340,10 @@ pub fn screen(mode: Mode) -> Screen {
         },
         Mode::MachineRecipeConfirm => Screen {
             popup_parent: Some(Mode::MachineRecipe),
+            holds_state: true,
             ..MAP
         },
-        Mode::RigTool | Mode::DepotFilter => Screen {
+        Mode::RigTool | Mode::DepotFilter | Mode::MachineRecipe => Screen {
             holds_state: true,
             ..MAP
         },
@@ -355,7 +367,6 @@ pub fn screen(mode: Mode) -> Screen {
         | Mode::TacticalRoutine
         | Mode::TacticalEmulate
         | Mode::TacticalResult
-        | Mode::MachineRecipe
         | Mode::SpliceRig
         | Mode::Siphon
         | Mode::Build

@@ -403,9 +403,6 @@ pub struct Run {
     /// already legible from the rows — a pack-side carrier with nowhere to
     /// put it simply will not move.
     pub basket_rack_room: u32,
-    /// The machine `Mode::MachineRecipe` is setting, and what it last read
-    /// of it. Session state, the held screens' reason.
-    pub machine_recipe: Option<MachineRecipeScreen>,
     /// What `Mode::SpliceRig` last read of the player's implants, and the
     /// install it is asking to confirm. Session state, the held screens' reason.
     pub splice_rig: Option<SpliceRigScreen>,
@@ -631,7 +628,6 @@ impl Run {
             basket_room: None,
             transfer_source: TransferSource::Base(TransferAt::PackOnly),
             basket_rack_room: 0,
-            machine_recipe: None,
             splice_rig: None,
             siphon: None,
             routine_draft: RoutineDraft::default(),

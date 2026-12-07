@@ -13,8 +13,9 @@ use crate::{
     QuantityInput, RefactorScreen, RefitCopyScreen, RemoveConfirmScreen, RenameScreen,
     RigToolScreen, RouteCargoScreen, RouteDestinationId, RoutinesScreen, ScreenState,
     SettlementScreen, SiphonScreen, SortieSquadScreen, SpliceRigScreen, StaffScreen,
-    StatAllocation, TacticalAimScreen, TacticalEmulateScreen, TacticalIntent, TargetAim, TextField,
-    TradeChoice, TradeOrigin, TradeScreen, TransferScreen, WorkOrderScreen, WorldMapScreen, screen,
+    StatAllocation, StructureManifestScreen, TacticalAimScreen, TacticalEmulateScreen,
+    TacticalIntent, TargetAim, TextField, TradeChoice, TradeOrigin, TradeScreen, TransferScreen,
+    WorkOrderScreen, WorldMapScreen, screen,
 };
 use feral_processes_engine::StatOwner;
 use feral_processes_engine::items::{EquipmentSlot, ItemId};
@@ -332,6 +333,12 @@ pub fn sample_state(mode: Mode, game: &mut Game) -> Option<ScreenState> {
                 duel: None,
                 origin: AllocationOrigin::default(),
             }))
+        }
+        Mode::StructureManifest => {
+            // A real structure: the sheet reads its report.
+            ScreenState::StructureManifest(StructureManifestScreen {
+                structure: game.structure_report().into_iter().next()?.entity,
+            })
         }
         _ => return None,
     })

@@ -15,8 +15,8 @@ use crate::{
     NotificationScreen, OutpostScreen, PerkBoughtScreen, RefactorScreen, RefitCopyScreen,
     RemoveConfirmScreen, RenameScreen, RigToolScreen, RouteCargoScreen, RoutinesScreen,
     SettlementScreen, SiphonScreen, SortieSquadScreen, SpliceRigScreen, StaffScreen,
-    TacticalAimScreen, TacticalEmulateScreen, TradeScreen, TransferScreen, WorkOrderScreen,
-    WorldMapScreen,
+    StructureManifestScreen, TacticalAimScreen, TacticalEmulateScreen, TradeScreen, TransferScreen,
+    WorkOrderScreen, WorldMapScreen,
 };
 
 /// The data a screen holds while it is open. A mode that holds nothing is
@@ -73,6 +73,7 @@ pub enum ScreenState {
     TacticalAim(TacticalAimScreen),
     TacticalEmulate(TacticalEmulateScreen),
     Allocation(Box<AllocationScreen>),
+    StructureManifest(StructureManifestScreen),
 }
 
 impl ScreenState {
@@ -126,6 +127,7 @@ impl ScreenState {
             ScreenState::TacticalAim(_) => Some(Mode::TacticalAim),
             ScreenState::TacticalEmulate(_) => Some(Mode::TacticalEmulate),
             ScreenState::Allocation(_) => Some(Mode::AllocateStats),
+            ScreenState::StructureManifest(_) => Some(Mode::StructureManifest),
         }
     }
 }
@@ -304,6 +306,7 @@ held! {
     TacticalAim(TacticalAimScreen): tactical_aim;
     TacticalEmulate(TacticalEmulateScreen): tactical_emulate;
     Allocation(Box<AllocationScreen>): allocation;
+    StructureManifest(StructureManifestScreen): structure_manifest_screen;
 }
 
 held_mut! {
@@ -655,6 +658,10 @@ pub fn screen(mode: Mode) -> Screen {
             holds_state: true,
             ..MAP
         },
+        Mode::StructureManifest => Screen {
+            holds_state: true,
+            ..MAP
+        },
         Mode::RemoveConfirm => Screen {
             holds_state: true,
             ..MAP
@@ -729,7 +736,6 @@ pub fn screen(mode: Mode) -> Screen {
         | Mode::BaseStaff
         | Mode::Manifest
         | Mode::Dossier
-        | Mode::StructureManifest
         | Mode::CellDescribe
         | Mode::PhaseKeys
         | Mode::Tools

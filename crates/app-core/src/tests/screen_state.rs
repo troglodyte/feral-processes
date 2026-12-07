@@ -117,6 +117,7 @@ const HELD: &[Mode] = &[
     Mode::TacticalAim,
     Mode::TacticalEmulate,
     Mode::AllocateStats,
+    Mode::StructureManifest,
 ];
 
 /// Modes that open on a bare `go` and may also be handed state.
@@ -204,6 +205,7 @@ fn a_state_names_a_mode_whose_row_holds_state() {
         a_sample(Mode::TacticalAim),
         a_sample(Mode::TacticalEmulate),
         a_sample(Mode::AllocateStats),
+        a_sample(Mode::StructureManifest),
     ];
     for state in states {
         let mode = state.mode().expect("a held state names its screen");
@@ -411,4 +413,30 @@ fn a_gear_look_returns_to_a_screen_that_holds_nothing_with_a_plain_go() {
     assert_eq!(app.mode(), Mode::ItemDescribe);
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode(), Mode::Inventory);
+}
+
+#[test]
+fn the_info_page_does_not_survive_a_turn_away_and_back() {
+    let mut app = app_beside_a_machine(7121, "factory", None);
+    open_structure_page(&mut app);
+    for _ in 0..8 {
+        if app.mode() == Mode::StructureManifest {
+            break;
+        }
+        app.handle_key(GameKey::Tab);
+    }
+    assert_eq!(app.mode(), Mode::StructureManifest);
+    assert!(app.structure_manifest_screen().is_some());
+    app.handle_key(GameKey::ShiftTab);
+    assert_ne!(app.mode(), Mode::StructureManifest);
+    assert!(
+        app.structure_manifest_screen().is_none(),
+        "the page's data went with it"
+    );
+    app.handle_key(GameKey::Tab);
+    assert_eq!(app.mode(), Mode::StructureManifest);
+    assert!(
+        app.structure_manifest_screen().is_some(),
+        "and the way back names the structure again"
+    );
 }

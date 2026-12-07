@@ -145,11 +145,9 @@ impl HubKind for InventoryHub {
         } else if !app.hub_on_rail && app.mode() == Mode::StructureManifest {
             let mut keys = vec![("W", "work it"), ("U", "upgrade"), ("X", "demolish")];
             let bay_has_room = app
-                .run
-                .as_ref()
-                .and_then(|run| run.pending_structure_manifest)
+                .structure_manifest_screen()
                 .zip(app.game())
-                .is_some_and(|(bay, game)| super::breeding::bay_has_room(game, bay));
+                .is_some_and(|(s, game)| super::breeding::bay_has_room(game, s.structure));
             if bay_has_room {
                 keys.push(("B", "breed"));
             }

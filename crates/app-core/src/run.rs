@@ -99,9 +99,6 @@ pub struct Run {
     /// Which face of an owned program's sheet is up. Reset by
     /// `leave_manifest`; paging between programs keeps it.
     pub manifest_tab: ManifestTab,
-    /// Which structure `Mode::StructureManifest` is showing — whatever the
-    /// inspector found in the direction you pointed.
-    pub pending_structure_manifest: Option<Entity>,
     /// What `Mode::CellDescribe` is showing. Held rather than re-derived per
     /// frame because the paragraph is a function of the party's *facing* at
     /// the moment `x` was pressed, and the popup must not change under the
@@ -192,7 +189,6 @@ impl Run {
             tactical_auto: false,
             pending_manifest: None,
             manifest_tab: ManifestTab::default(),
-            pending_structure_manifest: None,
             pending_description: None,
             last_level_up: None,
             perk_previews: Vec::new(),

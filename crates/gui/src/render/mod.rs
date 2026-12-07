@@ -1089,6 +1089,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
     let manifest_tab = app.manifest_tab();
     let manifest_is_own = app.manifest_is_own();
     let level_up_reopenable = app.level_up_reopenable();
+    let structure_sheet = app.structure_manifest_screen().map(|s| s.structure);
     let field_routine = app.field_routine().map(|s| s.index);
     let pending_downed_program = app.downed().map(|s| s.program);
     let direction = app.direction().cloned();
@@ -1446,17 +1447,18 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
             build_commit.as_ref(),
             selected,
         )),
-        Mode::StructureManifest => Some((
-            structure_manifest::structure_rows(game, run.pending_structure_manifest)
-                .unwrap_or_else(|| {
+        Mode::StructureManifest => structure_sheet.map(|entity| {
+            (
+                structure_manifest::structure_rows(game, entity).unwrap_or_else(|| {
                     vec![
                         text_row("That structure is gone."),
                         text_row(""),
                         text_row("Esc back"),
                     ]
                 }),
-            None,
-        )),
+                None,
+            )
+        }),
         Mode::Breed => Some((
             breeding::breed_page_rows(game, breeding_bay, selected),
             None,
@@ -1682,13 +1684,11 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
             };
             draw_manifest(game, pending_manifest, nav, refusal, painter, m)
         }
-        Mode::StructureManifest => structure_manifest::draw_structure_manifest(
-            game,
-            run.pending_structure_manifest,
-            refusal,
-            painter,
-            m,
-        ),
+        Mode::StructureManifest => {
+            if let Some(entity) = structure_sheet {
+                structure_manifest::draw_structure_manifest(game, entity, refusal, painter, m);
+            }
+        }
         Mode::CellDescribe => {
             stack::draw_cell_describe(run.pending_description.as_deref(), refusal, painter, m)
         }

@@ -15,7 +15,7 @@ use super::*;
 
 pub(super) fn draw_structure_manifest(
     game: &mut Game,
-    entity: Option<Entity>,
+    entity: Entity,
     refusal: Option<&str>,
     painter: &Painter,
     m: &Metrics,
@@ -42,8 +42,8 @@ pub(super) fn draw_structure_manifest(
 
 /// The sheet's rows, `None` when the structure is gone. Shared by the popup
 /// and a BESIDE YOU entry's Info tab.
-pub(super) fn structure_rows(game: &mut Game, entity: Option<Entity>) -> Option<Vec<Row>> {
-    let report = entity.and_then(|e| game.structure_manifest(e))?;
+pub(super) fn structure_rows(game: &mut Game, entity: Entity) -> Option<Vec<Row>> {
+    let report = game.structure_manifest(entity)?;
 
     let siblings: Vec<StructureReport> = match report.line {
         Some(key) => game

@@ -7,6 +7,14 @@ use feral_processes_engine::{
     ExamineDir, InspectTarget, ManifestSubject, ProgramPoints, StatOwner,
 };
 
+/// `Mode::StructureManifest`: the structure whose sheet is on show, whatever
+/// the inspector found in the direction pointed, or the BESIDE YOU entry's
+/// Info page.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StructureManifestScreen {
+    pub structure: Entity,
+}
+
 impl App {
     /// Picks a direction (arrows/hjkl) and inspects the first creature the
     /// engine finds stepping that way from the player, rather than picking
@@ -48,9 +56,10 @@ impl App {
                 self.go(Mode::Manifest);
             }
             Some(InspectTarget::Structure(entity)) => {
-                run.pending_structure_manifest = Some(entity);
                 self.status_line = None;
-                self.go(Mode::StructureManifest);
+                self.enter(ScreenState::StructureManifest(StructureManifestScreen {
+                    structure: entity,
+                }));
             }
             // A trader gets its own line rather than a manifest: it has no
             // `Stats` for a sheet to draw and nothing may target one as a
@@ -128,18 +137,16 @@ impl App {
     pub(crate) fn handle_structure_manifest_key(&mut self, key: GameKey) {
         // `B` is uppercase because lowercase letters select rows; a sheet
         // with no row to select is no excuse to break that for the next one.
+        let Some(&StructureManifestScreen { structure: bay }) =
+            self.place.structure_manifest_screen()
+        else {
+            return;
+        };
         if key == GameKey::Char('B')
-            && let Some(bay) = self
-                .run
-                .as_ref()
-                .and_then(|run| run.pending_structure_manifest)
             && self
                 .game()
                 .is_some_and(|g| super::breeding::bay_has_room(g, bay))
         {
-            if let Some(run) = &mut self.run {
-                run.pending_structure_manifest = None;
-            }
             // A standing bay puts this page on the base report's rail, so
             // the cursor starts in the page, not on a rail it never saw.
             self.hub_on_rail = false;
@@ -150,9 +157,6 @@ impl App {
         if self.hub_at().is_some() {
             self.structure_verb(key);
             return;
-        }
-        if let Some(run) = &mut self.run {
-            run.pending_structure_manifest = None;
         }
         self.close_screen();
     }

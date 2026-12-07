@@ -267,10 +267,9 @@ impl App {
             StructurePage::Breed => self.enter(ScreenState::Breed(BreedScreen::at_bay(entity))),
             StructurePage::Hold => self.go(Mode::PinPrisoner),
             StructurePage::Info => {
-                if let Some(run) = &mut self.run {
-                    run.pending_structure_manifest = Some(entity);
-                }
-                self.go(Mode::StructureManifest);
+                self.enter(ScreenState::StructureManifest(StructureManifestScreen {
+                    structure: entity,
+                }));
             }
         }
         self.menu_selected = if self.mode() == Mode::FarmRecipe {
@@ -348,9 +347,6 @@ impl App {
     /// Clears what the open page keeps on `App`, so a reopened page never
     /// shows the last structure's rows.
     pub(crate) fn drop_page_state(&mut self) {
-        if let Some(run) = &mut self.run {
-            run.pending_structure_manifest = None;
-        }
         self.drop_routine_craft_state();
         self.drop_gear_craft_state();
     }

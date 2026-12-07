@@ -33,7 +33,7 @@ mod hover;
 pub(crate) mod hub;
 pub(crate) mod hub_pointer;
 pub(crate) mod input;
-mod inspection;
+pub(crate) mod inspection;
 pub(crate) mod inventory;
 pub(crate) mod inventory_hub;
 pub(crate) mod item_describe;

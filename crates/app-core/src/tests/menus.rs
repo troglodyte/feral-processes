@@ -487,13 +487,7 @@ fn inspecting_toward_a_structure_opens_the_structure_sheet() {
         Mode::StructureManifest,
         "the Home is one tile east and nothing is nearer"
     );
-    assert!(
-        app.run
-            .as_ref()
-            .unwrap()
-            .pending_structure_manifest
-            .is_some()
-    );
+    assert!(app.structure_manifest_screen().is_some());
     assert!(
         app.run.as_ref().unwrap().pending_manifest.is_none(),
         "and it did not land on the creature manifest"
@@ -513,13 +507,7 @@ fn any_key_leaves_the_structure_sheet_and_forgets_its_subject() {
 
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode(), Mode::Playing);
-    assert!(
-        app.run
-            .as_ref()
-            .unwrap()
-            .pending_structure_manifest
-            .is_none()
-    );
+    assert!(app.structure_manifest_screen().is_none());
 }
 
 /// The manual's index is an ordinary menu and a page is a document — the

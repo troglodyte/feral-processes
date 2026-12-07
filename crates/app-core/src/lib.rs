@@ -50,6 +50,7 @@ pub use app::gear_craft::{
 pub use app::group_menu::GroupMenuRow;
 pub use app::hub::HubTab;
 pub use app::hub::{FixedPage, Hub, HubKind, HubPage, HubPageKey};
+pub use app::inspection::StructureManifestScreen;
 pub use app::inventory::{EquipSwapScreen, EraseScreen, ItemActionScreen};
 pub use app::inventory::{equip_swap_visible, inventory_visible};
 pub use app::inventory_hub::{

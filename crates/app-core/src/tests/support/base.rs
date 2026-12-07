@@ -826,8 +826,9 @@ pub(crate) fn open_the_bay_sheet(app: &mut App) -> Entity {
         .find(|s| s.label == "Breeding Bay")
         .expect("the fixture builds a bay")
         .entity;
-    app.run.as_mut().unwrap().pending_structure_manifest = Some(bay);
-    app.set_mode_for_test(Mode::StructureManifest);
+    app.enter(ScreenState::StructureManifest(StructureManifestScreen {
+        structure: bay,
+    }));
     bay
 }
 

@@ -43,8 +43,9 @@ fn b_on_a_sheet_that_is_not_a_bay_just_closes_it() {
         .find(|s| s.label != "Home")
         .unwrap()
         .entity;
-    app.run.as_mut().unwrap().pending_structure_manifest = Some(node);
-    app.set_mode_for_test(Mode::StructureManifest);
+    app.enter(ScreenState::StructureManifest(StructureManifestScreen {
+        structure: node,
+    }));
     app.handle_key(GameKey::Char('B'));
     assert_eq!(app.mode(), Mode::Playing);
     assert_eq!(app.breed().and_then(|s| s.bay), None);
@@ -160,7 +161,6 @@ fn open_breeding_in_the_base_report(app: &mut App) {
 fn breeding_from_the_base_report_stays_on_its_page() {
     let mut app = app_with_a_breeding_bay(8114, 1, false);
     let bay = open_the_bay_sheet(&mut app);
-    app.run.as_mut().unwrap().pending_structure_manifest = None;
     app.set_mode_for_test(Mode::Playing);
     open_breeding_in_the_base_report(&mut app);
     assert_eq!(app.mode(), Mode::Breed);
@@ -207,8 +207,9 @@ fn a_full_bay_offers_no_breeding() {
     pick_row(&mut app, 0);
     pick_row(&mut app, 0);
     app.handle_key(GameKey::Enter);
-    app.run.as_mut().unwrap().pending_structure_manifest = Some(bay);
-    app.set_mode_for_test(Mode::StructureManifest);
+    app.enter(ScreenState::StructureManifest(StructureManifestScreen {
+        structure: bay,
+    }));
     app.handle_key(GameKey::Char('B'));
     assert_eq!(app.mode(), Mode::Playing, "no free slot, so B only closes");
 }
@@ -217,7 +218,6 @@ fn a_full_bay_offers_no_breeding() {
 /// player (east comes before west), then into the page.
 fn open_the_bay_in_the_hub(app: &mut App) -> Entity {
     let bay = open_the_bay_sheet(app);
-    app.run.as_mut().unwrap().pending_structure_manifest = None;
     app.set_mode_for_test(Mode::Playing);
     app.handle_key(GameKey::Char('c'));
     app.handle_key(GameKey::Char(']'));
@@ -246,7 +246,7 @@ fn breeding_from_the_hub_lands_on_the_bays_info_page() {
     assert_eq!(app.status_line, None);
     assert_eq!(app.mode(), Mode::StructureManifest);
     assert_eq!(
-        app.run.as_ref().unwrap().pending_structure_manifest,
+        app.structure_manifest_screen().map(|s| s.structure),
         Some(bay)
     );
     assert!(app.held_structure().is_some(), "still in the hub");

@@ -7,10 +7,11 @@
 //! until it has a row; most share one with their kin.
 
 use crate::{
-    App, BreedScreen, CompanionEquipScreen, DepotFilterScreen, DevelopScreen, DownedScreen,
-    EquipSwapScreen, EraseScreen, ExtractScreen, FieldRoutineScreen, FuseScreen, ItemActionScreen,
-    ItemDescribeScreen, MachineRecipeScreen, ModCopyScreen, Mode, RefactorScreen, RefitCopyScreen,
-    RenameScreen, RigToolScreen, RoutinesScreen, SiphonScreen, SpliceRigScreen, TradeScreen,
+    App, BreedScreen, CompanionEquipScreen, CompilingScreen, CraftQuantityScreen,
+    DepotFilterScreen, DevelopScreen, DownedScreen, EquipSwapScreen, EraseScreen, ExtractScreen,
+    FieldRoutineScreen, FuseScreen, ItemActionScreen, ItemDescribeScreen, MachineRecipeScreen,
+    ModCopyScreen, Mode, RefactorScreen, RefitCopyScreen, RenameScreen, RigToolScreen,
+    RoutinesScreen, SiphonScreen, SpliceRigScreen, TradeScreen,
 };
 
 /// The data a screen holds while it is open. A mode that holds nothing is
@@ -43,6 +44,8 @@ pub enum ScreenState {
     EquipSwap(EquipSwapScreen),
     CompanionEquip(CompanionEquipScreen),
     Trade(TradeScreen),
+    CraftQuantity(CraftQuantityScreen),
+    Compiling(CompilingScreen),
 }
 
 impl ScreenState {
@@ -72,6 +75,8 @@ impl ScreenState {
             ScreenState::EquipSwap(_) => Some(Mode::EquipSwap),
             ScreenState::CompanionEquip(_) => Some(Mode::CompanionEquip),
             ScreenState::Trade(s) => Some(s.mode()),
+            ScreenState::CraftQuantity(_) => Some(Mode::CraftQuantity),
+            ScreenState::Compiling(_) => Some(Mode::Compiling),
         }
     }
 }
@@ -226,6 +231,8 @@ held! {
     EquipSwap(EquipSwapScreen): equip_swap;
     CompanionEquip(CompanionEquipScreen): companion_equip;
     Trade(TradeScreen): trade;
+    CraftQuantity(CraftQuantityScreen): craft_quantity;
+    Compiling(CompilingScreen): compiling;
 }
 
 held_mut! {
@@ -243,6 +250,8 @@ held_mut! {
     Erase(EraseScreen): erase_mut;
     ModCopy(ModCopyScreen): mod_copy_mut;
     Trade(TradeScreen): trade_mut;
+    CraftQuantity(CraftQuantityScreen): craft_quantity_mut;
+    Compiling(CompilingScreen): compiling_mut;
 }
 
 impl App {
@@ -457,6 +466,7 @@ pub fn screen(mode: Mode) -> Screen {
         Mode::CraftQuantity => Screen {
             modified_arrows: true,
             popup_parent: Some(Mode::Craft),
+            holds_state: true,
             ..MAP
         },
         Mode::TradeProgramConfirm => Screen {
@@ -543,6 +553,7 @@ pub fn screen(mode: Mode) -> Screen {
         },
         Mode::Compiling => Screen {
             popup_parent: Some(Mode::Craft),
+            holds_state: true,
             ..MAP
         },
         Mode::BreedSecond | Mode::BreedConfirm => Screen {

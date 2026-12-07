@@ -7,7 +7,7 @@ pub(super) const CENSUS_REFUSAL: &str = "Requires Zone 3 first.";
 /// Each draws nothing at all here, so the census can say where a refusal
 /// must *not* appear on them but not where it must. Their `draw_popup`
 /// calls are threaded the same way every other one is.
-const NEEDS_PENDING_STATE: [Mode; 23] = [
+const NEEDS_PENDING_STATE: [Mode; 22] = [
     // A member's page needs a held member, which a fresh run has not got.
     Mode::PartyMember,
     // The Sites tabs are shared by every site, so `settle_hub` cannot adopt
@@ -29,7 +29,6 @@ const NEEDS_PENDING_STATE: [Mode; 23] = [
     Mode::WeaponSalvage,
     Mode::BattleTarget,
     Mode::BattleSpecial,
-    Mode::CraftQuantity,
     // Nothing is armed in the census fixture — `Mode::Compiling` is
     // only ever entered right after `begin_hand_craft` succeeds, and
     // this app never commits a compile — so `draw_compiling` draws

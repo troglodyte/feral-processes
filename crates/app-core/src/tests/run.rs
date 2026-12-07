@@ -31,15 +31,6 @@ fn dirty_the_run(app: &mut App) {
         target: ImpactTarget::Party(0),
         kind: ImpactKind::Damage(4),
     });
-    run.compile_progress = Some(HandCraftProgress {
-        item: ItemId::from("core_fragment"),
-        unit: 1,
-        units: 2,
-        ticks_done: 3,
-        ticks_total: 9,
-        finished: false,
-    });
-    run.compile_ticks_carry = 0.5;
     run.tactical_cursor = Some((2, 3));
     run.tactical_target = Some(TargetMark {
         actor: Entity::PLACEHOLDER,
@@ -88,9 +79,6 @@ fn dirty_the_screens(run: &mut Run) {
     run.hub_last[Hub::Base.slot()] = Some((HubPageKey::Named("Breed"), Mode::Breed));
     run.site_return = Some((HubPageKey::Named("Breed"), Mode::Breed));
     run.command_return_row = Some(3);
-    run.pending_craft = Some(ItemId::from("core_fragment"));
-    run.craft_quantity_input = "12".into();
-    run.careful_craft = true;
     run.pending_order = Some(ItemId::from("core_fragment"));
     run.order_quantity_input = "12".into();
     run.standing_order = true;
@@ -164,9 +152,6 @@ fn assert_screens_start_clean(run: &Run) {
     assert!(run.hub_last.iter().all(Option::is_none));
     assert_eq!(run.site_return, None);
     assert_eq!(run.command_return_row, None);
-    assert_eq!(run.pending_craft, None);
-    assert!(run.craft_quantity_input.is_empty());
-    assert!(!run.careful_craft);
     assert_eq!(run.pending_order, None);
     assert!(run.order_quantity_input.is_empty());
     assert!(!run.standing_order);
@@ -229,8 +214,6 @@ fn loading_a_second_save_leaves_the_run_bookkeeping_at_its_start() {
     assert_eq!(run.reveal.revealed, 0);
     assert_eq!(run.reveal.scroll, 0);
     assert!(run.pending_impacts.is_empty());
-    assert!(run.compile_progress.is_none());
-    assert_eq!(run.compile_ticks_carry, 0.0);
     assert_eq!(run.tactical_cursor, None);
     assert_eq!(run.tactical_target, None);
     assert_eq!(run.pending_tactical, None);
@@ -288,7 +271,6 @@ fn a_new_game_after_leaving_a_run_starts_at_the_same_values() {
     assert_eq!(run.realtime_ticks_carry, 0.0);
     assert_eq!(run.reveal.revealed, 0);
     assert!(run.pending_impacts.is_empty());
-    assert!(run.compile_progress.is_none());
     assert_eq!(run.tactical_cursor, None);
     assert!(!run.tactical_auto);
     assert_screens_start_clean(run);

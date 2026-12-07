@@ -35,6 +35,43 @@ pub fn craft_visible(at_bench: bool, game: &Game, filter: &str) -> Vec<usize> {
     filter_matches(names.iter().map(String::as_str), filter)
 }
 
+/// What the compile quantity page holds: the recipe's result, the digits
+/// typed, and whether the batch spends extra material for a better quality
+/// floor (see `Game::craft`).
+///
+/// The careful flag is the page's and dies with it, which is what keeps a
+/// toggle from outliving the batch it was set for: the next compile would
+/// otherwise quietly charge half again for a floor the player did not ask
+/// for, on a page that had stopped mentioning it.
+#[derive(Clone, Debug)]
+pub struct CraftQuantityScreen {
+    pub result: ItemId,
+    pub input: QuantityInput,
+    pub careful: bool,
+}
+
+impl CraftQuantityScreen {
+    pub fn new(result: ItemId) -> Self {
+        Self {
+            result,
+            input: QuantityInput::default(),
+            careful: false,
+        }
+    }
+}
+
+/// What the compile bar holds while `App::advance_compile` drives it: the
+/// engine's own report, so the bar can never show a number the loop did not
+/// actually spend (`None` before the first tick lands), and the sub-tick
+/// carry against `world_speed`'s rate, `BattleReveal::accumulated`'s reason:
+/// a frame covering less than one tick's worth of wall-clock time must not
+/// be rounded away and lost.
+#[derive(Clone, Debug, Default)]
+pub struct CompilingScreen {
+    pub progress: Option<HandCraftProgress>,
+    pub ticks_carry: f32,
+}
+
 impl App {
     /// Where the compile flow lands when it ends or is refused: the hub
     /// page it was opened from (the bench's, or the base report's Compile
@@ -68,32 +105,8 @@ impl App {
         let recipes = craft_list(at_bench, game);
         let visible = craft_visible(at_bench, game, self.filter_text());
         if let Some(pos) = self.selected_index(key, visible.len()) {
-            if let Some(run) = &mut self.run {
-                run.pending_craft = Some(recipes[visible[pos]].result.clone());
-                run.craft_quantity_input.clear();
-                run.careful_craft = false;
-            }
-            self.go(Mode::CraftQuantity);
-        }
-    }
-
-    /// The quantity this page is offering: what it draws, what an arrow
-    /// steps, and what Enter compiles. An empty buffer is **1**, not 0 — the
-    /// page opens on one, and an arrow that stepped the parsed zero would
-    /// print the number already on screen and read as a dropped keypress.
-    ///
-    /// `pub` for `App::take_available`'s reason: the screen prints this same
-    /// figure, and its own empty-buffer branch was a second copy of the rule
-    /// rather than a call to the one the keys are answering.
-    pub fn craft_quantity(&self) -> u32 {
-        let typed = self
-            .run
-            .as_ref()
-            .map_or("", |run| run.craft_quantity_input.as_str());
-        if typed.is_empty() {
-            1
-        } else {
-            typed.parse().unwrap_or(0)
+            let result = recipes[visible[pos]].result.clone();
+            self.enter(ScreenState::CraftQuantity(CraftQuantityScreen::new(result)));
         }
     }
 
@@ -112,30 +125,16 @@ impl App {
     /// does not apply. Shift is a *target* and Ctrl a *step*, the split
     /// `app/basket.rs` made, and the end they head for is `craft_ceiling`.
     pub(crate) fn handle_craft_quantity_key(&mut self, key: GameKey) {
+        let Some(screen) = self.place.craft_quantity_mut() else {
+            return;
+        };
+        if screen.input.edit(key) {
+            return;
+        }
+        let (result, careful, quantity) =
+            (screen.result.clone(), screen.careful, screen.input.value());
         match key {
-            GameKey::Esc => {
-                if let Some(run) = &mut self.run {
-                    run.pending_craft = None;
-                    run.craft_quantity_input.clear();
-                }
-                self.go(Mode::Craft);
-            }
-            GameKey::Backspace => {
-                if let Some(run) = &mut self.run {
-                    run.craft_quantity_input.pop();
-                }
-            }
-            GameKey::Char(c)
-                if c.is_ascii_digit()
-                    && self
-                        .run
-                        .as_ref()
-                        .is_some_and(|run| run.craft_quantity_input.len() < 4) =>
-            {
-                if let Some(run) = &mut self.run {
-                    run.craft_quantity_input.push(c);
-                }
-            }
+            GameKey::Esc => self.go(Mode::Craft),
             GameKey::Left => self.step_craft_quantity(|n, _| n.saturating_sub(1)),
             GameKey::Right => self.step_craft_quantity(|n, _| n.saturating_add(1)),
             GameKey::ShiftLeft => self.step_craft_quantity(|_, _| 0),
@@ -143,31 +142,13 @@ impl App {
             GameKey::CtrlLeft => self.step_craft_quantity(|n, _| halve(n, 0)),
             GameKey::CtrlRight => self.step_craft_quantity(halve),
             GameKey::Char('c') | GameKey::Char('C') => {
-                if let Some(run) = &mut self.run {
-                    run.careful_craft = !run.careful_craft;
+                if let Some(screen) = self.place.craft_quantity_mut() {
+                    screen.careful = !screen.careful;
                 }
             }
             GameKey::Char('o') | GameKey::Char('O') => self.order_missing(),
-            GameKey::Char('f') | GameKey::Char('F') => {
-                let Some(result) = self.run.as_mut().and_then(|run| run.pending_craft.take())
-                else {
-                    self.go(self.compile_exit_mode());
-                    return;
-                };
-                if let Some(run) = &mut self.run {
-                    run.craft_quantity_input.clear();
-                }
-                self.commit_craft(result, 5);
-            }
+            GameKey::Char('f') | GameKey::Char('F') => self.commit_craft(result, 5, careful),
             GameKey::Char('m') | GameKey::Char('M') => {
-                let Some(result) = self.run.as_mut().and_then(|run| run.pending_craft.take())
-                else {
-                    self.go(self.compile_exit_mode());
-                    return;
-                };
-                if let Some(run) = &mut self.run {
-                    run.craft_quantity_input.clear();
-                }
                 let Some(game) = game_of(&self.run) else {
                     self.go(self.compile_exit_mode());
                     return;
@@ -175,26 +156,10 @@ impl App {
                 // Nothing affordable still commits one, so the refusal is
                 // `begin_hand_craft`'s: it knows whether the pack or the
                 // reserve is short, and a line written here did not.
-                let max = game
-                    .max_craftable(
-                        &result,
-                        self.run.as_ref().is_some_and(|run| run.careful_craft),
-                    )
-                    .max(1);
-                self.commit_craft(result, max);
+                let max = game.max_craftable(&result, careful).max(1);
+                self.commit_craft(result, max, careful);
             }
-            GameKey::Enter => {
-                let Some(result) = self.run.as_mut().and_then(|run| run.pending_craft.take())
-                else {
-                    self.go(self.compile_exit_mode());
-                    return;
-                };
-                let quantity = self.craft_quantity();
-                if let Some(run) = &mut self.run {
-                    run.craft_quantity_input.clear();
-                }
-                self.commit_craft(result, quantity);
-            }
+            GameKey::Enter => self.commit_craft(result, quantity, careful),
             _ => {}
         }
     }
@@ -203,21 +168,17 @@ impl App {
     /// Every filed order leaves for the list — its log line is the receipt —
     /// and anything the base cannot make keeps the page open, naming why.
     fn order_missing(&mut self) {
-        let quantity = self.craft_quantity();
-        let Some(run) = &mut self.run else { return };
-        let Some(result) = run.pending_craft.as_ref() else {
+        let Some(screen) = self.place.craft_quantity() else {
             return;
         };
-        let outcome = match run
-            .game
-            .order_craft_shortfall(result, quantity, run.careful_craft)
-        {
+        let (result, quantity, careful) =
+            (screen.result.clone(), screen.input.value(), screen.careful);
+        let Some(run) = &mut self.run else { return };
+        let outcome = match run.game.order_craft_shortfall(&result, quantity, careful) {
             Ok(outcome) => outcome,
             Err(e) => return self.refuse(e),
         };
         if outcome.refused.is_empty() {
-            run.pending_craft = None;
-            run.craft_quantity_input.clear();
             self.status_line = None;
             self.go(self.compile_exit_mode());
             return;
@@ -235,14 +196,8 @@ impl App {
     /// right-hand modifiers head for, so the number an arrow reaches and the
     /// number the page prints are one call rather than two.
     fn craft_ceiling(&self) -> u32 {
-        match (
-            game_of(&self.run),
-            self.run.as_ref().and_then(|run| run.pending_craft.as_ref()),
-        ) {
-            (Some(game), Some(result)) => game.max_craftable(
-                result,
-                self.run.as_ref().is_some_and(|run| run.careful_craft),
-            ),
+        match (game_of(&self.run), self.place.craft_quantity()) {
+            (Some(game), Some(screen)) => game.max_craftable(&screen.result, screen.careful),
             _ => 0,
         }
     }
@@ -258,9 +213,9 @@ impl App {
     /// its own.
     fn step_craft_quantity(&mut self, f: impl FnOnce(u32, u32) -> u32) {
         let max = self.craft_ceiling();
-        let n = f(self.craft_quantity(), max).min(CRAFT_QUANTITY_MAX);
-        if let Some(run) = &mut self.run {
-            run.craft_quantity_input = n.to_string();
+        if let Some(screen) = self.place.craft_quantity_mut() {
+            let n = f(screen.input.value(), max).min(CRAFT_QUANTITY_MAX);
+            screen.input.set(n);
         }
     }
 
@@ -273,8 +228,9 @@ impl App {
     /// `App::advance_compile` is the only thing that spends a tick, driven
     /// once a frame while `Mode::Compiling` is open, the same split
     /// `advance_reveal`/`advance_status` already make between "start this"
-    /// and "spend a frame of it."
-    fn commit_craft(&mut self, result: ItemId, quantity: u32) {
+    /// and "spend a frame of it." Arming spends no tick either, so nothing
+    /// can have moved the mode on from under the handler by here.
+    fn commit_craft(&mut self, result: ItemId, quantity: u32, careful: bool) {
         if quantity == 0 {
             self.go(self.compile_exit_mode());
             return;
@@ -283,14 +239,11 @@ impl App {
             self.go(self.compile_exit_mode());
             return;
         };
-        let outcome = run
-            .game
-            .begin_hand_craft(&result, quantity, run.careful_craft);
+        let outcome = run.game.begin_hand_craft(&result, quantity, careful);
         let armed = outcome.is_ok();
         self.report(outcome);
         if armed {
-            self.clear_compile();
-            self.go(Mode::Compiling);
+            self.enter(ScreenState::Compiling(CompilingScreen::default()));
         } else {
             self.go(self.compile_exit_mode());
         }
@@ -306,20 +259,15 @@ impl App {
         self.go(self.compile_exit_mode());
     }
 
-    /// Disarms the batch and its screen state, refunding the unit in flight.
-    /// Shared by the abort key and by a hub that changes under the batch.
+    /// Disarms the batch, refunding the unit in flight. Shared by the abort
+    /// key and by a hub that changes under the batch, which leaves the bar
+    /// open until the hold moves.
     pub(crate) fn abort_compile(&mut self) {
         if let Some(game) = game_of_mut(&mut self.run) {
             game.abort_hand_craft();
         }
-        self.clear_compile();
-    }
-
-    /// The compile bar and its sub-tick carry back to nothing.
-    fn clear_compile(&mut self) {
-        if let Some(run) = &mut self.run {
-            run.compile_progress = None;
-            run.compile_ticks_carry = 0.0;
+        if let Some(bar) = self.place.compiling_mut() {
+            *bar = CompilingScreen::default();
         }
     }
 }

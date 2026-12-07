@@ -1276,6 +1276,7 @@ pub struct HandCraft {
 /// `ticks_total` is `Game::hand_craft_ticks`' own answer rather than a
 /// second multiplication of the constant, so the figure on screen and the
 /// time the loop spends cannot disagree.
+#[derive(Clone, Debug)]
 pub struct HandCraftProgress {
     pub item: crate::items::ItemId,
     /// 1-based: which unit of the batch is in flight, or the last one once

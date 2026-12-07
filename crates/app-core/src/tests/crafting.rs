@@ -58,6 +58,14 @@ fn open_compile_of(app: &mut App, item: &str) {
     );
 }
 
+/// What the quantity page is offering: an empty buffer reads as one.
+fn quantity_on_the_page(app: &App) -> u32 {
+    app.craft_quantity()
+        .expect("the quantity page is open")
+        .input
+        .value()
+}
+
 /// Opens Compile and picks the first recipe, leaving the app on the
 /// quantity page with something pending.
 fn open_quantity_page(app: &mut App) {
@@ -80,14 +88,20 @@ fn careful_compiling_toggles_on_the_quantity_page_and_never_leaks() {
     let mut app = test_app(700);
     open_quantity_page(&mut app);
     assert!(
-        !app.run.as_mut().unwrap().careful_craft,
+        !app.craft_quantity().is_some_and(|s| s.careful),
         "a page opens uncareful"
     );
 
     app.handle_key(GameKey::Char('c'));
-    assert!(app.run.as_mut().unwrap().careful_craft, "[C] turns it on");
+    assert!(
+        app.craft_quantity().is_some_and(|s| s.careful),
+        "[C] turns it on"
+    );
     app.handle_key(GameKey::Char('c'));
-    assert!(!app.run.as_mut().unwrap().careful_craft, "and off again");
+    assert!(
+        !app.craft_quantity().is_some_and(|s| s.careful),
+        "and off again"
+    );
 
     app.handle_key(GameKey::Char('c'));
     app.handle_key(GameKey::Esc);
@@ -96,7 +110,7 @@ fn careful_compiling_toggles_on_the_quantity_page_and_never_leaks() {
     assert!(app.hub_on_rail, "Esc on the Compile tab goes to the rail");
     open_quantity_page(&mut app);
     assert!(
-        !app.run.as_mut().unwrap().careful_craft,
+        !app.craft_quantity().is_some_and(|s| s.careful),
         "the next compile starts from the same place the last one did"
     );
 }
@@ -166,20 +180,20 @@ fn every_commit_path_charges_the_careful_price() {
 fn arrows_step_the_compile_quantity() {
     let mut app = test_app(700);
     open_quantity_page(&mut app);
-    assert_eq!(app.craft_quantity(), 1, "a page opens on one");
+    assert_eq!(quantity_on_the_page(&app), 1, "a page opens on one");
 
     app.handle_key(GameKey::Right);
     app.handle_key(GameKey::Right);
-    assert_eq!(app.craft_quantity(), 3, "Right increases");
+    assert_eq!(quantity_on_the_page(&app), 3, "Right increases");
 
     app.handle_key(GameKey::Left);
-    assert_eq!(app.craft_quantity(), 2, "Left decreases");
+    assert_eq!(quantity_on_the_page(&app), 2, "Left decreases");
 
     for _ in 0..5 {
         app.handle_key(GameKey::Left);
     }
     assert_eq!(
-        app.craft_quantity(),
+        quantity_on_the_page(&app),
         0,
         "and stops at zero rather than wrapping"
     );
@@ -202,20 +216,20 @@ fn shift_and_ctrl_reach_the_max_affordable_compile() {
     assert!(max >= 4, "the fixture should afford a batch worth halving");
 
     app.handle_key(GameKey::ShiftRight);
-    assert_eq!(app.craft_quantity(), max, "Shift lands on the end");
+    assert_eq!(quantity_on_the_page(&app), max, "Shift lands on the end");
 
     app.handle_key(GameKey::ShiftLeft);
-    assert_eq!(app.craft_quantity(), 0, "and on the other one");
+    assert_eq!(quantity_on_the_page(&app), 0, "and on the other one");
 
     app.handle_key(GameKey::CtrlRight);
     assert_eq!(
-        app.craft_quantity(),
+        quantity_on_the_page(&app),
         max.div_ceil(2),
         "Ctrl closes half the gap to it"
     );
     app.handle_key(GameKey::CtrlLeft);
     assert_eq!(
-        app.craft_quantity(),
+        quantity_on_the_page(&app),
         max.div_ceil(2) / 2,
         "and half the gap back to zero"
     );
@@ -232,10 +246,18 @@ fn an_arrow_and_a_typed_batch_are_the_same_quantity() {
     // the thirteen this used to type is now a refusal rather than a batch.
     app.handle_key(GameKey::Char('0'));
     app.handle_key(GameKey::Char('5'));
-    assert_eq!(app.craft_quantity(), 5, "digits still type a quantity");
+    assert_eq!(
+        quantity_on_the_page(&app),
+        5,
+        "digits still type a quantity"
+    );
 
     app.handle_key(GameKey::Right);
-    assert_eq!(app.craft_quantity(), 6, "and an arrow steps what was typed");
+    assert_eq!(
+        quantity_on_the_page(&app),
+        6,
+        "and an arrow steps what was typed"
+    );
 
     let before = held(&app, "ice_breaker");
     app.handle_key(GameKey::Enter);
@@ -316,10 +338,9 @@ fn a_compile_fills_at_the_selected_world_speed() {
             Mode::Compiling,
             "the batch should still be running"
         );
-        app.run
-            .as_ref()
+        app.compiling()
             .unwrap()
-            .compile_progress
+            .progress
             .as_ref()
             .unwrap()
             .ticks_done

@@ -1362,10 +1362,8 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         Mode::BuildProgram => build_commit(app),
         _ => None,
     };
-    // Read before `game` takes the whole of `app`, as the rows above are:
-    // the figure is derived from more than one field, so the borrow cannot
-    // be split at the call.
-    let craft_quantity = app.craft_quantity();
+    let craft_quantity = app.craft_quantity().cloned();
+    let compiling = app.compiling().cloned();
     // `App::outpost_post_candidates` takes `&self`, `sortie_squad_candidates`'s
     // own reason for running before `game` below takes `app.game_mut()`.
     let outpost_post_candidates = match app.mode() {
@@ -1632,19 +1630,16 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         ),
         Mode::CraftQuantity => {
             base_report::draw_popup_parent(popup_parent.as_ref(), painter, m);
-            draw_craft_quantity(
-                game,
-                run.pending_craft.clone(),
-                craft_quantity,
-                run.careful_craft,
-                refusal,
-                painter,
-                m,
-            )
+            if let Some(page) = &craft_quantity {
+                let quantity = page.input.value();
+                draw_craft_quantity(game, &page.result, quantity, page.careful, refusal, painter, m)
+            }
         }
         Mode::Compiling => {
             base_report::draw_popup_parent(popup_parent.as_ref(), painter, m);
-            draw_compiling(game, run.compile_progress.as_ref(), refusal, painter, m)
+            if let Some(bar) = &compiling {
+                draw_compiling(game, bar.progress.as_ref(), refusal, painter, m)
+            }
         }
         Mode::EraseQuantity => {
             if let Some(erase) = &erase {

@@ -174,18 +174,17 @@ const CRAFT_QUANTITY_ARROWS: &[&str] = &[
 /// disagreement `Game::craft_cost` exists to prevent.
 pub(super) fn draw_craft_quantity(
     game: &mut Game,
-    pending: Option<ItemId>,
+    result: &ItemId,
     quantity: u32,
     careful: bool,
     refusal: Option<&str>,
     painter: &Painter,
     m: &Metrics,
 ) {
-    let Some(result) = pending else { return };
     let status = game.player_status();
-    let cost = game.craft_cost(&result, careful);
+    let cost = game.craft_cost(result, careful);
     let mut rows = vec![
-        text_row(format!("Compile how many {}?", game.item_name(&result))),
+        text_row(format!("Compile how many {}?", game.item_name(result))),
         text_row(""),
     ];
     if !cost.is_empty() {
@@ -197,7 +196,7 @@ pub(super) fn draw_craft_quantity(
     rows.push(text_row(""));
     rows.push(text_row(format!(
         "Max affordable right now: {}",
-        game.max_craftable(&result, careful)
+        game.max_craftable(result, careful)
     )));
     rows.push(text_row(""));
     rows.push(text_row(format!(
@@ -236,7 +235,7 @@ const COMPILING_BAR_ROWS: f32 = 2.0;
 /// tick at a time by `App::advance_compile`.
 ///
 /// `progress` is `None` before the first tick lands and once the batch is
-/// over — `Run::compile_progress`'s own shape — so this draws nothing in
+/// over — `CompilingScreen::progress`'s own shape — so this draws nothing in
 /// either case, the same as every other screen `NEEDS_PENDING_STATE` in the
 /// gui's own census names for needing state a fresh app hasn't got.
 ///

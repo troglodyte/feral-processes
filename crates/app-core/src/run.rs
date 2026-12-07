@@ -66,16 +66,6 @@ pub struct Run {
     /// `App::take_pending_impacts`. Filled as the reveal releases lines so a
     /// frontend's floats land with the narration instead of ahead of it.
     pub(crate) pending_impacts: Vec<Impact>,
-    /// The compile `App::advance_compile` is driving while `Mode::Compiling`
-    /// is open — the engine's own report, so the bar can never show a
-    /// number the loop did not actually spend. `None` before the first tick
-    /// lands and once the batch is over, which is also the frame the mode
-    /// leaves `Mode::Compiling`.
-    pub compile_progress: Option<HandCraftProgress>,
-    /// Sub-tick carry against `world_speed`'s rate, `BattleReveal::
-    /// accumulated`'s reason: a frame covering less than one tick's worth of
-    /// wall-clock time must not be rounded away and lost.
-    pub(crate) compile_ticks_carry: f32,
     /// Where the cell cursor is aimed in `Mode::TacticalAim`, in **battle
     /// map** coordinates.
     ///
@@ -363,19 +353,6 @@ pub struct Run {
     /// same reason: a toggle left set would silently commit the next basket
     /// to repeat.
     pub route_standing: bool,
-    /// The recipe result picked in `Mode::Craft`, awaiting a quantity from
-    /// `Mode::CraftQuantity` before `Game::craft` is actually called.
-    pub pending_craft: Option<ItemId>,
-    /// Digits typed so far on the craft-quantity page.
-    pub craft_quantity_input: String,
-    /// Whether the pending compile spends extra material for a better
-    /// quality floor — see `Game::craft`.
-    ///
-    /// Cleared when the quantity page opens rather than when it closes, so
-    /// a toggle can never outlive the batch it was set for: the next
-    /// compile would otherwise quietly charge half again for a floor the
-    /// player did not ask for, on a page that had stopped mentioning it.
-    pub careful_craft: bool,
     /// The item picked in `Mode::WorkOrderPick`, awaiting a quantity from
     /// `Mode::WorkOrderQuantity` before `Game::queue_work_order` is called.
     /// The same two-page shape the compile flow uses.
@@ -442,8 +419,6 @@ impl Run {
             realtime_ticks_carry: 0.0,
             reveal: BattleReveal::default(),
             pending_impacts: Vec::new(),
-            compile_progress: None,
-            compile_ticks_carry: 0.0,
             tactical_cursor: None,
             tactical_target: None,
             pending_tactical: None,
@@ -500,9 +475,6 @@ impl Run {
             pending_dispatch_destination: None,
             route_cargo_amounts: Vec::new(),
             route_standing: false,
-            pending_craft: None,
-            craft_quantity_input: String::new(),
-            careful_craft: false,
             pending_order: None,
             order_quantity_input: String::new(),
             standing_order: false,

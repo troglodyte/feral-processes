@@ -25,7 +25,7 @@ pub use app::building::{
 };
 pub use app::canvas_editor::{CanvasFocus, CanvasView, Tool};
 pub use app::caravan::TRADER_ABSENCE_LINES;
-pub use app::crafting::{craft_list, craft_visible};
+pub use app::crafting::{CompilingScreen, CraftQuantityScreen, craft_list, craft_visible};
 pub use app::creation::{CREATION_COLOURS, CREATION_ICONS};
 pub use app::depot_filter::DepotFilterScreen;
 pub use app::dev_console::{DEV_CONSOLE_KEY, DEV_CONSOLE_TICKS, DevAction, DevConsoleRow};

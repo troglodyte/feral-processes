@@ -46,7 +46,7 @@ fn enter_picks_the_filtered_recipe_and_the_quantity_page_returns_to_it() {
     app.menu_selected = pos;
     app.handle_key(GameKey::Enter);
     assert_eq!(app.mode(), Mode::CraftQuantity);
-    assert_eq!(app.run.as_mut().unwrap().pending_craft, Some(last));
+    assert_eq!(app.craft_quantity().map(|s| s.result.clone()), Some(last));
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode(), Mode::Craft);
     assert_eq!(app.filter_text(), filter);
@@ -71,7 +71,7 @@ fn a_compile_filter_with_no_rows_picks_nothing() {
     type_text(&mut app, "qqq");
     app.handle_key(GameKey::Enter);
     assert_eq!(app.mode(), Mode::Craft);
-    assert!(app.run.as_mut().unwrap().pending_craft.is_none());
+    assert!(app.craft_quantity().is_none());
 }
 
 fn put_down_app(seed: u32) -> App {

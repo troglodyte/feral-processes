@@ -353,19 +353,6 @@ pub struct Run {
     /// same reason: a toggle left set would silently commit the next basket
     /// to repeat.
     pub route_standing: bool,
-    /// The item picked in `Mode::WorkOrderPick`, awaiting a quantity from
-    /// `Mode::WorkOrderQuantity` before `Game::queue_work_order` is called.
-    /// The same two-page shape the compile flow uses.
-    pub pending_order: Option<ItemId>,
-    /// Digits typed so far on the work-order quantity page.
-    pub order_quantity_input: String,
-    /// Whether the pending order is a level the base holds forever rather
-    /// than a batch it makes once — see `WorkOrder::standing`.
-    ///
-    /// Cleared where `careful_craft` is and for its reason: a flag that
-    /// outlived its page would turn the next batch into a standing order on
-    /// a screen that had gone back to saying nothing about it.
-    pub standing_order: bool,
     /// The screen last on screen in each hub that `HubKind::remembers`,
     /// indexed by `Hub::slot`, so `b` and `i` reopen where the player left
     /// off. `None` until a hub has been opened, which lands on its first
@@ -475,9 +462,6 @@ impl Run {
             pending_dispatch_destination: None,
             route_cargo_amounts: Vec::new(),
             route_standing: false,
-            pending_order: None,
-            order_quantity_input: String::new(),
-            standing_order: false,
             hub_last: [const { None }; Hub::ALL.len()],
             site_return: None,
             command_return_row: None,

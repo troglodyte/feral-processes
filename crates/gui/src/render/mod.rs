@@ -1364,6 +1364,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
     };
     let craft_quantity = app.craft_quantity().cloned();
     let compiling = app.compiling().cloned();
+    let work_order = app.work_order().cloned();
     // `App::outpost_post_candidates` takes `&self`, `sortie_squad_candidates`'s
     // own reason for running before `game` below takes `app.game_mut()`.
     let outpost_post_candidates = match app.mode() {
@@ -1652,15 +1653,17 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         }
         Mode::WorkOrderQuantity => {
             base_report::draw_popup_parent(popup_parent.as_ref(), painter, m);
-            draw_work_order_quantity(
-                game,
-                run.pending_order.clone(),
-                &run.order_quantity_input,
-                run.standing_order,
-                refusal,
-                painter,
-                m,
-            )
+            if let Some(order) = &work_order {
+                draw_work_order_quantity(
+                    game,
+                    &order.item,
+                    order.input.text(),
+                    order.standing,
+                    refusal,
+                    painter,
+                    m,
+                )
+            }
         }
         Mode::RemoveConfirm => draw_remove_confirm(selected, refusal, painter, m),
         Mode::InspectDirection => draw_direction_prompt(

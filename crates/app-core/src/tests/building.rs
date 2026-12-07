@@ -855,14 +855,20 @@ fn the_standing_toggle_files_an_order_that_holds_a_level() {
     let mut app = app_inside_a_small_base(252, false);
     open_order_quantity_page(&mut app);
     assert!(
-        !app.run.as_mut().unwrap().standing_order,
+        !app.work_order().is_some_and(|s| s.standing),
         "an order is a batch unless asked"
     );
 
     app.handle_key(GameKey::Char('s'));
-    assert!(app.run.as_mut().unwrap().standing_order, "[S] turns it on");
+    assert!(
+        app.work_order().is_some_and(|s| s.standing),
+        "[S] turns it on"
+    );
     app.handle_key(GameKey::Char('s'));
-    assert!(!app.run.as_mut().unwrap().standing_order, "and off again");
+    assert!(
+        !app.work_order().is_some_and(|s| s.standing),
+        "and off again"
+    );
 
     app.handle_key(GameKey::Char('s'));
     app.handle_key(GameKey::Char('3'));
@@ -888,7 +894,7 @@ fn the_standing_flag_does_not_outlive_its_order() {
     open_order_quantity_page(&mut app);
     app.handle_key(GameKey::Char('s'));
     assert!(
-        app.run.as_mut().unwrap().standing_order,
+        app.work_order().is_some_and(|s| s.standing),
         "precondition: the flag is set"
     );
 
@@ -898,7 +904,7 @@ fn the_standing_flag_does_not_outlive_its_order() {
 
     assert_eq!(app.mode(), Mode::WorkOrderQuantity);
     assert!(
-        !app.run.as_mut().unwrap().standing_order,
+        !app.work_order().is_some_and(|s| s.standing),
         "and a fresh order opens as a batch"
     );
 }

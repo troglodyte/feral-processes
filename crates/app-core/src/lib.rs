@@ -21,7 +21,7 @@ pub use app::base_report::{BASE_REPORT_PAGES, base_page_flag};
 pub use app::breeding::BreedScreen;
 pub use app::building::{
     BuildMenu, BuildRow, Roster, RosterRow, StaffAction, StaffRow, Staffing, WorkOrderRow,
-    roster_rows,
+    WorkOrderScreen, roster_rows,
 };
 pub use app::canvas_editor::{CanvasFocus, CanvasView, Tool};
 pub use app::caravan::TRADER_ABSENCE_LINES;

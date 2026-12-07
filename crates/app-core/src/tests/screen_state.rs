@@ -72,6 +72,7 @@ const HELD: &[Mode] = &[
     Mode::TradeProgramConfirm,
     Mode::CraftQuantity,
     Mode::Compiling,
+    Mode::WorkOrderQuantity,
 ];
 
 /// Modes that open on a bare `go` and may also be handed state.

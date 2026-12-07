@@ -328,7 +328,7 @@ fn page_keys_inside_a_work_order_popup_do_not_change_page() {
     }
     app.handle_key(GameKey::Char('7'));
     assert_eq!(
-        app.run.as_mut().unwrap().order_quantity_input,
+        app.work_order().unwrap().input.text(),
         "7",
         "text entry still lands"
     );

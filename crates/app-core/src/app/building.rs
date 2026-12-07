@@ -768,6 +768,30 @@ impl App {
 
 pub(crate) const OUT_OF_BASE: &str = "Not from down here — that's back at the base.";
 
+/// What the work-order quantity page holds: the item picked, the digits
+/// typed, and whether the order is a level the base holds forever rather
+/// than a batch it makes once (`WorkOrder::standing`).
+///
+/// The flag is the page's and dies with it: one that outlived its order
+/// would turn the next batch into a standing order on a screen that had gone
+/// back to saying nothing about it.
+#[derive(Clone, Debug)]
+pub struct WorkOrderScreen {
+    pub item: ItemId,
+    pub input: QuantityInput,
+    pub standing: bool,
+}
+
+impl WorkOrderScreen {
+    pub fn new(item: ItemId) -> Self {
+        Self {
+            item,
+            input: QuantityInput::default(),
+            standing: false,
+        }
+    }
+}
+
 /// One row on `Mode::WorkOrders` — either a queued order or the trailing
 /// row that starts a new one.
 ///
@@ -860,10 +884,6 @@ impl App {
             if self.refuse_outside_base() {
                 return;
             }
-            if let Some(run) = &mut self.run {
-                run.pending_order = None;
-                run.order_quantity_input.clear();
-            }
             self.go(Mode::WorkOrderPick);
             self.menu_selected = 0;
         }
@@ -897,72 +917,31 @@ impl App {
         }
         let items = self.orderable_items();
         if let Some(idx) = self.selected_index(key, items.len()) {
-            if let Some(run) = &mut self.run {
-                run.pending_order = Some(items[idx].0.clone());
-                run.order_quantity_input.clear();
-            }
-            // Cleared on the way in rather than on the way out, exactly as
-            // `careful_craft` is: a flag left set would file the next batch
-            // as a level the base holds forever, from a page that had gone
-            // back to saying nothing about it.
-            if let Some(run) = &mut self.run {
-                run.standing_order = false;
-            }
-            self.go(Mode::WorkOrderQuantity);
+            self.enter(ScreenState::WorkOrder(WorkOrderScreen::new(
+                items[idx].0.clone(),
+            )));
         }
     }
 
     /// Digits and Enter, the shape `Mode::CraftQuantity` already uses, plus
     /// `[S]` for a standing order — the careful-compile toggle's shape one
-    /// screen over, cleared on the way in for the same reason. A key rather
-    /// than a digit, which belongs to the quantity.
+    /// screen over. A key rather than a digit, which belongs to the quantity.
     pub(crate) fn handle_work_order_quantity_key(&mut self, key: GameKey) {
+        let Some(screen) = self.place.work_order_mut() else {
+            return;
+        };
+        if screen.input.edit(key) {
+            return;
+        }
         match key {
-            GameKey::Esc => {
-                if let Some(run) = &mut self.run {
-                    run.pending_order = None;
-                    run.order_quantity_input.clear();
-                }
-                self.go(Mode::WorkOrderPick);
-            }
-            GameKey::Backspace => {
-                if let Some(run) = &mut self.run {
-                    run.order_quantity_input.pop();
-                }
-            }
-            GameKey::Char(c)
-                if c.is_ascii_digit()
-                    && self
-                        .run
-                        .as_ref()
-                        .is_some_and(|run| run.order_quantity_input.len() < 4) =>
-            {
-                if let Some(run) = &mut self.run {
-                    run.order_quantity_input.push(c);
-                }
-            }
-            GameKey::Char('s') | GameKey::Char('S') => {
-                if let Some(run) = &mut self.run {
-                    run.standing_order = !run.standing_order;
-                }
-            }
+            GameKey::Esc => self.go(Mode::WorkOrderPick),
+            GameKey::Char('s') | GameKey::Char('S') => screen.standing = !screen.standing,
             GameKey::Enter => {
-                let Some(item) = self.run.as_mut().and_then(|run| run.pending_order.take()) else {
-                    self.go(Mode::WorkOrders);
-                    return;
-                };
-                let typed = self
-                    .run
-                    .as_ref()
-                    .map_or("", |run| run.order_quantity_input.as_str());
-                let qty: u32 = typed.parse().unwrap_or(1).max(1);
-                if let Some(run) = &mut self.run {
-                    run.order_quantity_input.clear();
-                }
-                let order = if self.run.as_ref().is_some_and(|run| run.standing_order) {
-                    WorkOrder::level(item, qty)
+                let qty = screen.input.value().max(1);
+                let order = if screen.standing {
+                    WorkOrder::level(screen.item.clone(), qty)
                 } else {
-                    WorkOrder::batch(item, qty)
+                    WorkOrder::batch(screen.item.clone(), qty)
                 };
                 if let Some(game) = game_of_mut(&mut self.run) {
                     self.status_line = game.queue_work_order(order).err();

@@ -11,7 +11,7 @@ use crate::{
     DepotFilterScreen, DevelopScreen, DownedScreen, EquipSwapScreen, EraseScreen, ExtractScreen,
     FieldRoutineScreen, FuseScreen, ItemActionScreen, ItemDescribeScreen, MachineRecipeScreen,
     ModCopyScreen, Mode, RefactorScreen, RefitCopyScreen, RenameScreen, RigToolScreen,
-    RoutinesScreen, SiphonScreen, SpliceRigScreen, TradeScreen,
+    RoutinesScreen, SiphonScreen, SpliceRigScreen, TradeScreen, WorkOrderScreen,
 };
 
 /// The data a screen holds while it is open. A mode that holds nothing is
@@ -46,6 +46,7 @@ pub enum ScreenState {
     Trade(TradeScreen),
     CraftQuantity(CraftQuantityScreen),
     Compiling(CompilingScreen),
+    WorkOrder(WorkOrderScreen),
 }
 
 impl ScreenState {
@@ -77,6 +78,7 @@ impl ScreenState {
             ScreenState::Trade(s) => Some(s.mode()),
             ScreenState::CraftQuantity(_) => Some(Mode::CraftQuantity),
             ScreenState::Compiling(_) => Some(Mode::Compiling),
+            ScreenState::WorkOrder(_) => Some(Mode::WorkOrderQuantity),
         }
     }
 }
@@ -233,6 +235,7 @@ held! {
     Trade(TradeScreen): trade;
     CraftQuantity(CraftQuantityScreen): craft_quantity;
     Compiling(CompilingScreen): compiling;
+    WorkOrder(WorkOrderScreen): work_order;
 }
 
 held_mut! {
@@ -252,6 +255,7 @@ held_mut! {
     Trade(TradeScreen): trade_mut;
     CraftQuantity(CraftQuantityScreen): craft_quantity_mut;
     Compiling(CompilingScreen): compiling_mut;
+    WorkOrder(WorkOrderScreen): work_order_mut;
 }
 
 impl App {
@@ -503,8 +507,13 @@ pub fn screen(mode: Mode) -> Screen {
             holds_state: true,
             ..MAP
         },
-        Mode::WorkOrderPick | Mode::WorkOrderQuantity => Screen {
+        Mode::WorkOrderPick => Screen {
             popup_parent: Some(Mode::WorkOrders),
+            ..MAP
+        },
+        Mode::WorkOrderQuantity => Screen {
+            popup_parent: Some(Mode::WorkOrders),
+            holds_state: true,
             ..MAP
         },
         Mode::StructureAssign => Screen {

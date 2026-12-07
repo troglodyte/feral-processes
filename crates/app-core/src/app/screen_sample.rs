@@ -8,7 +8,7 @@ use crate::{
     ExtractScreen, FieldRoutineScreen, FuseScreen, Game, GearCopy, GearInspect, ItemActionScreen,
     ItemDescribeScreen, MENU_SCAN_RADIUS, MachineRecipeScreen, ModCopyScreen, Mode, QuantityInput,
     RefactorScreen, RefitCopyScreen, RenameScreen, RigToolScreen, RoutinesScreen, ScreenState,
-    SiphonScreen, SpliceRigScreen, TradeChoice, TradeOrigin, TradeScreen, screen,
+    SiphonScreen, SpliceRigScreen, TradeChoice, TradeOrigin, TradeScreen, WorkOrderScreen, screen,
 };
 use feral_processes_engine::items::{EquipmentSlot, ItemId};
 use feral_processes_engine::views::{DepotFilterView, MachineRecipeView, RigToolView};
@@ -168,6 +168,9 @@ pub fn sample_state(mode: Mode, game: &mut Game) -> Option<ScreenState> {
             ScreenState::CraftQuantity(CraftQuantityScreen::new(ItemId::from("ice_breaker")))
         }
         Mode::Compiling => ScreenState::Compiling(CompilingScreen::default()),
+        Mode::WorkOrderQuantity => {
+            ScreenState::WorkOrder(WorkOrderScreen::new(ItemId::from("ice_breaker")))
+        }
         Mode::ItemDescribe => ScreenState::ItemDescribe(ItemDescribeScreen {
             inspect: GearInspect {
                 copy: GearCopy::plain(ItemId::from("crash_handler")),

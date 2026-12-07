@@ -92,7 +92,7 @@ impl App {
             self.leave_site_screen(Mode::Settlement);
             return;
         }
-        let Some(settlement_key) = self.pending_settlement else {
+        let Some(settlement_key) = self.run.as_ref().and_then(|run| run.pending_settlement) else {
             self.settlement_amounts.clear();
             self.mode = Mode::Playing;
             return;
@@ -108,7 +108,9 @@ impl App {
             // state, or which one you left by decides what a later reader
             // sees.
             self.settlement_amounts.clear();
-            self.pending_settlement = None;
+            if let Some(run) = &mut self.run {
+                run.pending_settlement = None;
+            }
             self.mode = Mode::Playing;
             return;
         };
@@ -216,7 +218,9 @@ impl App {
             .is_some_and(|g| g.settlement_view(key).is_none())
         {
             self.settlement_amounts.clear();
-            self.pending_settlement = None;
+            if let Some(run) = &mut self.run {
+                run.pending_settlement = None;
+            }
             self.mode = Mode::Playing;
         }
     }

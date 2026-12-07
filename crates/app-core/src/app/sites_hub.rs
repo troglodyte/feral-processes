@@ -233,8 +233,12 @@ impl App {
         });
         match back {
             Some((key, mode)) => {
-                self.pending_settlement = None;
-                self.pending_outpost = None;
+                if let Some(run) = &mut self.run {
+                    run.pending_settlement = None;
+                }
+                if let Some(run) = &mut self.run {
+                    run.pending_outpost = None;
+                }
                 self.enter_hub_at(Hub::Base, key, mode);
                 self.hub_on_rail = false;
             }
@@ -302,7 +306,9 @@ impl App {
                     self.refuse(WALK_TO_TRADE);
                     return;
                 }
-                self.pending_settlement = Some(k);
+                if let Some(run) = &mut self.run {
+                    run.pending_settlement = Some(k);
+                }
                 if let Some(game) = self.game_mut() {
                     game.record_shelf_seen(k);
                 }
@@ -314,7 +320,9 @@ impl App {
                     self.refuse(WALK_TO_BOARD);
                     return;
                 }
-                self.pending_settlement = Some(k);
+                if let Some(run) = &mut self.run {
+                    run.pending_settlement = Some(k);
+                }
                 self.launch_from_site(Mode::SettlementBoard);
             }
             (Mode::SiteJobs, Some(RouteDestinationId::Settlement(k)), GameKey::Char('A')) => {
@@ -385,7 +393,9 @@ impl App {
                     self.refuse("There's nothing standing at this outpost to take.");
                     return;
                 }
-                self.pending_outpost = Some(t);
+                if let Some(run) = &mut self.run {
+                    run.pending_outpost = Some(t);
+                }
                 self.remember_site_tab();
                 self.open_transfer(offer, Vec::new(), None, 0, TransferSource::Outpost(t));
             }
@@ -430,7 +440,9 @@ impl App {
         let went = outcome.is_ok();
         self.report(outcome);
         if went {
-            self.pending_settlement = None;
+            if let Some(run) = &mut self.run {
+                run.pending_settlement = None;
+            }
             self.mode = Mode::Playing;
             self.after_world_action(true, false, 0);
         }
@@ -467,7 +479,9 @@ impl App {
             self.refuse(POST_REACH_REFUSAL);
             return;
         }
-        self.pending_outpost = Some(tile);
+        if let Some(run) = &mut self.run {
+            run.pending_outpost = Some(tile);
+        }
         self.launch_from_site(Mode::OutpostPost);
     }
 }

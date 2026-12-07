@@ -94,7 +94,7 @@ fn esc_returns_to_the_settlement_page_and_clears_the_basket() {
 
     assert_eq!(app.mode, Mode::Settlement);
     assert_eq!(
-        app.pending_settlement,
+        app.run.as_mut().unwrap().pending_settlement,
         Some(key),
         "backing out of the shelf does not leave the town"
     );

@@ -86,6 +86,9 @@ fn dirty_the_screens(run: &mut Run) {
             body: Vec::new(),
         });
     run.ending_page = 1;
+    run.pending_settlement = Some(SettlementKey { rx: 5, ry: 5 });
+    run.pending_outpost = Some((3, 4));
+    run.outpost_name.set("half a name");
     let copy = GearCopy::plain(ItemId::from("core_fragment"));
     run.pending_inventory_item = Some(copy.clone());
     run.mod_copy = Some(copy.clone());
@@ -155,6 +158,9 @@ fn assert_screens_start_clean(run: &Run) {
     assert!(run.pending_perk_report.is_none());
     assert!(run.ending_screens.is_empty());
     assert_eq!(run.ending_page, 0);
+    assert_eq!(run.pending_settlement, None);
+    assert_eq!(run.pending_outpost, None);
+    assert_eq!(run.outpost_name.as_str(), "");
     assert_eq!(run.pending_inventory_item, None);
     assert_eq!(run.mod_copy, None);
     assert_eq!(run.refit_copy, None);

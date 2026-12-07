@@ -21,7 +21,7 @@ impl App {
     /// be found (an outpost cannot move, so this only ever happens if the
     /// tile's own record vanished, which nothing yet does to it).
     pub fn outpost_report(&mut self) -> Option<OutpostReport> {
-        let tile = self.pending_outpost?;
+        let tile = self.run.as_ref()?.pending_outpost?;
         game_of_mut(&mut self.run)?.outpost_report(tile)
     }
 
@@ -43,12 +43,14 @@ impl App {
 
     pub(crate) fn handle_outpost_visit_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.pending_outpost = None;
+            if let Some(run) = &mut self.run {
+                run.pending_outpost = None;
+            }
             self.status_line = None;
             self.mode = Mode::Playing;
             return;
         }
-        let Some(tile) = self.pending_outpost else {
+        let Some(tile) = self.run.as_ref().and_then(|run| run.pending_outpost) else {
             self.mode = Mode::Playing;
             return;
         };
@@ -107,12 +109,12 @@ impl App {
     /// Opens the name field holding the outpost's current name. From the
     /// site page the tab is remembered so Enter and Esc come back to it.
     pub(crate) fn open_outpost_name(&mut self, tile: (i32, i32), from_hub: bool) {
-        let Some(game) = game_of(&self.run) else {
+        let Some(run) = &mut self.run else {
             return;
         };
-        let name = game.outpost_destination_name(tile);
-        self.outpost_name.set(name);
-        self.pending_outpost = Some(tile);
+        let name = run.game.outpost_destination_name(tile);
+        run.outpost_name.set(name);
+        run.pending_outpost = Some(tile);
         if from_hub {
             self.launch_from_site(Mode::OutpostName);
         } else {
@@ -122,7 +124,7 @@ impl App {
     }
 
     pub(crate) fn handle_outpost_name_key(&mut self, key: GameKey) {
-        let Some(tile) = self.pending_outpost else {
+        let Some(tile) = self.run.as_ref().and_then(|run| run.pending_outpost) else {
             self.mode = Mode::Playing;
             return;
         };
@@ -132,10 +134,10 @@ impl App {
                 self.leave_site_screen(Mode::OutpostVisit);
             }
             GameKey::Enter => {
-                let Some(game) = game_of_mut(&mut self.run) else {
+                let Some(run) = &mut self.run else {
                     return;
                 };
-                match game.rename_outpost(tile, self.outpost_name.as_str()) {
+                match run.game.rename_outpost(tile, run.outpost_name.as_str()) {
                     Ok(()) => {
                         self.status_line = None;
                         self.leave_site_screen(Mode::OutpostVisit);
@@ -144,7 +146,9 @@ impl App {
                 }
             }
             key => {
-                self.outpost_name.edit(key, OUTPOST_NAME_MAX);
+                if let Some(run) = &mut self.run {
+                    run.outpost_name.edit(key, OUTPOST_NAME_MAX);
+                }
             }
         }
     }
@@ -155,7 +159,7 @@ impl App {
             self.leave_site_screen(Mode::OutpostVisit);
             return;
         }
-        let Some(tile) = self.pending_outpost else {
+        let Some(tile) = self.run.as_ref().and_then(|run| run.pending_outpost) else {
             self.mode = Mode::Playing;
             return;
         };

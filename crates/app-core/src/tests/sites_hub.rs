@@ -427,7 +427,7 @@ fn opening_the_market_from_the_hub_remembers_the_shelf() {
 #[test]
 fn esc_from_the_market_opened_on_the_visit_page_still_returns_there() {
     let mut app = app_beside_birch(7122);
-    app.pending_settlement = Some(TOWN_B);
+    app.run.as_mut().unwrap().pending_settlement = Some(TOWN_B);
     app.mode = Mode::Settlement;
     app.handle_key(GameKey::Char('M'));
     assert_eq!(app.mode, Mode::SettlementMarket);
@@ -729,7 +729,7 @@ fn arriving_within_reach_opens_the_town_page() {
         Mode::Settlement,
         "arriving in reach opens the page"
     );
-    assert_eq!(app.pending_settlement, Some(TOWN_A));
+    assert_eq!(app.run.as_mut().unwrap().pending_settlement, Some(TOWN_A));
     assert!(app.game_mut().unwrap().take_visit().is_none());
 }
 
@@ -851,10 +851,10 @@ fn n_opens_the_field_holding_the_current_name() {
     app.handle_key(GameKey::Char('N'));
 
     assert_eq!(app.mode, Mode::OutpostName);
-    assert_eq!(app.outpost_name.as_str(), "Quarry");
+    assert_eq!(app.run.as_mut().unwrap().outpost_name.as_str(), "Quarry");
     app.handle_key(GameKey::Backspace);
     assert_eq!(
-        app.outpost_name.as_str(),
+        app.run.as_mut().unwrap().outpost_name.as_str(),
         "Quarr",
         "cursor starts at the end"
     );

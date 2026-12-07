@@ -60,7 +60,7 @@ fn app_at_an_allied_town(seed: u32) -> (App, SettlementKey) {
     let _ = std::fs::remove_file(&path);
 
     set_standing(&mut app, key, SETTLEMENT_ALLIED_STANDING);
-    app.pending_settlement = Some(key);
+    app.run.as_mut().unwrap().pending_settlement = Some(key);
     app.mode = Mode::Settlement;
     (app, key)
 }
@@ -146,7 +146,7 @@ fn t_on_the_town_page_sends_you_home_and_closes_the_page() {
         Mode::Playing,
         "the page stayed open describing a town that is now far away"
     );
-    assert_eq!(app.pending_settlement, None);
+    assert_eq!(app.run.as_mut().unwrap().pending_settlement, None);
 }
 
 #[test]

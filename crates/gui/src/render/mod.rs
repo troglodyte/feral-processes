@@ -1181,22 +1181,26 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
     // takes `&self`, so it has to run before `game` below takes `&mut
     // app.game`.
     let settlement_market = match app.mode {
-        Mode::SettlementMarket => app.pending_settlement.and_then(|key| {
-            app.game_mut()
-                .and_then(|g| g.settlement_view(key))
-                .map(|view| {
-                    let cells = (0..view.offers.len() + view.sells.len())
-                        .map(|row| {
-                            (
-                                app.settlement_amounts.get(row).copied().unwrap_or(0),
-                                app.settlement_ceiling(&view, row),
-                            )
-                        })
-                        .collect();
-                    let purse = app.settlement_purse_after(&view);
-                    SettlementMarketBasket { view, cells, purse }
-                })
-        }),
+        Mode::SettlementMarket => app
+            .run
+            .as_ref()
+            .and_then(|run| run.pending_settlement)
+            .and_then(|key| {
+                app.game_mut()
+                    .and_then(|g| g.settlement_view(key))
+                    .map(|view| {
+                        let cells = (0..view.offers.len() + view.sells.len())
+                            .map(|row| {
+                                (
+                                    app.settlement_amounts.get(row).copied().unwrap_or(0),
+                                    app.settlement_ceiling(&view, row),
+                                )
+                            })
+                            .collect();
+                        let purse = app.settlement_purse_after(&view);
+                        SettlementMarketBasket { view, cells, purse }
+                    })
+            }),
         _ => None,
     };
     // The hub's sortie list, `settlement_market`'s reason one rung up:
@@ -1592,10 +1596,10 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         Mode::CellDescribe => {
             stack::draw_cell_describe(run.pending_description.as_deref(), refusal, painter, m)
         }
-        Mode::Settlement => draw_settlement(game, app.pending_settlement, refusal, painter, m),
+        Mode::Settlement => draw_settlement(game, run.pending_settlement, refusal, painter, m),
         Mode::SettlementBoard => settlement_board::draw_settlement_board(
             game,
-            app.pending_settlement,
+            run.pending_settlement,
             (&town_active, &town_offers),
             selected,
             refusal,
@@ -1604,7 +1608,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         ),
         Mode::SettlementMarket => draw_settlement_market(
             game,
-            app.pending_settlement,
+            run.pending_settlement,
             settlement_market,
             selected,
             refusal,
@@ -1612,9 +1616,9 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
             m,
         ),
         Mode::OutpostVisit => {
-            draw_outpost_visit(game, app.pending_outpost, selected, refusal, painter, m)
+            draw_outpost_visit(game, run.pending_outpost, selected, refusal, painter, m)
         }
-        Mode::OutpostName => outposts::draw_outpost_name(&app.outpost_name, refusal, painter, m),
+        Mode::OutpostName => outposts::draw_outpost_name(&run.outpost_name, refusal, painter, m),
         Mode::OutpostPost => {
             draw_outpost_post(&outpost_post_candidates, selected, refusal, painter, m)
         }

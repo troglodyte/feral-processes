@@ -754,11 +754,15 @@ impl App {
         {
             match visit {
                 Visit::Settlement(key) => {
-                    self.pending_settlement = Some(key);
+                    if let Some(run) = &mut self.run {
+                        run.pending_settlement = Some(key);
+                    }
                     self.mode = Mode::Settlement;
                 }
                 Visit::Outpost(tile) => {
-                    self.pending_outpost = Some(tile);
+                    if let Some(run) = &mut self.run {
+                        run.pending_outpost = Some(tile);
+                    }
                     self.mode = Mode::OutpostVisit;
                 }
             }

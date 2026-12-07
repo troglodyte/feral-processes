@@ -87,6 +87,7 @@ pub use app::structure_hub::structure_page;
 pub use app::tactical::prop_readout;
 pub use app::tactical::tactical_items_visible;
 pub use app::telemetry::append_records;
+pub use app::trade::TradeScreen;
 pub use app::trade::{TradeVisible, trade_sellable, trade_visible};
 pub use feral_processes_engine::ProgramRole;
 pub use text_field::TextField;
@@ -2553,7 +2554,7 @@ pub enum TradeOrigin {
 /// one they picked is not recoverable from the id (see
 /// `components::GearCopies`). `Buy` carries none because a trader's stock is
 /// always ordinary.
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub enum TradeChoice {
     /// Which *copy* is being sold, not just which item — a fused or rare
     /// copy is a different physical thing from its plain spares, and the

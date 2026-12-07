@@ -389,23 +389,6 @@ pub struct Run {
     /// outlived its page would turn the next batch into a standing order on
     /// a screen that had gone back to saying nothing about it.
     pub standing_order: bool,
-    /// The trading post picked in `Mode::Trade`, awaiting a line-item pick
-    /// from `Mode::TradeAction`.
-    pub pending_trade_structure: Option<Entity>,
-    /// The sell/buy line item picked in `Mode::TradeAction`, awaiting a
-    /// quantity from `Mode::TradeQuantity` before `Game::sell_item`/
-    /// `Game::buy_item` is actually called.
-    pub pending_trade_choice: Option<TradeChoice>,
-    /// Which screen the in-flight trade was started from — see
-    /// `TradeOrigin`. Set when a trade begins, read when it ends.
-    pub trade_origin: TradeOrigin,
-    /// The program picked in `Mode::TradeAction`, awaiting confirmation in
-    /// `Mode::TradeProgramConfirm`. Holds the whole priced row rather than
-    /// just the entity, so the confirmation shows the payout and detach list
-    /// the player was actually offered.
-    pub pending_trade_program: Option<ProgramSaleOption>,
-    /// Digits typed so far on the trade-quantity page.
-    pub trade_quantity_input: String,
     /// The screen last on screen in each hub that `HubKind::remembers`,
     /// indexed by `Hub::slot`, so `b` and `i` reopen where the player left
     /// off. `None` until a hub has been opened, which lands on its first
@@ -523,11 +506,6 @@ impl Run {
             pending_order: None,
             order_quantity_input: String::new(),
             standing_order: false,
-            pending_trade_structure: None,
-            pending_trade_choice: None,
-            trade_origin: TradeOrigin::Trader,
-            pending_trade_program: None,
-            trade_quantity_input: String::new(),
             hub_last: [const { None }; Hub::ALL.len()],
             site_return: None,
             command_return_row: None,

@@ -7,7 +7,7 @@ pub(super) const CENSUS_REFUSAL: &str = "Requires Zone 3 first.";
 /// Each draws nothing at all here, so the census can say where a refusal
 /// must *not* appear on them but not where it must. Their `draw_popup`
 /// calls are threaded the same way every other one is.
-const NEEDS_PENDING_STATE: [Mode; 26] = [
+const NEEDS_PENDING_STATE: [Mode; 23] = [
     // A member's page needs a held member, which a fresh run has not got.
     Mode::PartyMember,
     // The Sites tabs are shared by every site, so `settle_hub` cannot adopt
@@ -38,10 +38,7 @@ const NEEDS_PENDING_STATE: [Mode; 26] = [
     Mode::Excavate,
     Mode::Stockpile,
     Mode::WallBox,
-    Mode::TradeAction,
-    Mode::TradeQuantity,
     Mode::StackMarket,
-    Mode::TradeProgramConfirm,
     Mode::StructureAssign,
     // The market needs a settlement actually adjacent, which the
     // census app never places — `StackMarket`'s case, one vendor over.
@@ -90,14 +87,27 @@ fn every_screen_draws_a_refusal_exactly_once() {
     let mut owner = crate::render::test_support::playing_app_around(
         crate::render::test_support::game_with_a_free_and_a_wielded_program(CENSUS_SEED),
     );
+    // The trade pages read a post's stock and the program it would buy.
+    let mut trader = crate::render::test_support::playing_app_around(
+        crate::render::test_support::game_beside_a_trading_post(CENSUS_SEED),
+    );
     let mut fx = Fx::new();
+    let sampled = |app: &mut feral_processes_app_core::App, mode: Mode| {
+        app.game_mut()
+            .and_then(|g| feral_processes_app_core::sample_state(mode, g))
+            .is_some()
+    };
     for &mode in Mode::ALL {
-        let needs_programs = feral_processes_app_core::screen(mode).holds_state
-            && app
-                .game_mut()
-                .and_then(|g| feral_processes_app_core::sample_state(mode, g))
-                .is_none();
-        let target = if needs_programs { &mut owner } else { &mut app };
+        let holds = feral_processes_app_core::screen(mode).holds_state;
+        // The first app whose game can name what the screen holds: the fresh
+        // run, then the one that owns programs, then the one beside a post.
+        let target = if !holds || sampled(&mut app, mode) {
+            &mut app
+        } else if sampled(&mut owner, mode) {
+            &mut owner
+        } else {
+            &mut trader
+        };
         let drawn = refusals_drawn(target, &mut fx, mode);
         if SITE_PAGES.contains(&mode) {
             // Which site pages have a site to draw depends on the map: a

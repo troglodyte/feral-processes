@@ -4,6 +4,7 @@
 use super::support::*;
 use crate::app::screen::landing;
 use crate::*;
+use feral_processes_engine::items::ids;
 
 fn a_sample(mode: Mode) -> ScreenState {
     let mut app = app_in_base_with_programs(7100, 2);
@@ -66,10 +67,13 @@ const HELD: &[Mode] = &[
     Mode::RefitCopy,
     Mode::EquipSwap,
     Mode::CompanionEquip,
+    Mode::TradeAction,
+    Mode::TradeQuantity,
+    Mode::TradeProgramConfirm,
 ];
 
 /// Modes that open on a bare `go` and may also be handed state.
-const MAY_HOLD: &[Mode] = &[Mode::Breed, Mode::DownedPrograms];
+const MAY_HOLD: &[Mode] = &[Mode::Breed, Mode::DownedPrograms, Mode::Trade];
 
 #[test]
 fn the_table_marks_exactly_the_screens_that_hold_state() {
@@ -251,8 +255,18 @@ fn a_held_page_the_hub_cannot_move_off_closes_when_its_structure_goes() {
 #[test]
 fn a_screen_that_holds_data_has_a_sample_and_the_rest_have_none() {
     let mut app = app_in_base_with_programs(7113, 2);
-    let game = app.game_mut().unwrap();
+    // The trade pages read a post's stock, so they are sampled beside one.
+    let mut trader = app_at_a_trading_post(7117, &[(ids::CORE_FRAGMENT, 5)]);
     for &mode in Mode::ALL {
+        let at_a_post = matches!(
+            mode,
+            Mode::TradeAction | Mode::TradeQuantity | Mode::TradeProgramConfirm
+        );
+        let game = if at_a_post {
+            trader.game_mut().unwrap()
+        } else {
+            app.game_mut().unwrap()
+        };
         assert_eq!(
             sample_state(mode, game).is_some(),
             screen(mode).holds_state || screen(mode).may_hold_state,

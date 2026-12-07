@@ -196,7 +196,7 @@ pub struct StackMarketView {
 /// `Clone` because the confirmation screen holds the row the player picked
 /// rather than re-querying: the price and the detach list it is asking them
 /// to agree to must be the ones they were shown.
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct ProgramSaleOption {
     pub entity: Entity,
     pub name: String,

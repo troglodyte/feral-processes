@@ -304,13 +304,10 @@ impl App {
                 let structure = *only;
                 self.execute_trade(structure, TradeChoice::Sell(copy), 1);
             }
-            _ => {
-                if let Some(run) = &mut self.run {
-                    run.pending_trade_choice = Some(TradeChoice::Sell(copy));
-                    run.trade_origin = TradeOrigin::Inventory(None);
-                }
-                self.go(Mode::Trade);
-            }
+            _ => self.enter(ScreenState::Trade(TradeScreen::Picker {
+                choice: Some(TradeChoice::Sell(copy)),
+                origin: TradeOrigin::Inventory(None),
+            })),
         }
     }
 
@@ -418,25 +415,20 @@ impl App {
             .into_iter()
             .filter(|e| e.can_trade)
             .collect();
-        if let Some(run) = &mut self.run {
-            run.trade_origin = TradeOrigin::Inventory(Some(copy.clone()));
-            run.pending_trade_choice = Some(TradeChoice::Sell(copy));
-            run.trade_quantity_input.clear();
-        }
+        let origin = TradeOrigin::Inventory(Some(copy.clone()));
+        let choice = TradeChoice::Sell(copy);
         match posts.as_slice() {
-            [] => {
-                if let Some(run) = &mut self.run {
-                    run.pending_trade_choice = None;
-                }
-                self.go(Mode::Inventory);
-            }
-            [only] => {
-                if let Some(run) = &mut self.run {
-                    run.pending_trade_structure = Some(only.entity);
-                }
-                self.go(Mode::TradeQuantity);
-            }
-            _ => self.go(Mode::Trade),
+            [] => self.go(Mode::Inventory),
+            [only] => self.enter(ScreenState::Trade(TradeScreen::Quantity {
+                structure: only.entity,
+                choice,
+                origin,
+                input: QuantityInput::default(),
+            })),
+            _ => self.enter(ScreenState::Trade(TradeScreen::Picker {
+                choice: Some(choice),
+                origin,
+            })),
         }
     }
 

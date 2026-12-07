@@ -265,11 +265,8 @@ impl App {
                     return;
                 }
                 // Opening the trader list from the map is a fresh visit, not
-                // the tail of a sale begun in the inventory.
-                if let Some(run) = &mut self.run {
-                    run.trade_origin = TradeOrigin::Trader;
-                    run.pending_trade_choice = None;
-                }
+                // the tail of a sale begun in the inventory: `go` holds
+                // nothing, which is the picker with no sale behind it.
                 self.go(Mode::Trade);
                 return;
             }

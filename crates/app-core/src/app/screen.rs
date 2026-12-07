@@ -10,7 +10,7 @@ use crate::{
     App, BreedScreen, CompanionEquipScreen, DepotFilterScreen, DevelopScreen, DownedScreen,
     EquipSwapScreen, EraseScreen, ExtractScreen, FieldRoutineScreen, FuseScreen, ItemActionScreen,
     ItemDescribeScreen, MachineRecipeScreen, ModCopyScreen, Mode, RefactorScreen, RefitCopyScreen,
-    RenameScreen, RigToolScreen, RoutinesScreen, SiphonScreen, SpliceRigScreen,
+    RenameScreen, RigToolScreen, RoutinesScreen, SiphonScreen, SpliceRigScreen, TradeScreen,
 };
 
 /// The data a screen holds while it is open. A mode that holds nothing is
@@ -42,6 +42,7 @@ pub enum ScreenState {
     RefitCopy(RefitCopyScreen),
     EquipSwap(EquipSwapScreen),
     CompanionEquip(CompanionEquipScreen),
+    Trade(TradeScreen),
 }
 
 impl ScreenState {
@@ -70,6 +71,7 @@ impl ScreenState {
             ScreenState::RefitCopy(_) => Some(Mode::RefitCopy),
             ScreenState::EquipSwap(_) => Some(Mode::EquipSwap),
             ScreenState::CompanionEquip(_) => Some(Mode::CompanionEquip),
+            ScreenState::Trade(s) => Some(s.mode()),
         }
     }
 }
@@ -223,6 +225,7 @@ held! {
     RefitCopy(RefitCopyScreen): refit_copy;
     EquipSwap(EquipSwapScreen): equip_swap;
     CompanionEquip(CompanionEquipScreen): companion_equip;
+    Trade(TradeScreen): trade;
 }
 
 held_mut! {
@@ -239,6 +242,7 @@ held_mut! {
     FieldRoutine(FieldRoutineScreen): field_routine_mut;
     Erase(EraseScreen): erase_mut;
     ModCopy(ModCopyScreen): mod_copy_mut;
+    Trade(TradeScreen): trade_mut;
 }
 
 impl App {
@@ -430,7 +434,6 @@ pub fn screen(mode: Mode) -> Screen {
         },
         Mode::DevItemPicker
         | Mode::Inventory
-        | Mode::TradeAction
         | Mode::StackMarket
         | Mode::Craft
         | Mode::PutDown
@@ -456,7 +459,25 @@ pub fn screen(mode: Mode) -> Screen {
             popup_parent: Some(Mode::Craft),
             ..MAP
         },
-        Mode::TradeProgramConfirm | Mode::RespecPerksConfirm => Screen { opens_on: 1, ..MAP },
+        Mode::TradeProgramConfirm => Screen {
+            opens_on: 1,
+            holds_state: true,
+            ..MAP
+        },
+        Mode::RespecPerksConfirm => Screen { opens_on: 1, ..MAP },
+        Mode::TradeAction => Screen {
+            filter_home: true,
+            holds_state: true,
+            ..MAP
+        },
+        Mode::TradeQuantity => Screen {
+            holds_state: true,
+            ..MAP
+        },
+        Mode::Trade => Screen {
+            may_hold_state: true,
+            ..MAP
+        },
         Mode::RespecTalentsConfirm | Mode::ExtractConfirm => Screen {
             opens_on: 1,
             holds_state: true,
@@ -578,8 +599,6 @@ pub fn screen(mode: Mode) -> Screen {
         | Mode::Refactor
         | Mode::Develop
         | Mode::Extract
-        | Mode::Trade
-        | Mode::TradeQuantity
         | Mode::Dispatch
         | Mode::SortieSquad
         | Mode::Perks

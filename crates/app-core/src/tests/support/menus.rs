@@ -231,3 +231,18 @@ pub(crate) fn is_beside(app: &App, entity: Entity) -> bool {
 pub(crate) fn open_item_action(app: &mut App, copy: GearCopy) {
     app.enter(ScreenState::ItemAction(ItemActionScreen { copy }));
 }
+
+/// The post the trade pages are open on, once one is picked.
+pub(crate) fn trade_structure(app: &App) -> Option<Entity> {
+    app.trade().and_then(TradeScreen::structure)
+}
+
+/// The line item the trade pages hold: the quantity page's, or the picker's
+/// when a sale from the pack is waiting on a post.
+pub(crate) fn trade_choice(app: &App) -> Option<TradeChoice> {
+    match app.trade()? {
+        TradeScreen::Quantity { choice, .. } => Some(choice.clone()),
+        TradeScreen::Picker { choice, .. } => choice.clone(),
+        _ => None,
+    }
+}

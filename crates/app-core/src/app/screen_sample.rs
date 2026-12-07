@@ -5,9 +5,10 @@
 use crate::{
     App, BreedScreen, CompanionEquipScreen, DepotFilterScreen, DevelopScreen, DownedScreen, Entity,
     EquipSwapScreen, EraseScreen, ExtractScreen, FieldRoutineScreen, FuseScreen, Game, GearCopy,
-    GearInspect, ItemActionScreen, ItemDescribeScreen, MachineRecipeScreen, ModCopyScreen, Mode,
-    QuantityInput, RefactorScreen, RefitCopyScreen, RenameScreen, RigToolScreen, RoutinesScreen,
-    ScreenState, SiphonScreen, SpliceRigScreen, screen,
+    GearInspect, ItemActionScreen, ItemDescribeScreen, MENU_SCAN_RADIUS, MachineRecipeScreen,
+    ModCopyScreen, Mode, QuantityInput, RefactorScreen, RefitCopyScreen, RenameScreen,
+    RigToolScreen, RoutinesScreen, ScreenState, SiphonScreen, SpliceRigScreen, TradeChoice,
+    TradeOrigin, TradeScreen, screen,
 };
 use feral_processes_engine::items::{EquipmentSlot, ItemId};
 use feral_processes_engine::views::{DepotFilterView, MachineRecipeView, RigToolView};
@@ -137,6 +138,32 @@ pub fn sample_state(mode: Mode, game: &mut Game) -> Option<ScreenState> {
         Mode::CompanionEquip => ScreenState::CompanionEquip(CompanionEquipScreen {
             program: *pets.first()?,
         }),
+        Mode::Trade => ScreenState::Trade(TradeScreen::Picker {
+            choice: None,
+            origin: TradeOrigin::Trader,
+        }),
+        Mode::TradeAction | Mode::TradeQuantity | Mode::TradeProgramConfirm => {
+            // A real post in range: the pages read its stock, so a dangling
+            // entity would draw nothing and say nothing.
+            let structure = game
+                .view_entities(MENU_SCAN_RADIUS, MENU_SCAN_RADIUS)
+                .into_iter()
+                .find(|e| e.can_trade)?
+                .entity;
+            ScreenState::Trade(match mode {
+                Mode::TradeAction => TradeScreen::Action { structure },
+                Mode::TradeQuantity => TradeScreen::Quantity {
+                    structure,
+                    choice: TradeChoice::Sell(GearCopy::plain(ItemId::from("core_fragment"))),
+                    origin: TradeOrigin::Trader,
+                    input: QuantityInput::default(),
+                },
+                _ => TradeScreen::ProgramConfirm {
+                    structure,
+                    option: game.program_sale_options(structure).into_iter().next()?,
+                },
+            })
+        }
         Mode::ItemDescribe => ScreenState::ItemDescribe(ItemDescribeScreen {
             inspect: GearInspect {
                 copy: GearCopy::plain(ItemId::from("crash_handler")),

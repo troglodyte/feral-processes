@@ -13,6 +13,7 @@ use crate::app::gear_craft::design_pick_visible;
 use crate::app::inventory::{INVENTORY_SLOT_ROWS, inventory_visible};
 use crate::app::stack_market::market_visible;
 use crate::app::tactical::tactical_items_visible;
+use crate::app::trade::TradeScreen;
 use crate::app::trade::trade_visible;
 use crate::run::game_of;
 use crate::{App, GameKey, Mode, screen};
@@ -150,10 +151,7 @@ impl App {
     /// restored highlight can't land past its end.
     fn filtered_len(&mut self) -> Option<usize> {
         let filter = self.filter_text().to_owned();
-        let structure = self
-            .run
-            .as_ref()
-            .and_then(|run| run.pending_trade_structure);
+        let structure = self.place.trade().and_then(TradeScreen::structure);
         let at_bench = self.craft_at_bench();
         let run = self.run.as_mut()?;
         let (game, design_draft) = (&mut run.game, &run.design_draft);

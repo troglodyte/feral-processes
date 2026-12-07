@@ -119,6 +119,46 @@ pub(super) fn game_with_a_single_program(seed: u32) -> Game {
     game_with_programs("last_program", seed, &[(false, "Lone Sparkgrub")])
 }
 
+/// A `Game` with one tamed program and a Black Market standing beside the
+/// party, so the trade pages have a post to read: its stock, and a program it
+/// would buy. The post is written into the save for `app_in_base_with_an_extractor`'s
+/// reason, and the party stands on the field because a trader is a deployed
+/// structure in base space.
+pub(super) fn game_beside_a_trading_post(seed: u32) -> Game {
+    let mut game = game_with_a_single_program(seed);
+    let path = scratch_path("trading_post", seed);
+    let _cleanup = RemoveOnDrop(&path);
+    game.save(&path).unwrap();
+    let mut data = save::load_from_file(&path).unwrap();
+    data.locale = Locale::Surface;
+    data.player.position = (0, 0);
+    data.structures.push(save::StructureSave {
+        recipe: None,
+        kind: "market".to_string(),
+        position: (1, 0),
+        durability: None,
+        tier: None,
+        stock_input: Vec::new(),
+        stock_output: Vec::new(),
+        standing_work: false,
+        standing_guard: false,
+        denied_items: Vec::new(),
+        power_fuel: feral_processes_engine::tuning::POWER_UPKEEP_TICKS,
+        build_quality: 1.0,
+        racked: Vec::new(),
+        hopper: Vec::new(),
+        hopper_progress: 0,
+        standing_tool: None,
+        pod_charged: None,
+        battery_charge: 0,
+        refit_charge: 0,
+        incubating: Vec::new(),
+        study_yield: None,
+    });
+    save::save_to_file(&path, &data).unwrap();
+    Game::load(&path, &test_assets_dir()).unwrap()
+}
+
 /// A `Game` carrying one tamed program already in party slot 0, at `rarity`.
 ///
 /// The only route to a rare-tier *party member*: `Game::adopt_program`

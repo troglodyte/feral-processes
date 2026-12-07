@@ -10,9 +10,9 @@ use crate::paint::{Color, GRAY, Painter, Rect, TextRun, WHITE};
 use crate::text::{Metrics, map_cell, ui_metrics};
 use feral_processes_app_core::{
     App, ArenaRow, BattlePane, Direction, GearInspect, MENU_SCAN_RADIUS, Mode, PointerHit,
-    Staffing, SwapChoice, SwapRow, TradeChoice, TransferEntry, Under, equip_preview_tag,
-    equip_swap_rows, inventory_item_actions, item_fusion_note, menu_shortcut, qty_column, screen,
-    stat_summary,
+    Staffing, SwapChoice, SwapRow, TradeChoice, TradeScreen, TransferEntry, Under,
+    equip_preview_tag, equip_swap_rows, inventory_item_actions, item_fusion_note, menu_shortcut,
+    qty_column, screen, stat_summary,
 };
 use feral_processes_engine::components::{GlyphColor, MachineStatus, Rarity, TaskKind};
 use feral_processes_engine::items::{EquipmentSlot, GearCopy, ItemId, QualityBand, quality_band};
@@ -1120,6 +1120,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         .as_ref()
         .and_then(|run| run.pending_structure.clone());
     let build_category = app.run.as_ref().and_then(|run| run.build_category);
+    let trade = app.trade().cloned();
     let item_action = app.item_action().cloned();
     let companion_equip = app.companion_equip().cloned();
     let equip_swap = app.equip_swap().copied();
@@ -1888,34 +1889,35 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         ),
         Mode::RouteCargo => draw_route_cargo(route_cargo_basket, selected, refusal, painter, m),
         Mode::Trade => draw_trade_menu(game, selected, refusal, painter, m),
-        Mode::TradeAction => draw_trade_action_menu(
-            game,
-            run.pending_trade_structure,
-            &list_filter,
-            selected,
-            refusal,
-            painter,
-            m,
-        ),
-        Mode::TradeQuantity => draw_trade_quantity_menu(
-            game,
-            run.pending_trade_structure,
-            run.pending_trade_choice.clone(),
-            run.trade_quantity_input.as_str(),
-            refusal,
-            painter,
-            m,
-        ),
+        Mode::TradeAction => {
+            if let Some(TradeScreen::Action { structure }) = &trade {
+                draw_trade_action_menu(game, *structure, &list_filter, selected, refusal, painter, m)
+            }
+        }
+        Mode::TradeQuantity => {
+            if let Some(TradeScreen::Quantity {
+                structure,
+                choice,
+                input,
+                ..
+            }) = &trade
+            {
+                draw_trade_quantity_menu(
+                    game,
+                    *structure,
+                    choice.clone(),
+                    input.text(),
+                    refusal,
+                    painter,
+                    m,
+                )
+            }
+        }
         Mode::TradeProgramConfirm => {
-            let money = game.item_name(&game.trade_currency()).to_string();
-            draw_trade_program_confirm(
-                run.pending_trade_program.as_ref(),
-                &money,
-                selected,
-                refusal,
-                painter,
-                m,
-            )
+            if let Some(TradeScreen::ProgramConfirm { option, .. }) = &trade {
+                let money = game.item_name(&game.trade_currency()).to_string();
+                draw_trade_program_confirm(option, &money, selected, refusal, painter, m)
+            }
         }
         Mode::AllocateStats => {
             points::draw_allocate_stats(&allocation_title, &allocation_rows, refusal, painter, m)

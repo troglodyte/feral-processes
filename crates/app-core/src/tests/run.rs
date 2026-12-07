@@ -88,21 +88,6 @@ fn dirty_the_screens(run: &mut Run) {
     run.hub_last[Hub::Base.slot()] = Some((HubPageKey::Named("Breed"), Mode::Breed));
     run.site_return = Some((HubPageKey::Named("Breed"), Mode::Breed));
     run.command_return_row = Some(3);
-    run.pending_trade_structure = Some(Entity::PLACEHOLDER);
-    run.pending_trade_choice = Some(TradeChoice::Buy(ItemId::from("core_fragment")));
-    run.trade_origin = TradeOrigin::Inventory(None);
-    run.pending_trade_program = Some(ProgramSaleOption {
-        entity: Entity::PLACEHOLDER,
-        name: "Sparkgrub".to_string(),
-        level: 4,
-        power: 62,
-        payout: 6,
-        fusions: 0,
-        rarity: Default::default(),
-        activity: "in party".to_string(),
-        detaches: Vec::new(),
-    });
-    run.trade_quantity_input = "12".into();
     run.pending_craft = Some(ItemId::from("core_fragment"));
     run.craft_quantity_input = "12".into();
     run.careful_craft = true;
@@ -179,11 +164,6 @@ fn assert_screens_start_clean(run: &Run) {
     assert!(run.hub_last.iter().all(Option::is_none));
     assert_eq!(run.site_return, None);
     assert_eq!(run.command_return_row, None);
-    assert_eq!(run.pending_trade_structure, None);
-    assert!(run.pending_trade_choice.is_none());
-    assert_eq!(run.trade_origin, TradeOrigin::Trader);
-    assert!(run.pending_trade_program.is_none());
-    assert!(run.trade_quantity_input.is_empty());
     assert_eq!(run.pending_craft, None);
     assert!(run.craft_quantity_input.is_empty());
     assert!(!run.careful_craft);

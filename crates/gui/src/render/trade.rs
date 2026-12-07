@@ -36,14 +36,13 @@ pub(super) fn draw_trade_menu(
 
 pub(super) fn draw_trade_action_menu(
     game: &mut Game,
-    structure: Option<Entity>,
+    structure: Entity,
     filter: &str,
     selected: usize,
     refusal: Option<&str>,
     painter: &Painter,
     m: &Metrics,
 ) {
-    let Some(structure) = structure else { return };
     let Some(trade) = game.trade_options(structure) else {
         return;
     };
@@ -218,14 +217,13 @@ pub(super) fn draw_trade_action_menu(
 /// takes down, since selling detaches the program from its party slot,
 /// cronjob or guard post without asking.
 pub(super) fn draw_trade_program_confirm(
-    option: Option<&ProgramSaleOption>,
+    option: &ProgramSaleOption,
     money: &str,
     selected: usize,
     refusal: Option<&str>,
     painter: &Painter,
     m: &Metrics,
 ) {
-    let Some(option) = option else { return };
     let rows = sale_confirm_rows(option, money, selected);
     draw_popup("Confirm sale", PopupSize::Small, &rows, refusal, painter, m);
 }
@@ -263,16 +261,13 @@ fn sale_confirm_rows(option: &ProgramSaleOption, money: &str, selected: usize) -
 
 pub(super) fn draw_trade_quantity_menu(
     game: &mut Game,
-    structure: Option<Entity>,
-    choice: Option<TradeChoice>,
+    structure: Entity,
+    choice: TradeChoice,
     quantity_input: &str,
     refusal: Option<&str>,
     painter: &Painter,
     m: &Metrics,
 ) {
-    let (Some(structure), Some(choice)) = (structure, choice) else {
-        return;
-    };
     let Some(trade) = game.trade_options(structure) else {
         return;
     };

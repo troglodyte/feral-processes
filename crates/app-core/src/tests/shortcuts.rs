@@ -117,12 +117,13 @@ fn the_watching_and_walking_bar_keys_are_on_every_map_sheet() {
     for _ in 0..4 {
         watching.handle_key(GameKey::Char('.'));
     }
-    watching.watching = Some(watching.game.as_ref().unwrap().base_staff()[0]);
+    let staff = watching.game().unwrap().base_staff()[0];
+    watching.run.as_mut().unwrap().watching = Some(staff);
     assert!(watching.watch_center().is_some(), "fixture is not watching");
 
     let mut walking = test_app(5206);
     clear_the_area_around_player(&mut walking);
-    let (x, y) = walking.game.as_ref().unwrap().player_status().position;
+    let (x, y) = walking.game().unwrap().player_status().position;
     walking.paused = true;
     walking.travel_to(x + 3, y);
 

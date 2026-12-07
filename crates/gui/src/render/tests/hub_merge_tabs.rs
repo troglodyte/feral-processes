@@ -12,7 +12,7 @@ use feral_processes_engine::ResearchTree;
 #[test]
 fn the_deploy_tab_fits_the_content_rect() {
     let mut app = census_app();
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     assert_rows_fit(&build_menu_page_rows(game, None, 0), "Deploy");
     let categories: Vec<_> = BuildMenu::of(game, None)
         .rows
@@ -31,7 +31,7 @@ fn the_deploy_tab_fits_the_content_rect() {
 #[test]
 fn the_research_tabs_fit_the_content_rect() {
     let app = census_app();
-    let game = app.game.as_ref().unwrap();
+    let game = app.game().unwrap();
     for tree in [
         ResearchTree::Base,
         ResearchTree::Routines,
@@ -46,7 +46,7 @@ fn the_research_tabs_fit_the_content_rect() {
 #[test]
 fn the_study_tab_fits_the_content_rect() {
     let app = census_app();
-    let game = app.game.as_ref().unwrap();
+    let game = app.game().unwrap();
     assert_rows_fit(&pin_subject_page_rows(game, 0), "Study");
 }
 

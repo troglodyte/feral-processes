@@ -36,7 +36,7 @@ fn app_with_a_save_slot(name: &str) -> App {
     // very keypress these tests are about. Drained rather than dismissed,
     // because it reaches the screen *after* a key this test has already
     // spent. `test_app` does the same for the same reason.
-    if let Some(game) = &mut app.game {
+    if let Some(game) = app.game_mut() {
         while game.take_notification().is_some() {}
     }
     app
@@ -63,7 +63,10 @@ fn quitting_without_saving_needs_the_confirm() {
 
     assert_eq!(app.mode, Mode::QuitRunConfirm);
     assert!(app.quit_unsaved_pending());
-    assert!(app.game.is_some(), "the run lives while the question is up");
+    assert!(
+        app.game().is_some(),
+        "the run lives while the question is up"
+    );
 }
 
 /// The keybar follows the question: the arrows pick a row until the yes/no
@@ -92,7 +95,7 @@ fn declining_the_confirm_stays_in_the_menu_with_the_run() {
         assert_eq!(app.mode, Mode::QuitRunConfirm, "{decline:?}");
         assert!(!app.quit_unsaved_pending(), "{decline:?}");
         assert!(!app.hub_on_rail, "{decline:?} left the page");
-        assert!(app.game.is_some());
+        assert!(app.game().is_some());
     }
 }
 
@@ -105,7 +108,7 @@ fn confirming_drops_the_run_and_returns_to_the_menu() {
     app.handle_key(GameKey::Char('y'));
 
     assert_eq!(app.mode, Mode::MainMenu);
-    assert!(app.game.is_none(), "quitting should release the run");
+    assert!(app.game().is_none(), "quitting should release the run");
     assert!(!app.quit_unsaved_pending());
 }
 
@@ -119,7 +122,7 @@ fn save_writes_and_stays() {
     pick_row(&mut app, 0);
 
     assert_eq!(app.mode, Mode::QuitRunConfirm);
-    assert!(app.game.is_some());
+    assert!(app.game().is_some());
     assert_eq!(app.list_saves().len(), 1);
 }
 
@@ -131,12 +134,12 @@ fn save_and_quit_writes_the_run_before_leaving() {
     // Move first, so the state on disk would differ from the state at the
     // last autosave if the save were skipped.
     app.handle_key(GameKey::Char('.'));
-    let tick_before = app.game.as_ref().unwrap().current_tick();
+    let tick_before = app.game().unwrap().current_tick();
     // Without this the test could pass on an autosave having already written
     // this tick, proving nothing about save-and-quit. The clock has to be
     // ahead of the last autosave for the assertion below to have teeth.
     assert!(
-        app.last_autosave_tick < tick_before,
+        app.run.as_ref().unwrap().last_autosave_tick < tick_before,
         "an autosave already covered tick {tick_before}, so this test cannot \
          tell a real save-and-quit from a skipped one"
     );
@@ -149,7 +152,7 @@ fn save_and_quit_writes_the_run_before_leaving() {
         Mode::MainMenu,
         "save-and-quit should leave the run"
     );
-    assert!(app.game.is_none());
+    assert!(app.game().is_none());
 
     let saves = app.list_saves();
     assert_eq!(saves.len(), 1, "the run should have left exactly one save");
@@ -159,7 +162,7 @@ fn save_and_quit_writes_the_run_before_leaving() {
     app.handle_key(GameKey::Char('l'));
     assert_eq!(app.mode, Mode::Playing, "the written save should load back");
     assert_eq!(
-        app.game.as_ref().unwrap().current_tick(),
+        app.game().unwrap().current_tick(),
         tick_before,
         "save-and-quit wrote a save from before the last action"
     );
@@ -179,7 +182,7 @@ fn a_failed_save_does_not_quit() {
         std::process::id()
     ));
     std::fs::write(&blocker, b"not a directory").unwrap();
-    app.current_save_path = Some(blocker.join("save.bin"));
+    app.run.as_mut().unwrap().current_save_path = Some(blocker.join("save.bin"));
 
     on_save_page(&mut app);
     pick_row(&mut app, 1);
@@ -189,7 +192,7 @@ fn a_failed_save_does_not_quit() {
         Mode::QuitRunConfirm,
         "a failed save must not be treated as a successful one"
     );
-    assert!(app.game.is_some(), "the run has to survive a failed save");
+    assert!(app.game().is_some(), "the run has to survive a failed save");
     assert!(
         app.status_line
             .as_deref()
@@ -204,7 +207,7 @@ fn a_failed_save_does_not_quit() {
 #[test]
 fn q_at_the_main_menu_asks_before_closing_the_process() {
     let mut app = test_app(704);
-    app.game = None;
+    app.set_game_for_test(None);
     app.mode = Mode::MainMenu;
 
     app.handle_key(GameKey::Char('q'));
@@ -220,7 +223,7 @@ fn q_at_the_main_menu_asks_before_closing_the_process() {
 fn declining_the_app_quit_confirm_returns_to_the_main_menu() {
     for decline in [GameKey::Esc, GameKey::Char('n')] {
         let mut app = test_app(705);
-        app.game = None;
+        app.set_game_for_test(None);
         app.mode = Mode::MainMenu;
         app.handle_key(GameKey::Char('q'));
 
@@ -240,7 +243,7 @@ fn declining_the_app_quit_confirm_returns_to_the_main_menu() {
 #[test]
 fn the_app_quit_confirm_takes_arrows_and_enter() {
     let mut app = test_app(706);
-    app.game = None;
+    app.set_game_for_test(None);
     app.mode = Mode::MainMenu;
     app.handle_key(GameKey::Char('q'));
     // Row 1 is "No, stay".

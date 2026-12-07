@@ -125,7 +125,7 @@ impl App {
         // Only while the map is the screen: a popup over it takes `Esc` for
         // itself, and the camera stays held for when the popup closes.
         let on_map = self.mode == Mode::Playing;
-        if on_map && self.watching.is_some() {
+        if on_map && self.run.as_ref().is_some_and(|run| run.watching.is_some()) {
             let mut rows = vec![
                 row("?", "keys"),
                 row("↑↓←→", "step"),
@@ -134,12 +134,12 @@ impl App {
             clock(&mut rows);
             return vec![rows];
         }
-        if on_map && let Some(Walk::Travel { .. }) = self.walk {
+        if on_map && let Some(Walk::Travel { .. }) = self.run.as_ref().and_then(|run| run.walk) {
             let mut rows = vec![row("?", "keys"), row("Esc", "stop walking")];
             clock(&mut rows);
             return vec![rows];
         }
-        let Some(game) = &self.game else {
+        let Some(game) = self.game() else {
             return Vec::new();
         };
         let locale = if game.is_underground() {

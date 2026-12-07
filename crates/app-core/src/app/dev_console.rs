@@ -206,7 +206,7 @@ impl App {
         if row.action != DevAction::ToggleFreeBuild {
             return row.label.to_string();
         }
-        let on = self.game.as_ref().is_some_and(|g| g.dev_free_build());
+        let on = self.game().is_some_and(|g| g.dev_free_build());
         format!("{} ({})", row.label, if on { "on" } else { "off" })
     }
 
@@ -263,7 +263,7 @@ impl App {
             self.fire_untimed_dev_action(action);
             return;
         }
-        let Some(game) = self.game.as_mut() else {
+        let Some(game) = self.game_mut() else {
             return;
         };
         // Held until after `after_world_action`, which is free to write the
@@ -321,7 +321,7 @@ impl App {
 
     /// The rows that change the run without spending a tick.
     fn fire_untimed_dev_action(&mut self, action: DevAction) {
-        let Some(game) = self.game.as_mut() else {
+        let Some(game) = self.game_mut() else {
             return;
         };
         let said = match action {

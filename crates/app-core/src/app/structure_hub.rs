@@ -160,7 +160,7 @@ fn side(structure: &AdjacentStructure) -> &'static str {
 /// engine's clockwise order, its tabs the structure's pages. Two of a name
 /// say which side they are on.
 pub(crate) fn beside_pages(app: &App, section: &'static str) -> Vec<HubPage> {
-    let Some(game) = &app.game else {
+    let Some(game) = app.game() else {
         return Vec::new();
     };
     let beside = game.adjacent_structures();
@@ -206,7 +206,7 @@ impl App {
     /// Opens `i` on the first BESIDE YOU entry, cursor on the rail. Answers
     /// whether there was one.
     fn open_on_first_beside(&mut self) -> bool {
-        let Some(game) = &self.game else {
+        let Some(game) = self.game() else {
             return false;
         };
         let Some(first) = game.adjacent_structures().first().map(|s| s.entity) else {
@@ -252,11 +252,15 @@ impl App {
             StructurePage::Siphon => self.open_siphon_for(entity),
             StructurePage::Splice => self.open_splice_rig(),
             StructurePage::Grow => {
-                self.pending_plot = Some(entity);
+                if let Some(run) = &mut self.run {
+                    run.pending_plot = Some(entity);
+                }
                 self.mode = Mode::FarmRecipe;
             }
             StructurePage::Rebuild => {
-                self.pending_build = Some(PendingBuild::Rebuild { site: entity });
+                if let Some(run) = &mut self.run {
+                    run.pending_build = Some(PendingBuild::Rebuild { site: entity });
+                }
                 self.mode = Mode::BuildProgram;
             }
             StructurePage::Build => self.mode = Mode::RoutineBuild,
@@ -265,12 +269,16 @@ impl App {
             StructurePage::Compile => self.mode = Mode::Craft,
             StructurePage::Built => self.mode = Mode::BuiltRoutines,
             StructurePage::Breed => {
-                self.pending_breed_bay = Some(entity);
+                if let Some(run) = &mut self.run {
+                    run.pending_breed_bay = Some(entity);
+                }
                 self.mode = Mode::Breed;
             }
             StructurePage::Hold => self.mode = Mode::PinPrisoner,
             StructurePage::Info => {
-                self.pending_structure_manifest = Some(entity);
+                if let Some(run) = &mut self.run {
+                    run.pending_structure_manifest = Some(entity);
+                }
                 self.mode = Mode::StructureManifest;
             }
         }
@@ -284,8 +292,7 @@ impl App {
     /// The `tab`th page of the structure `entity`, if it is still beside
     /// the party and still offers that many.
     pub(crate) fn beside_page(&self, entity: Entity, tab: usize) -> Option<StructurePage> {
-        self.game
-            .as_ref()?
+        self.game()?
             .adjacent_structures()
             .into_iter()
             .find(|s| s.entity == entity)?
@@ -312,7 +319,7 @@ impl App {
             return;
         };
         let shown = base_popup_parent(self.mode).unwrap_or(self.mode);
-        let Some(game) = &self.game else { return };
+        let Some(game) = self.game() else { return };
         let here = game
             .adjacent_structures()
             .into_iter()
@@ -344,20 +351,24 @@ impl App {
     /// shows the last structure's rows.
     pub(crate) fn drop_page_state(&mut self) {
         self.clear_basket();
-        self.depot_filter = None;
-        self.machine_recipe = None;
-        self.rig_tool = None;
-        self.siphon = None;
-        self.splice_rig = None;
-        self.pending_plot = None;
-        self.pending_breed_bay = None;
-        self.pending_breed_first = None;
-        self.pending_breed_second = None;
-        self.pending_structure_manifest = None;
+        if let Some(run) = &mut self.run {
+            run.depot_filter = None;
+            run.machine_recipe = None;
+            run.rig_tool = None;
+            run.siphon = None;
+            run.splice_rig = None;
+            run.pending_plot = None;
+            run.pending_breed_bay = None;
+            run.pending_breed_first = None;
+            run.pending_breed_second = None;
+            run.pending_structure_manifest = None;
+        }
         self.drop_routine_craft_state();
         self.drop_gear_craft_state();
-        if matches!(self.pending_build, Some(PendingBuild::Rebuild { .. })) {
-            self.pending_build = None;
+        if let Some(run) = &mut self.run
+            && matches!(run.pending_build, Some(PendingBuild::Rebuild { .. }))
+        {
+            run.pending_build = None;
         }
     }
 }

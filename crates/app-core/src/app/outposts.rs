@@ -1,8 +1,9 @@
 //! `Mode::OutpostVisit` and `Mode::OutpostPost` — an outpost's own page and
-//! its staff picker. `App::pending_outpost` is set once, from the bump cue
+//! its staff picker. `Run::pending_outpost` is set once, from the bump cue
 //! `after_world_action` drains (`playing.rs`'s `Visit::Outpost` arm), and
 //! every figure on the page comes from `Game::outpost_report`.
 
+use crate::run::{game_of, game_of_mut};
 use crate::*;
 use feral_processes_engine::tuning::OUTPOST_NAME_MAX;
 
@@ -20,15 +21,15 @@ impl App {
     /// be found (an outpost cannot move, so this only ever happens if the
     /// tile's own record vanished, which nothing yet does to it).
     pub fn outpost_report(&mut self) -> Option<OutpostReport> {
-        let tile = self.pending_outpost?;
-        self.game.as_mut()?.outpost_report(tile)
+        let tile = self.run.as_ref()?.pending_outpost?;
+        game_of_mut(&mut self.run)?.outpost_report(tile)
     }
 
     /// Every base-staff program `Mode::OutpostPost` offers — `Game::
     /// base_staff` already excludes outpost crew, so this list never
     /// includes a program already posted somewhere.
     pub fn outpost_post_candidates(&self) -> Vec<OutpostPostRow> {
-        let Some(game) = &self.game else {
+        let Some(game) = game_of(&self.run) else {
             return Vec::new();
         };
         game.base_staff()
@@ -42,12 +43,14 @@ impl App {
 
     pub(crate) fn handle_outpost_visit_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.pending_outpost = None;
+            if let Some(run) = &mut self.run {
+                run.pending_outpost = None;
+            }
             self.status_line = None;
             self.mode = Mode::Playing;
             return;
         }
-        let Some(tile) = self.pending_outpost else {
+        let Some(tile) = self.run.as_ref().and_then(|run| run.pending_outpost) else {
             self.mode = Mode::Playing;
             return;
         };
@@ -56,7 +59,9 @@ impl App {
             // Opens the transfer picker, take side only — the outpost's
             // own door onto `Mode::Transfer` (design correction 11).
             GameKey::Char('C') => {
-                let Some(game) = &mut self.game else { return };
+                let Some(game) = game_of_mut(&mut self.run) else {
+                    return;
+                };
                 let rows = game.outpost_transfer_offer(tile);
                 if rows.is_empty() {
                     self.refuse("There's nothing standing at this outpost to take.");
@@ -77,7 +82,9 @@ impl App {
             }
             // `[U]` recalls the highlighted crew row.
             GameKey::Char('U') => {
-                let Some(game) = &mut self.game else { return };
+                let Some(game) = game_of_mut(&mut self.run) else {
+                    return;
+                };
                 let crew = game.outpost_crew(tile);
                 let Some(&entity) = crew.get(self.menu_selected) else {
                     self.refuse("Select a crew row to recall.");
@@ -89,7 +96,9 @@ impl App {
             GameKey::Char('N') => self.open_outpost_name(tile, false),
             // `[R]` repairs — design spec §8.
             GameKey::Char('R') => {
-                let Some(game) = &mut self.game else { return };
+                let Some(game) = game_of_mut(&mut self.run) else {
+                    return;
+                };
                 let outcome = game.repair_outpost(tile);
                 self.report(outcome);
             }
@@ -100,10 +109,12 @@ impl App {
     /// Opens the name field holding the outpost's current name. From the
     /// site page the tab is remembered so Enter and Esc come back to it.
     pub(crate) fn open_outpost_name(&mut self, tile: (i32, i32), from_hub: bool) {
-        let Some(game) = &self.game else { return };
-        let name = game.outpost_destination_name(tile);
-        self.outpost_name.set(name);
-        self.pending_outpost = Some(tile);
+        let Some(run) = &mut self.run else {
+            return;
+        };
+        let name = run.game.outpost_destination_name(tile);
+        run.outpost_name.set(name);
+        run.pending_outpost = Some(tile);
         if from_hub {
             self.launch_from_site(Mode::OutpostName);
         } else {
@@ -113,7 +124,7 @@ impl App {
     }
 
     pub(crate) fn handle_outpost_name_key(&mut self, key: GameKey) {
-        let Some(tile) = self.pending_outpost else {
+        let Some(tile) = self.run.as_ref().and_then(|run| run.pending_outpost) else {
             self.mode = Mode::Playing;
             return;
         };
@@ -123,8 +134,10 @@ impl App {
                 self.leave_site_screen(Mode::OutpostVisit);
             }
             GameKey::Enter => {
-                let Some(game) = &mut self.game else { return };
-                match game.rename_outpost(tile, self.outpost_name.as_str()) {
+                let Some(run) = &mut self.run else {
+                    return;
+                };
+                match run.game.rename_outpost(tile, run.outpost_name.as_str()) {
                     Ok(()) => {
                         self.status_line = None;
                         self.leave_site_screen(Mode::OutpostVisit);
@@ -133,7 +146,9 @@ impl App {
                 }
             }
             key => {
-                self.outpost_name.edit(key, OUTPOST_NAME_MAX);
+                if let Some(run) = &mut self.run {
+                    run.outpost_name.edit(key, OUTPOST_NAME_MAX);
+                }
             }
         }
     }
@@ -144,7 +159,7 @@ impl App {
             self.leave_site_screen(Mode::OutpostVisit);
             return;
         }
-        let Some(tile) = self.pending_outpost else {
+        let Some(tile) = self.run.as_ref().and_then(|run| run.pending_outpost) else {
             self.mode = Mode::Playing;
             return;
         };
@@ -158,7 +173,9 @@ impl App {
                     return;
                 };
                 let entity = row.entity;
-                let Some(game) = &mut self.game else { return };
+                let Some(game) = game_of_mut(&mut self.run) else {
+                    return;
+                };
                 match game.post_to_outpost(tile, entity) {
                     Ok(()) => {
                         self.status_line = None;

@@ -45,7 +45,7 @@ impl App {
         let offers = view.offers.len();
         let mut proceeds = 0u32;
         let mut claimed = 0u32;
-        for (i, n) in self.settlement_amounts.iter().enumerate() {
+        for (i, n) in self.settlement_amounts().iter().enumerate() {
             match caravan_row(i, offers, view.sells.len()) {
                 Some(CaravanRow::Sell(s)) => {
                     proceeds = proceeds.saturating_add(view.sells[s].unit_price * n);
@@ -88,18 +88,21 @@ impl App {
     /// sell rows only, for the same reasons stated there.
     pub(crate) fn handle_settlement_market_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.settlement_amounts.clear();
+            if let Some(run) = &mut self.run {
+                run.settlement_amounts.clear();
+            }
             self.leave_site_screen(Mode::Settlement);
             return;
         }
-        let Some(settlement_key) = self.pending_settlement else {
-            self.settlement_amounts.clear();
+        let Some(settlement_key) = self.run.as_ref().and_then(|run| run.pending_settlement) else {
+            if let Some(run) = &mut self.run {
+                run.settlement_amounts.clear();
+            }
             self.mode = Mode::Playing;
             return;
         };
         let Some(view) = self
-            .game
-            .as_mut()
+            .game_mut()
             .and_then(|g| g.settlement_view(settlement_key))
         else {
             // The party stepped off the settlement's tile, or it never
@@ -108,8 +111,10 @@ impl App {
             // and all three must leave `pending_settlement` in the same
             // state, or which one you left by decides what a later reader
             // sees.
-            self.settlement_amounts.clear();
-            self.pending_settlement = None;
+            if let Some(run) = &mut self.run {
+                run.settlement_amounts.clear();
+                run.pending_settlement = None;
+            }
             self.mode = Mode::Playing;
             return;
         };
@@ -117,8 +122,10 @@ impl App {
         // Resized rather than cleared, `handle_caravan_key`'s reason: a
         // basket survives every keypress that does not tick, which is all
         // of them but Enter, and the two lists cannot move without one.
-        if self.settlement_amounts.len() != total {
-            self.settlement_amounts = vec![0; total];
+        if self.settlement_amounts().len() != total
+            && let Some(run) = &mut self.run
+        {
+            run.settlement_amounts = vec![0; total];
         }
         self.menu_selected = self.menu_selected.min(total.saturating_sub(1));
 
@@ -127,11 +134,19 @@ impl App {
                 self.scroll(key, total)
             }
             GameKey::Enter => self.commit_settlement_market_basket(settlement_key, &view),
-            GameKey::Char('N') => self.settlement_amounts.iter_mut().for_each(|n| *n = 0),
+            GameKey::Char('N') => {
+                if let Some(run) = &mut self.run {
+                    run.settlement_amounts.iter_mut().for_each(|n| *n = 0);
+                }
+            }
             GameKey::Char('A') => {
                 for row in 0..total {
                     let want = self.settlement_sell_available(&view, row);
-                    if let Some(n) = self.settlement_amounts.get_mut(row) {
+                    if let Some(n) = self
+                        .run
+                        .as_mut()
+                        .and_then(|run| run.settlement_amounts.get_mut(row))
+                    {
                         *n = want;
                     }
                 }
@@ -164,11 +179,15 @@ impl App {
         f: impl FnOnce(u32, u32) -> u32,
     ) {
         let row = self.menu_selected;
-        if row >= self.settlement_amounts.len() {
+        if row >= self.settlement_amounts().len() {
             return;
         }
         let ceiling = self.settlement_ceiling(view, row);
-        if let Some(n) = self.settlement_amounts.get_mut(row) {
+        if let Some(n) = self
+            .run
+            .as_mut()
+            .and_then(|run| run.settlement_amounts.get_mut(row))
+        {
             *n = f(*n, ceiling).min(ceiling);
         }
     }
@@ -178,7 +197,7 @@ impl App {
     fn commit_settlement_market_basket(&mut self, key: SettlementKey, view: &SettlementMarketView) {
         let mut sells = Vec::new();
         let mut buys = Vec::new();
-        for (i, n) in self.settlement_amounts.iter().enumerate() {
+        for (i, n) in self.settlement_amounts().iter().enumerate() {
             if *n == 0 {
                 continue;
             }
@@ -188,15 +207,15 @@ impl App {
                 None => {}
             }
         }
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let outcome = game.commit_settlement_basket(key, sells, buys);
         let committed = outcome.is_ok();
         match outcome {
             Ok(summary) => self.status_line = Some(summary),
             Err(e) => self.refuse(e),
         }
-        if committed {
-            self.settlement_amounts.clear();
+        if committed && let Some(run) = &mut self.run {
+            run.settlement_amounts.clear();
         }
         self.close_if_settlement_gone(key);
     }
@@ -213,12 +232,13 @@ impl App {
             return;
         }
         if self
-            .game
-            .as_mut()
+            .game_mut()
             .is_some_and(|g| g.settlement_view(key).is_none())
         {
-            self.settlement_amounts.clear();
-            self.pending_settlement = None;
+            if let Some(run) = &mut self.run {
+                run.settlement_amounts.clear();
+                run.pending_settlement = None;
+            }
             self.mode = Mode::Playing;
         }
     }

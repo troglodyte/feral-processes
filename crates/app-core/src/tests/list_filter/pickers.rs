@@ -24,12 +24,12 @@ fn filtered_craft(seed: u32) -> (App, ItemId, usize) {
     let mut app = stocked_app(seed);
     open_command(&mut app, "Compile an item");
     assert_eq!(app.mode, Mode::Craft);
-    let game = app.game.as_ref().unwrap();
+    let game = app.game().unwrap();
     let recipes = craft_list(false, game);
     let last = recipes.last().unwrap().result.clone();
     let name = typeable(game.item_name(&last));
     type_text(&mut app, &name);
-    let game = app.game.as_ref().unwrap();
+    let game = app.game().unwrap();
     let visible = craft_visible(false, game, app.filter_text());
     assert!(visible.len() < recipes.len(), "a real subset: {name:?}");
     let pos = visible
@@ -46,7 +46,7 @@ fn enter_picks_the_filtered_recipe_and_the_quantity_page_returns_to_it() {
     app.menu_selected = pos;
     app.handle_key(GameKey::Enter);
     assert_eq!(app.mode, Mode::CraftQuantity);
-    assert_eq!(app.pending_craft, Some(last));
+    assert_eq!(app.run.as_mut().unwrap().pending_craft, Some(last));
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode, Mode::Craft);
     assert_eq!(app.filter_text(), filter);
@@ -71,7 +71,7 @@ fn a_compile_filter_with_no_rows_picks_nothing() {
     type_text(&mut app, "qqq");
     app.handle_key(GameKey::Enter);
     assert_eq!(app.mode, Mode::Craft);
-    assert!(app.pending_craft.is_none());
+    assert!(app.run.as_mut().unwrap().pending_craft.is_none());
 }
 
 fn put_down_app(seed: u32) -> App {
@@ -97,7 +97,7 @@ fn put_down_sets_down_the_filtered_row() {
     app.menu_selected = shown.iter().position(|r| r.label == last.label).unwrap();
     app.handle_key(GameKey::Enter);
     assert_eq!(app.mode, Mode::Playing, "{:?}", app.status_line);
-    let floor = app.game.as_ref().unwrap().floor_items();
+    let floor = app.game().unwrap().floor_items();
     assert_eq!(floor.len(), 1);
     assert!(
         last.label.starts_with(&floor[0].name),
@@ -122,11 +122,11 @@ fn the_tactical_item_picker_spends_the_filtered_row() {
     let mut app = fighting(1421);
     wait_for_the_player(&mut app);
     // Not `give_player_items`: its save round trip would end the fight.
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     for id in ["capacitor_array", "buffered_cell"] {
         game.dev_give_item(&ItemId::from(id), 3).unwrap();
     }
-    let game = app.game.as_ref().unwrap();
+    let game = app.game().unwrap();
     let items = game.battle_usable_items();
     assert!(items.len() >= 2, "{items:?}");
     let last = items.last().unwrap().clone();
@@ -134,13 +134,12 @@ fn the_tactical_item_picker_spends_the_filtered_row() {
     app.handle_key(GameKey::Char('U'));
     assert_eq!(app.mode, Mode::TacticalItem);
     type_text(&mut app, &name);
-    let game = app.game.as_ref().unwrap();
+    let game = app.game().unwrap();
     let visible = tactical_items_visible(game, app.filter_text());
     assert!(visible.len() < items.len(), "a real subset");
     assert_eq!(items[visible[0]], last);
     let held = |app: &App, id: &ItemId| -> u32 {
-        app.game
-            .as_ref()
+        app.game()
             .unwrap()
             .player_status()
             .inventory

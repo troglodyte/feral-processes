@@ -19,10 +19,10 @@ impl App {
     /// contract, and asked by the handler and the renderer alike so row 2
     /// cannot mean two different jobs.
     pub fn settlement_board_sections(&mut self) -> (Vec<ContractRow>, Vec<ContractRow>) {
-        let Some(key) = self.pending_settlement else {
+        let Some(key) = self.run.as_ref().and_then(|run| run.pending_settlement) else {
             return (Vec::new(), Vec::new());
         };
-        let Some(game) = &mut self.game else {
+        let Some(game) = self.game_mut() else {
             return (Vec::new(), Vec::new());
         };
         let offers = game.settlement_board(key).unwrap_or_default();
@@ -40,7 +40,7 @@ impl App {
             self.leave_site_screen(Mode::Settlement);
             return;
         }
-        let Some(town) = self.pending_settlement else {
+        let Some(town) = self.run.as_ref().and_then(|run| run.pending_settlement) else {
             return;
         };
         let (active, offers) = self.settlement_board_sections();
@@ -63,13 +63,13 @@ impl App {
         match contract_row(idx, active.len(), offers.len()) {
             Some(ContractScreenRow::Offer(row)) => {
                 let id = offers[row].id.clone();
-                let Some(game) = &mut self.game else { return };
+                let Some(game) = self.game_mut() else { return };
                 let outcome = game.accept_contract(&id, Some(town)).map_err(refusal_line);
                 self.report(outcome);
             }
             Some(ContractScreenRow::Active(row)) => {
                 let id = active[row].id.clone();
-                let Some(game) = &mut self.game else { return };
+                let Some(game) = self.game_mut() else { return };
                 let outcome = game
                     .deliver_to_contract(&id, Some(town))
                     .map(|_| ())

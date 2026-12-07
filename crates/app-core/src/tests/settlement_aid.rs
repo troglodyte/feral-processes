@@ -20,7 +20,7 @@ use feral_processes_engine::tuning::SETTLEMENT_ALLIED_STANDING;
 pub(super) fn set_standing(app: &mut App, key: SettlementKey, standing: i32) {
     let assets_dir = test_assets_dir();
     let path = scratch_path("aid_standing", standing.unsigned_abs());
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     game.save(&path).unwrap();
     let mut data = save::load_from_file(&path).unwrap();
     data.standings.0.insert(
@@ -31,7 +31,7 @@ pub(super) fn set_standing(app: &mut App, key: SettlementKey, standing: i32) {
         },
     );
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
 }
 
@@ -46,7 +46,7 @@ fn app_at_an_allied_town(seed: u32) -> (App, SettlementKey) {
     // Standing on the anchor, with the town just past the base's floor.
     let assets_dir = test_assets_dir();
     let path = scratch_path("aid_surface", seed);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let mut data = save::load_from_file(&path).unwrap();
     let anchor = data.anchor.expect("the fixture founded a base");
     data.locale = Locale::Surface;
@@ -56,17 +56,17 @@ fn app_at_an_allied_town(seed: u32) -> (App, SettlementKey) {
     data.settlements.0.get_mut(&key).unwrap().tile = town;
     data.player.position = (town.0, town.1 - 1);
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
 
     set_standing(&mut app, key, SETTLEMENT_ALLIED_STANDING);
-    app.pending_settlement = Some(key);
+    app.run.as_mut().unwrap().pending_settlement = Some(key);
     app.mode = Mode::Settlement;
     (app, key)
 }
 
 fn roster_size(app: &App) -> usize {
-    app.game.as_ref().unwrap().player_status().pet_count
+    app.game().unwrap().player_status().pet_count
 }
 
 #[test]
@@ -93,11 +93,11 @@ fn g_from_across_the_map_refuses_and_grants_nothing() {
     let (mut app, key) = app_at_an_allied_town(7302);
     let assets_dir = test_assets_dir();
     let path = scratch_path("aid_far", 7302);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let mut data = save::load_from_file(&path).unwrap();
     data.settlements.0.get_mut(&key).unwrap().tile = (400, 400);
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
     let before = roster_size(&app);
 
@@ -120,8 +120,7 @@ fn a_refused_gift_reaches_both_the_screen_and_the_log() {
 
     let line = app.status_line.clone().expect("a refusal on the screen");
     let logged = app
-        .game
-        .as_mut()
+        .game_mut()
         .unwrap()
         .message_history(200)
         .into_iter()
@@ -132,11 +131,11 @@ fn a_refused_gift_reaches_both_the_screen_and_the_log() {
 #[test]
 fn t_on_the_town_page_sends_you_home_and_closes_the_page() {
     let (mut app, _key) = app_at_an_allied_town(7304);
-    let anchor = app.game.as_mut().unwrap().anchor_position().unwrap();
+    let anchor = app.game_mut().unwrap().anchor_position().unwrap();
 
     app.handle_key(GameKey::Char('T'));
 
-    let at = app.game.as_ref().unwrap().player_status().position;
+    let at = app.game().unwrap().player_status().position;
     // The Home stands on the anchor tile, so the walk home ends beside it.
     assert!(
         (at.0 - anchor.0).abs() <= 1 && (at.1 - anchor.1).abs() <= 1,
@@ -147,18 +146,18 @@ fn t_on_the_town_page_sends_you_home_and_closes_the_page() {
         Mode::Playing,
         "the page stayed open describing a town that is now far away"
     );
-    assert_eq!(app.pending_settlement, None);
+    assert_eq!(app.run.as_mut().unwrap().pending_settlement, None);
 }
 
 #[test]
 fn t_on_the_town_page_refuses_below_allied_and_stays_put() {
     let (mut app, key) = app_at_an_allied_town(7305);
     set_standing(&mut app, key, 0);
-    let before = app.game.as_ref().unwrap().player_status().position;
+    let before = app.game().unwrap().player_status().position;
 
     app.handle_key(GameKey::Char('T'));
 
-    assert_eq!(app.game.as_ref().unwrap().player_status().position, before);
+    assert_eq!(app.game().unwrap().player_status().position, before);
     assert_eq!(app.mode, Mode::Settlement, "a refusal closed the page");
     assert!(app.status_line.is_some());
 }

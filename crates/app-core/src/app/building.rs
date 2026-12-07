@@ -1,5 +1,6 @@
 //! Placing, staffing, demolishing and upgrading base structures.
 
+use crate::run::{game_of, game_of_mut};
 use crate::*;
 use feral_processes_engine::structures::{StructureCategory, StructureDef};
 use feral_processes_engine::{LineKey, LineReport, StructureReport};
@@ -178,7 +179,10 @@ pub fn build_rows(defs: &[StructureDef], open: Option<StructureCategory>) -> Vec
 impl App {
     /// The deploy menu as it stands, opened on `build_category`.
     pub fn build_menu(&self) -> Option<BuildMenu> {
-        Some(BuildMenu::of(self.game.as_ref()?, self.build_category))
+        Some(BuildMenu::of(
+            game_of(&self.run)?,
+            self.run.as_ref().and_then(|run| run.build_category),
+        ))
     }
 
     /// What can be said about `pending_post_structure`: the standing work
@@ -195,17 +199,15 @@ impl App {
     /// the question `Game::set_standing_job` refuses on, asked here so the
     /// screen cannot list a row the engine would reject.
     pub fn staffing(&mut self) -> Option<Staffing> {
-        let structure = self.pending_post_structure?;
+        let structure = self.run.as_ref()?.pending_post_structure?;
         let row = self
-            .game
-            .as_mut()
+            .game_mut()
             .map(|g| g.structure_report())
             .unwrap_or_default()
             .into_iter()
             .find(|s| s.entity == structure)?;
         let (work, _) = self
-            .game
-            .as_ref()
+            .game()
             .and_then(|g| g.standing_job(structure))
             .unwrap_or((false, false));
         let mut rows = Vec::new();
@@ -239,7 +241,7 @@ impl App {
             self.leave_staffing();
             return;
         }
-        let Some(structure) = self.pending_post_structure else {
+        let Some(structure) = self.run.as_ref().and_then(|run| run.pending_post_structure) else {
             self.mode = Mode::Structures;
             return;
         };
@@ -248,12 +250,13 @@ impl App {
             return;
         };
         let (work, guard) = self
-            .game
-            .as_ref()
+            .game()
             .and_then(|g| g.standing_job(structure))
             .unwrap_or((false, false));
         let kind = rows[idx].kind;
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = game_of_mut(&mut self.run) else {
+            return;
+        };
         match kind {
             StaffAction::StandingWork => {
                 self.status_line = game.set_standing_job(structure, !work, guard).err();
@@ -270,12 +273,14 @@ impl App {
     /// by entity rather than by a remembered index because the roster is
     /// rebuilt from `Game::structure_report` on the way back in.
     fn leave_staffing(&mut self) {
-        let structure = self.pending_post_structure.take();
+        let structure = self
+            .run
+            .as_mut()
+            .and_then(|run| run.pending_post_structure.take());
         self.mode = Mode::Structures;
         let Some(structure) = structure else { return };
         if let Some(row) = self
-            .game
-            .as_mut()
+            .game_mut()
             .and_then(|g| Roster::of(g).row_of(structure))
         {
             self.menu_selected = row;
@@ -294,7 +299,7 @@ impl App {
     }
 
     fn scanned(&mut self, keep: impl Fn(&EntityView) -> bool) -> Vec<EntityView> {
-        let Some(game) = &mut self.game else {
+        let Some(game) = game_of_mut(&mut self.run) else {
             return Vec::new();
         };
         game.view_entities(MENU_SCAN_RADIUS, MENU_SCAN_RADIUS)
@@ -305,7 +310,7 @@ impl App {
 
     pub(crate) fn handle_build_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            match self.build_category.take() {
+            match self.run.as_mut().and_then(|run| run.build_category.take()) {
                 Some(open) => {
                     let rows = self.build_menu().map(|m| m.rows).unwrap_or_default();
                     self.menu_selected = rows
@@ -325,11 +330,15 @@ impl App {
         };
         match menu.rows[idx] {
             BuildRow::Category(c) => {
-                self.build_category = Some(c);
+                if let Some(run) = &mut self.run {
+                    run.build_category = Some(c);
+                }
                 self.menu_selected = 0;
             }
             BuildRow::Structure(i) => {
-                self.build_category = None;
+                if let Some(run) = &mut self.run {
+                    run.build_category = None;
+                }
                 // The placing screens are outside the hub; Esc from them
                 // comes back to this tab.
                 if self.hub_at().is_some() {
@@ -337,20 +346,23 @@ impl App {
                 }
                 let id = &menu.defs[i].id;
                 let painted_from = self
-                    .game
-                    .as_ref()
+                    .game()
                     .filter(|g| g.structure_places_by_box(id))
                     .and_then(|g| g.field_pos());
                 match painted_from {
                     Some(party) => {
-                        self.excavate_cursor = Some(party);
-                        self.excavate_anchor = None;
+                        if let Some(run) = &mut self.run {
+                            run.excavate_cursor = Some(party);
+                            run.excavate_anchor = None;
+                        }
                         self.mode = Mode::WallBox;
                     }
                     // Underground the direction prompt stays, so the
                     // engine's own refusal is what the player reads.
                     None => {
-                        self.pending_structure = Some(id.clone());
+                        if let Some(run) = &mut self.run {
+                            run.pending_structure = Some(id.clone());
+                        }
                         self.mode = Mode::BuildDirection;
                     }
                 }
@@ -360,7 +372,9 @@ impl App {
 
     pub(crate) fn handle_build_direction_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.pending_structure = None;
+            if let Some(run) = &mut self.run {
+                run.pending_structure = None;
+            }
             self.close_screen();
             return;
         }
@@ -372,7 +386,11 @@ impl App {
             _ => None,
         };
         let Some((dx, dy)) = dir else { return };
-        let Some(id) = self.pending_structure.take() else {
+        let Some(id) = self
+            .run
+            .as_mut()
+            .and_then(|run| run.pending_structure.take())
+        else {
             self.mode = Mode::Playing;
             return;
         };
@@ -392,26 +410,27 @@ impl App {
         // programs owned) unable to found a base at all is what that looks
         // like at the keyboard.
         let needs_program = self
-            .game
-            .as_ref()
+            .game()
             .is_some_and(|game| game.structure_needs_program(&id));
         if !needs_program {
-            if let Some(game) = &mut self.game {
+            if let Some(game) = game_of_mut(&mut self.run) {
                 let outcome = game.place_structure(&id, dx, dy, None);
                 self.report(outcome);
             }
             self.mode = Mode::Playing;
             return;
         }
-        self.pending_build = Some(PendingBuild::Deploy {
-            structure: id,
-            dx,
-            dy,
-        });
+        if let Some(run) = &mut self.run {
+            run.pending_build = Some(PendingBuild::Deploy {
+                structure: id,
+                dx,
+                dy,
+            });
+        }
         self.mode = Mode::BuildProgram;
     }
 
-    /// Confirms the order `App::pending_build` describes by spending the
+    /// Confirms the order `Run::pending_build` describes by spending the
     /// picked program on it — `Mode::BuildProgram`, reached from
     /// `Mode::BuildDirection` (a deploy) or `U` on a structure's Info
     /// tab (an upgrade).
@@ -422,11 +441,13 @@ impl App {
     /// undo, because nothing has happened yet.
     pub(crate) fn handle_build_program_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.pending_build = None;
+            if let Some(run) = &mut self.run {
+                run.pending_build = None;
+            }
             self.close_screen();
             return;
         }
-        let Some(pending) = self.pending_build.clone() else {
+        let Some(pending) = self.run.as_ref().and_then(|run| run.pending_build.clone()) else {
             self.mode = Mode::Playing;
             return;
         };
@@ -452,14 +473,17 @@ impl App {
         // this particular build reads, and gui draws the same call — so
         // indexing the unsorted list here would spend the program the player
         // read on a different row.
-        let Some(candidates) = self.game.as_mut().map(|g| g.build_candidates(&kind, goal)) else {
+        let Some(candidates) = game_of_mut(&mut self.run).map(|g| g.build_candidates(&kind, goal))
+        else {
             return;
         };
         let Some(idx) = self.selected_index(key, candidates.len()) else {
             return;
         };
         let chosen = candidates[idx].pet.entity;
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = game_of_mut(&mut self.run) else {
+            return;
+        };
         let outcome = match pending {
             PendingBuild::Deploy { structure, dx, dy } => {
                 game.place_structure(&structure, dx, dy, Some(chosen))
@@ -470,7 +494,9 @@ impl App {
             PendingBuild::Rebuild { site } => game.commit_rebuild_program(site, chosen),
         };
         self.report(outcome);
-        self.pending_build = None;
+        if let Some(run) = &mut self.run {
+            run.pending_build = None;
+        }
         self.mode = Mode::Playing;
     }
 
@@ -491,12 +517,14 @@ impl App {
             self.close_screen();
             return;
         }
-        let subject = self.game.as_ref().and_then(|g| g.pinned_subject());
+        let subject = game_of(&self.run).and_then(|g| g.pinned_subject());
         if let Some(subject) = subject {
             if self.selected_index(key, 1).is_none() {
                 return;
             }
-            let Some(game) = &mut self.game else { return };
+            let Some(game) = game_of_mut(&mut self.run) else {
+                return;
+            };
             let outcome = game.unpin_subject(subject);
             self.report(outcome);
             return;
@@ -504,8 +532,7 @@ impl App {
         // With no station there is no pen, so no row to pick: the screen
         // says so rather than listing staff a key could not pin.
         let Some(staff) = self
-            .game
-            .as_ref()
+            .game()
             .filter(|g| g.study_station().is_some())
             .map(|g| g.base_staff())
         else {
@@ -514,7 +541,9 @@ impl App {
         let Some(idx) = self.selected_index(key, staff.len()) else {
             return;
         };
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = game_of_mut(&mut self.run) else {
+            return;
+        };
         let Some(station) = game.study_station() else {
             return;
         };
@@ -531,13 +560,15 @@ impl App {
             self.close_screen();
             return;
         }
-        let Some(rows) = self.game.as_ref().map(|g| g.downed_program_rows().len()) else {
+        let Some(rows) = game_of(&self.run).map(|g| g.downed_program_rows().len()) else {
             return;
         };
         let Some(idx) = self.selected_index(key, rows) else {
             return;
         };
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = game_of_mut(&mut self.run) else {
+            return;
+        };
         let outcome = game.jail_program(idx);
         self.report(outcome);
         self.mode = Mode::Playing;
@@ -553,14 +584,17 @@ impl App {
     pub fn pending_build_kind(
         &mut self,
     ) -> Option<feral_processes_engine::structures::StructureId> {
-        match self.pending_build.clone()? {
+        match self
+            .run
+            .as_ref()
+            .and_then(|run| run.pending_build.clone())?
+        {
             PendingBuild::Deploy { structure, .. } => Some(structure),
             PendingBuild::Upgrade { structure, .. } => {
-                self.game.as_ref()?.structure_kind(structure)
+                game_of(&self.run)?.structure_kind(structure)
             }
             PendingBuild::Rebuild { site } => self
-                .game
-                .as_ref()?
+                .game()?
                 .awaiting_program_sites()
                 .into_iter()
                 .find(|s| s.site == site)
@@ -572,7 +606,9 @@ impl App {
     /// tile. `handle_build_direction_key`'s exact shape one verb over.
     pub(crate) fn handle_trap_direction_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.pending_trap = None;
+            if let Some(run) = &mut self.run {
+                run.pending_trap = None;
+            }
             self.close_screen();
             return;
         }
@@ -584,11 +620,11 @@ impl App {
             _ => None,
         };
         let Some((dx, dy)) = dir else { return };
-        let Some(item) = self.pending_trap.take() else {
+        let Some(item) = self.run.as_mut().and_then(|run| run.pending_trap.take()) else {
             self.mode = Mode::Playing;
             return;
         };
-        if let Some(game) = &mut self.game {
+        if let Some(game) = game_of_mut(&mut self.run) {
             let outcome = game.place_trap(&item, dx, dy);
             self.report(outcome);
         }
@@ -611,7 +647,9 @@ impl App {
         let Some(dir) = direction_of(key) else {
             return;
         };
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = game_of_mut(&mut self.run) else {
+            return;
+        };
         let Some(found) = game.adjacent_structure(dir.0, dir.1) else {
             // A request the crew has not raised yet is called off by the
             // same gesture, because it is the same question the player is
@@ -642,11 +680,15 @@ impl App {
     /// asks first, off the same `is_home` field for every way in.
     pub(crate) fn demolish_found(&mut self, found: EntityView) {
         if found.is_home {
-            self.pending_remove_structure = Some(found.entity);
+            if let Some(run) = &mut self.run {
+                run.pending_remove_structure = Some(found.entity);
+            }
             self.mode = Mode::RemoveConfirm;
             return;
         }
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = game_of_mut(&mut self.run) else {
+            return;
+        };
         let outcome = game.remove_structure(found.entity);
         self.report(outcome);
         self.mode = Mode::Playing;
@@ -665,7 +707,9 @@ impl App {
     /// lands before `commit_for_build`, so nothing is spent on the way to
     /// the sentence.
     pub(crate) fn upgrade_found(&mut self, found: EntityView) {
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = game_of_mut(&mut self.run) else {
+            return;
+        };
         // `handle_build_direction_key`'s own test: a structure that runs no
         // job has nothing for a program to do, so it upgrades on the spot.
         let needs_program = game
@@ -679,30 +723,42 @@ impl App {
         };
         // `Game::upgrade_structure`'s own `let next = tier + 1;` for the
         // very machine this points at.
-        self.pending_build = Some(PendingBuild::Upgrade {
-            structure: found.entity,
-            to_tier: tier + 1,
-        });
+        if let Some(run) = &mut self.run {
+            run.pending_build = Some(PendingBuild::Upgrade {
+                structure: found.entity,
+                to_tier: tier + 1,
+            });
+        }
         self.mode = Mode::BuildProgram;
     }
 
     pub(crate) fn handle_remove_confirm_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.pending_remove_structure = None;
+            if let Some(run) = &mut self.run {
+                run.pending_remove_structure = None;
+            }
             self.close_screen();
             return;
         }
         match self.yes_no(key) {
             Some(true) => {
-                if let Some(structure) = self.pending_remove_structure.take() {
-                    let Some(game) = &mut self.game else { return };
+                if let Some(structure) = self
+                    .run
+                    .as_mut()
+                    .and_then(|run| run.pending_remove_structure.take())
+                {
+                    let Some(game) = game_of_mut(&mut self.run) else {
+                        return;
+                    };
                     let outcome = game.remove_structure(structure);
                     self.report(outcome);
                 }
                 self.mode = Mode::Playing;
             }
             Some(false) => {
-                self.pending_remove_structure = None;
+                if let Some(run) = &mut self.run {
+                    run.pending_remove_structure = None;
+                }
                 self.mode = Mode::Playing;
             }
             _ => {}
@@ -734,7 +790,7 @@ impl App {
     /// The trailing row is dropped when nothing is orderable, so the screen
     /// never offers a picker that would open empty.
     pub fn work_order_rows(&mut self) -> Vec<WorkOrderRow> {
-        let Some(game) = &self.game else {
+        let Some(game) = game_of(&self.run) else {
             return Vec::new();
         };
         let mut rows: Vec<WorkOrderRow> = game
@@ -772,7 +828,7 @@ impl App {
             }
             let index = self.menu_selected;
             if rows.get(index).is_some_and(|row| row.order.is_some())
-                && let Some(game) = &mut self.game
+                && let Some(game) = game_of_mut(&mut self.run)
             {
                 match game.move_work_order(index, shift) {
                     Ok(to) => {
@@ -790,7 +846,7 @@ impl App {
             }
             if self.menu_selected < rows.len() && rows[self.menu_selected].order.is_some() {
                 let index = self.menu_selected;
-                if let Some(game) = &mut self.game {
+                if let Some(game) = game_of_mut(&mut self.run) {
                     self.status_line = game.cancel_work_order(index).err();
                 }
                 self.menu_selected = self.menu_selected.saturating_sub(1);
@@ -804,8 +860,10 @@ impl App {
             if self.refuse_outside_base() {
                 return;
             }
-            self.pending_order = None;
-            self.order_quantity_input.clear();
+            if let Some(run) = &mut self.run {
+                run.pending_order = None;
+                run.order_quantity_input.clear();
+            }
             self.mode = Mode::WorkOrderPick;
             self.menu_selected = 0;
         }
@@ -815,7 +873,7 @@ impl App {
     /// hub the work orders and duty table are visible from anywhere, so the
     /// refusal sits on the keys that change something. Reading stays open.
     fn refuse_outside_base(&mut self) -> bool {
-        let outside = self.game.as_ref().is_some_and(|g| g.is_underground());
+        let outside = game_of(&self.run).is_some_and(|g| g.is_underground());
         if outside {
             self.refuse(OUT_OF_BASE);
         }
@@ -826,8 +884,7 @@ impl App {
     /// asks the same chain question `queue_work_order` refuses on, so this
     /// picker cannot offer a row the queue would then reject.
     pub fn orderable_items(&self) -> Vec<(ItemId, String)> {
-        self.game
-            .as_ref()
+        game_of(&self.run)
             .map(|g| g.orderable_items())
             .unwrap_or_default()
     }
@@ -840,13 +897,17 @@ impl App {
         }
         let items = self.orderable_items();
         if let Some(idx) = self.selected_index(key, items.len()) {
-            self.pending_order = Some(items[idx].0.clone());
-            self.order_quantity_input.clear();
+            if let Some(run) = &mut self.run {
+                run.pending_order = Some(items[idx].0.clone());
+                run.order_quantity_input.clear();
+            }
             // Cleared on the way in rather than on the way out, exactly as
             // `careful_craft` is: a flag left set would file the next batch
             // as a level the base holds forever, from a page that had gone
             // back to saying nothing about it.
-            self.standing_order = false;
+            if let Some(run) = &mut self.run {
+                run.standing_order = false;
+            }
             self.mode = Mode::WorkOrderQuantity;
         }
     }
@@ -858,32 +919,52 @@ impl App {
     pub(crate) fn handle_work_order_quantity_key(&mut self, key: GameKey) {
         match key {
             GameKey::Esc => {
-                self.pending_order = None;
-                self.order_quantity_input.clear();
+                if let Some(run) = &mut self.run {
+                    run.pending_order = None;
+                    run.order_quantity_input.clear();
+                }
                 self.mode = Mode::WorkOrderPick;
             }
             GameKey::Backspace => {
-                self.order_quantity_input.pop();
+                if let Some(run) = &mut self.run {
+                    run.order_quantity_input.pop();
+                }
             }
-            GameKey::Char(c) if c.is_ascii_digit() && self.order_quantity_input.len() < 4 => {
-                self.order_quantity_input.push(c);
+            GameKey::Char(c)
+                if c.is_ascii_digit()
+                    && self
+                        .run
+                        .as_ref()
+                        .is_some_and(|run| run.order_quantity_input.len() < 4) =>
+            {
+                if let Some(run) = &mut self.run {
+                    run.order_quantity_input.push(c);
+                }
             }
             GameKey::Char('s') | GameKey::Char('S') => {
-                self.standing_order = !self.standing_order;
+                if let Some(run) = &mut self.run {
+                    run.standing_order = !run.standing_order;
+                }
             }
             GameKey::Enter => {
-                let Some(item) = self.pending_order.take() else {
+                let Some(item) = self.run.as_mut().and_then(|run| run.pending_order.take()) else {
                     self.mode = Mode::WorkOrders;
                     return;
                 };
-                let qty: u32 = self.order_quantity_input.parse().unwrap_or(1).max(1);
-                self.order_quantity_input.clear();
-                let order = if self.standing_order {
+                let typed = self
+                    .run
+                    .as_ref()
+                    .map_or("", |run| run.order_quantity_input.as_str());
+                let qty: u32 = typed.parse().unwrap_or(1).max(1);
+                if let Some(run) = &mut self.run {
+                    run.order_quantity_input.clear();
+                }
+                let order = if self.run.as_ref().is_some_and(|run| run.standing_order) {
                     WorkOrder::level(item, qty)
                 } else {
                     WorkOrder::batch(item, qty)
                 };
-                if let Some(game) = &mut self.game {
+                if let Some(game) = game_of_mut(&mut self.run) {
                     self.status_line = game.queue_work_order(order).err();
                 }
                 self.mode = Mode::WorkOrders;
@@ -897,8 +978,7 @@ impl App {
     /// one row source `Mode::BaseStaff`'s handler and its renderer both
     /// read, so neither can act on a row the other one drew differently.
     pub fn base_staff_table(&mut self) -> WorkTable {
-        self.game
-            .as_mut()
+        game_of_mut(&mut self.run)
             .map(|g| g.work_table())
             .unwrap_or(WorkTable {
                 columns: Vec::new(),
@@ -927,7 +1007,10 @@ impl App {
         let table = self.base_staff_table();
         let rows = table.rows.len();
         let columns = table.columns.len();
-        let Some(game) = &mut self.game else { return };
+        let Some(run) = &mut self.run else {
+            return;
+        };
+        let game = &mut run.game;
         match key {
             GameKey::Up if rows > 0 => {
                 self.menu_selected = (self.menu_selected + rows - 1) % rows;
@@ -936,18 +1019,18 @@ impl App {
                 self.menu_selected = (self.menu_selected + 1) % rows;
             }
             GameKey::Left => {
-                self.work_column = self.work_column.saturating_sub(1);
+                run.work_column = run.work_column.saturating_sub(1);
             }
             GameKey::Right if columns > 0 => {
-                self.work_column = (self.work_column + 1).min(columns - 1);
+                run.work_column = (run.work_column + 1).min(columns - 1);
             }
             GameKey::Char(' ') => {
                 if let (Some(row), Some(column)) = (
                     table.rows.get(self.menu_selected),
-                    table.columns.get(self.work_column),
+                    table.columns.get(run.work_column),
                 ) {
                     let entity = row.program.entity;
-                    let on = !row.cells.get(self.work_column).copied().unwrap_or(true);
+                    let on = !row.cells.get(run.work_column).copied().unwrap_or(true);
                     let outcome = match column.key {
                         WorkColumnKey::Duty(duty) => game.set_duty(entity, duty, on),
                         WorkColumnKey::DropTrooper => game.set_drop_trooper(entity, on),
@@ -981,11 +1064,11 @@ impl App {
                 }
             }
             GameKey::Char('A') => {
-                if let Some(column) = table.columns.get(self.work_column) {
+                if let Some(column) = table.columns.get(run.work_column) {
                     let any_off = table
                         .rows
                         .iter()
-                        .any(|r| !r.cells.get(self.work_column).copied().unwrap_or(true));
+                        .any(|r| !r.cells.get(run.work_column).copied().unwrap_or(true));
                     let outcome = match column.key {
                         WorkColumnKey::Duty(duty) => game.set_duty_column(duty, any_off),
                         WorkColumnKey::DropTrooper => table

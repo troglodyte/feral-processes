@@ -7,7 +7,7 @@ use crate::*;
 impl App {
     pub(crate) fn handle_wall_box_key(&mut self, key: GameKey) {
         if let BoxKey::Commit { anchor, corner } = self.box_cursor_key(key)
-            && let Some(game) = &mut self.game
+            && let Some(game) = self.game_mut()
         {
             let outcome = game.place_wall_box(anchor, corner).map(|_| ());
             self.report(outcome);

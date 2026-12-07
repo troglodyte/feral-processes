@@ -64,11 +64,7 @@ impl HubKind for InventoryHub {
             section: Some(YOU_SECTION),
             ..you.page()
         }];
-        let members = app
-            .game
-            .as_ref()
-            .map(|g| g.party_info())
-            .unwrap_or_default();
+        let members = app.game().map(|g| g.party_info()).unwrap_or_default();
         for (i, member) in members.into_iter().enumerate() {
             pages.push(HubPage {
                 key: HubPageKey::Member(member.entity),
@@ -146,8 +142,10 @@ impl HubKind for InventoryHub {
         } else if !app.hub_on_rail && app.mode == Mode::StructureManifest {
             let mut keys = vec![("W", "work it"), ("U", "upgrade"), ("X", "demolish")];
             let bay_has_room = app
-                .pending_structure_manifest
-                .zip(app.game.as_ref())
+                .run
+                .as_ref()
+                .and_then(|run| run.pending_structure_manifest)
+                .zip(app.game())
                 .is_some_and(|(bay, game)| super::breeding::bay_has_room(game, bay));
             if bay_has_room {
                 keys.push(("B", "breed"));

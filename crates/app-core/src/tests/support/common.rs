@@ -49,11 +49,11 @@ pub(crate) fn scratch_path(fixture: &str, seed: u32) -> PathBuf {
 pub(crate) fn stand_inside_the_base(app: &mut App) {
     let assets_dir = test_assets_dir();
     let path = scratch_path("into_base", 0);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let mut data = save::load_from_file(&path).unwrap();
     stand_save_on_field(&mut data, 0, 0);
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
 }
 
@@ -99,7 +99,7 @@ pub(crate) fn override_biome_stretch_east(
 ) {
     let assets_dir = test_assets_dir();
     let path = scratch_path("biome_stretch", 0);
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     game.warp_to_zone(2).unwrap();
     game.save(&path).unwrap();
 
@@ -119,7 +119,7 @@ pub(crate) fn override_biome_stretch_east(
     }
     save::save_to_file(&path, &data).unwrap();
 
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
     // `warp_to_zone` queues an achievement ("First Escalation") that only
     // resolves onto `Notifications` from inside a *tick* — a plain
@@ -159,7 +159,7 @@ pub(crate) fn override_biome_stretch_east(
 pub(crate) fn clear_the_area_around_player(app: &mut App) {
     let assets_dir = test_assets_dir();
     let path = scratch_path("clear_area", 0);
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     game.save(&path).unwrap();
 
     let mut data = save::load_from_file(&path).unwrap();
@@ -172,7 +172,7 @@ pub(crate) fn clear_the_area_around_player(app: &mut App) {
     data.settlements.0.retain(|_, s| !near(s.tile.0, s.tile.1));
     save::save_to_file(&path, &data).unwrap();
 
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
 }
 
@@ -183,26 +183,26 @@ pub(crate) fn clear_the_area_around_player(app: &mut App) {
 /// with the empty one `Game::load` leaves. The caller ticks, as a killing
 /// blow would.
 pub(crate) fn zero_the_players_hp(app: &mut App, path: &Path) {
-    app.game.as_mut().unwrap().save(path).unwrap();
+    app.game_mut().unwrap().save(path).unwrap();
     let mut data = save::load_from_file(path).unwrap();
     data.player.hp = 0;
     data.difficulty = DifficultyMode::Permadeath;
     save::save_to_file(path, &data).unwrap();
     let mut game = Game::load(path, &test_assets_dir()).unwrap();
     game.install_profile(app.profile.clone());
-    app.game = Some(game);
+    app.set_game_for_test(Some(game));
 }
 
 /// Puts `qty` of a plain `item` into the pack by editing the save, for gear
 /// that `Game::dev_give_item` refuses.
 pub(crate) fn put_in_pack(app: &mut App, item: &str, qty: u32) {
     let path = scratch_path("put_in_pack", 0);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let _cleanup = RemoveOnDrop(&path);
     let mut data = save::load_from_file(&path).unwrap();
     data.player.inventory.push((ItemId::from(item), qty));
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &test_assets_dir()).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &test_assets_dir()).unwrap()));
 }
 
 /// Reaches the manual's index the only way the player can: the game menu's

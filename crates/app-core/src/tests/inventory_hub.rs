@@ -29,8 +29,7 @@ fn open_items_in_page(app: &mut App) {
 fn highlight_pack_row(app: &mut App, item: &str) {
     open_items_in_page(app);
     let row = app
-        .game
-        .as_ref()
+        .game()
         .unwrap()
         .player_status()
         .inventory
@@ -149,9 +148,12 @@ fn the_manifests_rail_entry_opens_the_manifest_and_esc_returns_to_it() {
         );
         app.handle_key(into);
         assert_eq!(app.mode, Mode::Manifest, "{into:?} opens the sheet");
-        assert_eq!(app.manifest_origin, ManifestOrigin::Menu);
+        assert_eq!(
+            app.run.as_ref().unwrap().manifest_origin,
+            ManifestOrigin::Menu
+        );
         let first = app.manifest_subjects()[0];
-        assert_eq!(app.pending_manifest, Some(first));
+        assert_eq!(app.run.as_ref().unwrap().pending_manifest, Some(first));
         app.handle_key(GameKey::Esc);
         assert_eq!(app.mode, Mode::ManifestIntro);
         assert!(app.hub_on_rail);
@@ -213,10 +215,13 @@ fn esc_in_a_downed_drill_down_goes_back_to_the_list_not_the_rail() {
     let mut app = app_holding_downed_programs(9507, vec![program]);
     app.handle_key(GameKey::Char('D'));
     pick_row(&mut app, 0);
-    assert_eq!(app.pending_downed_program_index, Some(0));
+    assert_eq!(
+        app.run.as_mut().unwrap().pending_downed_program_index,
+        Some(0)
+    );
 
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.pending_downed_program_index, None);
+    assert_eq!(app.run.as_mut().unwrap().pending_downed_program_index, None);
     assert_eq!(app.mode, Mode::DownedPrograms);
     assert!(!app.hub_on_rail, "the list, not the rail");
 
@@ -240,10 +245,13 @@ fn enter_opens_the_downed_drill_down_and_left_steps_back_to_the_list() {
     let mut app = app_holding_downed_programs(9510, vec![one_downed_program()]);
     app.handle_key(GameKey::Char('D'));
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.pending_downed_program_index, Some(0));
+    assert_eq!(
+        app.run.as_mut().unwrap().pending_downed_program_index,
+        Some(0)
+    );
 
     app.handle_key(GameKey::Left);
-    assert_eq!(app.pending_downed_program_index, None);
+    assert_eq!(app.run.as_mut().unwrap().pending_downed_program_index, None);
     assert_eq!(app.mode, Mode::DownedPrograms);
     assert!(!app.hub_on_rail, "the list, not the rail");
 }
@@ -252,12 +260,16 @@ fn enter_opens_the_downed_drill_down_and_left_steps_back_to_the_list() {
 fn a_page_turn_out_of_the_drill_down_drops_the_pick() {
     let mut app = app_holding_downed_programs(9511, vec![one_downed_program()]);
     press(&mut app, &[GameKey::Char('D'), GameKey::Enter]);
-    assert_eq!(app.pending_downed_program_index, Some(0));
+    assert_eq!(
+        app.run.as_mut().unwrap().pending_downed_program_index,
+        Some(0)
+    );
 
     press(&mut app, &[GameKey::Char(']'), GameKey::Char('[')]);
     assert_eq!(app.mode, Mode::DownedPrograms);
     assert_eq!(
-        app.pending_downed_program_index, None,
+        app.run.as_mut().unwrap().pending_downed_program_index,
+        None,
         "the list is showing"
     );
 }
@@ -272,7 +284,7 @@ fn leaving_the_hub_from_a_drill_down_does_not_keep_the_pick_for_the_return() {
     press(&mut app, &[GameKey::Esc, GameKey::Esc, GameKey::Char('i')]);
     app.handle_key(GameKey::Char('['));
     assert_eq!(app.mode, Mode::DownedPrograms);
-    assert_eq!(app.pending_downed_program_index, None);
+    assert_eq!(app.run.as_mut().unwrap().pending_downed_program_index, None);
 }
 
 #[test]
@@ -316,7 +328,7 @@ fn phase_keys_is_a_read_only_page_whose_highlight_walks_ten_rows() {
     assert_eq!(app.mode, Mode::PhaseKeys);
     app.handle_key(GameKey::Up);
     assert_eq!(app.menu_selected, 9);
-    let before = app.game.as_ref().unwrap().player_status().inventory.clone();
+    let before = app.game().unwrap().player_status().inventory.clone();
     for key in [
         GameKey::Char('S'),
         GameKey::Char('U'),
@@ -328,7 +340,7 @@ fn phase_keys_is_a_read_only_page_whose_highlight_walks_ten_rows() {
         app.handle_key(key);
         assert_eq!(app.mode, Mode::PhaseKeys, "{key:?} left the keys page");
     }
-    assert_eq!(app.game.as_ref().unwrap().player_status().inventory, before);
+    assert_eq!(app.game().unwrap().player_status().inventory, before);
 }
 
 #[test]

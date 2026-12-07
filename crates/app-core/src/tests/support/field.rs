@@ -28,12 +28,12 @@ pub(crate) fn test_app(seed: u32) -> App {
     // A fresh profile fights on the battle map; most tests here drive the
     // group model, and a tactical test turns it back on itself.
     app.profile.tactical_battles = false;
-    app.game = Game::new(seed, DifficultyMode::Forgiving, &assets_dir).ok();
+    app.set_game_for_test(Game::new(seed, DifficultyMode::Forgiving, &assets_dir).ok());
     // A new run queues the onboarding chain's first briefing, which would
     // otherwise take the screen the moment any test reached `Playing` — the
     // engine's own notification tests drain for the same reason. A test
     // about the briefing itself queues its own.
-    if let Some(game) = &mut app.game {
+    if let Some(game) = app.game_mut() {
         while game.take_notification().is_some() {}
     }
     app.mode = Mode::Playing;
@@ -70,14 +70,14 @@ pub(crate) fn app_owning_a_developed_program(seed: u32, level: u32, ring: u32) -
     let mut app =
         app_owning_a_program_and_an_extractor_with_cargo(seed, &[], &[("privilege_ring", 3)]);
     let path = scratch_path("developed", seed);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let mut data = save::load_from_file(&path).unwrap();
     for c in data.creatures.iter_mut().filter(|c| c.tamed) {
         c.level = level;
         c.ring = ring;
     }
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
     app
 }
@@ -93,7 +93,7 @@ pub(crate) fn app_owning_a_program_with_points(
     let assets_dir = test_assets_dir();
     let mut app = app_owning_distant_programs(seed, 1);
     let path = scratch_path("program_points", seed);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let mut data = save::load_from_file(&path).unwrap();
     for c in data.creatures.iter_mut().filter(|c| c.tamed) {
         // A record with a base is what load restores as seated. Its attack
@@ -106,10 +106,10 @@ pub(crate) fn app_owning_a_program_with_points(
         c.hold_points = hold;
     }
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
     // The player is the first subject, so the program is the second.
-    let program = app.game.as_mut().unwrap().manifest_subjects()[1];
+    let program = app.game_mut().unwrap().manifest_subjects()[1];
     (app, program)
 }
 
@@ -124,13 +124,13 @@ pub(crate) fn app_holding_downed_programs(
     let assets_dir = test_assets_dir();
     let mut app = test_app(seed);
     let path = scratch_path("downed_programs", seed);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
 
     let mut data = save::load_from_file(&path).unwrap();
     data.player.downed_programs = programs;
     save::save_to_file(&path, &data).unwrap();
 
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
     app.mode = Mode::Playing;
     app
@@ -142,7 +142,7 @@ pub(crate) fn app_holding_downed_programs(
 pub(crate) fn app_in_base_holding_a_downed_program(seed: u32) -> App {
     let mut app = app_beside_depots(seed, 0, 0, &[]);
     let path = scratch_path("base_downed", seed);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let mut data = save::load_from_file(&path).unwrap();
     data.player.downed_programs = vec![feral_processes_engine::items::DownedProgram {
         species: "scrapper".to_string(),
@@ -153,7 +153,7 @@ pub(crate) fn app_in_base_holding_a_downed_program(seed: u32) -> App {
         carried: None,
     }];
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &test_assets_dir()).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &test_assets_dir()).unwrap()));
     let _ = std::fs::remove_file(&path);
     app
 }
@@ -170,7 +170,7 @@ pub(crate) fn app_beside_a_holding_cell(
 ) -> App {
     let mut app = app_owning_a_program_and_a_station_of("holding_cell", "holding_cell", seed);
     let path = scratch_path("holding_cell_records", seed);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let mut data = save::load_from_file(&path).unwrap();
     data.player.downed_programs = programs;
     if protocols > 0 {
@@ -180,7 +180,7 @@ pub(crate) fn app_beside_a_holding_cell(
         ));
     }
     save::save_to_file(&path, &data).unwrap();
-    app.game = Game::load(&path, &test_assets_dir()).ok();
+    app.set_game_for_test(Game::load(&path, &test_assets_dir()).ok());
     let _ = std::fs::remove_file(&path);
     app.mode = Mode::Playing;
     stand_beside_the_extractor(&mut app);
@@ -204,7 +204,7 @@ pub(crate) fn app_beside_a_teardown_rig_holding(
     let mut app = test_app(seed);
     let path = scratch_path("teardown_rig", seed);
     found_the_base(&mut app);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
 
     let mut data = save::load_from_file(&path).unwrap();
     data.player.downed_programs = programs;
@@ -234,7 +234,7 @@ pub(crate) fn app_beside_a_teardown_rig_holding(
     });
     save::save_to_file(&path, &data).unwrap();
 
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
     app.mode = Mode::Playing;
     app
@@ -249,7 +249,7 @@ pub(crate) fn app_beside_a_splice_rig_carrying(seed: u32, pack: &[(&str, u32)]) 
     let mut app = test_app(seed);
     let path = scratch_path("splice_rig", seed);
     found_the_base(&mut app);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
 
     let mut data = save::load_from_file(&path).unwrap();
     data.player.inventory = pack.iter().map(|(id, n)| (ItemId::from(*id), *n)).collect();
@@ -279,7 +279,7 @@ pub(crate) fn app_beside_a_splice_rig_carrying(seed: u32, pack: &[(&str, u32)]) 
     });
     save::save_to_file(&path, &data).unwrap();
 
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
     app.mode = Mode::Playing;
     app
@@ -294,7 +294,7 @@ pub(crate) fn app_on_inventory_with_many_items(seed: u32) -> App {
     let assets_dir = test_assets_dir();
     let mut app = test_app(seed);
     let path = scratch_path("many_items", seed);
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     let items: Vec<ItemId> = game
         .item_defs()
         .iter()
@@ -319,7 +319,7 @@ pub(crate) fn app_on_inventory_with_many_items(seed: u32) -> App {
     }
     save::save_to_file(&path, &data).unwrap();
 
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
     app.mode = Mode::Playing;
     app
@@ -333,7 +333,7 @@ pub(crate) fn app_on_inventory_with_many_items(seed: u32) -> App {
 pub(crate) fn box_in_player_with_hostiles(app: &mut App) {
     let assets_dir = test_assets_dir();
     let path = scratch_path("box_in", 0);
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     let species = game
         .species_defs()
         .into_iter()
@@ -358,7 +358,7 @@ pub(crate) fn box_in_player_with_hostiles(app: &mut App) {
     }
     save::save_to_file(&path, &data).unwrap();
 
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
 }
 
@@ -388,7 +388,7 @@ pub(crate) fn place_settlement_east_of_player(
 ) {
     let assets_dir = test_assets_dir();
     let path = scratch_path("settlement", 0);
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     game.save(&path).unwrap();
 
     let mut data = save::load_from_file(&path).unwrap();
@@ -413,7 +413,7 @@ pub(crate) fn place_settlement_east_of_player(
     );
     save::save_to_file(&path, &data).unwrap();
 
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
     (key, target)
 }
@@ -426,7 +426,7 @@ pub(crate) fn place_settlement_east_of_player(
 pub(crate) fn place_outpost_east_of_player(app: &mut App) -> (i32, i32) {
     let assets_dir = test_assets_dir();
     let path = scratch_path("outpost", 0);
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     game.save(&path).unwrap();
 
     let mut data = save::load_from_file(&path).unwrap();
@@ -448,7 +448,7 @@ pub(crate) fn place_outpost_east_of_player(app: &mut App) -> (i32, i32) {
     });
     save::save_to_file(&path, &data).unwrap();
 
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
     target
 }
@@ -461,7 +461,7 @@ pub(crate) fn place_outpost_east_of_player(app: &mut App) -> (i32, i32) {
 pub(crate) fn place_damaged_outpost_east_of_player(app: &mut App, integrity: u32) -> (i32, i32) {
     let assets_dir = test_assets_dir();
     let path = scratch_path("outpost_damaged", 0);
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     game.save(&path).unwrap();
 
     let mut data = save::load_from_file(&path).unwrap();
@@ -483,7 +483,7 @@ pub(crate) fn place_damaged_outpost_east_of_player(app: &mut App, integrity: u32
     });
     save::save_to_file(&path, &data).unwrap();
 
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
     target
 }
@@ -496,7 +496,7 @@ pub(crate) fn place_damaged_outpost_east_of_player(app: &mut App, integrity: u32
 pub(crate) fn give_player_items(app: &mut App, items: &[(&str, u32)]) {
     let assets_dir = test_assets_dir();
     let path = scratch_path("give_player_items", 0);
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     game.save(&path).unwrap();
 
     let mut data = save::load_from_file(&path).unwrap();
@@ -509,7 +509,7 @@ pub(crate) fn give_player_items(app: &mut App, items: &[(&str, u32)]) {
     }
     save::save_to_file(&path, &data).unwrap();
 
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
 }
 
@@ -529,7 +529,7 @@ pub(crate) fn place_settlement_far_from_player(
 ) -> feral_processes_engine::settlements::SettlementKey {
     let assets_dir = test_assets_dir();
     let path = scratch_path("settlement_far", 0);
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     game.save(&path).unwrap();
 
     let mut data = save::load_from_file(&path).unwrap();
@@ -545,7 +545,7 @@ pub(crate) fn place_settlement_far_from_player(
     );
     save::save_to_file(&path, &data).unwrap();
 
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
     key
 }
@@ -646,7 +646,7 @@ pub(crate) fn stand_save_on_field(data: &mut save::SaveData, x: i32, y: i32) {
 /// first. `place_structure` refuses a cell with no floor, so a base written
 /// straight into a save with no floor under it is not a base.
 pub(crate) fn found_the_base(app: &mut App) {
-    let game = app.game.as_mut().expect("a fixture with a game");
+    let game = app.game_mut().expect("a fixture with a game");
     assert_eq!(
         game.field_pos(),
         Some(TEST_HOME_CELL),
@@ -664,7 +664,7 @@ pub(crate) fn found_the_base(app: &mut App) {
 
 /// Empties the engine's notification queue without ever showing it.
 pub(crate) fn drain_notifications(app: &mut App) {
-    let Some(game) = app.game.as_mut() else {
+    let Some(game) = app.game_mut() else {
         return;
     };
     while game.take_notification().is_some() {}
@@ -690,8 +690,7 @@ pub(crate) fn go_underground(app: &mut App) {
     let assets_dir = test_assets_dir();
     let path = scratch_path("go_underground", 0);
     let _cleanup = RemoveOnDrop(&path);
-    app.game
-        .as_mut()
+    app.game_mut()
         .expect("a fixture with a game")
         .save(&path)
         .unwrap();
@@ -705,7 +704,7 @@ pub(crate) fn go_underground(app: &mut App) {
         entrance: data.player.position,
     };
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
 }
 
 /// Stands the party on the one cell orthogonally adjacent to the Extractor
@@ -722,7 +721,7 @@ pub(crate) fn stand_beside_the_extractor(app: &mut App) {
 pub(crate) fn app_at_a_workbench(seed: u32) -> App {
     let mut app = app_owning_a_program_and_a_station_of("routine_craft", "workbench", seed);
     stand_beside_the_extractor(&mut app);
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     let _ = game.dev_unlock_research(&"automation".to_string());
     app
 }
@@ -753,14 +752,14 @@ pub(crate) fn stand_in_base_at(app: &mut App, x: i32, y: i32) {
     let assets_dir = test_assets_dir();
     let path = std::env::temp_dir().join(format!("feral_processes_appcore_base_{unique}.sav"));
     let _cleanup = RemoveOnDrop(&path);
-    let game = app.game.as_mut().expect("a fixture with a game");
+    let game = app.game_mut().expect("a fixture with a game");
     game.save(&path).unwrap();
 
     let mut data = save::load_from_file(&path).unwrap();
     stand_save_on_field(&mut data, x, y);
     save::save_to_file(&path, &data).unwrap();
 
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
 }
 
 /// The routine ids a fixture's save should carry for `tokens`. A plain token
@@ -816,7 +815,7 @@ pub(crate) fn free_a_routine_slot(app: &mut App) {
     let assets_dir = test_assets_dir();
     let path = std::env::temp_dir().join(format!("feral_processes_appcore_known_{unique}.sav"));
     let _cleanup = RemoveOnDrop(&path);
-    let game = app.game.as_mut().expect("a fixture with a game");
+    let game = app.game_mut().expect("a fixture with a game");
     game.save(&path).unwrap();
 
     let mut data = save::load_from_file(&path).unwrap();
@@ -824,7 +823,7 @@ pub(crate) fn free_a_routine_slot(app: &mut App) {
     data.crafted_routines.clear();
     save::save_to_file(&path, &data).unwrap();
 
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
 }
 
 /// Installs `routines` into the player's own slots on an existing fixture —
@@ -839,14 +838,14 @@ pub(crate) fn install_player_routines(app: &mut App, routines: &[&str]) {
 
     let path = std::env::temp_dir().join(format!("feral_processes_appcore_installed_{unique}.sav"));
     let _cleanup = RemoveOnDrop(&path);
-    let game = app.game.as_mut().expect("a fixture with a game");
+    let game = app.game_mut().expect("a fixture with a game");
     game.save(&path).unwrap();
 
     let mut data = save::load_from_file(&path).unwrap();
     data.player.routines = expand_routines(&mut data, routines);
     save::save_to_file(&path, &data).unwrap();
 
-    app.game = Some(Game::load(&path, &test_assets_dir()).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &test_assets_dir()).unwrap()));
 }
 
 /// Teaches the player `species` as a learned image on an existing fixture —
@@ -860,14 +859,14 @@ pub(crate) fn learn_image(app: &mut App, species: &str) {
     let assets_dir = test_assets_dir();
     let path = std::env::temp_dir().join(format!("feral_processes_appcore_image_{unique}.sav"));
     let _cleanup = RemoveOnDrop(&path);
-    let game = app.game.as_mut().expect("a fixture with a game");
+    let game = app.game_mut().expect("a fixture with a game");
     game.save(&path).unwrap();
 
     let mut data = save::load_from_file(&path).unwrap();
     data.emulation_images.push(species.to_string());
     save::save_to_file(&path, &data).unwrap();
 
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
 }
 
 /// Empties the player's routine slots on an existing fixture, through the
@@ -884,14 +883,14 @@ pub(crate) fn clear_player_routines(app: &mut App) {
     let assets_dir = test_assets_dir();
     let path = std::env::temp_dir().join(format!("feral_processes_appcore_kit_{unique}.sav"));
     let _cleanup = RemoveOnDrop(&path);
-    let game = app.game.as_mut().expect("a fixture with a game");
+    let game = app.game_mut().expect("a fixture with a game");
     game.save(&path).unwrap();
 
     let mut data = save::load_from_file(&path).unwrap();
     data.player.routines.clear();
     save::save_to_file(&path, &data).unwrap();
 
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
 }
 
 /// A game where the player has `routines` installed (in place of the
@@ -903,7 +902,7 @@ pub(crate) fn app_with_player_routines(seed: u32, routines: &[&str], hunger: f32
     let assets_dir = test_assets_dir();
     let mut app = test_app(seed);
     let path = scratch_path("field", seed);
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     game.save(&path).unwrap();
 
     let mut data = save::load_from_file(&path).unwrap();
@@ -911,7 +910,7 @@ pub(crate) fn app_with_player_routines(seed: u32, routines: &[&str], hunger: f32
     data.player.power = hunger;
     save::save_to_file(&path, &data).unwrap();
 
-    app.game = Game::load(&path, &assets_dir).ok();
+    app.set_game_for_test(Game::load(&path, &assets_dir).ok());
     let _ = std::fs::remove_file(&path);
     app.mode = Mode::Playing;
     app
@@ -928,7 +927,7 @@ pub(crate) fn app_underground_with_routines(seed: u32, routines: &[&str]) -> App
     let assets_dir = test_assets_dir();
     let mut app = test_app(seed);
     let path = scratch_path("field_stack", seed);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
 
     let mut data = save::load_from_file(&path).unwrap();
     data.player.routines = expand_routines(&mut data, routines);
@@ -944,7 +943,7 @@ pub(crate) fn app_underground_with_routines(seed: u32, routines: &[&str]) -> App
     };
     save::save_to_file(&path, &data).unwrap();
 
-    app.game = Game::load(&path, &assets_dir).ok();
+    app.set_game_for_test(Game::load(&path, &assets_dir).ok());
     let _ = std::fs::remove_file(&path);
     app.mode = Mode::Playing;
     app
@@ -967,7 +966,7 @@ pub(crate) fn app_with_companions_in_the_party(seed: u32, count: u32) -> App {
 pub(crate) fn app_with_remembering_companions(seed: u32, count: u32) -> App {
     let mut app = app_with_companions_in_the_party(seed, count);
     let path = scratch_path("remembering", seed);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let mut data = save::load_from_file(&path).unwrap();
     for creature in data.creatures.iter_mut().filter(|c| c.tamed) {
         creature.memories = ["hard_won", "vented", "ran_down"]
@@ -982,7 +981,7 @@ pub(crate) fn app_with_remembering_companions(seed: u32, count: u32) -> App {
             .collect();
     }
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &test_assets_dir()).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &test_assets_dir()).unwrap()));
     let _ = std::fs::remove_file(&path);
     app
 }
@@ -1004,7 +1003,7 @@ pub(crate) fn app_underground(seed: u32) -> App {
     let mut app = test_app(seed);
     let path =
         std::env::temp_dir().join(format!("feral_processes_appcore_stack_{seed}_{unique}.sav"));
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     game.save(&path).unwrap();
 
     let mut data = save::load_from_file(&path).unwrap();
@@ -1026,7 +1025,7 @@ pub(crate) fn app_underground(seed: u32) -> App {
     };
     save::save_to_file(&path, &data).unwrap();
 
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
     app.mode = Mode::Playing;
     app
@@ -1039,7 +1038,7 @@ pub(crate) fn app_underground_with_no_rest_charge(seed: u32) -> App {
     let assets_dir = test_assets_dir();
     let mut app = test_app(seed);
     let path = scratch_path("stack_no_outlet", seed);
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     game.save(&path).unwrap();
 
     let mut data = save::load_from_file(&path).unwrap();
@@ -1064,7 +1063,7 @@ pub(crate) fn app_underground_with_no_rest_charge(seed: u32) -> App {
     };
     save::save_to_file(&path, &data).unwrap();
 
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
     app.mode = Mode::Playing;
     app

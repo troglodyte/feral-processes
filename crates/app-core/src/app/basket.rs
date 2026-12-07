@@ -39,7 +39,7 @@ pub(crate) fn halve(n: u32, target: u32) -> u32 {
     half_way_to(n as i64, target as i64).max(0) as u32
 }
 
-impl App {
+impl Run {
     /// How much of the highlighted row the player may still **take**: what
     /// that item is sitting on the adjacent shelves, per row and static.
     pub(crate) fn take_available(&self, row: usize) -> u32 {
@@ -140,86 +140,10 @@ impl App {
         }
     }
 
-    /// The key table. Digits are a *quantity* here rather than a row pick,
-    /// which is why `selected_index` never appears — `scroll` moves the
-    /// cursor on Up/Down and discards everything else it would have
-    /// resolved.
-    ///
-    /// Amounts are edited numerically (`n * 10 + d`, then clamp) rather than
-    /// through the `String` buffer the craft and trade quantity pages use.
-    /// Those pages have no ceiling to clamp against; this one does, and a
-    /// number that cannot exceed what is available is worth having by
-    /// construction rather than by a check at the commit.
-    ///
-    /// **`-` takes out and `+` puts in**, the keys' left-to-right order on
-    /// the keyboard matching the arrows' — `+` against the sign of the
-    /// amount, where a take is positive, because the player reads the key
-    /// as "add to storage". The bare arrows are not here because the
-    /// hub spends them on its own navigation, ADR 0045's
-    /// rule; `=` is `+` without Shift. Shift and Ctrl on the arrows are still
-    /// this screen's — the hub never reads them — and keep their direction:
-    /// Shift/Ctrl+Left toward `you`, the take end, and Shift/Ctrl+Right
-    /// toward the container, the put end.
-    pub(crate) fn handle_basket_key(&mut self, key: GameKey) {
-        let len = self.basket_rows.len();
-        match key {
-            GameKey::Esc => self.leave_basket(),
-            GameKey::Enter => self.commit_transfer(),
-            GameKey::Up | GameKey::Down | GameKey::PageUp | GameKey::PageDown => {
-                self.scroll(key, len)
-            }
-            // Uppercase for the two screen actions: uppercase reads as
-            // "acts" throughout the game.
-            //
-            // `[A]` writes the take ceiling over **every** row, clearing a
-            // give the player had set on a row with nothing on the shelf.
-            // That is what "take everything" means on one axis, and it is a
-            // decision rather than an oversight.
-            //
-            // Filled one row at a time rather than zipped straight across:
-            // `[A]` no longer touches the shared budget, but the loop is
-            // what stops the next person reintroducing a zip that would.
-            GameKey::Char('A') => {
-                for row in 0..len {
-                    let want = self.take_available(row) as i64;
-                    if let Some(n) = self.basket_amounts.get_mut(row) {
-                        *n = want;
-                    }
-                }
-            }
-            GameKey::Char('N') => self.basket_amounts.iter_mut().for_each(|n| *n = 0),
-            // The magnitude accumulates in the row's **current sign**, and a
-            // row sitting at zero types a take. `saturating_*` because a
-            // held digit key must reach the clamp rather than overflow.
-            GameKey::Char(c) if c.is_ascii_digit() => {
-                let d = c.to_digit(10).unwrap_or(0) as u64;
-                self.edit_row(|n, _, _| {
-                    let sign = if n < 0 { -1 } else { 1 };
-                    let magnitude = n.unsigned_abs().saturating_mul(10).saturating_add(d);
-                    sign * magnitude.min(i64::MAX as u64) as i64
-                });
-            }
-            GameKey::Backspace => self.edit_row(|n, _, _| n / 10),
-            GameKey::Char('-') => self.edit_row(|n, _, _| n + 1),
-            GameKey::Char('+' | '=') => self.edit_row(|n, _, _| n - 1),
-            // The two modifiers are different verbs. Shift is a *target* —
-            // an end of the range, idempotent under the key repeat driving
-            // these arrows. Ctrl is a *step*: it closes half the gap to the
-            // end it is heading for, so pressing it again halves what is
-            // left rather than landing on the same number twice.
-            GameKey::ShiftLeft => self.edit_row(|_, take, _| take),
-            GameKey::ShiftRight => self.edit_row(|_, _, put| -put),
-            GameKey::CtrlLeft => self.edit_row(|n, take, _| half_way_to(n, take)),
-            GameKey::CtrlRight => self.edit_row(|n, _, put| half_way_to(n, -put)),
-            _ => {}
-        }
-    }
-
     /// Applies `f` to the highlighted row's amount and clamps the result to
     /// that row's two ends, so every rule above can be written as the number
     /// it wants rather than as the number it is allowed.
-    fn edit_row(&mut self, f: impl FnOnce(i64, i64, i64) -> i64) {
-        let row = self.menu_selected;
+    pub(crate) fn edit_row(&mut self, row: usize, f: impl FnOnce(i64, i64, i64) -> i64) {
         if row >= self.basket_rows.len() {
             return;
         }
@@ -262,6 +186,97 @@ impl App {
         }
         basket
     }
+}
+
+impl App {
+    /// The key table. Digits are a *quantity* here rather than a row pick,
+    /// which is why `selected_index` never appears — `scroll` moves the
+    /// cursor on Up/Down and discards everything else it would have
+    /// resolved.
+    ///
+    /// Amounts are edited numerically (`n * 10 + d`, then clamp) rather than
+    /// through the `String` buffer the craft and trade quantity pages use.
+    /// Those pages have no ceiling to clamp against; this one does, and a
+    /// number that cannot exceed what is available is worth having by
+    /// construction rather than by a check at the commit.
+    ///
+    /// **`-` takes out and `+` puts in**, the keys' left-to-right order on
+    /// the keyboard matching the arrows' — `+` against the sign of the
+    /// amount, where a take is positive, because the player reads the key
+    /// as "add to storage". The bare arrows are not here because the
+    /// hub spends them on its own navigation, ADR 0045's
+    /// rule; `=` is `+` without Shift. Shift and Ctrl on the arrows are still
+    /// this screen's — the hub never reads them — and keep their direction:
+    /// Shift/Ctrl+Left toward `you`, the take end, and Shift/Ctrl+Right
+    /// toward the container, the put end.
+    pub(crate) fn handle_basket_key(&mut self, key: GameKey) {
+        let len = self.run.as_ref().map_or(0, |run| run.basket_rows.len());
+        match key {
+            GameKey::Esc => self.leave_basket(),
+            GameKey::Enter => self.commit_transfer(),
+            GameKey::Up | GameKey::Down | GameKey::PageUp | GameKey::PageDown => {
+                self.scroll(key, len)
+            }
+            // Uppercase for the two screen actions: uppercase reads as
+            // "acts" throughout the game.
+            //
+            // `[A]` writes the take ceiling over **every** row, clearing a
+            // give the player had set on a row with nothing on the shelf.
+            // That is what "take everything" means on one axis, and it is a
+            // decision rather than an oversight.
+            //
+            // Filled one row at a time rather than zipped straight across:
+            // `[A]` no longer touches the shared budget, but the loop is
+            // what stops the next person reintroducing a zip that would.
+            GameKey::Char('A') => {
+                if let Some(run) = &mut self.run {
+                    for row in 0..len {
+                        let want = run.take_available(row) as i64;
+                        if let Some(n) = run.basket_amounts.get_mut(row) {
+                            *n = want;
+                        }
+                    }
+                }
+            }
+            GameKey::Char('N') => {
+                if let Some(run) = &mut self.run {
+                    run.basket_amounts.iter_mut().for_each(|n| *n = 0);
+                }
+            }
+            // The magnitude accumulates in the row's **current sign**, and a
+            // row sitting at zero types a take. `saturating_*` because a
+            // held digit key must reach the clamp rather than overflow.
+            GameKey::Char(c) if c.is_ascii_digit() => {
+                let d = c.to_digit(10).unwrap_or(0) as u64;
+                self.edit_row(|n, _, _| {
+                    let sign = if n < 0 { -1 } else { 1 };
+                    let magnitude = n.unsigned_abs().saturating_mul(10).saturating_add(d);
+                    sign * magnitude.min(i64::MAX as u64) as i64
+                });
+            }
+            GameKey::Backspace => self.edit_row(|n, _, _| n / 10),
+            GameKey::Char('-') => self.edit_row(|n, _, _| n + 1),
+            GameKey::Char('+' | '=') => self.edit_row(|n, _, _| n - 1),
+            // The two modifiers are different verbs. Shift is a *target* —
+            // an end of the range, idempotent under the key repeat driving
+            // these arrows. Ctrl is a *step*: it closes half the gap to the
+            // end it is heading for, so pressing it again halves what is
+            // left rather than landing on the same number twice.
+            GameKey::ShiftLeft => self.edit_row(|_, take, _| take),
+            GameKey::ShiftRight => self.edit_row(|_, _, put| -put),
+            GameKey::CtrlLeft => self.edit_row(|n, take, _| half_way_to(n, take)),
+            GameKey::CtrlRight => self.edit_row(|n, _, put| half_way_to(n, -put)),
+            _ => {}
+        }
+    }
+
+    /// Applies `f` to the highlighted row's amount, see `Run::edit_row`.
+    fn edit_row(&mut self, f: impl FnOnce(i64, i64, i64) -> i64) {
+        let row = self.menu_selected;
+        if let Some(run) = &mut self.run {
+            run.edit_row(row, f);
+        }
+    }
 
     /// The one teardown every exit uses. Clearing the fields is what stops a
     /// reopened screen showing a stale shelf or a stale pack.
@@ -273,7 +288,12 @@ impl App {
     /// rather than dropping the player onto the raw map underneath it.
     pub(crate) fn leave_basket(&mut self) {
         self.clear_basket();
-        let fallback = match self.transfer_source {
+        let fallback = match self
+            .run
+            .as_ref()
+            .map_or(TransferSource::Base(TransferAt::PackOnly), |run| {
+                run.transfer_source
+            }) {
             TransferSource::Base(_) => Mode::Playing,
             TransferSource::Outpost(_) => Mode::OutpostVisit,
         };
@@ -283,8 +303,10 @@ impl App {
     /// The basket's teardown without the exit: `i` turns a
     /// tab or steps to another entry and discards what was staged.
     pub(crate) fn clear_basket(&mut self) {
-        self.basket_rows.clear();
-        self.basket_amounts.clear();
-        self.basket_room = None;
+        if let Some(run) = &mut self.run {
+            run.basket_rows.clear();
+            run.basket_amounts.clear();
+            run.basket_room = None;
+        }
     }
 }

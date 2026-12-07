@@ -30,7 +30,7 @@ impl App {
         if self.mode != Mode::Playing {
             return None;
         }
-        self.game.as_mut().filter(|g| !g.is_underground())
+        self.game_mut().filter(|g| !g.is_underground())
     }
 
     /// Sets a travel toward `(x, y)` — a click on the map. `Mode::Playing`
@@ -60,7 +60,16 @@ impl App {
                     && shown_at(sight, e)
             })
             .map_or(TravelGoal::Tile(x, y), |e| TravelGoal::Creature(e.entity));
-        self.walk = Some(Walk::Travel { goal });
+        if let Some(run) = &mut self.run {
+            run.walk = Some(Walk::Travel { goal });
+        }
+    }
+
+    /// Drops the queued walk, if there is a run to hold one.
+    pub(crate) fn end_walk(&mut self) {
+        if let Some(run) = &mut self.run {
+            run.walk = None;
+        }
     }
 
     /// Where the pending click-travel is headed, for the map to mark — read
@@ -69,7 +78,7 @@ impl App {
     /// the entity, not a tile: the map resolves it against the bodies it
     /// drew this frame, which is what makes the mark follow the chase.
     pub fn travel_goal(&self) -> Option<TravelGoal> {
-        match self.walk {
+        match self.run.as_ref()?.walk {
             Some(Walk::Travel { goal, .. }) => Some(goal),
             _ => None,
         }

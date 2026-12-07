@@ -380,7 +380,7 @@ pub(super) fn draw_battle(app: &mut App, fx: &mut Fx, painter: &Painter, m: &Met
     // below needs `&mut App`, because the pane's height is what clamps the
     // scroll and only this side knows it.
     let (buffs, party_commands) = {
-        let Some(game) = &mut app.game else { return };
+        let Some(game) = app.game_mut() else { return };
         // A field buff run before the fight keeps ticking through it (see
         // `Game::active_buffs`), so the panel has to survive the transition
         // from the map screen rather than being a `Mode::Playing`-only
@@ -698,7 +698,7 @@ pub(super) fn draw_battle_special_menu(
     m: &Metrics,
 ) {
     let selected = app.menu_selected;
-    let Some(game) = &mut app.game else { return };
+    let Some(game) = app.game_mut() else { return };
     let Some(slot) = game.battle_active_slot() else {
         return;
     };
@@ -767,7 +767,7 @@ pub(super) fn draw_battle_ally_menu(
 ) {
     let selected = app.menu_selected;
     let title = app.battle_target_title();
-    let Some(game) = &mut app.game else { return };
+    let Some(game) = app.game_mut() else { return };
     let mut rows = vec![text_row("Apply to whom?")];
     for (i, a) in game.battle_ally_options().into_iter().enumerate() {
         rows.push(creature_row(
@@ -790,7 +790,7 @@ pub(super) fn draw_battle_emulate_menu(
     m: &Metrics,
 ) {
     let selected = app.menu_selected;
-    let Some(game) = &mut app.game else { return };
+    let Some(game) = app.game_mut() else { return };
     let mut rows = vec![text_row("Invoke which image?")];
     for (i, o) in game.emulation_options().into_iter().enumerate() {
         rows.push(creature_row(
@@ -819,7 +819,7 @@ pub(super) fn draw_battle_target_menu(
 ) {
     let selected = app.menu_selected;
     let title = app.battle_target_title();
-    let Some(game) = &mut app.game else { return };
+    let Some(game) = app.game_mut() else { return };
     // Deliberately the live view, unlike `draw_battle` above: these letters
     // are what `battle_target_key` resolves against `BattleState::groups`,
     // so a rewound row here would offer a target that no longer exists.
@@ -858,7 +858,7 @@ pub(super) fn draw_battle_item_menu(
     m: &Metrics,
 ) {
     let selected = app.menu_selected;
-    let Some(game) = &mut app.game else { return };
+    let Some(game) = app.game_mut() else { return };
     let items = game.battle_usable_items();
     let mut rows = vec![text_row(
         "Use which item? It costs this member their round.",

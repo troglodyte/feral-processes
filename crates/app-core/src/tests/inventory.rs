@@ -13,8 +13,7 @@ use crate::*;
 fn erasing_asks_for_a_quantity_and_removes_exactly_that_many() {
     let mut app = test_app(900);
     let before = app
-        .game
-        .as_ref()
+        .game()
         .unwrap()
         .player_status()
         .inventory
@@ -23,7 +22,8 @@ fn erasing_asks_for_a_quantity_and_removes_exactly_that_many() {
         .map(|r| r.qty)
         .unwrap();
 
-    app.pending_inventory_item = Some(gear(&ItemId::from(ids::CORE_FRAGMENT), 0));
+    app.run.as_mut().unwrap().pending_inventory_item =
+        Some(gear(&ItemId::from(ids::CORE_FRAGMENT), 0));
     app.mode = Mode::InventoryItemAction;
     app.handle_key(GameKey::Char('x'));
     assert_eq!(
@@ -36,8 +36,7 @@ fn erasing_asks_for_a_quantity_and_removes_exactly_that_many() {
     app.handle_key(GameKey::Enter);
 
     let after = app
-        .game
-        .as_ref()
+        .game()
         .unwrap()
         .player_status()
         .inventory
@@ -52,14 +51,14 @@ fn erasing_asks_for_a_quantity_and_removes_exactly_that_many() {
 #[test]
 fn erase_all_dumps_the_whole_stack() {
     let mut app = test_app(901);
-    app.pending_inventory_item = Some(gear(&ItemId::from(ids::CORE_FRAGMENT), 0));
+    app.run.as_mut().unwrap().pending_inventory_item =
+        Some(gear(&ItemId::from(ids::CORE_FRAGMENT), 0));
     app.mode = Mode::InventoryItemAction;
     app.handle_key(GameKey::Char('x'));
     app.handle_key(GameKey::Char('a'));
 
     let held = app
-        .game
-        .as_ref()
+        .game()
         .unwrap()
         .player_status()
         .inventory
@@ -72,20 +71,21 @@ fn erase_all_dumps_the_whole_stack() {
 #[test]
 fn escaping_the_erase_prompt_erases_nothing() {
     let mut app = test_app(902);
-    let before = app.game.as_ref().unwrap().player_status().inventory;
-    app.pending_inventory_item = Some(gear(&ItemId::from(ids::CORE_FRAGMENT), 0));
+    let before = app.game().unwrap().player_status().inventory;
+    app.run.as_mut().unwrap().pending_inventory_item =
+        Some(gear(&ItemId::from(ids::CORE_FRAGMENT), 0));
     app.mode = Mode::InventoryItemAction;
     app.handle_key(GameKey::Char('x'));
     app.handle_key(GameKey::Esc);
 
     assert_eq!(app.mode, Mode::Inventory);
-    assert_eq!(app.game.as_ref().unwrap().player_status().inventory, before);
+    assert_eq!(app.game().unwrap().player_status().inventory, before);
 }
 
 #[test]
 fn every_equippable_item_offers_equip_fuse_and_erase() {
     let mut app = test_app(904);
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     for item in [
         ItemId::from(ids::OVERCLOCK_CORE),
         ItemId::from(ids::MONOFILAMENT_WHIP),
@@ -124,7 +124,7 @@ fn every_equippable_item_offers_equip_fuse_and_erase() {
 #[test]
 fn the_outpost_kit_offers_consume_despite_having_no_consume_effect() {
     let mut app = test_app(906);
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     let kit = ItemId::from("outpost_kit");
     assert!(
         !game.is_consumable(&kit),
@@ -143,7 +143,7 @@ fn the_outpost_kit_offers_consume_despite_having_no_consume_effect() {
 #[test]
 fn a_plain_resource_offers_only_describe_and_erase() {
     let mut app = test_app(905);
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     let keys: Vec<char> = inventory_item_actions(game, &ItemId::from(ids::CORE_FRAGMENT))
         .into_iter()
         .map(|(k, _)| k)
@@ -158,13 +158,14 @@ fn a_plain_resource_offers_only_describe_and_erase() {
 #[test]
 fn describe_opens_a_page_and_esc_returns_to_the_action_list() {
     let mut app = test_app(906);
-    app.pending_inventory_item = Some(gear(&ItemId::from(ids::CORE_FRAGMENT), 0));
+    app.run.as_mut().unwrap().pending_inventory_item =
+        Some(gear(&ItemId::from(ids::CORE_FRAGMENT), 0));
     app.mode = Mode::InventoryItemAction;
 
     app.handle_key(GameKey::Char('d'));
     assert_eq!(app.mode, Mode::ItemDescribe);
     assert_eq!(
-        app.pending_inventory_item,
+        app.run.as_mut().unwrap().pending_inventory_item,
         Some(gear(&ItemId::from(ids::CORE_FRAGMENT), 0)),
         "the page needs to still know which item it is describing"
     );
@@ -183,7 +184,7 @@ fn describe_opens_a_page_and_esc_returns_to_the_action_list() {
 #[test]
 fn the_describe_page_reads_the_authored_ron_description() {
     let app = test_app(907);
-    let game = app.game.as_ref().unwrap();
+    let game = app.game().unwrap();
     let text = game
         .item_description(&ItemId::from(ids::CORE_FRAGMENT))
         .expect("core_fragment.ron authors a description");
@@ -196,7 +197,8 @@ fn the_describe_page_reads_the_authored_ron_description() {
 #[test]
 fn fusing_without_enough_copies_explains_why_instead_of_ignoring_the_key() {
     let mut app = test_app(903);
-    app.pending_inventory_item = Some(gear(&ItemId::from(ids::OVERCLOCK_CORE), 0));
+    app.run.as_mut().unwrap().pending_inventory_item =
+        Some(gear(&ItemId::from(ids::OVERCLOCK_CORE), 0));
     app.mode = Mode::InventoryItemAction;
     app.handle_key(GameKey::Char('u'));
 
@@ -210,7 +212,7 @@ fn fusing_without_enough_copies_explains_why_instead_of_ignoring_the_key() {
 #[test]
 fn equip_preview_tag_leads_with_the_slot_the_item_would_take() {
     let app = test_app(900);
-    let game = app.game.as_ref().expect("test_app builds a game");
+    let game = app.game().expect("test_app builds a game");
 
     assert_eq!(
         equip_preview_tag(game, &gear(&ItemId::from(ids::MONOFILAMENT_WHIP), 0), 1),
@@ -233,7 +235,7 @@ fn equip_preview_tag_leads_with_the_slot_the_item_would_take() {
 #[test]
 fn every_equippable_item_a_trading_post_stocks_has_a_slot_tag() {
     let app = test_app(902);
-    let game = app.game.as_ref().expect("test_app builds a game");
+    let game = app.game().expect("test_app builds a game");
 
     let stocked: Vec<ItemId> = game
         .structure_defs()
@@ -261,7 +263,7 @@ fn every_equippable_item_a_trading_post_stocks_has_a_slot_tag() {
 #[test]
 fn equip_preview_tag_stays_empty_for_a_non_equippable_item() {
     let app = test_app(901);
-    let game = app.game.as_ref().expect("test_app builds a game");
+    let game = app.game().expect("test_app builds a game");
 
     assert_eq!(
         equip_preview_tag(game, &gear(&ItemId::from(ids::CORE_FRAGMENT), 0), 1),
@@ -273,7 +275,7 @@ fn equip_preview_tag_stays_empty_for_a_non_equippable_item() {
 #[test]
 fn equip_preview_tag_keeps_showing_level_scaling_and_fusion_beside_the_slot() {
     let app = test_app(902);
-    let game = app.game.as_ref().expect("test_app builds a game");
+    let game = app.game().expect("test_app builds a game");
 
     // Zone 2 doubles the base bonus (GEAR_LEVEL_GROWTH), and one fusion
     // tier adds ITEM_FUSION_BONUS_PER_TIER on top: 4 -> 8 -> 10.
@@ -289,7 +291,7 @@ fn equip_preview_tag_keeps_showing_level_scaling_and_fusion_beside_the_slot() {
 #[test]
 fn equip_preview_tag_names_the_ceiling_and_calls_out_a_maxed_item() {
     let app = test_app(903);
-    let game = app.game.as_ref().expect("test_app builds a game");
+    let game = app.game().expect("test_app builds a game");
     let whip = ItemId::from(ids::MONOFILAMENT_WHIP);
 
     assert!(
@@ -314,15 +316,11 @@ fn equip_preview_tag_names_the_ceiling_and_calls_out_a_maxed_item() {
 fn a_swap_row_carries_its_items_fusion_tier() {
     let mut app = app_wearing_weapon(913, None, &[("kinetic_edge", 3)], 1);
     let spare = ItemId::from("kinetic_edge");
-    app.game
-        .as_mut()
-        .unwrap()
-        .fuse_item(&gear(&spare, 0))
-        .unwrap();
+    app.game_mut().unwrap().fuse_item(&gear(&spare, 0)).unwrap();
 
     let rows = equip_swap_rows(
-        app.game.as_ref().unwrap(),
-        app.game.as_ref().unwrap().player_entity(),
+        app.game().unwrap(),
+        app.game().unwrap().player_entity(),
         EquipmentSlot::Weapon,
     );
     let row = rows
@@ -376,10 +374,12 @@ fn selecting_an_equipped_slot_opens_the_swap_list_instead_of_unequipping() {
     pick_row(&mut app, 0);
 
     assert_eq!(app.mode, Mode::EquipSwap);
-    assert_eq!(app.pending_swap_slot, Some(EquipmentSlot::Weapon));
     assert_eq!(
-        app.game
-            .as_ref()
+        app.run.as_mut().unwrap().pending_swap_slot,
+        Some(EquipmentSlot::Weapon)
+    );
+    assert_eq!(
+        app.game()
             .unwrap()
             .player_status()
             .weapon
@@ -396,8 +396,8 @@ fn picking_a_swap_row_equips_it_and_returns_to_the_inventory() {
     pick_row(&mut app, 0);
 
     let rows = equip_swap_rows(
-        app.game.as_ref().unwrap(),
-        app.game.as_ref().unwrap().player_entity(),
+        app.game().unwrap(),
+        app.game().unwrap().player_entity(),
         EquipmentSlot::Weapon,
     );
     let idx = rows
@@ -406,7 +406,7 @@ fn picking_a_swap_row_equips_it_and_returns_to_the_inventory() {
         .expect("the spare weapon should be offered");
     pick_row(&mut app, idx);
 
-    let status = app.game.as_ref().unwrap().player_status();
+    let status = app.game().unwrap().player_status();
     assert_eq!(
         status.weapon.map(|e| e.copy.item),
         Some(ItemId::from("kinetic_edge"))
@@ -419,7 +419,7 @@ fn picking_a_swap_row_equips_it_and_returns_to_the_inventory() {
         "the weapon that came off must land back in cargo"
     );
     assert_eq!(app.mode, Mode::Inventory);
-    assert_eq!(app.pending_swap_slot, None);
+    assert_eq!(app.run.as_mut().unwrap().pending_swap_slot, None);
 }
 
 #[test]
@@ -429,8 +429,8 @@ fn the_unequip_row_empties_the_slot() {
     pick_row(&mut app, 0);
 
     let rows = equip_swap_rows(
-        app.game.as_ref().unwrap(),
-        app.game.as_ref().unwrap().player_entity(),
+        app.game().unwrap(),
+        app.game().unwrap().player_entity(),
         EquipmentSlot::Weapon,
     );
     let idx = rows
@@ -439,7 +439,7 @@ fn the_unequip_row_empties_the_slot() {
         .expect("an occupied slot must offer to be emptied");
     pick_row(&mut app, idx);
 
-    let status = app.game.as_ref().unwrap().player_status();
+    let status = app.game().unwrap().player_status();
     assert!(status.weapon.is_none());
     assert!(
         status
@@ -465,8 +465,8 @@ fn the_swap_list_offers_only_gear_for_that_slot() {
     );
 
     let offered: Vec<ItemId> = equip_swap_rows(
-        app.game.as_ref().unwrap(),
-        app.game.as_ref().unwrap().player_entity(),
+        app.game().unwrap(),
+        app.game().unwrap().player_entity(),
         EquipmentSlot::Weapon,
     )
     .into_iter()
@@ -497,8 +497,8 @@ fn swap_rows_are_sorted_best_first_with_unequip_last() {
     );
 
     let choices: Vec<SwapChoice> = equip_swap_rows(
-        app.game.as_ref().unwrap(),
-        app.game.as_ref().unwrap().player_entity(),
+        app.game().unwrap(),
+        app.game().unwrap().player_entity(),
         EquipmentSlot::Weapon,
     )
     .into_iter()
@@ -533,8 +533,8 @@ fn a_spare_of_the_worn_item_reports_the_gain_from_re_equipping_it() {
     );
 
     let rows = equip_swap_rows(
-        app.game.as_ref().unwrap(),
-        app.game.as_ref().unwrap().player_entity(),
+        app.game().unwrap(),
+        app.game().unwrap().player_entity(),
         EquipmentSlot::Weapon,
     );
     let row = rows
@@ -583,7 +583,7 @@ fn esc_returns_from_the_swap_list_to_the_inventory() {
     app.handle_key(GameKey::Esc);
 
     assert_eq!(app.mode, Mode::Inventory);
-    assert_eq!(app.pending_swap_slot, None);
+    assert_eq!(app.run.as_mut().unwrap().pending_swap_slot, None);
     assert_eq!(
         app.menu_selected, 0,
         "Esc should leave the highlight back on the slot it came from"
@@ -596,7 +596,7 @@ fn esc_returns_from_the_swap_list_to_the_inventory() {
 #[test]
 fn the_inventory_screen_lists_no_row_for_a_banked_item() {
     let app = app_at_a_trading_post(925, &[(ids::RESEARCH_DATA, 40), (ids::CORE_FRAGMENT, 5)]);
-    let listed = app.game.as_ref().unwrap().player_status().inventory;
+    let listed = app.game().unwrap().player_status().inventory;
 
     assert!(
         !listed
@@ -631,8 +631,7 @@ fn fusing_from_the_inventory_screen_splits_the_stack_into_two_rows() {
     app.handle_key(GameKey::Char('u'));
 
     let rows: Vec<(u32, u32)> = app
-        .game
-        .as_ref()
+        .game()
         .unwrap()
         .player_status()
         .inventory
@@ -654,15 +653,11 @@ fn fusing_from_the_inventory_screen_splits_the_stack_into_two_rows() {
 fn the_swap_picker_lists_a_fused_copy_beside_its_spares() {
     let spare = ItemId::from("kinetic_edge");
     let mut app = app_wearing_weapon(9131, None, &[("kinetic_edge", 4)], 1);
-    app.game
-        .as_mut()
-        .unwrap()
-        .fuse_item(&gear(&spare, 0))
-        .unwrap();
+    app.game_mut().unwrap().fuse_item(&gear(&spare, 0)).unwrap();
 
     let tiers: Vec<u32> = equip_swap_rows(
-        app.game.as_ref().unwrap(),
-        app.game.as_ref().unwrap().player_entity(),
+        app.game().unwrap(),
+        app.game().unwrap().player_entity(),
         EquipmentSlot::Weapon,
     )
     .into_iter()
@@ -692,7 +687,7 @@ fn the_swap_picker_lists_a_fused_copy_beside_its_spares() {
 #[test]
 fn no_shipped_copy_name_outgrows_the_swap_name_column() {
     let mut app = test_app(931);
-    let game = app.game.as_mut().expect("test_app builds a game");
+    let game = app.game_mut().expect("test_app builds a game");
 
     let equippables: Vec<ItemId> = game
         .item_defs()
@@ -794,7 +789,7 @@ fn no_shipped_copy_name_outgrows_the_swap_name_column() {
 fn an_affixed_swap_row_prices_the_affix_it_names() {
     let zone = 3;
     let mut app = app_carrying_affixed_gear(950, "kinetic_edge", "overdriven", zone);
-    let game = app.game.as_ref().unwrap();
+    let game = app.game().unwrap();
     let player = game.player_entity();
 
     let row = equip_swap_rows(game, player, EquipmentSlot::Weapon)
@@ -810,7 +805,7 @@ fn an_affixed_swap_row_prices_the_affix_it_names() {
     // What equipping it really grants — Kinetic Edge is 2 ATK and Overdriven
     // adds 3, so zone 3 is (2 + 3) * 3.
     let before = game.player_status().atk;
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     game.equip(player, &affixed_gear("kinetic_edge", "overdriven"))
         .unwrap();
     let granted = game.player_status().atk - before;
@@ -829,7 +824,7 @@ fn an_affixed_swap_row_prices_the_affix_it_names() {
 #[test]
 fn the_inventory_tag_prices_an_affix() {
     let app = app_carrying_affixed_gear(951, "kinetic_edge", "overdriven", 3);
-    let game = app.game.as_ref().unwrap();
+    let game = app.game().unwrap();
 
     let tag = equip_preview_tag(game, &affixed_gear("kinetic_edge", "overdriven"), 3);
     assert!(
@@ -848,9 +843,9 @@ fn the_inventory_tag_prices_an_affix() {
 fn the_unequip_row_prices_the_affix_on_your_back() {
     let zone = 3;
     let mut app = app_carrying_affixed_gear(952, "kinetic_edge", "overdriven", zone);
-    let player = app.game.as_ref().unwrap().player_entity();
+    let player = app.game().unwrap().player_entity();
 
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     let before = game.player_status().atk;
     game.equip(player, &affixed_gear("kinetic_edge", "overdriven"))
         .unwrap();
@@ -879,7 +874,7 @@ fn capital_u_in_the_inventory_fuses_every_matching_pair() {
 
     app.handle_key(GameKey::Char('U'));
 
-    let rows = app.game.as_ref().unwrap().player_status().inventory;
+    let rows = app.game().unwrap().player_status().inventory;
     let at = |tier: u32| {
         rows.iter()
             .find(|r| r.copy.item == plating && r.copy.tier == tier)
@@ -907,7 +902,7 @@ fn capital_u_in_the_inventory_fuses_every_matching_pair() {
 #[test]
 fn equip_preview_tag_shows_a_weapons_damage_range() {
     let app = test_app(910);
-    let game = app.game.as_ref().expect("test_app builds a game");
+    let game = app.game().expect("test_app builds a game");
     let tag = equip_preview_tag(game, &gear(&ItemId::from(ids::MONOFILAMENT_WHIP), 0), 1);
     assert!(tag.contains('–'), "no range in {tag:?}");
     assert!(tag.contains("DMG"), "the range is not labelled in {tag:?}");
@@ -918,7 +913,7 @@ fn equip_preview_tag_shows_a_weapons_damage_range() {
 #[test]
 fn armour_shows_no_damage_range_at_all() {
     let app = test_app(911);
-    let game = app.game.as_ref().expect("test_app builds a game");
+    let game = app.game().expect("test_app builds a game");
     let tag = equip_preview_tag(game, &gear(&ItemId::from(ids::ABLATIVE_PLATING), 0), 1);
     assert!(
         !tag.contains("DMG"),
@@ -932,7 +927,7 @@ fn armour_shows_no_damage_range_at_all() {
 #[test]
 fn the_displayed_range_scales_on_all_three_axes() {
     let app = test_app(912);
-    let game = app.game.as_ref().expect("test_app builds a game");
+    let game = app.game().expect("test_app builds a game");
     let plain = gear(&ItemId::from(ids::MONOFILAMENT_WHIP), 0);
     let fused = gear(&ItemId::from(ids::MONOFILAMENT_WHIP), 2);
 
@@ -963,7 +958,7 @@ const WIDEST_MEASURED_SWAP_STATS: usize = 69;
 #[test]
 fn no_shipped_gear_summary_outgrows_the_swap_stats_column() {
     let mut app = test_app(932);
-    let game = app.game.as_mut().expect("test_app builds a game");
+    let game = app.game_mut().expect("test_app builds a game");
 
     let equippables: Vec<ItemId> = game
         .item_defs()
@@ -1025,7 +1020,7 @@ const WIDEST_MEASURED_SWAP_DELTA: usize = 89;
 #[test]
 fn no_shipped_gear_swap_delta_outgrows_the_measured_width() {
     let mut app = test_app(933);
-    let game = app.game.as_mut().expect("test_app builds a game");
+    let game = app.game_mut().expect("test_app builds a game");
 
     let affixes: Vec<Vec<AffixId>> = std::iter::once(Vec::new())
         .chain(game.affix_defs().into_iter().map(|a| vec![a.id]))
@@ -1089,11 +1084,11 @@ fn app_holding_keys(held: u16) -> App {
     use feral_processes_engine::save;
     let mut app = test_app(9021);
     let path = scratch_path("phase_keys_tab", 9021);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let mut data = save::load_from_file(&path).unwrap();
     data.player.phase_keys.held = held;
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &test_assets_dir()).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &test_assets_dir()).unwrap()));
     let _ = std::fs::remove_file(&path);
     app
 }
@@ -1101,7 +1096,7 @@ fn app_holding_keys(held: u16) -> App {
 #[test]
 fn the_keys_page_always_has_ten_rows_to_walk() {
     let mut app = app_holding_keys(0b11);
-    assert_eq!(app.game.as_ref().unwrap().phase_keys().slots.len(), 10);
+    assert_eq!(app.game().unwrap().phase_keys().slots.len(), 10);
     open_hub_screen(&mut app, Mode::PhaseKeys);
     assert_eq!(app.menu_selected, 0);
     app.handle_key(GameKey::Up);
@@ -1114,7 +1109,7 @@ fn the_keys_page_always_has_ten_rows_to_walk() {
 fn item_actions_are_inert_on_the_keys_page() {
     let mut app = app_holding_keys(0b1);
     open_hub_screen(&mut app, Mode::PhaseKeys);
-    let before = app.game.as_ref().unwrap().player_status().inventory.clone();
+    let before = app.game().unwrap().player_status().inventory.clone();
     // Sell, fuse-all, inspect, downed store, row pick and Enter.
     for key in [
         GameKey::Char('S'),
@@ -1128,7 +1123,7 @@ fn item_actions_are_inert_on_the_keys_page() {
         app.handle_key(key);
         assert_eq!(app.mode, Mode::PhaseKeys, "{key:?} left the keys page");
     }
-    assert_eq!(app.game.as_ref().unwrap().player_status().inventory, before);
+    assert_eq!(app.game().unwrap().player_status().inventory, before);
 }
 
 // ------------------------------------------------------------------ autofit
@@ -1142,7 +1137,7 @@ fn capital_a_in_the_inventory_autofits_the_player() {
 
     app.handle_key(GameKey::Char('A'));
 
-    let weapon = app.game.as_ref().unwrap().player_status().weapon;
+    let weapon = app.game().unwrap().player_status().weapon;
     assert_eq!(
         weapon.map(|w| w.copy.item),
         Some(ItemId::from(ids::OVERCLOCK_CORE))
@@ -1165,5 +1160,5 @@ fn lowercase_a_in_the_inventory_is_the_filters() {
     app.handle_key(GameKey::Char('a'));
 
     assert_eq!(app.filter_text(), "a");
-    assert!(app.game.as_ref().unwrap().player_status().weapon.is_none());
+    assert!(app.game().unwrap().player_status().weapon.is_none());
 }

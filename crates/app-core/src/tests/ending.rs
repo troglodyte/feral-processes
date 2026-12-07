@@ -41,21 +41,21 @@ fn app_beside_the_exit_seeded(seed: u32, keys: u16) -> App {
     let mut app = test_app(seed);
     found_the_base(&mut app);
     let path = scratch_path("basin_exit", seed);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let mut data = save::load_from_file(&path).unwrap();
     stand_save_on_field(&mut data, 1, 0);
     data.zone = 10;
     data.player.phase_keys.held = keys;
     data.structures.push(structure("basin_exit", 2, 0));
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &test_assets_dir()).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &test_assets_dir()).unwrap()));
     let _ = std::fs::remove_file(&path);
     drain_notifications(&mut app);
     app
 }
 
 fn story_complete(app: &App) -> bool {
-    app.game.as_ref().unwrap().phase_keys().story_complete
+    app.game().unwrap().phase_keys().story_complete
 }
 
 #[test]
@@ -87,8 +87,8 @@ fn confirming_opens_the_ending_and_sets_the_flag() {
     walk(&mut app, GameKey::Right);
     app.handle_key(GameKey::Char('y'));
     assert_eq!(app.mode, Mode::Ending);
-    assert_eq!(app.ending_page, 0);
-    assert!(!app.ending_screens.is_empty());
+    assert_eq!(app.run.as_ref().unwrap().ending_page, 0);
+    assert!(!app.run.as_ref().unwrap().ending_screens.is_empty());
     assert!(story_complete(&app));
 }
 
@@ -97,21 +97,25 @@ fn the_ending_pages_forward_back_and_then_resumes_play() {
     let mut app = app_beside_the_exit(0x3FF);
     walk(&mut app, GameKey::Right);
     app.handle_key(GameKey::Char('y'));
-    let pages = app.ending_screens.len();
+    let pages = app.run.as_ref().unwrap().ending_screens.len();
     assert!(pages > 1, "the shipped ending is several screens");
 
     app.handle_key(GameKey::Left);
-    assert_eq!(app.ending_page, 0, "cannot go before the first page");
+    assert_eq!(
+        app.run.as_ref().unwrap().ending_page,
+        0,
+        "cannot go before the first page"
+    );
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.ending_page, 1);
+    assert_eq!(app.run.as_ref().unwrap().ending_page, 1);
     app.handle_key(GameKey::Left);
-    assert_eq!(app.ending_page, 0);
+    assert_eq!(app.run.as_ref().unwrap().ending_page, 0);
     for _ in 0..pages {
         assert_eq!(app.mode, Mode::Ending);
         app.handle_key(GameKey::Enter);
     }
     assert_eq!(app.mode, Mode::Escaped, "the score card sits before play");
-    assert!(app.ending_screens.is_empty());
+    assert!(app.run.as_ref().unwrap().ending_screens.is_empty());
     app.handle_key(GameKey::Enter);
     assert!(matches!(app.mode, Mode::Playing | Mode::Notification));
 }
@@ -144,10 +148,10 @@ fn play_goes_on_after_the_ending() {
     app.handle_key(GameKey::Esc);
     app.handle_key(GameKey::Esc);
     dismiss_notifications(&mut app);
-    let tick = app.game.as_ref().unwrap().current_tick();
+    let tick = app.game().unwrap().current_tick();
     walk(&mut app, GameKey::Left);
     assert_eq!(app.mode, Mode::Playing);
-    assert!(app.game.as_ref().unwrap().current_tick() > tick);
+    assert!(app.game().unwrap().current_tick() > tick);
 }
 
 // Run score banking. Each test builds its app from its own seed, and
@@ -160,7 +164,7 @@ fn banked(app: &App) -> u64 {
 }
 
 fn card_total(app: &mut App) -> u64 {
-    app.game.as_mut().unwrap().score_card().total
+    app.game_mut().unwrap().score_card().total
 }
 
 /// Kills the player (`zero_the_players_hp`) and ticks, as a killing blow
@@ -171,7 +175,7 @@ fn flatline(app: &mut App) {
     let _ = std::fs::remove_file(&path);
     // The tick `death_handling_system` reacts to, then the same check the
     // map's key handler makes after it.
-    app.game.as_mut().unwrap().wait();
+    app.game_mut().unwrap().wait();
     app.check_game_over();
 }
 
@@ -240,7 +244,7 @@ fn abandoning_a_run_banks_nothing() {
 fn an_escape_is_saved_so_a_reload_cannot_bank_it_twice() {
     let mut app = app_beside_the_exit_seeded(5605, 0x3FF);
     let path = scratch_path("escape_seal", 5605);
-    app.current_save_path = Some(path.clone());
+    app.run.as_mut().unwrap().current_save_path = Some(path.clone());
     walk(&mut app, GameKey::Right);
     app.handle_key(GameKey::Char('y'));
     assert!(banked(&app) > 0, "the escape banks on the spot");

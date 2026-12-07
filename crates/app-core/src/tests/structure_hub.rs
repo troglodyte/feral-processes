@@ -5,7 +5,7 @@ use super::support::*;
 use crate::*;
 
 fn tick(app: &App) -> u64 {
-    app.game.as_ref().unwrap().current_tick()
+    app.game().unwrap().current_tick()
 }
 
 /// The page index of the held entry on `i`'s rail.
@@ -123,17 +123,27 @@ fn plus_and_minus_on_inventory_move_stock_and_left_is_the_rail() {
     app.handle_key(GameKey::Char('+'));
     app.handle_key(GameKey::Char('+'));
     assert!(
-        app.basket_amounts.contains(&-2),
+        app.run.as_mut().unwrap().basket_amounts.contains(&-2),
         "+ puts a unit into the depot"
     );
     app.handle_key(GameKey::Char('-'));
-    assert!(app.basket_amounts.contains(&-1), "- takes one back");
+    assert!(
+        app.run.as_mut().unwrap().basket_amounts.contains(&-1),
+        "- takes one back"
+    );
     app.handle_key(GameKey::Char('='));
-    assert!(app.basket_amounts.contains(&-2), "= is + without Shift");
-    let staged = app.basket_amounts.clone();
+    assert!(
+        app.run.as_mut().unwrap().basket_amounts.contains(&-2),
+        "= is + without Shift"
+    );
+    let staged = app.run.as_mut().unwrap().basket_amounts.clone();
     app.handle_key(GameKey::Left);
     assert!(app.hub_on_rail, "Left goes to the rail");
-    assert_eq!(app.basket_amounts, staged, "and moves no stock");
+    assert_eq!(
+        app.run.as_mut().unwrap().basket_amounts,
+        staged,
+        "and moves no stock"
+    );
 }
 
 #[test]
@@ -163,11 +173,7 @@ fn losing_the_current_structure_steps_to_the_next() {
     let mut app = app_between_a_depot_and_a_machine(2607);
     app.handle_key(GameKey::Char('c'));
     let machine = held_beside(&app).entity;
-    app.game
-        .as_mut()
-        .unwrap()
-        .remove_structure(machine)
-        .unwrap();
+    app.game_mut().unwrap().remove_structure(machine).unwrap();
     // Any key: the hold moves on the keypress's own tail, as a player meets
     // it, not on a hand-called `settle_hub`.
     app.handle_key(GameKey::Char('z'));
@@ -176,7 +182,7 @@ fn losing_the_current_structure_steps_to_the_next() {
     let depot = held_beside(&app).entity;
     assert!(
         matches!(
-            app.transfer_source,
+            app.run.as_mut().unwrap().transfer_source,
             TransferSource::Base(TransferAt::Structure(e)) if e == depot
         ),
         "the successor's page is open on the depot, not the lost machine"
@@ -192,7 +198,7 @@ fn losing_the_last_entry_of_the_section_steps_to_the_previous_one() {
     assert_eq!(page(&app), 5, "precondition: on the last of three");
     let middle = Hub::Inventory.kind().pages(&app)[4].key;
     let last = held_beside(&app).entity;
-    app.game.as_mut().unwrap().remove_structure(last).unwrap();
+    app.game_mut().unwrap().remove_structure(last).unwrap();
     app.settle_hub();
     assert_eq!(app.hub_page(), Some(&middle));
 }
@@ -203,13 +209,13 @@ fn a_page_whose_structure_is_gone_leaves_for_you_instead_of_keeping_the_last_pag
     app.handle_key(GameKey::Char('c'));
     assert_eq!(app.mode, Mode::RigTool, "precondition: the Tool page is up");
     let rig = held_beside(&app).entity;
-    app.game.as_mut().unwrap().remove_structure(rig).unwrap();
+    app.game_mut().unwrap().remove_structure(rig).unwrap();
 
     app.enter_structure_page(rig, StructurePage::Tool);
 
     assert_eq!(app.hub_page(), Some(&HubPageKey::Named("You")));
     assert!(app.held_structure().is_none());
-    assert!(app.rig_tool.is_none());
+    assert!(app.run.as_mut().unwrap().rig_tool.is_none());
 }
 
 /// Opens the hub, removes the structure under it and re-enters its `page`.
@@ -217,8 +223,7 @@ fn hub_page_after_removal(mut app: App, page: StructurePage) -> App {
     app.handle_key(GameKey::Char('c'));
     let here = held_beside(&app);
     assert!(here.pages.contains(&page), "the structure has that page");
-    app.game
-        .as_mut()
+    app.game_mut()
         .unwrap()
         .remove_structure(here.entity)
         .unwrap();
@@ -241,7 +246,7 @@ fn a_recipe_page_whose_machine_is_gone_leaves_for_you() {
     );
     assert_eq!(app.hub_page(), Some(&HubPageKey::Named("You")));
     assert!(app.held_structure().is_none());
-    assert!(app.machine_recipe.is_none());
+    assert!(app.run.as_ref().unwrap().machine_recipe.is_none());
 }
 
 #[test]
@@ -252,12 +257,24 @@ fn a_basket_left_by_a_turn_is_discarded() {
     app.handle_key(GameKey::Char(']'));
     app.handle_key(GameKey::Char('+'));
     assert!(
-        app.basket_amounts.iter().any(|n| *n != 0),
+        app.run
+            .as_mut()
+            .unwrap()
+            .basket_amounts
+            .iter()
+            .any(|n| *n != 0),
         "something staged"
     );
     app.handle_key(GameKey::Char('['));
     app.handle_key(GameKey::Char(']'));
-    assert!(app.basket_amounts.iter().all(|n| *n == 0));
+    assert!(
+        app.run
+            .as_mut()
+            .unwrap()
+            .basket_amounts
+            .iter()
+            .all(|n| *n == 0)
+    );
 }
 
 #[test]
@@ -302,7 +319,7 @@ fn c_with_nothing_beside_refuses_as_it_always_has() {
 fn c_beside_the_home_with_a_downed_program_opens_the_pack_only_transfer() {
     let mut app = app_in_base_holding_a_downed_program(2650);
     stand_in_base_at(&mut app, 1, 0);
-    let game = app.game.as_ref().unwrap();
+    let game = app.game().unwrap();
     assert!(
         game.adjacent_structures().is_empty(),
         "the Home is no entry"
@@ -323,8 +340,7 @@ fn c_beside_the_home_with_nothing_downed_refuses() {
 
     assert_eq!(app.mode, Mode::Playing);
     let said = app
-        .game
-        .as_ref()
+        .game()
         .unwrap()
         .message_log(200)
         .into_iter()

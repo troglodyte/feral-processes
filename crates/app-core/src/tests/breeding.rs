@@ -5,7 +5,7 @@ use crate::*;
 
 fn seeds(app: &mut App) -> u32 {
     let path = scratch_path("breeding_seeds", 0);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let data = feral_processes_engine::save::load_from_file(&path).unwrap();
     let _ = std::fs::remove_file(&path);
     data.player
@@ -21,7 +21,7 @@ fn b_on_a_bay_sheet_opens_the_first_parent_page() {
     let bay = open_the_bay_sheet(&mut app);
     app.handle_key(GameKey::Char('B'));
     assert_eq!(app.mode, Mode::Breed);
-    assert_eq!(app.pending_breed_bay, Some(bay));
+    assert_eq!(app.run.as_ref().unwrap().pending_breed_bay, Some(bay));
 }
 
 #[test]
@@ -36,19 +36,18 @@ fn a_lowercase_b_does_not_open_it() {
 fn b_on_a_sheet_that_is_not_a_bay_just_closes_it() {
     let mut app = app_inside_a_small_base_with_programs(8103, false, 0);
     let node = app
-        .game
-        .as_mut()
+        .game_mut()
         .unwrap()
         .structure_report()
         .into_iter()
         .find(|s| s.label != "Home")
         .unwrap()
         .entity;
-    app.pending_structure_manifest = Some(node);
+    app.run.as_mut().unwrap().pending_structure_manifest = Some(node);
     app.mode = Mode::StructureManifest;
     app.handle_key(GameKey::Char('B'));
     assert_eq!(app.mode, Mode::Playing);
-    assert_eq!(app.pending_breed_bay, None);
+    assert_eq!(app.run.as_ref().unwrap().pending_breed_bay, None);
 }
 
 #[test]
@@ -57,8 +56,7 @@ fn a_resting_program_is_refused_with_the_engines_reason() {
     open_the_bay_sheet(&mut app);
     app.handle_key(GameKey::Char('B'));
     let resting = app
-        .game
-        .as_mut()
+        .game_mut()
         .unwrap()
         .owned_pets()
         .iter()
@@ -67,11 +65,11 @@ fn a_resting_program_is_refused_with_the_engines_reason() {
     pick_row(&mut app, resting);
     assert_eq!(app.mode, Mode::Breed, "a resting program is not picked");
     assert_eq!(app.status_line.as_deref(), Some("ready later"));
-    assert_eq!(app.pending_breed_first, None);
+    assert_eq!(app.run.as_ref().unwrap().pending_breed_first, None);
 }
 
 fn app_first_resting(app: &mut App) -> Entity {
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     game.owned_pets()
         .into_iter()
         .map(|p| p.entity)
@@ -91,10 +89,10 @@ fn esc_backs_out_one_page_at_a_time_and_spends_nothing() {
 
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode, Mode::BreedSecond);
-    assert_eq!(app.pending_breed_second, None);
+    assert_eq!(app.run.as_ref().unwrap().pending_breed_second, None);
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode, Mode::Breed);
-    assert_eq!(app.pending_breed_first, None);
+    assert_eq!(app.run.as_ref().unwrap().pending_breed_first, None);
     // The sheet's B lands on the base report's Breed page, so Esc is that
     // hub's: the rail, then out.
     app.handle_key(GameKey::Esc);
@@ -119,14 +117,14 @@ fn confirming_breeds_and_consumes_the_seed() {
         "back on the base report's Breed page"
     );
     assert_eq!(seeds(&mut app), 0);
-    let slots = app.game.as_mut().unwrap().incubations(bay);
+    let slots = app.game_mut().unwrap().incubations(bay);
     let child = slots[0].child.as_ref().expect("the slot is reserved");
     assert_eq!(
         child.when(),
         "parents on their way",
         "confirming starts a visit, not an incubation"
     );
-    assert_eq!(app.pending_breed_first, None);
+    assert_eq!(app.run.as_ref().unwrap().pending_breed_first, None);
 }
 
 fn breed_on_base_rail(app: &App) -> bool {
@@ -162,7 +160,7 @@ fn open_breeding_in_the_base_report(app: &mut App) {
 fn breeding_from_the_base_report_stays_on_its_page() {
     let mut app = app_with_a_breeding_bay(8114, 1, false);
     let bay = open_the_bay_sheet(&mut app);
-    app.pending_structure_manifest = None;
+    app.run.as_mut().unwrap().pending_structure_manifest = None;
     app.mode = Mode::Playing;
     open_breeding_in_the_base_report(&mut app);
     assert_eq!(app.mode, Mode::Breed);
@@ -179,7 +177,7 @@ fn breeding_from_the_base_report_stays_on_its_page() {
     assert_eq!(app.mode, Mode::Breed);
     assert!(matches!(app.hub_at(), Some((Hub::Base, ..))));
     assert_eq!(seeds(&mut app), 0);
-    let slots = app.game.as_mut().unwrap().incubations(bay);
+    let slots = app.game_mut().unwrap().incubations(bay);
     assert!(slots[0].child.is_some());
 }
 
@@ -197,7 +195,7 @@ fn a_missing_seed_is_refused_on_the_first_pick() {
     app.handle_key(GameKey::Char('B'));
     pick_row(&mut app, 0);
     assert_eq!(app.mode, Mode::Breed);
-    assert_eq!(app.pending_breed_first, None);
+    assert_eq!(app.run.as_ref().unwrap().pending_breed_first, None);
     assert_eq!(app.status_line.as_deref(), Some("no breeding seed"));
 }
 
@@ -209,7 +207,7 @@ fn a_full_bay_offers_no_breeding() {
     pick_row(&mut app, 0);
     pick_row(&mut app, 0);
     app.handle_key(GameKey::Enter);
-    app.pending_structure_manifest = Some(bay);
+    app.run.as_mut().unwrap().pending_structure_manifest = Some(bay);
     app.mode = Mode::StructureManifest;
     app.handle_key(GameKey::Char('B'));
     assert_eq!(app.mode, Mode::Playing, "no free slot, so B only closes");
@@ -219,7 +217,7 @@ fn a_full_bay_offers_no_breeding() {
 /// player (east comes before west), then into the page.
 fn open_the_bay_in_the_hub(app: &mut App) -> Entity {
     let bay = open_the_bay_sheet(app);
-    app.pending_structure_manifest = None;
+    app.run.as_mut().unwrap().pending_structure_manifest = None;
     app.mode = Mode::Playing;
     app.handle_key(GameKey::Char('c'));
     app.handle_key(GameKey::Char(']'));
@@ -233,7 +231,7 @@ fn c_beside_a_bay_opens_its_breed_page() {
     let mut app = app_with_a_breeding_bay(8109, 1, false);
     let bay = open_the_bay_in_the_hub(&mut app);
     assert_eq!(app.mode, Mode::Breed);
-    assert_eq!(app.pending_breed_bay, Some(bay));
+    assert_eq!(app.run.as_ref().unwrap().pending_breed_bay, Some(bay));
     assert!(app.hub_at().is_some(), "the picker is a page of the hub");
 }
 
@@ -247,7 +245,10 @@ fn breeding_from_the_hub_lands_on_the_bays_info_page() {
     app.handle_key(GameKey::Enter);
     assert_eq!(app.status_line, None);
     assert_eq!(app.mode, Mode::StructureManifest);
-    assert_eq!(app.pending_structure_manifest, Some(bay));
+    assert_eq!(
+        app.run.as_ref().unwrap().pending_structure_manifest,
+        Some(bay)
+    );
     assert!(app.held_structure().is_some(), "still in the hub");
     assert_eq!(seeds(&mut app), 0);
 }

@@ -200,8 +200,7 @@ impl App {
     fn opening_row(&self) -> usize {
         match self.mode {
             Mode::History => self
-                .game
-                .as_ref()
+                .game()
                 .map(|g| g.message_history(MESSAGE_LOG_CAP).len().saturating_sub(1))
                 .unwrap_or(0),
             // A confirm for something that cannot be taken back opens on its
@@ -466,7 +465,10 @@ impl App {
                 let last = self
                     .command_rows(self.mode)
                     .map_or(0, |rows| rows.len().saturating_sub(1));
-                self.command_return_row.take().map(|row| row.min(last))
+                self.run
+                    .as_mut()
+                    .and_then(|run| run.command_return_row.take())
+                    .map(|row| row.min(last))
             } else {
                 None
             };
@@ -482,15 +484,18 @@ impl App {
         // status bar's badge never stay lit over the page they point at.
         if self.mode != mode_before
             && self.mode == Mode::Alerts
-            && let Some(game) = self.game.as_mut()
+            && let Some(game) = self.game_mut()
         {
             game.mark_alerts_read();
         }
         // A pick belongs to the drill-down it was made in; kept past a page
         // turn it would reopen as the extraction popup over a store that may
         // have changed meanwhile.
-        if self.mode != mode_before && self.mode != Mode::DownedPrograms {
-            self.pending_downed_program_index = None;
+        if self.mode != mode_before
+            && self.mode != Mode::DownedPrograms
+            && let Some(run) = &mut self.run
+        {
+            run.pending_downed_program_index = None;
         }
         // The Perks page is reached by a rail turn, `p`, and the return from
         // every sub-screen, none of which can be left to remember the
@@ -505,30 +510,41 @@ impl App {
         // basket is dropped here; a gear look returns to it and keeps it.
         let inspecting_from_caravan = self.mode == Mode::ItemDescribe
             && self
-                .pending_inspect
+                .run
                 .as_ref()
+                .and_then(|run| run.pending_inspect.as_ref())
                 .is_some_and(|i| i.from == Mode::Caravan);
-        if self.mode != Mode::Caravan && !inspecting_from_caravan {
-            self.caravan_amounts.clear();
+        if self.mode != Mode::Caravan
+            && !inspecting_from_caravan
+            && let Some(run) = &mut self.run
+        {
+            run.caravan_amounts.clear();
         }
         // A hub that remembers is reopened where the player last was.
         self.settle_hub();
         if let Some((hub, ..)) = self.hub_at()
             && hub.kind().remembers()
             && let Some(place) = &self.hub_place
+            && let Some(run) = &mut self.run
         {
-            self.hub_last[hub.slot()] = Some((place.key, self.mode));
+            run.hub_last[hub.slot()] = Some((place.key, self.mode));
         }
         // The column half of `Mode::BaseStaff`'s cursor, `menu_selected`'s
         // own reset rule — no other screen reads it, so there is no
         // `keeps_highlight` pair to preserve it across.
-        if self.mode != mode_before && self.mode == Mode::BaseStaff {
-            self.work_column = 0;
+        if self.mode != mode_before
+            && self.mode == Mode::BaseStaff
+            && let Some(run) = &mut self.run
+        {
+            run.work_column = 0;
         }
         // The Deploy tab opens on its list of categories, whichever way it
         // was reached; only its own keys open one.
-        if self.mode != mode_before && self.mode == Mode::Build {
-            self.build_category = None;
+        if self.mode != mode_before
+            && self.mode == Mode::Build
+            && let Some(run) = &mut self.run
+        {
+            run.build_category = None;
         }
         // A group menu's origin only outlives the screen it opened. Landing
         // on the map means the errand is over — completing an action drops
@@ -536,8 +552,10 @@ impl App {
         // unrelated screen's Esc back to a menu the player long since left.
         if self.mode == Mode::Playing {
             self.menu_origin = None;
-            self.command_return_row = None;
-            self.site_return = None;
+            if let Some(run) = &mut self.run {
+                run.command_return_row = None;
+                run.site_return = None;
+            }
         }
         self.after_tick();
         // Last, because `after_tick` is itself allowed to raise a message.
@@ -565,32 +583,40 @@ impl App {
     /// wall-clock dependence, and an injected `dt` is what makes the pacing
     /// testable without a sleep.
     pub fn advance_reveal(&mut self, dt: f32) {
-        let Some(game) = &self.game else { return };
+        let Some(Run {
+            game,
+            reveal,
+            pending_impacts,
+            ..
+        }) = &mut self.run
+        else {
+            return;
+        };
         let generation = game.battle_log_generation();
         let lines = game.battle_log();
         let total = lines.len();
-        if self.reveal.generation != generation {
-            self.reveal = BattleReveal {
+        if reveal.generation != generation {
+            *reveal = BattleReveal {
                 generation,
                 ..BattleReveal::default()
             };
         }
-        if self.reveal.revealed >= total {
+        if reveal.revealed >= total {
             return;
         }
-        self.reveal.accumulated += dt * REVEAL_LINES_PER_SECOND;
-        while self.reveal.accumulated >= 1.0 && self.reveal.revealed < total {
-            self.reveal.accumulated -= 1.0;
+        reveal.accumulated += dt * REVEAL_LINES_PER_SECOND;
+        while reveal.accumulated >= 1.0 && reveal.revealed < total {
+            reveal.accumulated -= 1.0;
             // The group model's screens alone: a battle map hears its blows
             // off `take_sounds`, and this would sound each one again, late.
             if self.mode.is_battle() {
-                let line = &lines[self.reveal.revealed];
+                let line = &lines[reveal.revealed];
                 if let Some(outcome) = line.outcome {
                     self.pending_sounds.push(swing_sound(outcome));
                 }
-                self.pending_impacts.extend(line.impact);
+                pending_impacts.extend(line.impact);
             }
-            self.reveal.revealed += 1;
+            reveal.revealed += 1;
         }
         // Credit left over once the last line is out would otherwise be
         // banked and spent the instant more lines land, dumping them whole.
@@ -598,8 +624,8 @@ impl App {
         // where the *same* range grows — the `tick` inside a battle action
         // can have a background system log into it after the reveal caught
         // up.
-        if self.reveal.revealed >= total {
-            self.reveal.accumulated = 0.0;
+        if reveal.revealed >= total {
+            reveal.accumulated = 0.0;
         }
     }
 
@@ -619,7 +645,7 @@ impl App {
     /// of refusals and not of everything the banner has ever said.
     pub(crate) fn refuse(&mut self, msg: impl Into<String>) {
         let msg = msg.into();
-        if let Some(game) = &mut self.game {
+        if let Some(game) = self.game_mut() {
             game.note_refusal(msg.clone());
         }
         self.status_line = Some(msg);
@@ -691,29 +717,28 @@ impl App {
         if self.mode != Mode::Compiling {
             return;
         }
-        if self.game.is_none() {
-            return;
-        }
-        self.compile_ticks_carry += dt * self.world_speed.ticks_per_second();
+        let Some(run) = &mut self.run else { return };
+        run.compile_ticks_carry += dt * self.world_speed.ticks_per_second();
         let mut spent_a_tick = false;
-        while self.compile_ticks_carry >= 1.0 {
-            let Some(game) = &mut self.game else { break };
-            let Some(progress) = game.advance_hand_craft() else {
+        while let Some(run) = &mut self.run
+            && run.compile_ticks_carry >= 1.0
+        {
+            let Some(progress) = run.game.advance_hand_craft() else {
                 // Nothing in flight — an abort or an interruption elsewhere
                 // (a battle, a game over) already closed the loop and this
                 // mode should not still be open, but never spin here on a
                 // resource that is gone.
-                self.compile_progress = None;
+                run.compile_progress = None;
                 self.mode = self.compile_exit_mode();
                 break;
             };
-            self.compile_ticks_carry -= 1.0;
+            run.compile_ticks_carry -= 1.0;
             spent_a_tick = true;
             let finished = progress.finished;
-            self.compile_progress = Some(progress);
+            run.compile_progress = Some(progress);
             if finished {
-                self.compile_progress = None;
-                self.compile_ticks_carry = 0.0;
+                run.compile_progress = None;
+                run.compile_ticks_carry = 0.0;
                 self.finish_compile();
                 break;
             }
@@ -750,11 +775,11 @@ impl App {
     /// the finished round flashes up whole before the new one starts
     /// scrolling.
     fn revealed_count(&self) -> usize {
-        let Some(game) = &self.game else { return 0 };
-        if self.reveal.generation != game.battle_log_generation() {
+        let Some(run) = &self.run else { return 0 };
+        if run.reveal.generation != run.game.battle_log_generation() {
             return 0;
         }
-        self.reveal.revealed
+        run.reveal.revealed
     }
 
     /// How many lines of the round's range have yet to scroll in — the one
@@ -773,7 +798,7 @@ impl App {
     /// `Mode::BattleResult` outlives `BattleState` and is exactly when the
     /// results are scrolling in.
     fn unrevealed(&self) -> usize {
-        let Some(game) = &self.game else { return 0 };
+        let Some(game) = self.game() else { return 0 };
         if !self.mode.is_battle() {
             return 0;
         }
@@ -807,7 +832,7 @@ impl App {
     /// the player off to a summary page. Gated on the mode rather than on
     /// "no live battle" so a stale roster can never surface on the map.
     pub fn battle_view(&self) -> Option<BattleView> {
-        let game = self.game.as_ref()?;
+        let game = self.game()?;
         if self.mode == Mode::BattleResult {
             return game.battle_result_view();
         }
@@ -819,7 +844,7 @@ impl App {
     /// pane draws the tail of this once it overflows, which is what makes
     /// lines scroll up as new ones arrive.
     pub fn revealed_battle_log(&self) -> Vec<LogEntry> {
-        let Some(game) = &self.game else {
+        let Some(game) = self.game() else {
             return Vec::new();
         };
         battle_rows(&game.battle_log(), self.revealed_count())
@@ -842,14 +867,21 @@ impl App {
     /// fight ends.
     pub fn battle_pane(&mut self, capacity: usize) -> BattlePane {
         let lines = self.revealed_battle_log();
+        let Some(run) = &mut self.run else {
+            return BattlePane {
+                rows: Vec::new(),
+                above: 0,
+                below: 0,
+            };
+        };
         let slack = lines.len().saturating_sub(capacity);
-        self.reveal.scroll = self.reveal.scroll.min(slack);
-        let end = lines.len() - self.reveal.scroll;
+        run.reveal.scroll = run.reveal.scroll.min(slack);
+        let end = lines.len() - run.reveal.scroll;
         let start = end.saturating_sub(capacity);
         BattlePane {
             rows: lines[start..end].to_vec(),
             above: start,
-            below: self.reveal.scroll,
+            below: run.reveal.scroll,
         }
     }
 
@@ -860,11 +892,15 @@ impl App {
         match key {
             GameKey::Up => {
                 let lines = self.revealed_battle_log().len();
-                self.reveal.scroll = (self.reveal.scroll + 1).min(lines.saturating_sub(1));
+                if let Some(run) = &mut self.run {
+                    run.reveal.scroll = (run.reveal.scroll + 1).min(lines.saturating_sub(1));
+                }
                 true
             }
             GameKey::Down => {
-                self.reveal.scroll = self.reveal.scroll.saturating_sub(1);
+                if let Some(run) = &mut self.run {
+                    run.reveal.scroll = run.reveal.scroll.saturating_sub(1);
+                }
                 true
             }
             _ => false,
@@ -879,7 +915,7 @@ impl App {
     /// reason the history screen's fold does: app-core owns what a read-only
     /// screen's rows *are*, and gui draws them.
     pub fn visible_log(&self, capacity: usize) -> Vec<LogEntry> {
-        let Some(game) = &self.game else {
+        let Some(game) = self.game() else {
             return Vec::new();
         };
         let hidden = self.hidden_log_lines();
@@ -895,7 +931,7 @@ impl App {
     /// header. Counted over the whole log rather than the pane's window: the
     /// point is to say that a channel you stopped watching has traffic in it.
     pub fn filtered_out_log_lines(&self) -> usize {
-        let Some(game) = &self.game else { return 0 };
+        let Some(game) = self.game() else { return 0 };
         filtered_out_count(&game.message_log(MESSAGE_LOG_CAP), self.log_filter)
     }
 
@@ -922,14 +958,13 @@ impl App {
         // `advance_reveal` notices the new generation.
         let start = self.revealed_count();
         let cue = self
-            .game
-            .as_ref()
+            .game()
             .and_then(|game| game.battle_log().get(start..).and_then(loudest_cue));
         if self.mode.is_battle()
-            && let Some(game) = &self.game
-            && let Some(skipped) = game.battle_log().get(start..)
+            && let Some(run) = &mut self.run
+            && let Some(skipped) = run.game.battle_log().get(start..)
         {
-            self.pending_impacts
+            run.pending_impacts
                 .extend(skipped.iter().filter_map(|l| l.impact));
         }
         self.finish_reveal();
@@ -941,11 +976,11 @@ impl App {
     /// Releases every remaining line at once, silently — see `skip_reveal`
     /// for the half of the skip that makes a sound.
     pub(crate) fn finish_reveal(&mut self) {
-        let Some(game) = &self.game else { return };
-        self.reveal = BattleReveal {
-            revealed: game.battle_log().len(),
+        let Some(run) = &mut self.run else { return };
+        run.reveal = BattleReveal {
+            revealed: run.game.battle_log().len(),
             accumulated: 0.0,
-            generation: game.battle_log_generation(),
+            generation: run.game.battle_log_generation(),
             // The skip means "show me the end", so it lands on the end.
             scroll: 0,
         };
@@ -953,9 +988,9 @@ impl App {
 
     /// Starts this battle's narration over from nothing.
     pub(crate) fn restart_reveal(&mut self) {
-        let generation = self.game.as_ref().map_or(0, |g| g.battle_log_generation());
-        self.reveal = BattleReveal {
-            generation,
+        let Some(run) = &mut self.run else { return };
+        run.reveal = BattleReveal {
+            generation: run.game.battle_log_generation(),
             ..BattleReveal::default()
         };
     }
@@ -975,8 +1010,9 @@ impl App {
     ///
     /// Ends in `after_tick` once per call, for `advance_compile`'s reason.
     pub fn update_realtime(&mut self, dt: f32) {
-        if self.mode != Mode::Playing || self.game.is_none() {
-            self.realtime_ticks_carry = 0.0;
+        let Some(run) = &mut self.run else { return };
+        if self.mode != Mode::Playing {
+            run.realtime_ticks_carry = 0.0;
             // A mode left `Playing` since the last call — a fight, a
             // settlement visit, any popup — so whatever the player was
             // walking toward ends with it, `travel-on-the-clock`'s own
@@ -988,9 +1024,9 @@ impl App {
             // **`drag_ticks_owed` is deliberately left alone here.** A walk
             // is intent aimed at the screen the player was just looking at,
             // and clearing it is correct; owed drag is an incurred cost, and
-            // opening a screen must not forgive it for free. `App::
-            // install_game` is the one place that debt is allowed to clear.
-            self.walk = None;
+            // opening a screen must not forgive it for free.
+            // dropping the run is what clears that debt.
+            run.walk = None;
             return;
         }
         if self.paused {
@@ -999,16 +1035,23 @@ impl App {
             // so this resets the carry (a burst of ticks must not land the
             // instant the clock resumes) but leaves `self.walk` alone,
             // unlike the guard above.
-            self.realtime_ticks_carry = 0.0;
+            run.realtime_ticks_carry = 0.0;
             return;
         }
-        self.realtime_ticks_carry = (self.realtime_ticks_carry
+        run.realtime_ticks_carry = (run.realtime_ticks_carry
             + dt * self.world_speed.ticks_per_second())
         .min(MAX_IDLE_TICKS_PER_FRAME as f32);
         let mut spent_a_tick = false;
-        while self.realtime_ticks_carry >= 1.0 && self.mode == Mode::Playing {
+        while self
+            .run
+            .as_ref()
+            .is_some_and(|run| run.realtime_ticks_carry >= 1.0)
+            && self.mode == Mode::Playing
+        {
             self.spend_walk_tick();
-            self.realtime_ticks_carry -= 1.0;
+            if let Some(run) = &mut self.run {
+                run.realtime_ticks_carry -= 1.0;
+            }
             spent_a_tick = true;
             // `spend_walk_tick`'s own idle and drag-owed branches spend a
             // tick straight through `Game::idle_tick`, skipping
@@ -1021,9 +1064,9 @@ impl App {
             if self.mode == Mode::Playing {
                 self.enter_battle_if_started();
             }
-            let Some(game) = &self.game else { break };
-            if game.has_active_battle() || game.is_game_over().is_some() {
-                self.realtime_ticks_carry = 0.0;
+            let Some(run) = &mut self.run else { break };
+            if run.game.has_active_battle() || run.game.is_game_over().is_some() {
+                run.realtime_ticks_carry = 0.0;
             }
         }
         if spent_a_tick {

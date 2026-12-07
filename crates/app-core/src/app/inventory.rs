@@ -33,7 +33,7 @@ impl App {
     /// confirmation for the status line, like fuse-all's; only a refusal
     /// is history.
     pub(crate) fn autofit(&mut self, wearer: Entity) {
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         match game.autofit(wearer) {
             Ok(report) => self.status_line = Some(report.message),
             Err(e) => self.refuse(e),
@@ -48,7 +48,9 @@ impl App {
     /// screen's subject, wearer or return mode would describe the wrong copy,
     /// price it for the wrong body, or strand the player a screen out.
     pub(crate) fn open_gear_inspect(&mut self, copy: GearCopy, wearer: Option<Entity>, from: Mode) {
-        self.pending_inspect = Some(GearInspect { copy, wearer, from });
+        if let Some(run) = &mut self.run {
+            run.pending_inspect = Some(GearInspect { copy, wearer, from });
+        }
         self.mode = Mode::ItemDescribe;
     }
 
@@ -57,7 +59,7 @@ impl App {
     /// than a line saying so — the same call `open_equip_swap` makes about a
     /// picker with no rows.
     pub(crate) fn inspect_worn(&mut self, wearer: Option<Entity>, slot: EquipmentSlot, from: Mode) {
-        let Some(game) = &self.game else { return };
+        let Some(game) = self.game() else { return };
         let entity = wearer.unwrap_or_else(|| game.player_entity());
         match game.worn(entity, slot) {
             Some(worn) => self.open_gear_inspect(worn.copy, wearer, from),
@@ -85,7 +87,7 @@ impl App {
         if self.take_filter_key(key) {
             return;
         }
-        let Some(game) = &self.game else { return };
+        let Some(game) = self.game() else { return };
         let inventory = game.player_status().inventory;
         let visible = inventory_visible(game, self.filter_text());
         let total = INVENTORY_SLOT_ROWS + visible.len();
@@ -110,7 +112,7 @@ impl App {
         // Fuses every matching pair in cargo for one turn, rather than the
         // action page's `[U]` per stack.
         if key == GameKey::Char('U') {
-            if let Some(game) = &mut self.game {
+            if let Some(game) = self.game_mut() {
                 match game.fuse_all_items() {
                     // A confirmation, not a refusal: it says what the key
                     // did, and nothing else visible from behind this popup
@@ -124,7 +126,7 @@ impl App {
 
         // Uppercase only: a lowercase letter is the page filter's.
         if key == GameKey::Char('A') {
-            if let Some(player) = self.game.as_ref().map(Game::player_entity) {
+            if let Some(player) = self.game().map(Game::player_entity) {
                 self.autofit(player);
             }
             return;
@@ -166,7 +168,9 @@ impl App {
             return;
         }
         if let Some(row) = pack_row(idx) {
-            self.pending_inventory_item = Some(row.copy.clone());
+            if let Some(run) = &mut self.run {
+                run.pending_inventory_item = Some(row.copy.clone());
+            }
             self.mode = Mode::InventoryItemAction;
         }
     }
@@ -188,14 +192,16 @@ impl App {
     /// only arises for a bare slot with no gear in cargo that fits it —
     /// where opening a picker with no rows would just be a dead end.
     fn open_equip_swap(&mut self, slot: EquipmentSlot) {
-        let Some(game) = &self.game else { return };
+        let Some(game) = self.game() else { return };
         let wearer = game.player_entity();
         if equip_swap_rows(game, wearer, slot).is_empty() {
             let line = format!("Nothing in cargo fits your {} slot.", slot.label());
             self.refuse(line);
             return;
         }
-        self.pending_swap_slot = Some(slot);
+        if let Some(run) = &mut self.run {
+            run.pending_swap_slot = Some(slot);
+        }
         // The inventory's highlight indexes a different list from this one,
         // and can sit well past its end.
         self.menu_selected = 0;
@@ -214,17 +220,21 @@ impl App {
     /// *every* exit, the commit path included, so a later swap opened from
     /// the inventory can never inherit a program from an earlier one.
     pub(crate) fn handle_equip_swap_key(&mut self, key: GameKey) {
-        let Some(slot) = self.pending_swap_slot else {
+        let Some(slot) = self.run.as_ref().and_then(|run| run.pending_swap_slot) else {
             self.mode = Mode::Inventory;
             return;
         };
         if self.take_filter_key(key) {
             return;
         }
-        let target = self.pending_swap_target;
+        let target = self.run.as_ref().and_then(|run| run.pending_swap_target);
         let done = |app: &mut Self| {
-            app.pending_swap_slot = None;
-            app.pending_swap_target = None;
+            if let Some(run) = &mut app.run {
+                run.pending_swap_slot = None;
+            }
+            if let Some(run) = &mut app.run {
+                run.pending_swap_target = None;
+            }
             app.menu_selected = Self::slot_row(slot);
             match target {
                 Some(_) => app.mode = Mode::CompanionEquip,
@@ -235,7 +245,7 @@ impl App {
             done(self);
             return;
         }
-        let Some(game) = &self.game else { return };
+        let Some(game) = self.game() else { return };
         let wearer = target.unwrap_or_else(|| game.player_entity());
         // Wear lands only on what is worn, so its condition has to be
         // readable from the slot itself. The view backs out to the player's
@@ -247,8 +257,10 @@ impl App {
                 (Some(_), _) => self.refuse("Only your own slots open the refit status."),
                 (None, None) => self.refuse("That slot is empty."),
                 (None, Some(copy)) => {
-                    self.refit_copy = Some(copy);
-                    self.pending_swap_slot = None;
+                    if let Some(run) = &mut self.run {
+                        run.refit_copy = Some(copy);
+                        run.pending_swap_slot = None;
+                    }
                     // Esc from the bench returns to the inventory, so land
                     // on this slot's row as backing out of here would.
                     self.menu_selected = Self::slot_row(slot);
@@ -284,7 +296,7 @@ impl App {
         let Some(SwapRow { choice, .. }) = rows.into_iter().nth(visible[pos]) else {
             return;
         };
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let outcome = match &choice {
             SwapChoice::Equip(copy) => game.equip(wearer, copy),
             SwapChoice::Unequip => game.unequip(wearer, slot),
@@ -301,7 +313,7 @@ impl App {
     /// behalf it opens the existing picker with the item already decided,
     /// which is the `TradeOrigin::Inventory` path.
     fn quick_sell_from_inventory(&mut self, copy: GearCopy) {
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let traders = traders_in_range(game);
         match traders.as_slice() {
             [] => {
@@ -313,8 +325,10 @@ impl App {
                 self.execute_trade(structure, TradeChoice::Sell(copy), 1);
             }
             _ => {
-                self.pending_trade_choice = Some(TradeChoice::Sell(copy));
-                self.trade_origin = TradeOrigin::Inventory;
+                if let Some(run) = &mut self.run {
+                    run.pending_trade_choice = Some(TradeChoice::Sell(copy));
+                    run.trade_origin = TradeOrigin::Inventory;
+                }
                 self.mode = Mode::Trade;
             }
         }
@@ -322,16 +336,22 @@ impl App {
 
     pub(crate) fn handle_inventory_item_action_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.pending_inventory_item = None;
+            if let Some(run) = &mut self.run {
+                run.pending_inventory_item = None;
+            }
             self.mode = Mode::Inventory;
             return;
         }
-        let Some(copy) = self.pending_inventory_item.clone() else {
+        let Some(copy) = self
+            .run
+            .as_ref()
+            .and_then(|run| run.pending_inventory_item.clone())
+        else {
             self.mode = Mode::Inventory;
             return;
         };
         let actions: Vec<char> = {
-            let Some(game) = &mut self.game else {
+            let Some(game) = self.game_mut() else {
                 self.mode = Mode::Inventory;
                 return;
             };
@@ -347,10 +367,14 @@ impl App {
                 _ => None,
             });
         if idx.map(|i| actions[i]) == Some('x') {
-            self.pending_erase = Some(copy);
-            self.erase_quantity_input.clear();
+            if let Some(run) = &mut self.run {
+                run.pending_erase = Some(copy);
+                run.erase_quantity_input.clear();
+            }
             self.mode = Mode::EraseQuantity;
-            self.pending_inventory_item = None;
+            if let Some(run) = &mut self.run {
+                run.pending_inventory_item = None;
+            }
             return;
         }
         if idx.map(|i| actions[i]) == Some('s') {
@@ -364,35 +388,43 @@ impl App {
             return;
         }
         if idx.map(|i| actions[i]) == Some('m') {
-            self.mod_copy = Some(copy);
-            self.pending_inventory_item = None;
+            if let Some(run) = &mut self.run {
+                run.mod_copy = Some(copy);
+                run.pending_inventory_item = None;
+            }
             self.status_line = None;
             self.mode = Mode::ModCopy;
             return;
         }
         if idx.map(|i| actions[i]) == Some('r') {
-            self.refit_copy = Some(copy);
-            self.pending_inventory_item = None;
+            if let Some(run) = &mut self.run {
+                run.refit_copy = Some(copy);
+                run.pending_inventory_item = None;
+            }
             self.status_line = None;
             self.mode = Mode::RefitCopy;
             return;
         }
         if idx.map(|i| actions[i]) == Some('p') {
-            self.pending_trap = Some(copy.item.clone());
-            self.pending_inventory_item = None;
+            if let Some(run) = &mut self.run {
+                run.pending_trap = Some(copy.item.clone());
+                run.pending_inventory_item = None;
+            }
             self.status_line = None;
             self.mode = Mode::TrapDirection;
             return;
         }
         if idx.map(|i| actions[i]) == Some('c') {
-            let Some(game) = &mut self.game else { return };
+            let Some(game) = self.game_mut() else { return };
             game.use_item(&copy.item);
             self.status_line = None;
-            self.pending_inventory_item = None;
+            if let Some(run) = &mut self.run {
+                run.pending_inventory_item = None;
+            }
             self.mode = Mode::Inventory;
             return;
         }
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         // Equipping clears the status line (its result shows in the equipment
         // panel); a fuse hands back a confirmation to surface, since it
         // changes nothing else visible from behind the inventory popup. Both
@@ -410,7 +442,9 @@ impl App {
             Ok(msg) => self.status_line = msg,
             Err(e) => self.refuse(e),
         }
-        self.pending_inventory_item = None;
+        if let Some(run) = &mut self.run {
+            run.pending_inventory_item = None;
+        }
         self.mode = Mode::Inventory;
     }
 
@@ -425,22 +459,28 @@ impl App {
     /// the menu and falls back to the inventory rather than inventing an
     /// error for it.
     fn begin_sale_from_inventory(&mut self, copy: GearCopy) {
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let posts: Vec<_> = game
             .view_entities(MENU_SCAN_RADIUS, MENU_SCAN_RADIUS)
             .into_iter()
             .filter(|e| e.can_trade)
             .collect();
-        self.trade_origin = TradeOrigin::Inventory;
-        self.pending_trade_choice = Some(TradeChoice::Sell(copy));
-        self.trade_quantity_input.clear();
+        if let Some(run) = &mut self.run {
+            run.trade_origin = TradeOrigin::Inventory;
+            run.pending_trade_choice = Some(TradeChoice::Sell(copy));
+            run.trade_quantity_input.clear();
+        }
         match posts.as_slice() {
             [] => {
-                self.pending_trade_choice = None;
+                if let Some(run) = &mut self.run {
+                    run.pending_trade_choice = None;
+                }
                 self.mode = Mode::Inventory;
             }
             [only] => {
-                self.pending_trade_structure = Some(only.entity);
+                if let Some(run) = &mut self.run {
+                    run.pending_trade_structure = Some(only.entity);
+                }
                 self.mode = Mode::TradeQuantity;
             }
             _ => self.mode = Mode::Trade,
@@ -453,8 +493,9 @@ impl App {
         // rather than read, so a later page cannot inherit this one's return
         // mode the way `pending_swap_target` must not outlive its picker.
         self.mode = self
-            .pending_inspect
-            .take()
+            .run
+            .as_mut()
+            .and_then(|run| run.pending_inspect.take())
             .map(|inspect| inspect.from)
             .unwrap_or(Mode::InventoryItemAction);
     }
@@ -463,13 +504,12 @@ impl App {
     /// destroy. `[A]` erases the whole stack, matching the pre-cap
     /// behavior. An empty input on Enter means 1.
     pub(crate) fn handle_erase_quantity_key(&mut self, key: GameKey) {
-        let Some(copy) = self.pending_erase.clone() else {
+        let Some(copy) = self.run.as_ref().and_then(|run| run.pending_erase.clone()) else {
             self.mode = Mode::Inventory;
             return;
         };
         let stack_qty = self
-            .game
-            .as_ref()
+            .game()
             .map(|g| {
                 g.player_status()
                     .inventory
@@ -479,26 +519,37 @@ impl App {
                     .unwrap_or(0)
             })
             .unwrap_or(0);
+        let typed = self
+            .run
+            .as_ref()
+            .map(|run| run.erase_quantity_input.clone())
+            .unwrap_or_default();
         match key {
             GameKey::Esc => {
-                self.pending_erase = None;
-                self.erase_quantity_input.clear();
+                if let Some(run) = &mut self.run {
+                    run.pending_erase = None;
+                    run.erase_quantity_input.clear();
+                }
                 self.mode = Mode::Inventory;
             }
             GameKey::Backspace => {
-                self.erase_quantity_input.pop();
+                if let Some(run) = &mut self.run {
+                    run.erase_quantity_input.pop();
+                }
             }
-            GameKey::Char(c) if c.is_ascii_digit() && self.erase_quantity_input.len() < 4 => {
-                self.erase_quantity_input.push(c);
+            GameKey::Char(c) if c.is_ascii_digit() && typed.len() < 4 => {
+                if let Some(run) = &mut self.run {
+                    run.erase_quantity_input.push(c);
+                }
             }
             GameKey::Char('a') | GameKey::Char('A') => {
                 self.commit_erase(copy, stack_qty);
             }
             GameKey::Enter => {
-                let quantity: u32 = if self.erase_quantity_input.is_empty() {
+                let quantity: u32 = if typed.is_empty() {
                     1
                 } else {
-                    self.erase_quantity_input.parse().unwrap_or(0)
+                    typed.parse().unwrap_or(0)
                 };
                 self.commit_erase(copy.clone(), quantity);
             }
@@ -510,13 +561,15 @@ impl App {
     /// quantity of 0 is a silent no-op rather than a round-trip to the
     /// engine for an error, matching `commit_craft`.
     fn commit_erase(&mut self, copy: GearCopy, quantity: u32) {
-        self.pending_erase = None;
-        self.erase_quantity_input.clear();
+        if let Some(run) = &mut self.run {
+            run.pending_erase = None;
+            run.erase_quantity_input.clear();
+        }
         self.mode = Mode::Inventory;
         if quantity == 0 {
             return;
         }
-        if let Some(game) = &mut self.game {
+        if let Some(game) = self.game_mut() {
             let outcome = game.erase_item(&copy, quantity);
             self.report(outcome);
         }

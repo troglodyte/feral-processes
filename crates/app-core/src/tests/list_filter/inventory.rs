@@ -33,14 +33,14 @@ fn armored_app(seed: u32) -> App {
         .find(|r| r.0.item.as_str() == "scrap_ward")
         .unwrap()
         .0;
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     let player = game.player_entity();
     game.equip(player, &ward).unwrap();
     app
 }
 
 fn pack(app: &App) -> Vec<(GearCopy, u32, String)> {
-    let game = app.game.as_ref().unwrap();
+    let game = app.game().unwrap();
     game.player_status()
         .inventory
         .into_iter()
@@ -79,7 +79,7 @@ fn on_second_match(app: &mut App) -> usize {
 fn typing_narrows_the_pack_and_leaves_the_slot_rows() {
     let mut app = pack_app(1101);
     type_text(&mut app, FILTER);
-    let game = app.game.as_ref().unwrap();
+    let game = app.game().unwrap();
     assert_eq!(
         inventory_visible(game, app.filter_text()),
         matching(&app, FILTER)
@@ -88,7 +88,7 @@ fn typing_narrows_the_pack_and_leaves_the_slot_rows() {
     app.handle_key(GameKey::Backspace);
     app.handle_key(GameKey::Backspace);
     app.handle_key(GameKey::Backspace);
-    let game = app.game.as_ref().unwrap();
+    let game = app.game().unwrap();
     assert_eq!(inventory_visible(game, "").len(), pack(&app).len());
     assert_eq!(app.menu_selected, 3);
 }
@@ -99,7 +99,10 @@ fn enter_opens_the_filtered_row_and_esc_comes_back_to_it() {
     let src = on_second_match(&mut app);
     app.handle_key(GameKey::Enter);
     assert_eq!(app.mode, Mode::InventoryItemAction);
-    assert_eq!(app.pending_inventory_item, Some(pack(&app)[src].0.clone()));
+    assert_eq!(
+        app.run.as_ref().unwrap().pending_inventory_item,
+        Some(pack(&app)[src].0.clone())
+    );
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode, Mode::Inventory);
     assert_eq!(app.filter_text(), FILTER);
@@ -113,7 +116,13 @@ fn inspect_acts_on_the_filtered_row_and_returns_with_the_filter() {
     app.handle_key(GameKey::Char('I'));
     assert_eq!(app.mode, Mode::ItemDescribe);
     assert_eq!(
-        app.pending_inspect.as_ref().unwrap().copy,
+        app.run
+            .as_ref()
+            .unwrap()
+            .pending_inspect
+            .as_ref()
+            .unwrap()
+            .copy,
         pack(&app)[src].0
     );
     app.handle_key(GameKey::Enter);
@@ -169,7 +178,7 @@ fn typing_on_the_rail_does_not_filter() {
 }
 
 fn swap_rows(app: &App, slot: EquipmentSlot) -> Vec<SwapRow> {
-    let game = app.game.as_ref().unwrap();
+    let game = app.game().unwrap();
     equip_swap_rows(game, game.player_entity(), slot)
 }
 
@@ -185,7 +194,7 @@ fn armor_picker_filtered_to_last(app: &mut App) -> (String, SwapChoice) {
     let SwapChoice::Equip(copy) = &rows[last].choice else {
         unreachable!()
     };
-    let name = app.game.as_ref().unwrap().copy_name(copy).to_lowercase();
+    let name = app.game().unwrap().copy_name(copy).to_lowercase();
     highlight_row(app, 1);
     app.handle_key(GameKey::Enter);
     assert_eq!(app.mode, Mode::EquipSwap);
@@ -203,13 +212,9 @@ fn enter_in_the_picker_equips_the_filtered_row_not_the_first() {
     app.handle_key(GameKey::Enter);
     assert_eq!(app.mode, Mode::Inventory);
     let worn = app
-        .game
-        .as_ref()
+        .game()
         .unwrap()
-        .worn(
-            app.game.as_ref().unwrap().player_entity(),
-            EquipmentSlot::Armor,
-        )
+        .worn(app.game().unwrap().player_entity(), EquipmentSlot::Armor)
         .unwrap();
     assert_eq!(worn.copy.item, copy.item);
 }
@@ -237,7 +242,16 @@ fn inspect_in_the_picker_reads_the_filtered_row() {
     };
     app.handle_key(GameKey::Char('I'));
     assert_eq!(app.mode, Mode::ItemDescribe);
-    assert_eq!(app.pending_inspect.as_ref().unwrap().copy, copy);
+    assert_eq!(
+        app.run
+            .as_ref()
+            .unwrap()
+            .pending_inspect
+            .as_ref()
+            .unwrap()
+            .copy,
+        copy
+    );
     app.handle_key(GameKey::Enter);
     assert_eq!(app.mode, Mode::EquipSwap, "back to the picker");
     assert!(app.filter_applied(), "the picker's own filter survived");

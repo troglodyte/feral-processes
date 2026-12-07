@@ -415,7 +415,7 @@ fn app_with_a_drop_pod_terminal(
             study_yield: None,
         });
     feral_processes_engine::save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &test_assets()).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &test_assets()).unwrap()));
     app
 }
 

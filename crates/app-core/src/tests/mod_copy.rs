@@ -8,14 +8,14 @@ fn plate() -> GearCopy {
 }
 
 fn open_item_menu(app: &mut App) {
-    app.pending_inventory_item = Some(plate());
+    app.run.as_mut().unwrap().pending_inventory_item = Some(plate());
     app.mode = Mode::InventoryItemAction;
 }
 
 #[test]
 fn modify_is_offered_for_weapons_and_armor_only() {
     let mut app = app_at_a_mod_bench(9300, 10);
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     let keys = |game: &mut Game, item: &str| -> Vec<char> {
         inventory_item_actions(game, &ItemId::from(item))
             .into_iter()
@@ -33,14 +33,14 @@ fn apply_then_strip_follows_the_rekeyed_copy() {
     open_item_menu(&mut app);
     app.handle_key(GameKey::Char('m'));
     assert_eq!(app.mode, Mode::ModCopy);
-    assert_eq!(app.mod_copy, Some(plate()));
+    assert_eq!(app.run.as_mut().unwrap().mod_copy, Some(plate()));
 
     // One empty slot: Enter opens the picker, the first row applies.
     app.handle_key(GameKey::Enter);
     assert_eq!(app.mode, Mode::ModPickAffix);
     pick_row(&mut app, 0);
     assert_eq!(app.mode, Mode::ModCopy, "{:?}", app.status_line);
-    let fitted = app.mod_copy.clone().unwrap();
+    let fitted = app.run.as_mut().unwrap().mod_copy.clone().unwrap();
     assert_eq!(fitted.affixes, vec![AffixId::from("deflecting")]);
     // Success clears the status line, which only ever draws as a refusal;
     // the game log carries the sentence.
@@ -49,12 +49,12 @@ fn apply_then_strip_follows_the_rekeyed_copy() {
     // `R` strips the highlighted filled row, and the screen follows the
     // copy back to its plain key.
     app.handle_key(GameKey::Char('R'));
-    assert_eq!(app.mod_copy, Some(plate()));
+    assert_eq!(app.run.as_mut().unwrap().mod_copy, Some(plate()));
     assert_eq!(app.status_line, None);
 
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode, Mode::Inventory);
-    assert_eq!(app.mod_copy, None);
+    assert_eq!(app.run.as_mut().unwrap().mod_copy, None);
 }
 
 #[test]
@@ -66,7 +66,11 @@ fn a_refused_apply_shows_the_refusal_line_and_stays_on_the_picker() {
     pick_row(&mut app, 0);
     assert_eq!(app.mode, Mode::ModPickAffix);
     assert!(app.status_line.is_some(), "a refusal sentence is shown");
-    assert_eq!(app.mod_copy, Some(plate()), "nothing was fitted");
+    assert_eq!(
+        app.run.as_mut().unwrap().mod_copy,
+        Some(plate()),
+        "nothing was fitted"
+    );
 }
 
 #[test]
@@ -116,15 +120,32 @@ fn stripping_the_last_row_of_an_over_cap_copy_keeps_the_highlight_on_a_row() {
         wear: over_cap.wear,
     };
     let mut app = app_at_a_mod_bench_carrying(9304, 10, vec![(carried, 1)]);
-    app.mod_copy = Some(over_cap);
+    app.run.as_mut().unwrap().mod_copy = Some(over_cap);
     app.mode = Mode::ModCopy;
 
     pick_row(&mut app, 2);
     app.handle_key(GameKey::Char('R'));
-    assert_eq!(app.mod_copy.as_ref().unwrap().affixes.len(), 2);
+    assert_eq!(
+        app.run
+            .as_mut()
+            .unwrap()
+            .mod_copy
+            .as_ref()
+            .unwrap()
+            .affixes
+            .len(),
+        2
+    );
     app.handle_key(GameKey::Char('R'));
     assert_eq!(
-        app.mod_copy.as_ref().unwrap().affixes.len(),
+        app.run
+            .as_mut()
+            .unwrap()
+            .mod_copy
+            .as_ref()
+            .unwrap()
+            .affixes
+            .len(),
         1,
         "the second R stripped the new last row: {:?}",
         app.status_line

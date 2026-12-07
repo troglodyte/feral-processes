@@ -378,9 +378,9 @@ pub(super) fn app_in_base_with_an_extractor(seed: u32) -> App {
         arenas_dir(),
         tmp.join("telemetry.jsonl"),
     );
-    app.game = Some(new_game(seed));
+    app.set_game_for_test(Some(new_game(seed)));
     {
-        let game = app.game.as_mut().expect("just set");
+        let game = app.game_mut().expect("just set");
         game.place_structure("home", 0, 0, None)
             .expect("a fresh run can afford its first Home");
         while game.take_notification().is_some() {}
@@ -388,7 +388,7 @@ pub(super) fn app_in_base_with_an_extractor(seed: u32) -> App {
 
     let path = scratch_path("upgrade_extractor", seed);
     let _cleanup = RemoveOnDrop(&path);
-    app.game.as_mut().expect("just set").save(&path).unwrap();
+    app.game_mut().expect("just set").save(&path).unwrap();
     let mut data = save::load_from_file(&path).unwrap();
     data.structures.push(save::StructureSave {
         recipe: Some("core_fragment".into()),
@@ -416,7 +416,7 @@ pub(super) fn app_in_base_with_an_extractor(seed: u32) -> App {
         study_yield: None,
     });
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     app
 }
 
@@ -555,7 +555,7 @@ pub(super) fn playing_app_around(game: Game) -> App {
         arenas_dir(),
         tmp.join("telemetry.jsonl"),
     );
-    app.game = Some(game);
+    app.set_game_for_test(Some(game));
     app.mode = feral_processes_app_core::Mode::Playing;
     app
 }

@@ -29,10 +29,10 @@ fn a_new_game_opens_on_crew_since_a_fresh_run_starts_off_the_base_floor() {
     let mut app = bare_app(1900);
     app.start_new_game(DifficultyMode::Forgiving, &CharacterChoice::default());
     assert!(
-        !app.game.as_ref().unwrap().on_base_floor(),
+        !app.game().unwrap().on_base_floor(),
         "a fresh run has no base floor to stand on yet"
     );
-    assert_eq!(app.info_tab, InfoTab::Crew);
+    assert_eq!(app.run.as_ref().unwrap().info_tab, InfoTab::Crew);
 }
 
 #[test]
@@ -45,14 +45,14 @@ fn a_loaded_game_opens_on_the_tab_matching_where_it_left_the_party() {
     found_the_base(&mut source);
     stand_in_base(&mut source);
     let path = scratch_path("info_tab_loaded", 1901);
-    source.game.as_mut().unwrap().save(&path).unwrap();
+    source.game_mut().unwrap().save(&path).unwrap();
 
     let mut app = bare_app(1901);
     app.load_game(path.clone());
     let _ = std::fs::remove_file(&path);
 
-    assert!(app.game.as_ref().unwrap().on_base_floor());
-    assert_eq!(app.info_tab, InfoTab::Base);
+    assert!(app.game().unwrap().on_base_floor());
+    assert_eq!(app.run.as_ref().unwrap().info_tab, InfoTab::Base);
 }
 
 /// The load-bearing crossing behaviour, both directions in one test: the
@@ -65,32 +65,32 @@ fn crossing_the_base_boundary_switches_the_tab_both_ways() {
     // a real load in between.
     let mut source = app_inside_a_small_base_with_programs(1902, false, 0);
     let path = scratch_path("info_tab_crossing", 1902);
-    source.game.as_mut().unwrap().save(&path).unwrap();
+    source.game_mut().unwrap().save(&path).unwrap();
 
     let mut app = bare_app(1902);
     app.load_game(path.clone());
     let _ = std::fs::remove_file(&path);
-    assert_eq!(app.info_tab, InfoTab::Base);
+    assert_eq!(app.run.as_ref().unwrap().info_tab, InfoTab::Base);
 
     stand_in_base_at(&mut app, TEST_POCKET_HALF_WIDTH, 0);
     walk(&mut app, GameKey::Right);
     assert!(
-        !app.game.as_ref().unwrap().on_base_floor(),
+        !app.game().unwrap().on_base_floor(),
         "the step east of the pocket's edge is off the floor"
     );
     assert_eq!(
-        app.info_tab,
+        app.run.as_ref().unwrap().info_tab,
         InfoTab::Crew,
         "leaving the base floor must switch the tab to CREW"
     );
 
     walk(&mut app, GameKey::Left);
     assert!(
-        app.game.as_ref().unwrap().on_base_floor(),
+        app.game().unwrap().on_base_floor(),
         "stepping back west lands on the floor again"
     );
     assert_eq!(
-        app.info_tab,
+        app.run.as_ref().unwrap().info_tab,
         InfoTab::Base,
         "stepping back onto the floor must switch the tab back to BASE"
     );
@@ -103,15 +103,15 @@ fn crossing_the_base_boundary_switches_the_tab_both_ways() {
 fn a_manual_pick_survives_an_action_that_stays_on_the_same_side() {
     let mut app = test_app(1903);
     app.handle_key(GameKey::Char('3'));
-    assert_eq!(app.info_tab, InfoTab::Pack);
+    assert_eq!(app.run.as_ref().unwrap().info_tab, InfoTab::Pack);
 
     // A real action that reaches `after_tick` — the same hook the crossing
     // check rides — without leaving the surface.
     app.handle_key(GameKey::Up);
 
-    assert!(!app.game.as_ref().unwrap().on_base_floor());
+    assert!(!app.game().unwrap().on_base_floor());
     assert_eq!(
-        app.info_tab,
+        app.run.as_ref().unwrap().info_tab,
         InfoTab::Pack,
         "an action that doesn't cross the boundary must not touch a manual pick"
     );
@@ -121,17 +121,17 @@ fn a_manual_pick_survives_an_action_that_stays_on_the_same_side() {
 fn the_digits_pick_a_pane() {
     let mut app = test_app(181);
     app.handle_key(GameKey::Char('2'));
-    assert_eq!(app.info_tab, InfoTab::Crew);
+    assert_eq!(app.run.as_ref().unwrap().info_tab, InfoTab::Crew);
     app.handle_key(GameKey::Char('3'));
-    assert_eq!(app.info_tab, InfoTab::Pack);
+    assert_eq!(app.run.as_ref().unwrap().info_tab, InfoTab::Pack);
     app.handle_key(GameKey::Char('3'));
     assert_eq!(
-        app.info_tab,
+        app.run.as_ref().unwrap().info_tab,
         InfoTab::Pack,
         "a repeat is a no-op, not a cycle"
     );
     app.handle_key(GameKey::Char('1'));
-    assert_eq!(app.info_tab, InfoTab::Base);
+    assert_eq!(app.run.as_ref().unwrap().info_tab, InfoTab::Base);
 }
 
 /// The whole reason these arms `return` rather than falling through:
@@ -139,9 +139,9 @@ fn the_digits_pick_a_pane() {
 #[test]
 fn a_digit_costs_no_turn() {
     let mut app = test_app(182);
-    let before = app.game.as_ref().unwrap().current_tick();
+    let before = app.game().unwrap().current_tick();
     app.handle_key(GameKey::Char('2'));
-    assert_eq!(app.game.as_ref().unwrap().current_tick(), before);
+    assert_eq!(app.game().unwrap().current_tick(), before);
 }
 
 /// **The load-bearing one.** `handle_stack_key` ends in `_ => {}`, so a key
@@ -152,11 +152,11 @@ fn a_digit_costs_no_turn() {
 #[test]
 fn the_digits_work_underground() {
     let mut app = app_underground(183);
-    assert!(app.game.as_ref().unwrap().is_underground());
+    assert!(app.game().unwrap().is_underground());
 
     app.handle_key(GameKey::Char('3'));
 
-    assert_eq!(app.info_tab, InfoTab::Pack);
+    assert_eq!(app.run.as_ref().unwrap().info_tab, InfoTab::Pack);
     assert!(
         app.status_line.is_none(),
         "the key was refused rather than acted on: {:?}",
@@ -172,6 +172,11 @@ fn the_tab_order_is_the_digit_order() {
         let mut app = test_app(184 + i as u32);
         let digit = char::from_digit(i as u32 + 1, 10).expect("a tab per digit");
         app.handle_key(GameKey::Char(digit));
-        assert_eq!(app.info_tab, *tab, "{digit} did not open {}", tab.label());
+        assert_eq!(
+            app.run.as_ref().unwrap().info_tab,
+            *tab,
+            "{digit} did not open {}",
+            tab.label()
+        );
     }
 }

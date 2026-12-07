@@ -29,7 +29,7 @@ fn picking_a_filled_slot_uninstalls_and_picking_an_empty_one_opens_the_install_l
     pick_row(&mut app, 0); // You
     pick_row(&mut app, 1);
     assert_eq!(app.mode, Mode::Routines, "uninstalling stays on the panel");
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     // `routine_holders()[0]` is the player by construction (see
     // `Game::routine_holders`) — `Game::player_entity` is `pub(crate)`, so
     // this is the entity-facing route a real caller has too.
@@ -62,7 +62,7 @@ fn picking_the_decompile_slot_refuses_and_leaves_it_installed() {
         refusal.contains("Decompile"),
         "the refusal has to name the routine; got {refusal:?}"
     );
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     let player = game.routine_holders()[0].entity;
     assert_eq!(
         game.routine_view(player)[0].ability.as_deref(),
@@ -84,12 +84,12 @@ fn extracting_from_a_program_with_two_routines_salvages_the_picked_one() {
     pick_row(&mut app, 0);
     assert_eq!(app.mode, Mode::ExtractPick);
     let offered = {
-        let program = app.pending_extract_program.unwrap();
-        app.game.as_ref().unwrap().extractable_routines(program)
+        let program = app.run.as_ref().unwrap().pending_extract_program.unwrap();
+        app.game().unwrap().extractable_routines(program)
     };
     assert_eq!(offered.len(), 2, "both routines should be on offer");
 
-    let before = app.game.as_mut().unwrap().owned_pets().len();
+    let before = app.game_mut().unwrap().owned_pets().len();
     pick_row(&mut app, 1);
     assert_eq!(app.mode, Mode::ExtractConfirm);
     app.handle_key(GameKey::Char('y'));
@@ -99,7 +99,7 @@ fn extracting_from_a_program_with_two_routines_salvages_the_picked_one() {
         app.status_line
     );
     assert_eq!(
-        app.game.as_mut().unwrap().owned_pets().len(),
+        app.game_mut().unwrap().owned_pets().len(),
         before - 1,
         "the program should have been broken down"
     );
@@ -115,10 +115,10 @@ fn the_extract_flow_requires_confirmation_before_the_program_is_destroyed() {
     pick_row(&mut app, 0);
     assert_eq!(app.mode, Mode::ExtractConfirm);
 
-    let before = app.game.as_mut().unwrap().owned_pets().len();
+    let before = app.game_mut().unwrap().owned_pets().len();
     app.handle_key(GameKey::Esc);
     assert_eq!(
-        app.game.as_mut().unwrap().owned_pets().len(),
+        app.game_mut().unwrap().owned_pets().len(),
         before,
         "backing out must not destroy the program"
     );
@@ -143,7 +143,7 @@ fn the_extract_flow_requires_confirmation_before_the_program_is_destroyed() {
     app.handle_key(GameKey::Char('y'));
     assert_eq!(app.mode, Mode::Playing);
     assert_eq!(
-        app.game.as_mut().unwrap().owned_pets().len(),
+        app.game_mut().unwrap().owned_pets().len(),
         before - 1,
         "confirming consumes it"
     );
@@ -165,24 +165,24 @@ fn on_the_extract_confirm(seed: u32) -> App {
 fn the_extract_confirm_opens_on_no_and_enter_backs_out() {
     let mut app = on_the_extract_confirm(66);
     assert_eq!(app.menu_selected, 1, "the highlight starts on No");
-    let before = app.game.as_mut().unwrap().owned_pets().len();
+    let before = app.game_mut().unwrap().owned_pets().len();
 
     app.handle_key(GameKey::Enter);
 
     assert_eq!(app.mode, Mode::ExtractPick);
-    assert_eq!(app.game.as_mut().unwrap().owned_pets().len(), before);
+    assert_eq!(app.game_mut().unwrap().owned_pets().len(), before);
 }
 
 #[test]
 fn up_then_enter_extracts() {
     let mut app = on_the_extract_confirm(67);
-    let before = app.game.as_mut().unwrap().owned_pets().len();
+    let before = app.game_mut().unwrap().owned_pets().len();
 
     app.handle_key(GameKey::Up);
     app.handle_key(GameKey::Enter);
 
     assert_eq!(app.mode, Mode::Playing);
-    assert_eq!(app.game.as_mut().unwrap().owned_pets().len(), before - 1);
+    assert_eq!(app.game_mut().unwrap().owned_pets().len(), before - 1);
 }
 
 /// "Any other key cancels" was the old rule; a stray keypress now leaves the
@@ -190,12 +190,12 @@ fn up_then_enter_extracts() {
 #[test]
 fn an_unrelated_key_leaves_the_extract_confirm_open() {
     let mut app = on_the_extract_confirm(68);
-    let before = app.game.as_mut().unwrap().owned_pets().len();
+    let before = app.game_mut().unwrap().owned_pets().len();
 
     app.handle_key(GameKey::Char('k'));
 
     assert_eq!(app.mode, Mode::ExtractConfirm);
-    assert_eq!(app.game.as_mut().unwrap().owned_pets().len(), before);
+    assert_eq!(app.game_mut().unwrap().owned_pets().len(), before);
 
     app.handle_key(GameKey::Char('n'));
     assert_eq!(app.mode, Mode::ExtractPick);
@@ -207,11 +207,11 @@ fn an_unrelated_key_leaves_the_extract_confirm_open() {
 #[test]
 fn a_digit_leaves_the_extract_confirm_open() {
     let mut app = on_the_extract_confirm(68);
-    let before = app.game.as_mut().unwrap().owned_pets().len();
+    let before = app.game_mut().unwrap().owned_pets().len();
 
     app.handle_key(GameKey::Char('1'));
     app.handle_key(GameKey::Char('2'));
 
     assert_eq!(app.mode, Mode::ExtractConfirm);
-    assert_eq!(app.game.as_mut().unwrap().owned_pets().len(), before);
+    assert_eq!(app.game_mut().unwrap().owned_pets().len(), before);
 }

@@ -64,16 +64,16 @@ fn escape_on_the_map_opens_the_menu_and_the_rail_closes_it() {
 
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode, Mode::Playing);
-    assert!(app.game.is_some());
+    assert!(app.game().is_some());
 }
 
 #[test]
 fn escape_while_watching_only_releases_the_camera() {
     let mut app = test_app(9012);
-    app.watching = Some(crate::Entity::PLACEHOLDER);
+    app.run.as_mut().unwrap().watching = Some(crate::Entity::PLACEHOLDER);
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode, Mode::Playing);
-    assert!(app.watching.is_none());
+    assert!(app.run.as_ref().unwrap().watching.is_none());
 }
 
 #[test]
@@ -163,9 +163,9 @@ fn toggling_writes_the_profile_to_disk() {
 fn the_tactical_toggle_reaches_the_running_game() {
     let mut app = on_page(9005, Mode::GameplayOptions);
     app.handle_key(GameKey::Enter);
-    assert!(app.game.as_ref().unwrap().profile().tactical_battles);
+    assert!(app.game().unwrap().profile().tactical_battles);
     app.handle_key(GameKey::Enter);
-    assert!(!app.game.as_ref().unwrap().profile().tactical_battles);
+    assert!(!app.game().unwrap().profile().tactical_battles);
 }
 
 #[test]
@@ -237,7 +237,7 @@ fn a_profile_flush_keeps_a_just_changed_setting() {
 
     // Something earned, so the engine reports its profile dirty and the
     // flush replaces the app's copy with the engine's.
-    app.game.as_mut().unwrap().ftue_never("event:first_raid");
+    app.game_mut().unwrap().ftue_never("event:first_raid");
     app.after_tick();
 
     assert_eq!(app.profile.volume_percent, 30);
@@ -273,7 +273,7 @@ fn loading_a_run_keeps_an_unsaved_setting() {
     app.handle_key(GameKey::Right);
     app.profile_path = good;
     let path = std::env::temp_dir().join("feral_processes_options_9018.bin");
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
 
     app.load_game(path);
 
@@ -284,7 +284,11 @@ fn loading_a_run_keeps_an_unsaved_setting() {
 fn install_profile_carries_the_toggle() {
     let mut app = on_page(9019, Mode::GameplayOptions);
     app.handle_key(GameKey::Enter);
-    let mut game = app.game.take().expect("the fixture has a game");
+    let mut game = app
+        .run
+        .take()
+        .map(|run| run.game)
+        .expect("the fixture has a game");
     game.install_profile(app.profile.clone());
     assert!(game.profile().tactical_battles);
 }
@@ -312,27 +316,27 @@ mod guidance {
         assert_eq!(row_value(&app, OptionKey::Guidance), "On");
         app.handle_key(GameKey::Enter);
         assert_eq!(row_value(&app, OptionKey::Guidance), "Off");
-        assert!(!app.game.as_ref().unwrap().guidance_enabled());
+        assert!(!app.game().unwrap().guidance_enabled());
         let (disk, _) = Profile::load(&app.profile_path);
         assert!(!disk.ftue.enabled);
 
-        app.game.as_mut().unwrap().ftue_never("event:first_raid");
+        app.game_mut().unwrap().ftue_never("event:first_raid");
         app.after_tick();
         let (disk, _) = Profile::load(&app.profile_path);
         assert!(!disk.ftue.enabled, "a flush reverted the switch");
-        assert!(!app.game.as_ref().unwrap().guidance_enabled());
+        assert!(!app.game().unwrap().guidance_enabled());
     }
 
     #[test]
     fn in_a_run_show_all_again_clears_the_opt_outs() {
         let mut app = on_page(9032, Mode::GameplayOptions);
-        let game = app.game.as_mut().unwrap();
+        let game = app.game_mut().unwrap();
         game.ftue_never("event:first_raid");
         game.set_guidance(false);
         app.after_tick();
         select(&mut app, OptionKey::ShowAllAgain);
         app.handle_key(GameKey::Enter);
-        assert!(app.game.as_ref().unwrap().guidance_enabled());
+        assert!(app.game().unwrap().guidance_enabled());
         assert_eq!(row_value(&app, OptionKey::Guidance), "On");
         let (disk, _) = Profile::load(&app.profile_path);
         assert!(disk.ftue.enabled);
@@ -350,9 +354,9 @@ mod guidance {
         assert!(!disk.ftue.enabled);
 
         let path = std::env::temp_dir().join("feral_processes_options_9033.bin");
-        app.game.as_mut().unwrap().save(&path).unwrap();
+        app.game_mut().unwrap().save(&path).unwrap();
         app.load_game(path);
-        assert!(!app.game.as_ref().unwrap().guidance_enabled());
+        assert!(!app.game().unwrap().guidance_enabled());
         assert!(!app.profile.ftue.enabled);
     }
 
@@ -377,7 +381,7 @@ mod guidance {
     fn a_leftover_game_behind_the_main_menu_is_not_the_run() {
         use feral_processes_engine::achievements::Earned;
         let mut app = open_from_main_menu(9035);
-        assert!(app.game.is_some() && !app.game_menu_in_run);
+        assert!(app.game().is_some() && !app.game_menu_in_run);
         app.hub_on_rail = false;
         app.profile.record(Earned {
             id: "first_kill".into(),
@@ -390,7 +394,7 @@ mod guidance {
         let (disk, _) = Profile::load(&app.profile_path);
         assert!(!disk.ftue.enabled, "the change never reached the disk");
         assert!(
-            app.game.as_ref().unwrap().guidance_enabled(),
+            app.game().unwrap().guidance_enabled(),
             "the leftover game's guidance was edited"
         );
         assert_eq!(disk.earned.len(), 1, "earned was clobbered");

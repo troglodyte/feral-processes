@@ -165,7 +165,9 @@ pub fn gear_craft_refusal_line(game: &Game, why: &GearCraftRefusal) -> String {
 
 impl App {
     pub(crate) fn drop_gear_craft_state(&mut self) {
-        self.design_draft = DesignDraft::default();
+        if let Some(run) = &mut self.run {
+            run.design_draft = DesignDraft::default();
+        }
     }
 
     /// Reports a typed verdict: a refusal worded here, an `Ok` clearing the
@@ -178,7 +180,7 @@ impl App {
     }
 
     fn refuse_craft(&mut self, why: &GearCraftRefusal) {
-        let Some(game) = &self.game else { return };
+        let Some(game) = self.game() else { return };
         let line = gear_craft_refusal_line(game, why);
         self.refuse(line);
     }
@@ -187,12 +189,13 @@ impl App {
         let Some(idx) = self.selected_index(key, DESIGN_PAGE_ROWS) else {
             return;
         };
-        self.design_draft.row = idx;
+        let Some(run) = &mut self.run else { return };
+        run.design_draft.row = idx;
         match idx {
             DESIGN_NAME_ROW => self.mode = Mode::WeaponBuildName,
             DESIGN_COMPILE_ROW => self.compile_weapon_draft(),
             _ => {
-                let has_frame = self
+                let has_frame = run
                     .design_draft
                     .parts
                     .iter()
@@ -205,7 +208,7 @@ impl App {
                     self.refuse_craft(&GearCraftRefusal::Fit(FitError::NoFrame));
                     return;
                 }
-                self.design_draft.picking = Some(picking);
+                run.design_draft.picking = Some(picking);
                 self.menu_selected = 0;
                 self.mode = Mode::WeaponBuildPick;
             }
@@ -213,18 +216,21 @@ impl App {
     }
 
     fn compile_weapon_draft(&mut self) {
-        let draft = std::mem::take(&mut self.design_draft);
-        let Some(game) = &mut self.game else { return };
-        match game.compile_weapon(draft.name.as_str(), draft.gear_parts()) {
+        let Some(run) = &mut self.run else { return };
+        let draft = std::mem::take(&mut run.design_draft);
+        match run
+            .game
+            .compile_weapon(draft.name.as_str(), draft.gear_parts())
+        {
             Ok(_) => {
-                self.design_draft = DesignDraft {
+                run.design_draft = DesignDraft {
                     row: DESIGN_COMPILE_ROW,
                     ..DesignDraft::default()
                 };
                 self.status_line = None;
             }
             Err(why) => {
-                self.design_draft = draft;
+                run.design_draft = draft;
                 self.refuse_craft(&why);
             }
         }
@@ -238,20 +244,24 @@ impl App {
             self.leave_design_pick();
             return;
         }
-        let Some(picking) = self.design_draft.picking else {
+        let Some(picking) = self.run.as_ref().and_then(|run| run.design_draft.picking) else {
             self.leave_design_pick();
             return;
         };
-        let Some(game) = &self.game else { return };
-        let visible = design_pick_visible(game, &self.design_draft, self.filter_text());
+        let Some(run) = &self.run else { return };
+        let visible = design_pick_visible(&run.game, &run.design_draft, self.filter_text());
         let Some(idx) = self.selected_index(key, visible.len() + 1) else {
             return;
         };
         if idx == visible.len() {
             let defaulted = self.design_name_is_default();
-            match picking {
-                DesignPicking::Category(c) => self.design_draft.parts.retain(|p| p.category() != c),
-                DesignPicking::Affixes => self.design_draft.affixes.clear(),
+            if let Some(run) = &mut self.run {
+                match picking {
+                    DesignPicking::Category(c) => {
+                        run.design_draft.parts.retain(|p| p.category() != c)
+                    }
+                    DesignPicking::Affixes => run.design_draft.affixes.clear(),
+                }
             }
             self.prune_design();
             self.follow_default_name(defaulted);
@@ -266,11 +276,11 @@ impl App {
     }
 
     fn pick_part(&mut self, category: Category, src: usize) {
-        let Some(game) = &self.game else { return };
-        let options = game.design_part_options(
+        let Some(run) = &self.run else { return };
+        let options = run.game.design_part_options(
             category,
-            &self.design_draft.parts,
-            self.design_draft.affixes.len(),
+            &run.design_draft.parts,
+            run.design_draft.affixes.len(),
         );
         let option = &options[src];
         if let Some(why) = &option.unavailable {
@@ -280,12 +290,14 @@ impl App {
         }
         let part = option.part;
         let defaulted = self.design_name_is_default();
-        let parts = &mut self.design_draft.parts;
-        parts.retain(|p| p.category() != category);
-        if category == Category::Frame {
-            parts.insert(0, part);
-        } else {
-            parts.push(part);
+        if let Some(run) = &mut self.run {
+            let parts = &mut run.design_draft.parts;
+            parts.retain(|p| p.category() != category);
+            if category == Category::Frame {
+                parts.insert(0, part);
+            } else {
+                parts.push(part);
+            }
         }
         self.prune_design();
         self.follow_default_name(defaulted);
@@ -294,42 +306,43 @@ impl App {
     }
 
     fn design_name_is_default(&self) -> bool {
-        self.design_draft.name.as_str() == default_design_name(&self.design_draft.parts)
+        self.run.as_ref().is_some_and(|run| {
+            run.design_draft.name.as_str() == default_design_name(&run.design_draft.parts)
+        })
     }
 
     /// A name the player never typed tracks the Frame.
     fn follow_default_name(&mut self, defaulted: bool) {
-        if defaulted {
-            self.design_draft
-                .name
-                .set(default_design_name(&self.design_draft.parts));
+        if defaulted && let Some(run) = &mut self.run {
+            let name = default_design_name(&run.design_draft.parts);
+            run.design_draft.name.set(name);
         }
     }
 
     /// Toggles one affix; the list stays open so several can be taken.
     fn toggle_affix(&mut self, src: usize) {
-        let Some(game) = &self.game else { return };
-        let options = game.design_affix_options(&self.design_draft.affixes);
+        let Some(run) = &mut self.run else { return };
+        let options = run.game.design_affix_options(&run.design_draft.affixes);
         let affix = options[src].affix.clone();
         if options[src].chosen {
-            self.design_draft.affixes.retain(|a| *a != affix);
+            run.design_draft.affixes.retain(|a| *a != affix);
             return;
         }
-        let count = self.design_draft.affixes.len() + 1;
-        let cap = game.gear_part_cap();
-        if let Err(fit) = weapon::check(&self.design_draft.parts, count, cap) {
+        let count = run.design_draft.affixes.len() + 1;
+        let cap = run.game.gear_part_cap();
+        if let Err(fit) = weapon::check(&run.design_draft.parts, count, cap) {
             self.refuse_craft(&GearCraftRefusal::Fit(fit));
             return;
         }
-        self.design_draft.affixes.push(affix);
+        run.design_draft.affixes.push(affix);
         self.status_line = None;
     }
 
     /// Drops every modifier the Frame (or the rest) no longer takes, so
     /// changing the Frame never leaves a design the engine would refuse.
     fn prune_design(&mut self) {
-        let Some(game) = &self.game else { return };
-        let draft = &self.design_draft;
+        let Some(run) = &mut self.run else { return };
+        let draft = &run.design_draft;
         let kept: Vec<WeaponPart> = draft
             .parts
             .iter()
@@ -341,43 +354,50 @@ impl App {
                 }
                 let rest: Vec<WeaponPart> =
                     draft.parts.iter().copied().filter(|p| p != part).collect();
-                game.design_part_options(category, &rest, draft.affixes.len())
+                run.game
+                    .design_part_options(category, &rest, draft.affixes.len())
                     .iter()
                     .any(|o| o.part == *part && o.unavailable.is_none())
             })
             .collect();
-        self.design_draft.parts = kept;
+        run.design_draft.parts = kept;
     }
 
     fn leave_design_pick(&mut self) {
-        self.design_draft.picking = None;
-        self.menu_selected = self.design_draft.row;
+        if let Some(run) = &mut self.run {
+            run.design_draft.picking = None;
+            self.menu_selected = run.design_draft.row;
+        }
         self.mode = Mode::WeaponBuild;
     }
 
     pub(crate) fn handle_design_name_key(&mut self, key: GameKey) {
         match key {
             GameKey::Esc | GameKey::Enter => {
-                self.menu_selected = self.design_draft.row;
+                if let Some(run) = &self.run {
+                    self.menu_selected = run.design_draft.row;
+                }
                 self.mode = Mode::WeaponBuild;
             }
             key => {
-                self.design_draft.name.edit(key, DESIGN_NAME_MAX);
+                if let Some(run) = &mut self.run {
+                    run.design_draft.name.edit(key, DESIGN_NAME_MAX);
+                }
             }
         }
     }
 
     pub(crate) fn handle_weapon_salvage_key(&mut self, key: GameKey) {
-        let Some(game) = &self.game else { return };
+        let Some(game) = self.game() else { return };
         let rows = game.salvage_rows();
         let Some(idx) = self.selected_index(key, rows.len()) else {
             return;
         };
         let copy = rows[idx].copy.clone();
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let outcome = game.salvage_weapon(&copy);
         self.report_craft(outcome);
-        let left = self.game.as_ref().map_or(0, |g| g.salvage_rows().len());
+        let left = self.game().map_or(0, |g| g.salvage_rows().len());
         self.menu_selected = self.menu_selected.min(left.saturating_sub(1));
     }
 }

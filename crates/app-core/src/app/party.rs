@@ -27,7 +27,7 @@ impl App {
         if self.companion_action(key) {
             return;
         }
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let rows = game.owned_pets().len();
         // Highlight only. Enter resolves to `menu_selected.min(len - 1)`, so
         // it reassigns the highlight to itself — inert, which is what this
@@ -50,7 +50,7 @@ impl App {
     /// key reads. Run on turning to a member's page and before each key, so
     /// a reorder or another page's highlight cannot aim a key elsewhere.
     pub(crate) fn select_member(&mut self, member: Entity) {
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         if let Some(row) = game.owned_pets().iter().position(|p| p.entity == member) {
             self.menu_selected = row;
         }
@@ -120,7 +120,7 @@ impl App {
     /// next two as well.
     fn strip_highlighted(&mut self) {
         let row = self.menu_selected;
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let Some((program, name)) = game
             .owned_pets()
             .get(row)
@@ -159,7 +159,7 @@ impl App {
     /// say, so it goes to the status line.
     fn toggle_party_member(&mut self) {
         let row = self.menu_selected;
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let Some((entity, member)) = game
             .owned_pets()
             .get(row)
@@ -190,27 +190,40 @@ impl App {
     pub(crate) fn handle_rename_pet_key(&mut self, key: GameKey) {
         match key {
             GameKey::Esc => {
-                self.pending_rename = None;
-                self.rename_input.clear();
+                if let Some(run) = &mut self.run {
+                    run.pending_rename = None;
+                    run.rename_input.clear();
+                }
                 self.mode = self.roster_mode();
             }
             GameKey::Backspace => {
-                self.rename_input.pop();
+                if let Some(run) = &mut self.run {
+                    run.rename_input.pop();
+                }
             }
             GameKey::Char(c)
                 if !c.is_control()
-                    && self.rename_input.chars().count()
-                        < feral_processes_engine::MAX_CUSTOM_NAME_LEN =>
+                    && self.run.as_ref().is_some_and(|run| {
+                        run.rename_input.chars().count()
+                            < feral_processes_engine::MAX_CUSTOM_NAME_LEN
+                    }) =>
             {
-                self.rename_input.push(c);
+                if let Some(run) = &mut self.run {
+                    run.rename_input.push(c);
+                }
             }
             GameKey::Enter => {
-                let name = std::mem::take(&mut self.rename_input);
-                let Some(entity) = self.pending_rename.take() else {
+                let name = self
+                    .run
+                    .as_mut()
+                    .map(|run| std::mem::take(&mut run.rename_input))
+                    .unwrap_or_default();
+                let Some(entity) = self.run.as_mut().and_then(|run| run.pending_rename.take())
+                else {
                     self.mode = self.roster_mode();
                     return;
                 };
-                let Some(game) = &mut self.game else { return };
+                let Some(game) = self.game_mut() else { return };
                 // Always `Some`, even when empty: the engine reads a blank
                 // as "drop the override", which is the only way back to the
                 // species name. `None` here would mean "leave it alone".
@@ -233,11 +246,13 @@ impl App {
     /// uppercase reaches app-core as a distinct key.
     fn open_companion_equip(&mut self) {
         let row = self.menu_selected;
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let Some(program) = game.owned_pets().get(row).map(|p| p.entity) else {
             return;
         };
-        self.pending_equip_program = Some(program);
+        if let Some(run) = &mut self.run {
+            run.pending_equip_program = Some(program);
+        }
         self.status_line = None;
         // The roster's highlight indexes a different list from the three
         // slots, and can sit well past their end.
@@ -256,12 +271,14 @@ impl App {
     /// the player, who has no roster row of their own.
     fn open_companion_manifest(&mut self) {
         let row = self.menu_selected;
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let Some(program) = game.owned_pets().get(row).map(|p| p.entity) else {
             return;
         };
-        self.pending_manifest = Some(program);
-        self.manifest_origin = ManifestOrigin::Roster;
+        if let Some(run) = &mut self.run {
+            run.pending_manifest = Some(program);
+            run.manifest_origin = ManifestOrigin::Roster;
+        }
         self.status_line = None;
         self.mode = Mode::Manifest;
     }
@@ -274,13 +291,14 @@ impl App {
     /// indexes nothing with it, and the parked row is what Esc comes back to.
     fn open_companion_memories(&mut self) {
         let row = self.menu_selected;
-        let Some(game) = &mut self.game else { return };
-        let Some(program) = game.owned_pets().get(row).map(|p| p.entity) else {
+        let origin = self.roster_mode();
+        let Some(run) = &mut self.run else { return };
+        let Some(program) = run.game.owned_pets().get(row).map(|p| p.entity) else {
             return;
         };
-        self.pending_memory_program = Some(program);
-        self.memories_origin = self.roster_mode();
-        self.memories_return_row = self.menu_selected;
+        run.pending_memory_program = Some(program);
+        run.memories_origin = origin;
+        run.memories_return_row = row;
         self.status_line = None;
         self.mode = Mode::CompanionMemories;
     }
@@ -292,15 +310,23 @@ impl App {
     /// the page's duration and restored on Esc.
     pub(crate) fn handle_companion_memories_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.pending_memory_program = None;
+            if let Some(run) = &mut self.run {
+                run.pending_memory_program = None;
+            }
             self.status_line = None;
-            self.menu_selected = self.memories_return_row;
-            self.mode = self.memories_origin;
+            self.menu_selected = self.run.as_ref().map_or(0, |run| run.memories_return_row);
+            self.mode = self
+                .run
+                .as_ref()
+                .map_or(Mode::Companion, |run| run.memories_origin);
             return;
         }
         // The rows the renderer draws, `memory_report`'s own count: a
         // highlight past the last entry would scroll to nothing.
-        let rows = match (&self.game, self.pending_memory_program) {
+        let rows = match (
+            self.game(),
+            self.run.as_ref().and_then(|run| run.pending_memory_program),
+        ) {
             (Some(game), Some(program)) => game.memory_report(program).len(),
             _ => 0,
         };
@@ -312,12 +338,14 @@ impl App {
     /// set so the swap lands on the program rather than the player.
     pub(crate) fn handle_companion_equip_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.pending_equip_program = None;
+            if let Some(run) = &mut self.run {
+                run.pending_equip_program = None;
+            }
             self.status_line = None;
             self.mode = self.roster_mode();
             return;
         }
-        let Some(program) = self.pending_equip_program else {
+        let Some(program) = self.run.as_ref().and_then(|run| run.pending_equip_program) else {
             self.mode = self.roster_mode();
             return;
         };
@@ -337,7 +365,7 @@ impl App {
             return;
         };
         let slot = EquipmentSlot::ALL[idx];
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let name = game
             .owned_pets()
             .into_iter()
@@ -352,20 +380,22 @@ impl App {
             self.refuse(line);
             return;
         }
-        self.pending_swap_slot = Some(slot);
-        self.pending_swap_target = Some(program);
+        if let Some(run) = &mut self.run {
+            run.pending_swap_slot = Some(slot);
+            run.pending_swap_target = Some(program);
+        }
         self.menu_selected = 0;
         self.mode = Mode::EquipSwap;
     }
 
     fn begin_rename(&mut self) {
         let row = self.menu_selected;
-        let Some(game) = &mut self.game else { return };
-        let Some(pet) = game.owned_pets().get(row).map(|p| p.entity) else {
+        let Some(run) = &mut self.run else { return };
+        let Some(pet) = run.game.owned_pets().get(row).map(|p| p.entity) else {
             return;
         };
-        self.rename_input = game.custom_name(pet).unwrap_or_default();
-        self.pending_rename = Some(pet);
+        run.rename_input = run.game.custom_name(pet).unwrap_or_default();
+        run.pending_rename = Some(pet);
         self.mode = Mode::RenamePet;
     }
 
@@ -381,7 +411,7 @@ impl App {
     /// holds to it.
     fn toggle_wield(&mut self) {
         let row = self.menu_selected;
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let Some(pet) = game.owned_pets().get(row).map(|p| (p.entity, p.wielded)) else {
             return;
         };
@@ -400,7 +430,7 @@ impl App {
     /// in slot order, and the swap stays inside that prefix.
     fn shift_party_slot(&mut self, shift: SlotShift) {
         let row = self.menu_selected;
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let Some(entity) = game.owned_pets().get(row).map(|p| p.entity) else {
             return;
         };
@@ -425,10 +455,12 @@ impl App {
             self.close_screen();
             return;
         }
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let candidates = game.owned_pets();
         if let Some(idx) = self.selected_index(key, candidates.len()) {
-            self.pending_fuse_first = Some(candidates[idx].entity);
+            if let Some(run) = &mut self.run {
+                run.pending_fuse_first = Some(candidates[idx].entity);
+            }
             self.mode = Mode::FuseSecond;
         }
     }
@@ -441,10 +473,12 @@ impl App {
             self.close_screen();
             return;
         }
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let programs = game.owned_pets();
         if let Some(idx) = self.selected_index(key, programs.len()) {
-            self.pending_develop_target = Some(programs[idx].entity);
+            if let Some(run) = &mut self.run {
+                run.pending_develop_target = Some(programs[idx].entity);
+            }
             self.mode = Mode::DevelopProgram;
         }
     }
@@ -467,8 +501,8 @@ impl App {
         };
         match confirmed {
             Some(true) => {
-                if let Some(target) = self.pending_develop_target
-                    && let Some(game) = &mut self.game
+                if let Some(target) = self.run.as_ref().and_then(|run| run.pending_develop_target)
+                    && let Some(game) = self.game_mut()
                 {
                     let outcome = game.respec_talents(target);
                     self.report(outcome);
@@ -482,16 +516,18 @@ impl App {
 
     pub(crate) fn handle_develop_program_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.pending_develop_target = None;
+            if let Some(run) = &mut self.run {
+                run.pending_develop_target = None;
+            }
             self.mode = Mode::Develop;
             return;
         }
-        let Some(target) = self.pending_develop_target else {
+        let Some(target) = self.run.as_ref().and_then(|run| run.pending_develop_target) else {
             self.mode = Mode::Develop;
             return;
         };
         if matches!(key, GameKey::Char('r') | GameKey::Char('R')) {
-            let Some(game) = &mut self.game else { return };
+            let Some(game) = self.game_mut() else { return };
             let outcome = game.open_kernel_ring(target);
             self.report(outcome);
             return;
@@ -509,8 +545,7 @@ impl App {
         // points come from, and a second copy of that sentence in app-core is
         // the drift `ability_unavailable`'s row fragments already cost once.
         let rows = self
-            .game
-            .as_mut()
+            .game_mut()
             .map(|g| g.talent_options(target))
             .unwrap_or_default();
         let next_tier = rows
@@ -523,7 +558,7 @@ impl App {
             .map(|r| r.id)
             .collect();
         if let Some(idx) = self.selected_index(key, offered.len()) {
-            let Some(game) = &mut self.game else { return };
+            let Some(game) = self.game_mut() else { return };
             let outcome = game.take_talent(target, &offered[idx]);
             self.report(outcome);
             // The list the highlight was drawn against just moved on to the
@@ -543,10 +578,12 @@ impl App {
             self.close_screen();
             return;
         }
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let programs = game.owned_pets();
         if let Some(idx) = self.selected_index(key, programs.len()) {
-            self.pending_refactor_target = Some(programs[idx].entity);
+            if let Some(run) = &mut self.run {
+                run.pending_refactor_target = Some(programs[idx].entity);
+            }
             self.mode = Mode::RefactorItem;
         }
     }
@@ -556,25 +593,30 @@ impl App {
     /// each time. A refusal lands in the status line and the page holds.
     pub(crate) fn handle_refactor_item_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.pending_refactor_target = None;
+            if let Some(run) = &mut self.run {
+                run.pending_refactor_target = None;
+            }
             self.mode = Mode::Refactor;
             return;
         }
-        let Some(target) = self.pending_refactor_target else {
+        let Some(target) = self
+            .run
+            .as_ref()
+            .and_then(|run| run.pending_refactor_target)
+        else {
             self.mode = Mode::Refactor;
             return;
         };
-        let Some(offered) = self.game.as_ref().map(|g| g.companion_upgrades()) else {
+        let Some(offered) = self.game().map(|g| g.companion_upgrades()) else {
             return;
         };
         if let Some(idx) = self.selected_index(key, offered.len()) {
             let item = offered[idx].item.clone();
-            let Some(game) = &mut self.game else { return };
+            let Some(game) = self.game_mut() else { return };
             let outcome = game.refactor_companion(target, &item);
             self.report(outcome);
             let left = self
-                .game
-                .as_ref()
+                .game()
                 .map(|g| g.companion_upgrades().len())
                 .unwrap_or(0);
             if left == 0 {
@@ -583,7 +625,9 @@ impl App {
                 // fully populated, and every row on it opens this page with
                 // no rows on it — the blank screen backing out was meant to
                 // avoid.
-                self.pending_refactor_target = None;
+                if let Some(run) = &mut self.run {
+                    run.pending_refactor_target = None;
+                }
                 self.close_screen();
             } else {
                 // The list just shrank under the highlight. `selected_index`
@@ -601,23 +645,27 @@ impl App {
     /// then actually runs the fusion.
     pub(crate) fn handle_fuse_second_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.pending_fuse_first = None;
+            if let Some(run) = &mut self.run {
+                run.pending_fuse_first = None;
+            }
             self.close_screen();
             return;
         }
-        let Some(first) = self.pending_fuse_first else {
+        let Some(first) = self.run.as_ref().and_then(|run| run.pending_fuse_first) else {
             self.mode = Mode::Playing;
             return;
         };
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let candidates: Vec<_> = game
             .owned_pets()
             .into_iter()
             .filter(|p| p.entity != first)
             .collect();
         if let Some(idx) = self.selected_index(key, candidates.len()) {
-            self.pending_fuse_second = Some(candidates[idx].entity);
-            self.fuse_name_input.clear();
+            if let Some(run) = &mut self.run {
+                run.pending_fuse_second = Some(candidates[idx].entity);
+                run.fuse_name_input.clear();
+            }
             self.mode = Mode::FuseName;
         }
     }
@@ -631,31 +679,50 @@ impl App {
     pub(crate) fn handle_fuse_name_key(&mut self, key: GameKey) {
         match key {
             GameKey::Esc => {
-                self.pending_fuse_second = None;
-                self.fuse_name_input.clear();
+                if let Some(run) = &mut self.run {
+                    run.pending_fuse_second = None;
+                    run.fuse_name_input.clear();
+                }
                 self.mode = Mode::FuseSecond;
             }
             GameKey::Backspace => {
-                self.fuse_name_input.pop();
+                if let Some(run) = &mut self.run {
+                    run.fuse_name_input.pop();
+                }
             }
             GameKey::Char(c)
                 if !c.is_control()
-                    && self.fuse_name_input.chars().count()
-                        < feral_processes_engine::MAX_CUSTOM_NAME_LEN =>
+                    && self.run.as_ref().is_some_and(|run| {
+                        run.fuse_name_input.chars().count()
+                            < feral_processes_engine::MAX_CUSTOM_NAME_LEN
+                    }) =>
             {
-                self.fuse_name_input.push(c);
+                if let Some(run) = &mut self.run {
+                    run.fuse_name_input.push(c);
+                }
             }
             GameKey::Enter => {
                 let (Some(first), Some(second)) = (
-                    self.pending_fuse_first.take(),
-                    self.pending_fuse_second.take(),
+                    self.run
+                        .as_mut()
+                        .and_then(|run| run.pending_fuse_first.take()),
+                    self.run
+                        .as_mut()
+                        .and_then(|run| run.pending_fuse_second.take()),
                 ) else {
                     self.mode = Mode::Playing;
                     return;
                 };
-                let name = (!self.fuse_name_input.is_empty()).then(|| self.fuse_name_input.clone());
-                self.fuse_name_input.clear();
-                let Some(game) = &mut self.game else { return };
+                let name = self
+                    .run
+                    .as_ref()
+                    .map(|run| &run.fuse_name_input)
+                    .filter(|name| !name.is_empty())
+                    .cloned();
+                if let Some(run) = &mut self.run {
+                    run.fuse_name_input.clear();
+                }
+                let Some(game) = self.game_mut() else { return };
                 let outcome = game.fuse_companions(first, second, name);
                 self.report(outcome);
                 self.mode = Mode::Playing;

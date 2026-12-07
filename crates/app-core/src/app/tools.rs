@@ -24,7 +24,7 @@ impl App {
             self.act_on_tool_row(action);
             return;
         }
-        let Some(len) = self.game.as_ref().map(|g| g.tool_rows().len()) else {
+        let Some(len) = self.game().map(|g| g.tool_rows().len()) else {
             return;
         };
         if let Some(idx) = self.selected_index(key, len) {
@@ -38,7 +38,7 @@ impl App {
     /// `usize::MAX`, which lands on the same "That slot is empty." refusal
     /// a stale index gets rather than a bespoke message.
     fn act_on_tool_row(&mut self, action: char) {
-        let Some(game) = self.game.as_ref() else {
+        let Some(game) = self.game() else {
             return;
         };
         let Some(row) = game.tool_rows().into_iter().nth(self.menu_selected) else {
@@ -47,11 +47,10 @@ impl App {
         let id = row.id;
         let slot = row.slot;
         let outcome = match action {
-            'F' => self.game.as_mut().unwrap().forge_tool(&id),
-            'I' => self.game.as_mut().unwrap().install_tool(&id),
+            'F' => self.game_mut().unwrap().forge_tool(&id),
+            'I' => self.game_mut().unwrap().install_tool(&id),
             'X' => self
-                .game
-                .as_mut()
+                .game_mut()
                 .unwrap()
                 .uninstall_tool(slot.unwrap_or(usize::MAX)),
             _ => unreachable!("guarded by handle_tools_key's pattern"),

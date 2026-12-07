@@ -77,7 +77,7 @@ pub struct RouteCargoBasket {
     pub destination_name: String,
     pub stock: Vec<StockRow>,
     /// `(amount, ceiling)` per `stock` row, index-aligned with
-    /// `App::route_cargo_amounts` exactly.
+    /// `Run::route_cargo_amounts` exactly.
     pub cells: Vec<(u32, u32)>,
     /// What the basket, as built, would sell for — `Game::route_manifest_quote`,
     /// so this can never quote a different figure from the sale it previews.
@@ -90,14 +90,14 @@ impl App {
     /// The hub's numbered list: the sortie board. `None` with no Relay
     /// standing anywhere in the run, `sortie_board`'s own gate.
     pub fn dispatch_sites(&mut self) -> Option<Vec<SortieRow>> {
-        self.game.as_mut()?.sortie_board()
+        self.game_mut()?.sortie_board()
     }
 
     /// Every trip currently away, for the hub's read-only status list —
     /// `contract_sections`' shape again, but neither half is numbered: there
     /// is nothing on either row to pick.
     pub fn dispatch_trip_reports(&mut self) -> (Vec<SortieReport>, Vec<RouteReport>) {
-        let Some(game) = &self.game else {
+        let Some(game) = self.game() else {
             return (Vec::new(), Vec::new());
         };
         (game.sortie_reports(), game.route_reports())
@@ -114,8 +114,10 @@ impl App {
         match key {
             GameKey::Char('S') => match sites.get(self.menu_selected) {
                 Some(site) => {
-                    self.pending_dispatch_site = Some(site.id.clone());
-                    self.dispatch_squad.clear();
+                    if let Some(run) = &mut self.run {
+                        run.pending_dispatch_site = Some(site.id.clone());
+                        run.dispatch_squad.clear();
+                    }
                     self.status_line = None;
                     self.menu_selected = 0;
                     self.mode = Mode::SortieSquad;
@@ -133,8 +135,12 @@ impl App {
     /// Every base-staff program, and whether `[X]` has already put it in
     /// `dispatch_squad`.
     pub fn sortie_squad_candidates(&mut self) -> Vec<SortieSquadRow> {
-        let picked = self.dispatch_squad.clone();
-        let Some(game) = &self.game else {
+        let picked = self
+            .run
+            .as_ref()
+            .map(|run| run.dispatch_squad.clone())
+            .unwrap_or_default();
+        let Some(game) = self.game() else {
             return Vec::new();
         };
         game.base_staff()
@@ -147,12 +153,15 @@ impl App {
             .collect()
     }
 
-    /// The board row `App::pending_dispatch_site` names, re-resolved off the
+    /// The board row `Run::pending_dispatch_site` names, re-resolved off the
     /// live board rather than cached — the board is derived and can rotate
     /// under a page left open, `sortie_board`'s own three-state rule.
     pub fn sortie_squad_site(&mut self) -> Option<SortieRow> {
-        let id = self.pending_dispatch_site.clone()?;
-        let game = self.game.as_mut()?;
+        let id = self
+            .run
+            .as_ref()
+            .and_then(|run| run.pending_dispatch_site.clone())?;
+        let game = self.game_mut()?;
         game.sortie_board()?.into_iter().find(|r| r.id == id)
     }
 
@@ -164,8 +173,8 @@ impl App {
         let Some(site) = self.sortie_squad_site() else {
             return Vec::new();
         };
-        let squad = self.dispatch_squad.len();
-        let Some(game) = &self.game else {
+        let squad = self.dispatch_squad().len();
+        let Some(game) = self.game() else {
             return Vec::new();
         };
         game.sortie_provision_cost(site.battles, squad)
@@ -176,13 +185,19 @@ impl App {
 
     pub(crate) fn handle_sortie_squad_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.pending_dispatch_site = None;
-            self.dispatch_squad.clear();
+            if let Some(run) = &mut self.run {
+                run.pending_dispatch_site = None;
+                run.dispatch_squad.clear();
+            }
             self.status_line = None;
             self.mode = Mode::Dispatch;
             return;
         }
-        if self.pending_dispatch_site.is_none() {
+        if self
+            .run
+            .as_ref()
+            .is_none_or(|run| run.pending_dispatch_site.is_none())
+        {
             self.mode = Mode::Dispatch;
             return;
         }
@@ -193,25 +208,41 @@ impl App {
             }
             GameKey::Char('X') => {
                 if let Some(row) = candidates.get(self.menu_selected) {
-                    match self.dispatch_squad.iter().position(|&e| e == row.entity) {
+                    match self.dispatch_squad().iter().position(|&e| e == row.entity) {
                         Some(pos) => {
-                            self.dispatch_squad.remove(pos);
+                            if let Some(run) = &mut self.run {
+                                run.dispatch_squad.remove(pos);
+                            }
                         }
-                        None => self.dispatch_squad.push(row.entity),
+                        None => {
+                            if let Some(run) = &mut self.run {
+                                run.dispatch_squad.push(row.entity);
+                            }
+                        }
                     }
                 }
             }
             GameKey::Enter => {
-                let Some(site) = self.pending_dispatch_site.clone() else {
+                let Some(site) = self
+                    .run
+                    .as_ref()
+                    .and_then(|run| run.pending_dispatch_site.clone())
+                else {
                     self.mode = Mode::Dispatch;
                     return;
                 };
-                let squad = self.dispatch_squad.clone();
-                let Some(game) = &mut self.game else { return };
+                let squad = self
+                    .run
+                    .as_ref()
+                    .map(|run| run.dispatch_squad.clone())
+                    .unwrap_or_default();
+                let Some(game) = self.game_mut() else { return };
                 match game.dispatch_sortie(&site, &squad) {
                     Ok(()) => {
-                        self.pending_dispatch_site = None;
-                        self.dispatch_squad.clear();
+                        if let Some(run) = &mut self.run {
+                            run.pending_dispatch_site = None;
+                            run.dispatch_squad.clear();
+                        }
                         self.status_line = None;
                         self.mode = Mode::Dispatch;
                     }
@@ -241,25 +272,27 @@ impl App {
     /// An outpost destination builds no manifest — see `RouteCargoBasket`'s
     /// own doc — so this branch never touches `route_cargo_amounts` at all.
     pub fn route_cargo_basket(&mut self) -> Option<RouteCargoBasket> {
-        match self.pending_dispatch_destination? {
+        match self.run.as_ref()?.pending_dispatch_destination? {
             RouteDestinationId::Settlement(destination) => {
-                let game = self.game.as_ref()?;
+                let game = self.game()?;
                 let stock = game.base_stock();
-                if self.route_cargo_amounts.len() != stock.len() {
-                    self.route_cargo_amounts = vec![0; stock.len()];
+                if self.route_cargo_amounts().len() != stock.len()
+                    && let Some(run) = &mut self.run
+                {
+                    run.route_cargo_amounts = vec![0; stock.len()];
                 }
                 let cells: Vec<(u32, u32)> = stock
                     .iter()
                     .enumerate()
                     .map(|(i, row)| {
                         (
-                            self.route_cargo_amounts.get(i).copied().unwrap_or(0),
+                            self.route_cargo_amounts().get(i).copied().unwrap_or(0),
                             row.qty,
                         )
                     })
                     .collect();
-                let cargo = route_cargo_manifest(&self.route_cargo_amounts, &stock);
-                let game = self.game.as_ref()?;
+                let cargo = route_cargo_manifest(self.route_cargo_amounts(), &stock);
+                let game = self.game()?;
                 let quote = game.route_manifest_quote(destination, &cargo).unwrap_or(0);
                 let destination_name = game.settlement_name(destination);
                 Some(RouteCargoBasket {
@@ -267,19 +300,19 @@ impl App {
                     stock,
                     cells,
                     quote,
-                    standing: self.route_standing,
+                    standing: self.run.as_ref().is_some_and(|run| run.route_standing),
                     outpost_carry_cap: None,
                 })
             }
             RouteDestinationId::Outpost(tile) => {
-                let game = self.game.as_ref()?;
+                let game = self.game()?;
                 let destination_name = game.outpost_destination_name(tile);
                 Some(RouteCargoBasket {
                     destination_name,
                     stock: Vec::new(),
                     cells: Vec::new(),
                     quote: 0,
-                    standing: self.route_standing,
+                    standing: self.run.as_ref().is_some_and(|run| run.route_standing),
                     outpost_carry_cap: Some(feral_processes_engine::tuning::ROUTE_OUTPOST_CARRY),
                 })
             }
@@ -288,24 +321,34 @@ impl App {
 
     fn edit_route_cargo_row(&mut self, stock: &[StockRow], f: impl FnOnce(u32, u32) -> u32) {
         let row = self.menu_selected;
-        if row >= self.route_cargo_amounts.len() {
+        if row >= self.route_cargo_amounts().len() {
             return;
         }
         let ceiling = stock.get(row).map(|r| r.qty).unwrap_or(0);
-        if let Some(n) = self.route_cargo_amounts.get_mut(row) {
+        if let Some(n) = self
+            .run
+            .as_mut()
+            .and_then(|run| run.route_cargo_amounts.get_mut(row))
+        {
             *n = f(*n, ceiling).min(ceiling);
         }
     }
 
     pub(crate) fn handle_route_cargo_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.pending_dispatch_destination = None;
-            self.route_cargo_amounts.clear();
+            if let Some(run) = &mut self.run {
+                run.pending_dispatch_destination = None;
+                run.route_cargo_amounts.clear();
+            }
             self.status_line = None;
             self.leave_site_screen(Mode::Playing);
             return;
         }
-        match self.pending_dispatch_destination {
+        match self
+            .run
+            .as_ref()
+            .and_then(|run| run.pending_dispatch_destination)
+        {
             Some(RouteDestinationId::Settlement(destination)) => {
                 self.handle_settlement_cargo_key(destination, key)
             }
@@ -317,10 +360,12 @@ impl App {
     /// `Mode::RouteCargo`'s settlement branch — the original manifest
     /// builder, unchanged in every particular but its own entry point.
     fn handle_settlement_cargo_key(&mut self, destination: SettlementKey, key: GameKey) {
-        let Some(game) = &self.game else { return };
+        let Some(game) = self.game() else { return };
         let stock = game.base_stock();
-        if self.route_cargo_amounts.len() != stock.len() {
-            self.route_cargo_amounts = vec![0; stock.len()];
+        if self.route_cargo_amounts().len() != stock.len()
+            && let Some(run) = &mut self.run
+        {
+            run.route_cargo_amounts = vec![0; stock.len()];
         }
         self.menu_selected = self.menu_selected.min(stock.len().saturating_sub(1));
 
@@ -328,8 +373,16 @@ impl App {
             GameKey::Up | GameKey::Down | GameKey::PageUp | GameKey::PageDown => {
                 self.scroll(key, stock.len())
             }
-            GameKey::Char('T') => self.route_standing = !self.route_standing,
-            GameKey::Char('N') => self.route_cargo_amounts.iter_mut().for_each(|n| *n = 0),
+            GameKey::Char('T') => {
+                if let Some(run) = &mut self.run {
+                    run.route_standing = !run.route_standing;
+                }
+            }
+            GameKey::Char('N') => {
+                if let Some(run) = &mut self.run {
+                    run.route_cargo_amounts.iter_mut().for_each(|n| *n = 0);
+                }
+            }
             GameKey::Left => self.edit_route_cargo_row(&stock, |n, _| n.saturating_sub(1)),
             GameKey::Right => self.edit_route_cargo_row(&stock, |n, _| n.saturating_add(1)),
             GameKey::ShiftLeft => self.edit_route_cargo_row(&stock, |_, _| 0),
@@ -337,14 +390,16 @@ impl App {
             GameKey::CtrlLeft => self.edit_route_cargo_row(&stock, |n, _| halve(n, 0)),
             GameKey::CtrlRight => self.edit_route_cargo_row(&stock, halve),
             GameKey::Enter => {
-                let cargo = route_cargo_manifest(&self.route_cargo_amounts, &stock);
-                let standing = self.route_standing;
-                let Some(game) = &mut self.game else { return };
+                let cargo = route_cargo_manifest(self.route_cargo_amounts(), &stock);
+                let standing = self.run.as_ref().is_some_and(|run| run.route_standing);
+                let Some(game) = self.game_mut() else { return };
                 match game.dispatch_route(destination, cargo, standing) {
                     Ok(()) => {
-                        self.pending_dispatch_destination = None;
-                        self.route_cargo_amounts.clear();
-                        self.route_standing = false;
+                        if let Some(run) = &mut self.run {
+                            run.pending_dispatch_destination = None;
+                            run.route_cargo_amounts.clear();
+                            run.route_standing = false;
+                        }
                         self.status_line = None;
                         self.leave_site_screen(Mode::Playing);
                     }
@@ -363,14 +418,20 @@ impl App {
     /// doc: `Game::dispatch_outpost_route` takes no cargo argument at all.
     fn handle_outpost_cargo_key(&mut self, tile: (i32, i32), key: GameKey) {
         match key {
-            GameKey::Char('T') => self.route_standing = !self.route_standing,
+            GameKey::Char('T') => {
+                if let Some(run) = &mut self.run {
+                    run.route_standing = !run.route_standing;
+                }
+            }
             GameKey::Enter => {
-                let standing = self.route_standing;
-                let Some(game) = &mut self.game else { return };
+                let standing = self.run.as_ref().is_some_and(|run| run.route_standing);
+                let Some(game) = self.game_mut() else { return };
                 match game.dispatch_outpost_route(tile, standing) {
                     Ok(()) => {
-                        self.pending_dispatch_destination = None;
-                        self.route_standing = false;
+                        if let Some(run) = &mut self.run {
+                            run.pending_dispatch_destination = None;
+                            run.route_standing = false;
+                        }
                         self.status_line = None;
                         self.leave_site_screen(Mode::Playing);
                     }

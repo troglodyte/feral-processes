@@ -14,7 +14,7 @@ fn ticks_of(app: &mut App, n: u32) {
 }
 
 fn player_pos(app: &App) -> (i32, i32) {
-    app.game.as_ref().unwrap().player_status().position
+    app.game().unwrap().player_status().position
 }
 
 /// A click on open ground sets a `Tile` goal and spends nothing yet — the
@@ -24,19 +24,19 @@ fn travel_to_a_tile_queues_a_travel_and_moves_nothing_yet() {
     let mut app = test_app(2701);
     clear_the_area_around_player(&mut app);
     let start = player_pos(&app);
-    let start_tick = app.game.as_ref().unwrap().current_tick();
+    let start_tick = app.game().unwrap().current_tick();
 
     app.travel_to(start.0 + 3, start.1);
 
     assert_eq!(
-        app.walk,
+        app.run.as_ref().unwrap().walk,
         Some(Walk::Travel {
             goal: TravelGoal::Tile(start.0 + 3, start.1),
         })
     );
     assert_eq!(player_pos(&app), start, "travel_to moved the player itself");
     assert_eq!(
-        app.game.as_ref().unwrap().current_tick(),
+        app.game().unwrap().current_tick(),
         start_tick,
         "travel_to spent a tick itself"
     );
@@ -72,7 +72,7 @@ fn travel_to_a_hostiles_tile_queues_a_creature_goal() {
     app.travel_to(start.0 + 4, start.1);
 
     assert_eq!(
-        app.walk,
+        app.run.as_ref().unwrap().walk,
         Some(Walk::Travel {
             goal: TravelGoal::Creature(hostile),
         })
@@ -90,7 +90,7 @@ fn travel_to_off_the_playing_screen_is_refused() {
 
     app.travel_to(5, 5);
 
-    assert_eq!(app.walk, None);
+    assert_eq!(app.run.as_ref().unwrap().walk, None);
 }
 
 /// Underground has no clicked tile to walk to — the Stack is first-person,
@@ -103,7 +103,7 @@ fn travel_to_underground_is_refused() {
 
     app.travel_to(5, 5);
 
-    assert_eq!(app.walk, None);
+    assert_eq!(app.run.as_ref().unwrap().walk, None);
 }
 
 /// A travel toward open ground walks there one cell a tick and clears
@@ -119,7 +119,11 @@ fn a_travel_arrives_and_clears_itself() {
     ticks_of(&mut app, 10);
 
     assert_eq!(player_pos(&app), target, "the party never arrived");
-    assert_eq!(app.walk, None, "an arrived travel must clear itself");
+    assert_eq!(
+        app.run.as_ref().unwrap().walk,
+        None,
+        "an arrived travel must clear itself"
+    );
     assert_eq!(
         app.status_line, None,
         "an arriving travel must not refuse itself along the way"
@@ -139,11 +143,12 @@ fn a_travel_toward_a_hostile_ends_in_a_fight() {
     ticks_of(&mut app, 10);
 
     assert!(
-        app.game.as_ref().unwrap().has_active_battle(),
+        app.game().unwrap().has_active_battle(),
         "walking up to a hostile must fight it, the way bumping it does"
     );
     assert_eq!(
-        app.walk, None,
+        app.run.as_ref().unwrap().walk,
+        None,
         "a travel that opened a fight must clear itself"
     );
 }
@@ -156,11 +161,18 @@ fn a_travel_ends_on_a_key() {
     clear_the_area_around_player(&mut app);
     let start = player_pos(&app);
     app.travel_to(start.0 + 5, start.1);
-    assert!(app.walk.is_some(), "test premise: a travel is pending");
+    assert!(
+        app.run.as_ref().unwrap().walk.is_some(),
+        "test premise: a travel is pending"
+    );
 
     app.handle_key(GameKey::Char('.'));
 
-    assert_eq!(app.walk, None, "waiting did not end the pending travel");
+    assert_eq!(
+        app.run.as_ref().unwrap().walk,
+        None,
+        "waiting did not end the pending travel"
+    );
 }
 
 /// Esc spends its press cancelling a pending travel: only an Esc with
@@ -171,11 +183,14 @@ fn esc_during_a_travel_cancels_it_and_stays_on_the_map() {
     clear_the_area_around_player(&mut app);
     let start = player_pos(&app);
     app.travel_to(start.0 + 5, start.1);
-    assert!(app.walk.is_some(), "test premise: a travel is pending");
+    assert!(
+        app.run.as_ref().unwrap().walk.is_some(),
+        "test premise: a travel is pending"
+    );
 
     app.handle_key(GameKey::Esc);
 
-    assert_eq!(app.walk, None);
+    assert_eq!(app.run.as_ref().unwrap().walk, None);
     assert_eq!(
         app.mode,
         Mode::Playing,
@@ -196,7 +211,11 @@ fn a_travel_with_no_route_refuses_with_the_status_line() {
     app.travel_to(start.0 + 20, start.1);
     ticks_of(&mut app, 1);
 
-    assert_eq!(app.walk, None, "a NoRoute travel must clear itself");
+    assert_eq!(
+        app.run.as_ref().unwrap().walk,
+        None,
+        "a NoRoute travel must clear itself"
+    );
     assert_eq!(
         app.status_line.as_deref(),
         Some("No clear way there."),
@@ -221,10 +240,13 @@ fn a_travel_set_while_paused_waits_for_the_clock() {
     clear_the_area_around_player(&mut app);
     app.paused = true;
     let start = player_pos(&app);
-    let start_tick = app.game.as_ref().unwrap().current_tick();
+    let start_tick = app.game().unwrap().current_tick();
 
     app.travel_to(start.0 + 3, start.1);
-    assert!(app.walk.is_some(), "test premise: a travel is pending");
+    assert!(
+        app.run.as_ref().unwrap().walk.is_some(),
+        "test premise: a travel is pending"
+    );
     ticks_of(&mut app, 3);
 
     assert_eq!(
@@ -233,12 +255,12 @@ fn a_travel_set_while_paused_waits_for_the_clock() {
         "a paused travel must not move the party"
     );
     assert_eq!(
-        app.game.as_ref().unwrap().current_tick(),
+        app.game().unwrap().current_tick(),
         start_tick,
         "a paused travel must not spend a tick"
     );
     assert!(
-        app.walk.is_some(),
+        app.run.as_ref().unwrap().walk.is_some(),
         "update_realtime must not drop a walk merely because the clock is paused"
     );
 
@@ -259,18 +281,25 @@ fn a_travel_set_while_paused_waits_for_the_clock() {
 fn install_game_clears_a_pending_walk() {
     let mut source = test_app(2711);
     let path = scratch_path("install_clears_walk", 2711);
-    source.game.as_mut().unwrap().save(&path).unwrap();
+    source.game_mut().unwrap().save(&path).unwrap();
 
     let mut app = test_app(2711);
     clear_the_area_around_player(&mut app);
     let start = player_pos(&app);
     app.travel_to(start.0 + 3, start.1);
-    assert!(app.walk.is_some(), "test premise: a travel is pending");
+    assert!(
+        app.run.as_ref().unwrap().walk.is_some(),
+        "test premise: a travel is pending"
+    );
 
     app.load_game(path.clone());
     let _ = std::fs::remove_file(&path);
 
-    assert_eq!(app.walk, None, "install_game must clear a pending walk");
+    assert_eq!(
+        app.run.as_ref().unwrap().walk,
+        None,
+        "install_game must clear a pending walk"
+    );
 }
 
 /// `App::install_game` is the *one* place `drag_ticks_owed` is allowed to
@@ -283,15 +312,16 @@ fn install_game_clears_a_pending_walk() {
 fn install_game_clears_owed_drag() {
     let mut app = test_app(2711);
     let path = scratch_path("install_clears_drag", 2711);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
 
-    app.drag_ticks_owed = 3;
+    app.run.as_mut().unwrap().drag_ticks_owed = 3;
 
     app.load_game(path.clone());
     let _ = std::fs::remove_file(&path);
 
     assert_eq!(
-        app.drag_ticks_owed, 0,
+        app.run.as_ref().unwrap().drag_ticks_owed,
+        0,
         "install_game must clear debt owed by the run it's replacing"
     );
 }
@@ -342,7 +372,7 @@ fn a_toward_step_that_makes_no_progress_clears_the_walk() {
     let mut app = test_app(2713);
     found_the_base(&mut app);
     let path = scratch_path("stalled_toward", 2713);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
 
     let mut data = save::load_from_file(&path).unwrap();
     stand_save_on_field(&mut data, -4, 0);
@@ -352,19 +382,20 @@ fn a_toward_step_that_makes_no_progress_clears_the_walk() {
     }
     data.structures.push(structure_save("portal", 2, 0));
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &test_assets_dir()).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &test_assets_dir()).unwrap()));
     let _ = std::fs::remove_file(&path);
 
     app.travel_to(4, 0);
     ticks_of(&mut app, 8);
 
     assert_eq!(
-        app.game.as_ref().unwrap().field_pos(),
+        app.game().unwrap().field_pos(),
         Some((1, 0)),
         "the party must have stalled one cell short of the portal, never having landed on it"
     );
     assert_eq!(
-        app.walk, None,
+        app.run.as_ref().unwrap().walk,
+        None,
         "a Toward step that made no progress must clear the walk"
     );
 }
@@ -382,7 +413,7 @@ fn travel_goal_is_the_clicked_goal_and_never_an_arrow_step() {
     app.travel_to(start.0 + 4, start.1);
     assert_eq!(app.travel_goal(), Some(TravelGoal::Creature(hostile)));
 
-    app.walk = Some(Walk::Step(1, 0));
+    app.run.as_mut().unwrap().walk = Some(Walk::Step(1, 0));
     assert_eq!(
         app.travel_goal(),
         None,
@@ -401,7 +432,7 @@ fn travel_to_a_hostile_outside_sight_queues_a_tile_goal() {
     app.travel_to(start.0 + 8, start.1);
 
     assert_eq!(
-        app.walk,
+        app.run.as_ref().unwrap().walk,
         Some(Walk::Travel {
             goal: TravelGoal::Tile(start.0 + 8, start.1),
         })

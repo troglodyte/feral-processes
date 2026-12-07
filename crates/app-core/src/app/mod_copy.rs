@@ -9,15 +9,17 @@ impl App {
     /// lettered list follows.
     pub(crate) fn handle_mod_copy_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.mod_copy = None;
+            if let Some(run) = &mut self.run {
+                run.mod_copy = None;
+            }
             self.mode = Mode::Inventory;
             return;
         }
-        let Some(copy) = self.mod_copy.clone() else {
+        let Some(copy) = self.run.as_ref().and_then(|run| run.mod_copy.clone()) else {
             self.mode = Mode::Inventory;
             return;
         };
-        let Some(rows) = self.game.as_ref().map(|g| mod_slot_rows(g, &copy)) else {
+        let Some(rows) = self.game().map(|g| mod_slot_rows(g, &copy)) else {
             return;
         };
         // Enter is the one key `selected_index` resolves to a row, and here
@@ -31,7 +33,7 @@ impl App {
         let row = rows.get(self.menu_selected).cloned().flatten();
         match (key, row) {
             (GameKey::Char('R'), Some(affix)) => {
-                let Some(game) = &mut self.game else { return };
+                let Some(game) = self.game_mut() else { return };
                 let outcome = game.remove_affix(&copy, &affix);
                 // An over-cap copy loses a row when stripped, so the
                 // highlight may now sit past the end of the list.
@@ -58,11 +60,11 @@ impl App {
             self.mode = Mode::ModCopy;
             return;
         }
-        let Some(copy) = self.mod_copy.clone() else {
+        let Some(copy) = self.run.as_ref().and_then(|run| run.mod_copy.clone()) else {
             self.mode = Mode::Inventory;
             return;
         };
-        let Some(affixes) = self.game.as_ref().map(|g| g.appliable_affixes(&copy)) else {
+        let Some(affixes) = self.game().map(|g| g.appliable_affixes(&copy)) else {
             return;
         };
         let Some(affix) = self
@@ -71,7 +73,7 @@ impl App {
         else {
             return;
         };
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let outcome = game.apply_affix(&copy, &affix);
         self.finish_mod(outcome, Mode::ModPickAffix);
     }
@@ -83,7 +85,9 @@ impl App {
     fn finish_mod(&mut self, outcome: Result<(GearCopy, String), String>, on_refusal: Mode) {
         match outcome {
             Ok((copy, _)) => {
-                self.mod_copy = Some(copy);
+                if let Some(run) = &mut self.run {
+                    run.mod_copy = Some(copy);
+                }
                 self.status_line = None;
                 self.mode = Mode::ModCopy;
             }

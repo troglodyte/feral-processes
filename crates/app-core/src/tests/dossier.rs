@@ -8,9 +8,9 @@ use crate::*;
 /// — `tests/watch.rs`'s `open_manifest`, inlined because this module needs
 /// it twice and wants the player rather than a staff program.
 fn open_player_manifest(app: &mut App) -> Option<Entity> {
-    let player = app.game.as_ref().unwrap().player_entity();
-    app.pending_manifest = Some(player);
-    app.manifest_origin = ManifestOrigin::Map;
+    let player = app.game().unwrap().player_entity();
+    app.run.as_mut().unwrap().pending_manifest = Some(player);
+    app.run.as_mut().unwrap().manifest_origin = ManifestOrigin::Map;
     app.mode = Mode::Manifest;
     Some(player)
 }
@@ -24,10 +24,14 @@ fn d_opens_the_dossier_and_esc_returns_to_the_manifest() {
     let subject = open_player_manifest(&mut app);
     app.handle_key(GameKey::Char('D'));
     assert_eq!(app.mode, Mode::Dossier);
-    assert_eq!(app.pending_manifest, subject, "the subject must not move");
+    assert_eq!(
+        app.run.as_ref().unwrap().pending_manifest,
+        subject,
+        "the subject must not move"
+    );
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode, Mode::Manifest);
-    assert_eq!(app.pending_manifest, subject);
+    assert_eq!(app.run.as_ref().unwrap().pending_manifest, subject);
 }
 
 /// Lowercase `d` is not it. On the map `d` is a verb already, so the dossier
@@ -38,7 +42,11 @@ fn lowercase_d_does_nothing_in_the_dossier() {
     let me = open_player_manifest(&mut app);
     app.handle_key(GameKey::Char('d'));
     assert_eq!(app.mode, Mode::Manifest, "never the dossier");
-    assert_eq!(app.pending_manifest, me, "nothing moved");
+    assert_eq!(
+        app.run.as_ref().unwrap().pending_manifest,
+        me,
+        "nothing moved"
+    );
 }
 
 /// Paging and jumping from the dossier move the subject without leaving the
@@ -51,15 +59,29 @@ fn the_dossier_pages_and_stays_the_dossier() {
     app.handle_key(GameKey::Char('D'));
     app.handle_key(GameKey::Down);
     assert_eq!(app.mode, Mode::Dossier);
-    assert_eq!(app.pending_manifest, Some(subjects[1]));
+    assert_eq!(
+        app.run.as_ref().unwrap().pending_manifest,
+        Some(subjects[1])
+    );
     app.handle_key(GameKey::Up);
-    assert_eq!(app.pending_manifest, Some(subjects[0]));
+    assert_eq!(
+        app.run.as_ref().unwrap().pending_manifest,
+        Some(subjects[0])
+    );
     app.handle_key(GameKey::Up);
     assert_eq!(app.mode, Mode::Dossier);
-    assert_eq!(app.pending_manifest, Some(subjects[2]), "Up wraps");
+    assert_eq!(
+        app.run.as_ref().unwrap().pending_manifest,
+        Some(subjects[2]),
+        "Up wraps"
+    );
     for c in ['3', 'b'] {
         app.handle_key(GameKey::Char(c));
-        assert_eq!(app.pending_manifest, Some(subjects[2]), "[{c}] jumped");
+        assert_eq!(
+            app.run.as_ref().unwrap().pending_manifest,
+            Some(subjects[2]),
+            "[{c}] jumped"
+        );
         assert_eq!(app.mode, Mode::Dossier);
     }
 }

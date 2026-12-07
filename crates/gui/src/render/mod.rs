@@ -696,7 +696,11 @@ pub fn draw(app: &mut App, fx: &mut Fx, painter: &Painter, reveal: bool, shortcu
                 }),
                 watch: app.notification_watchable(),
             };
-            match &app.pending_notification {
+            match app
+                .run
+                .as_ref()
+                .and_then(|run| run.pending_notification.as_ref())
+            {
                 Some(note) => notify::draw_notification(note, painter, &m, shown),
                 // The mode is only ever entered with a subject, so this is
                 // unreachable — but a blank window would be a soft lock the
@@ -710,7 +714,11 @@ pub fn draw(app: &mut App, fx: &mut Fx, painter: &Painter, reveal: bool, shortcu
         // refusal raised underneath it.
         Mode::LevelUp => {
             draw_playing_base(app, fx, None, painter, &m, reveal);
-            match &app.pending_level_up {
+            match app
+                .run
+                .as_ref()
+                .and_then(|run| run.pending_level_up.as_ref())
+            {
                 Some(report) => level_up::draw_level_up(report, painter, &m),
                 // Only ever entered with a report, `Mode::Notification`'s
                 // own unreachable-in-practice fallback.
@@ -720,7 +728,11 @@ pub fn draw(app: &mut App, fx: &mut Fx, painter: &Painter, reveal: bool, shortcu
         // `Mode::LevelUp`'s arrangement exactly.
         Mode::PerkBought => {
             draw_playing_base(app, fx, None, painter, &m, reveal);
-            match &app.pending_perk_report {
+            match app
+                .run
+                .as_ref()
+                .and_then(|run| run.pending_perk_report.as_ref())
+            {
                 Some(report) => perk_bought::draw_perk_bought(report, painter, &m),
                 None => draw_mode_overlay(app, None, painter, &m),
             }
@@ -729,7 +741,9 @@ pub fn draw(app: &mut App, fx: &mut Fx, painter: &Painter, reveal: bool, shortcu
         // `needs_status_banner` carries a refusal.
         Mode::Ending => {
             draw_playing_base(app, fx, None, painter, &m, reveal);
-            ending::draw_ending(&app.ending_screens, app.ending_page, painter, &m);
+            if let Some(run) = &app.run {
+                ending::draw_ending(&run.ending_screens, run.ending_page, painter, &m);
+            }
         }
         Mode::Escaped => {
             draw_playing_base(app, fx, None, painter, &m, reveal);
@@ -767,7 +781,7 @@ pub fn draw(app: &mut App, fx: &mut Fx, painter: &Painter, reveal: bool, shortcu
         // Full-pane rather than a popup over the corridor: the whole point
         // is seeing the frame's shape at once, and a map you have to peer
         // around the first-person view to read is not that.
-        Mode::FrameMap => match app.game.as_ref().and_then(|g| g.frame_map()) {
+        Mode::FrameMap => match app.game().and_then(|g| g.frame_map()) {
             Some(view) => {
                 draw_frame_map(&view, painter, painter.screen_w(), painter.screen_h(), &m)
             }
@@ -788,15 +802,16 @@ pub fn draw(app: &mut App, fx: &mut Fx, painter: &Painter, reveal: bool, shortcu
         Mode::WorldMap => {
             let view = app.world_map();
             let pointing = app
-                .game
-                .as_mut()
+                .game_mut()
                 .and_then(|g| g.compass_bearing())
                 .map(|r| r.target);
             match view {
                 Some(view) => world_map::draw_world_map(
                     &view,
                     app.menu_selected,
-                    app.world_map_list_focused,
+                    app.run
+                        .as_ref()
+                        .is_some_and(|run| run.world_map_list_focused),
                     pointing,
                     painter,
                     &m,
@@ -812,8 +827,8 @@ pub fn draw(app: &mut App, fx: &mut Fx, painter: &Painter, reveal: bool, shortcu
         // frame at once.
         Mode::FieldRoutineCell => {
             match (
-                app.game.as_ref().and_then(|g| g.frame_map()),
-                app.field_cursor,
+                app.game().and_then(|g| g.frame_map()),
+                app.run.as_ref().and_then(|run| run.field_cursor),
             ) {
                 (Some(view), Some(cursor)) => draw_frame_map_cursor(
                     &view,
@@ -978,22 +993,35 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
     // Cloned off `app` before `app.game` is borrowed, `command_rows`' reason,
     // and only where it is read: a preview is a few numbers per perk.
     let perk_previews = match app.mode {
-        Mode::Perks => app.perk_previews.clone(),
+        Mode::Perks => app
+            .run
+            .as_ref()
+            .map(|run| run.perk_previews.clone())
+            .unwrap_or_default(),
         _ => Vec::new(),
     };
     let graph_view = app.research_graph_view;
-    let pending_manifest = app.pending_manifest;
-    let manifest_tab = app.manifest_tab;
+    let pending_manifest = app.run.as_ref().and_then(|run| run.pending_manifest);
+    let manifest_tab = app.manifest_tab();
     let manifest_is_own = app.manifest_is_own();
     let level_up_reopenable = app.level_up_reopenable();
-    let pending_field_routine = app.pending_field_routine;
-    let pending_downed_program = app.pending_downed_program_index;
-    let pending_structure = app.pending_structure.clone();
-    let build_category = app.build_category;
-    let pending_item = app.pending_inventory_item.clone();
-    let mod_copy = app.mod_copy.clone();
-    let refit_copy = app.refit_copy.clone();
-    let pending_inspect = app.pending_inspect.clone();
+    let pending_field_routine = app.run.as_ref().and_then(|run| run.pending_field_routine);
+    let pending_downed_program = app
+        .run
+        .as_ref()
+        .and_then(|run| run.pending_downed_program_index);
+    let pending_structure = app
+        .run
+        .as_ref()
+        .and_then(|run| run.pending_structure.clone());
+    let build_category = app.run.as_ref().and_then(|run| run.build_category);
+    let pending_item = app
+        .run
+        .as_ref()
+        .and_then(|run| run.pending_inventory_item.clone());
+    let mod_copy = app.run.as_ref().and_then(|run| run.mod_copy.clone());
+    let refit_copy = app.run.as_ref().and_then(|run| run.refit_copy.clone());
+    let pending_inspect = app.run.as_ref().and_then(|run| run.pending_inspect.clone());
     // Rows off `app` before `app.game` is borrowed, `command_rows`' reason.
     let allocation_rows = match app.mode {
         Mode::AllocateStats => points::allocate_stats_rows(app),
@@ -1051,35 +1079,45 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         commands: commands.as_deref(),
         work_orders: &work_orders,
         base_staff: base_staff.as_ref(),
-        work_column: app.work_column,
+        work_column: app.run.as_ref().map_or(0, |run| run.work_column),
         on_rail: app.hub_on_rail,
         perk_previews: &perk_previews,
     };
     // The row's two holdings and the amount the basket is asking for, taken
-    // here because `game` below borrows `&mut app.game` and these read the
+    // here because `game` below borrows `app.game_mut()` and these read the
     // rest of the `App`. The screen projects the holdings against the amount
     // rather than drawing the two ceilings: `App::put_available` is what the
     // *keys* clamp against and never something the player reads.
     // Cloned out for `transfer_entries`' reason: the screen reads `App`,
-    // and `game` below borrows `&mut app.game`. It is one Depot's rows, so
+    // and `game` below borrows `app.game_mut()`. It is one Depot's rows, so
     // the clone is the item catalogue once per frame rather than per row.
     let depot_filter = match app.mode {
-        Mode::DepotFilter => app.depot_filter.clone(),
+        Mode::DepotFilter => app.run.as_ref().and_then(|run| run.depot_filter.clone()),
         _ => None,
     };
-    let siphon = app.siphon;
-    let routine_draft = app.routine_draft.clone();
-    let design_draft = app.design_draft.clone();
+    let siphon = app.run.as_ref().and_then(|run| run.siphon);
+    let routine_draft = app
+        .run
+        .as_ref()
+        .map(|run| run.routine_draft.clone())
+        .unwrap_or_default();
+    let design_draft = app
+        .run
+        .as_ref()
+        .map(|run| run.design_draft.clone())
+        .unwrap_or_default();
     let splice_rig = match app.mode {
-        Mode::SpliceRig => app.splice_rig.clone(),
+        Mode::SpliceRig => app.run.as_ref().and_then(|run| run.splice_rig.clone()),
         _ => None,
     };
     let rig_tool = match app.mode {
-        Mode::RigTool => app.rig_tool.clone(),
+        Mode::RigTool => app.run.as_ref().and_then(|run| run.rig_tool.clone()),
         _ => None,
     };
     let machine_recipe = match app.mode {
-        Mode::MachineRecipe | Mode::MachineRecipeConfirm => app.machine_recipe.clone(),
+        Mode::MachineRecipe | Mode::MachineRecipeConfirm => {
+            app.run.as_ref().and_then(|run| run.machine_recipe.clone())
+        }
         _ => None,
     };
     let excavate_brush = match app.mode {
@@ -1099,36 +1137,38 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
     // engine's own sentence, and the table is a table of *names* either way.
     let transfer_entries: Vec<(String, i64, u32, u32)> = match app.mode {
         Mode::Transfer => app
-            .basket_rows
+            .run
             .iter()
-            .enumerate()
-            .filter_map(|(row, entry)| {
-                let amount = app.basket_amounts.get(row).copied().unwrap_or(0);
-                let game = app.game.as_ref()?;
-                Some(match entry {
-                    TransferEntry::Item(r) => (
-                        game.item_name(&r.item).to_string(),
-                        amount,
-                        r.carried,
-                        r.on_shelves,
-                    ),
-                    // A carrier's two columns are 1/0 or 0/1 — which side it
-                    // is standing on — and `projected` moves it across from
-                    // there exactly as it moves a unit of an item.
-                    TransferEntry::Carrier(c) => (
-                        c.label.clone(),
-                        amount,
-                        u32::from(!c.racked),
-                        u32::from(c.racked),
-                    ),
+            .flat_map(|run| {
+                run.basket_rows.iter().enumerate().map(move |(row, entry)| {
+                    let amount = run.basket_amounts.get(row).copied().unwrap_or(0);
+                    let game = &run.game;
+                    match entry {
+                        TransferEntry::Item(r) => (
+                            game.item_name(&r.item).to_string(),
+                            amount,
+                            r.carried,
+                            r.on_shelves,
+                        ),
+                        // A carrier's two columns are 1/0 or 0/1 — which side it
+                        // is standing on — and `projected` moves it across from
+                        // there exactly as it moves a unit of an item.
+                        TransferEntry::Carrier(c) => (
+                            c.label.clone(),
+                            amount,
+                            u32::from(!c.racked),
+                            u32::from(c.racked),
+                        ),
+                    }
                 })
             })
             .collect(),
         _ => Vec::new(),
     };
+    let basket_room = app.run.as_ref().and_then(|run| run.basket_room);
     // The wagon's view, and each row's basket cell beside it. Taken here for
     // `transfer_entries`' reason — `App::caravan_ceiling` takes `&self`, so
-    // it cannot run once `game` below holds `&mut app.game` — and computed
+    // it cannot run once `game` below holds `app.game_mut()` — and computed
     // through app-core rather than here, so the figure the screen draws is
     // the figure the keys clamp against.
     let trader_absence = match app.mode {
@@ -1136,22 +1176,18 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         _ => None,
     };
     let caravan = match app.mode {
-        Mode::Caravan => app
-            .game
-            .as_mut()
-            .and_then(|g| g.caravan_view())
-            .map(|view| {
-                let cells = (0..view.offers.len() + view.sells.len())
-                    .map(|row| {
-                        (
-                            app.caravan_amounts.get(row).copied().unwrap_or(0),
-                            app.caravan_ceiling(&view, row),
-                        )
-                    })
-                    .collect();
-                let purse = app.caravan_purse_after(&view);
-                CaravanBasket { view, cells, purse }
-            }),
+        Mode::Caravan => app.game_mut().and_then(|g| g.caravan_view()).map(|view| {
+            let cells = (0..view.offers.len() + view.sells.len())
+                .map(|row| {
+                    (
+                        app.caravan_amounts().get(row).copied().unwrap_or(0),
+                        app.caravan_ceiling(&view, row),
+                    )
+                })
+                .collect();
+            let purse = app.caravan_purse_after(&view);
+            CaravanBasket { view, cells, purse }
+        }),
         _ => None,
     };
     // The settlement's own shelf, and each row's basket cell beside it —
@@ -1159,28 +1195,31 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
     // takes `&self`, so it has to run before `game` below takes `&mut
     // app.game`.
     let settlement_market = match app.mode {
-        Mode::SettlementMarket => app.pending_settlement.and_then(|key| {
-            app.game
-                .as_mut()
-                .and_then(|g| g.settlement_view(key))
-                .map(|view| {
-                    let cells = (0..view.offers.len() + view.sells.len())
-                        .map(|row| {
-                            (
-                                app.settlement_amounts.get(row).copied().unwrap_or(0),
-                                app.settlement_ceiling(&view, row),
-                            )
-                        })
-                        .collect();
-                    let purse = app.settlement_purse_after(&view);
-                    SettlementMarketBasket { view, cells, purse }
-                })
-        }),
+        Mode::SettlementMarket => app
+            .run
+            .as_ref()
+            .and_then(|run| run.pending_settlement)
+            .and_then(|key| {
+                app.game_mut()
+                    .and_then(|g| g.settlement_view(key))
+                    .map(|view| {
+                        let cells = (0..view.offers.len() + view.sells.len())
+                            .map(|row| {
+                                (
+                                    app.settlement_amounts().get(row).copied().unwrap_or(0),
+                                    app.settlement_ceiling(&view, row),
+                                )
+                            })
+                            .collect();
+                        let purse = app.settlement_purse_after(&view);
+                        SettlementMarketBasket { view, cells, purse }
+                    })
+            }),
         _ => None,
     };
     // The hub's sortie list, `settlement_market`'s reason one rung up:
     // `App::dispatch_sites`/`dispatch_trip_reports` take `&mut self`,
-    // so they have to run before `game` below takes `&mut app.game`.
+    // so they have to run before `game` below takes `app.game_mut()`.
     let dispatch_sections = match app.mode {
         Mode::Dispatch => app.dispatch_sites(),
         _ => None,
@@ -1207,7 +1246,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
     };
     // What the program picker is about to spend a program on. An upgrade's
     // structure is named off `App::upgradeable_structures`, which takes
-    // `&mut self` and so cannot run once `game` below holds `&mut app.game`.
+    // `&mut self` and so cannot run once `game` below holds `app.game_mut()`.
     let build_commit = match app.mode {
         Mode::BuildProgram => build_commit(app),
         _ => None,
@@ -1217,7 +1256,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
     // be split at the call.
     let craft_quantity = app.craft_quantity();
     // `App::outpost_post_candidates` takes `&self`, `sortie_squad_candidates`'s
-    // own reason for running before `game` below takes `&mut app.game`.
+    // own reason for running before `game` below takes `app.game_mut()`.
     let outpost_post_candidates = match app.mode {
         Mode::OutpostPost => app.outpost_post_candidates(),
         _ => Vec::new(),
@@ -1247,7 +1286,10 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
             .collect(),
         _ => Vec::new(),
     };
-    let Some(game) = &mut app.game else { return };
+    let Some(run) = app.run.as_mut() else {
+        return;
+    };
+    let game = &mut run.game;
     // The Workbench's build pages: the parts on the left, what they make
     // on the right.
     let split_rows = hub_frame.as_ref().and_then(|_| match app.mode {
@@ -1295,7 +1337,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
     // further down.
     let page_rows = hub_frame.as_ref().and_then(|_| match app.mode {
         Mode::Transfer => Some((
-            transfer::body_rows(&transfer_entries, app.basket_room, selected),
+            transfer::body_rows(&transfer_entries, basket_room, selected),
             None,
         )),
         Mode::DepotFilter => Some((
@@ -1322,7 +1364,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
             selected,
         )),
         Mode::StructureManifest => Some((
-            structure_manifest::structure_rows(game, app.pending_structure_manifest)
+            structure_manifest::structure_rows(game, run.pending_structure_manifest)
                 .unwrap_or_else(|| {
                     vec![
                         text_row("That structure is gone."),
@@ -1446,7 +1488,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         }
         Mode::Transfer => draw_transfer(
             &transfer_entries,
-            app.basket_room,
+            run.basket_room,
             selected,
             refusal,
             painter,
@@ -1480,9 +1522,9 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
             base_report::draw_popup_parent(popup_parent.as_ref(), painter, m);
             draw_craft_quantity(
                 game,
-                app.pending_craft.clone(),
+                run.pending_craft.clone(),
                 craft_quantity,
-                app.careful_craft,
+                run.careful_craft,
                 refusal,
                 painter,
                 m,
@@ -1490,12 +1532,12 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         }
         Mode::Compiling => {
             base_report::draw_popup_parent(popup_parent.as_ref(), painter, m);
-            draw_compiling(game, app.compile_progress.as_ref(), refusal, painter, m)
+            draw_compiling(game, run.compile_progress.as_ref(), refusal, painter, m)
         }
         Mode::EraseQuantity => draw_erase_quantity(
             game,
-            app.pending_erase.clone(),
-            &app.erase_quantity_input,
+            run.pending_erase.clone(),
+            &run.erase_quantity_input,
             refusal,
             painter,
             m,
@@ -1508,9 +1550,9 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
             base_report::draw_popup_parent(popup_parent.as_ref(), painter, m);
             draw_work_order_quantity(
                 game,
-                app.pending_order.clone(),
-                &app.order_quantity_input,
-                app.standing_order,
+                run.pending_order.clone(),
+                &run.order_quantity_input,
+                run.standing_order,
                 refusal,
                 painter,
                 m,
@@ -1560,18 +1602,18 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         }
         Mode::StructureManifest => structure_manifest::draw_structure_manifest(
             game,
-            app.pending_structure_manifest,
+            run.pending_structure_manifest,
             refusal,
             painter,
             m,
         ),
         Mode::CellDescribe => {
-            stack::draw_cell_describe(app.pending_description.as_deref(), refusal, painter, m)
+            stack::draw_cell_describe(run.pending_description.as_deref(), refusal, painter, m)
         }
-        Mode::Settlement => draw_settlement(game, app.pending_settlement, refusal, painter, m),
+        Mode::Settlement => draw_settlement(game, run.pending_settlement, refusal, painter, m),
         Mode::SettlementBoard => settlement_board::draw_settlement_board(
             game,
-            app.pending_settlement,
+            run.pending_settlement,
             (&town_active, &town_offers),
             selected,
             refusal,
@@ -1580,7 +1622,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         ),
         Mode::SettlementMarket => draw_settlement_market(
             game,
-            app.pending_settlement,
+            run.pending_settlement,
             settlement_market,
             selected,
             refusal,
@@ -1588,15 +1630,15 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
             m,
         ),
         Mode::OutpostVisit => {
-            draw_outpost_visit(game, app.pending_outpost, selected, refusal, painter, m)
+            draw_outpost_visit(game, run.pending_outpost, selected, refusal, painter, m)
         }
-        Mode::OutpostName => outposts::draw_outpost_name(&app.outpost_name, refusal, painter, m),
+        Mode::OutpostName => outposts::draw_outpost_name(&run.outpost_name, refusal, painter, m),
         Mode::OutpostPost => {
             draw_outpost_post(&outpost_post_candidates, selected, refusal, painter, m)
         }
         Mode::CompanionEquip => draw_companion_equip(
             game,
-            app.pending_equip_program,
+            run.pending_equip_program,
             selected,
             refusal,
             painter,
@@ -1604,18 +1646,18 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         ),
         Mode::CompanionMemories => draw_companion_memories(
             game,
-            app.pending_memory_program,
+            run.pending_memory_program,
             selected,
             refusal,
             painter,
             m,
         ),
-        Mode::Dossier => draw_dossier(game, app.pending_manifest, refusal, painter, m),
+        Mode::Dossier => draw_dossier(game, run.pending_manifest, refusal, painter, m),
         Mode::EquipSwap => draw_equip_swap(
             game,
             SwapPicker {
-                slot: app.pending_swap_slot,
-                target: app.pending_swap_target,
+                slot: run.pending_swap_slot,
+                target: run.pending_swap_target,
                 filter: &list_filter,
             },
             selected,
@@ -1646,13 +1688,13 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         ),
         Mode::Fuse => draw_fuse_menu(game, selected, refusal, painter, m),
         Mode::FuseSecond => {
-            draw_fuse_second_menu(game, app.pending_fuse_first, selected, refusal, painter, m)
+            draw_fuse_second_menu(game, run.pending_fuse_first, selected, refusal, painter, m)
         }
         Mode::FuseName => draw_fuse_name_menu(
             game,
-            app.pending_fuse_first,
-            app.pending_fuse_second,
-            &app.fuse_name_input,
+            run.pending_fuse_first,
+            run.pending_fuse_second,
+            &run.fuse_name_input,
             refusal,
             painter,
             m,
@@ -1660,14 +1702,14 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         Mode::Breed => draw_breed_menu(game, breeding_bay, selected, refusal, painter, m),
         Mode::BreedSecond => {
             base_report::draw_popup_parent(popup_parent.as_ref(), painter, m);
-            draw_breed_second_menu(game, app.pending_breed_first, selected, refusal, painter, m)
+            draw_breed_second_menu(game, run.pending_breed_first, selected, refusal, painter, m)
         }
         Mode::BreedConfirm => {
             base_report::draw_popup_parent(popup_parent.as_ref(), painter, m);
             draw_breed_confirm_menu(
                 game,
-                app.pending_breed_first,
-                app.pending_breed_second,
+                run.pending_breed_first,
+                run.pending_breed_second,
                 refusal,
                 painter,
                 m,
@@ -1675,8 +1717,8 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         }
         Mode::RenamePet => draw_rename_menu(
             game,
-            app.pending_rename,
-            &app.rename_input,
+            run.pending_rename,
+            &run.rename_input,
             refusal,
             painter,
             m,
@@ -1708,7 +1750,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         Mode::RoutineTarget => draw_routine_target(game, selected, refusal, painter, m),
         Mode::Routines => draw_routines(
             game,
-            app.pending_routine_holder,
+            run.pending_routine_holder,
             selected,
             refusal,
             painter,
@@ -1719,7 +1761,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         Mode::Develop => draw_develop(game, selected, refusal, painter, m),
         Mode::DevelopProgram => draw_develop_program(
             game,
-            app.pending_develop_target,
+            run.pending_develop_target,
             selected,
             refusal,
             painter,
@@ -1727,7 +1769,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         ),
         Mode::RefactorItem => draw_refactor_item(
             game,
-            app.pending_refactor_target,
+            run.pending_refactor_target,
             selected,
             refusal,
             painter,
@@ -1736,7 +1778,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         Mode::Extract => draw_extract(game, selected, refusal, painter, m),
         Mode::ExtractPick => draw_extract_pick(
             game,
-            app.pending_extract_program,
+            run.pending_extract_program,
             selected,
             refusal,
             painter,
@@ -1744,8 +1786,8 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         ),
         Mode::ExtractConfirm => draw_extract_confirm(
             game,
-            app.pending_extract_program,
-            app.pending_extract_index,
+            run.pending_extract_program,
+            run.pending_extract_index,
             selected,
             refusal,
             painter,
@@ -1765,7 +1807,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         Mode::Trade => draw_trade_menu(game, selected, refusal, painter, m),
         Mode::TradeAction => draw_trade_action_menu(
             game,
-            app.pending_trade_structure,
+            run.pending_trade_structure,
             &list_filter,
             selected,
             refusal,
@@ -1774,9 +1816,9 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         ),
         Mode::TradeQuantity => draw_trade_quantity_menu(
             game,
-            app.pending_trade_structure,
-            app.pending_trade_choice.clone(),
-            &app.trade_quantity_input,
+            run.pending_trade_structure,
+            run.pending_trade_choice.clone(),
+            run.trade_quantity_input.as_str(),
             refusal,
             painter,
             m,
@@ -1784,7 +1826,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         Mode::TradeProgramConfirm => {
             let money = game.item_name(&game.trade_currency()).to_string();
             draw_trade_program_confirm(
-                app.pending_trade_program.as_ref(),
+                run.pending_trade_program.as_ref(),
                 &money,
                 selected,
                 refusal,
@@ -1800,7 +1842,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
             draw_respec_confirm(&quote, "perk", selected, refusal, painter, m)
         }
         Mode::RespecTalentsConfirm => {
-            if let Some(target) = app.pending_develop_target {
+            if let Some(target) = run.pending_develop_target {
                 let quote = game.respec_quote(RespecSubject::Talents(target));
                 draw_respec_confirm(&quote, "talent", selected, refusal, painter, m);
             }

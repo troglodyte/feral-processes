@@ -212,10 +212,10 @@ const NEEDS_PENDING_STATE: [Mode; 42] = [
     Mode::BuiltRoutines,
     Mode::WeaponBuild,
     Mode::WeaponSalvage,
-    // Drawn off `App::mod_copy`, which the census app never sets.
+    // Drawn off `Run::mod_copy`, which the census app never sets.
     Mode::ModCopy,
     Mode::ModPickAffix,
-    // Drawn off `App::refit_copy`, which the census app never sets.
+    // Drawn off `Run::refit_copy`, which the census app never sets.
     Mode::RefitCopy,
     // Drawn off `pending_develop_target`, which the census app never
     // sets — the same omission `Mode::FuseSecond` below is here for.
@@ -379,11 +379,12 @@ fn an_empty_program_picker_says_why_it_is_empty() {
     let mut app = census_app();
     let mut fx = Fx::new();
     app.mode = Mode::BuildProgram;
-    app.pending_build = Some(feral_processes_app_core::PendingBuild::Deploy {
-        structure: "extractor".to_string(),
-        dx: 1,
-        dy: 0,
-    });
+    app.run.as_mut().unwrap().pending_build =
+        Some(feral_processes_app_core::PendingBuild::Deploy {
+            structure: "extractor".to_string(),
+            dx: 1,
+            dy: 0,
+        });
     app.status_line = None;
     let (_, shapes) = crate::paint::with_painter(|p| draw(&mut app, &mut fx, p, false, false));
     let drawn = crate::paint::painted_text(&shapes);
@@ -434,10 +435,11 @@ fn an_upgrade_prompt_names_the_real_structure_it_would_spend_a_program_on() {
         .expect("the fixture placed an Extractor within scan range")
         .entity;
     app.mode = Mode::BuildProgram;
-    app.pending_build = Some(feral_processes_app_core::PendingBuild::Upgrade {
-        structure,
-        to_tier: 2,
-    });
+    app.run.as_mut().unwrap().pending_build =
+        Some(feral_processes_app_core::PendingBuild::Upgrade {
+            structure,
+            to_tier: 2,
+        });
     app.status_line = None;
     let (_, shapes) = crate::paint::with_painter(|p| draw(&mut app, &mut fx, p, false, false));
     let drawn = crate::paint::painted_text(&shapes);

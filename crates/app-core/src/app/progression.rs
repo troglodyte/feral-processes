@@ -24,18 +24,19 @@ impl App {
             return;
         }
         let Some(perks) = self
-            .game
-            .as_ref()
+            .game()
             .map(|g| g.perk_defs().into_iter().map(|d| d.id).collect::<Vec<_>>())
         else {
             return;
         };
         if let Some(idx) = self.selected_index(key, perks.len()) {
-            let Some(game) = &mut self.game else { return };
+            let Some(game) = self.game_mut() else { return };
             match game.buy_perk(perks[idx]) {
                 Ok(report) => {
                     self.status_line = None;
-                    self.pending_perk_report = Some(report);
+                    if let Some(run) = &mut self.run {
+                        run.pending_perk_report = Some(report);
+                    }
                     self.mode = Mode::PerkBought;
                 }
                 Err(why) => self.refuse(why),
@@ -46,7 +47,9 @@ impl App {
     /// `Enter` or `Esc` leaves the purchase page for the menu it came from.
     pub(crate) fn handle_perk_bought_key(&mut self, key: GameKey) {
         if matches!(key, GameKey::Enter | GameKey::Esc) {
-            self.pending_perk_report = None;
+            if let Some(run) = &mut self.run {
+                run.pending_perk_report = None;
+            }
             self.mode = Mode::Perks;
         }
     }
@@ -54,14 +57,12 @@ impl App {
     /// The **one** writer of `perk_previews`, run by `handle_key` on every
     /// entry to `Mode::Perks`.
     pub(crate) fn refresh_perk_previews(&mut self) {
-        let Some(game) = &mut self.game else {
-            self.perk_previews.clear();
-            return;
-        };
-        self.perk_previews = game
+        let Some(run) = &mut self.run else { return };
+        run.perk_previews = run
+            .game
             .perk_defs()
             .into_iter()
-            .map(|def| game.preview_perk(def.id))
+            .map(|def| run.game.preview_perk(def.id))
             .collect();
     }
 
@@ -73,7 +74,7 @@ impl App {
         };
         match confirmed {
             Some(true) => {
-                if let Some(game) = &mut self.game {
+                if let Some(game) = self.game_mut() {
                     let outcome = game.respec_perks();
                     self.report(outcome);
                 }
@@ -108,7 +109,7 @@ impl App {
         }
         // Uppercase, so a stray lowercase `a` cannot abandon a project.
         if key == GameKey::Char('A') {
-            let Some(game) = &mut self.game else { return };
+            let Some(game) = self.game_mut() else { return };
             let outcome = game.abandon_research();
             self.report(outcome);
             return;
@@ -124,9 +125,9 @@ impl App {
         // reason; it needs the id list, so it waits for it below.
         let dev_unlock = key == GameKey::Char('U') && self.dev_console_enabled();
         // Collecting the ids through `as_ref().map` (rather than a
-        // `let Some(game) = &self.game` binding) ends the borrow here —
+        // `let Some(game) = self.game()` binding) ends the borrow here —
         // `selected_index` needs `&mut self`.
-        let Some(ids) = self.game.as_ref().map(|g| {
+        let Some(ids) = self.game().map(|g| {
             g.research_nodes(tree)
                 .into_iter()
                 .map(|n| n.id)
@@ -165,7 +166,7 @@ impl App {
             _ => None,
         };
         if let Some(dir) = dir {
-            let Some(game) = self.game.as_ref() else {
+            let Some(game) = self.game() else {
                 return;
             };
             let landed = game.research_graph(tree).step(from, dir);
@@ -194,8 +195,7 @@ impl App {
     fn training_offered(&self, tree: ResearchTree) -> bool {
         tree == ResearchTree::Base
             && self
-                .game
-                .as_ref()
+                .game()
                 .and_then(|g| g.base_ai_view())
                 .is_some_and(|v| v.training_available)
     }
@@ -205,7 +205,12 @@ impl App {
     /// and `Esc` when it steps back inside the page instead of to the rail.
     pub fn page_keys(&self) -> Vec<(&'static str, &'static str)> {
         let mut keys = Vec::new();
-        if self.mode == Mode::Build && self.build_category.is_some() {
+        if self.mode == Mode::Build
+            && self
+                .run
+                .as_ref()
+                .is_some_and(|run| run.build_category.is_some())
+        {
             keys.push(("Esc", "back"));
         }
         if self.mode == Mode::Research && self.training_offered(ResearchTree::Base) {
@@ -222,7 +227,7 @@ impl App {
     /// find the Study tab. The picker is that tab, so it backs out to the
     /// rail like any other.
     fn select_research(&mut self, id: &str) {
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let outcome = game.select_research(id);
         let wants_subject = outcome.is_ok() && game.research_wants_subject(id);
         self.report(outcome);
@@ -235,7 +240,7 @@ impl App {
     /// Chooses "Train your AI", then opens the study picker for the program
     /// it will spend, as `select_research` does for a gated node.
     fn train_ai(&mut self) {
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let outcome = game.select_ai_training();
         let wants_subject = outcome.is_ok() && game.ai_training_wants_subject();
         self.report(outcome);
@@ -248,7 +253,7 @@ impl App {
     /// The dev console's `U`: the graph's cursor node, or in the list view
     /// (which has no cursor) the active project.
     fn dev_unlock_research(&mut self, tree: ResearchTree, ids: &[String]) {
-        let Some(game) = self.game.as_ref() else {
+        let Some(game) = self.game() else {
             return;
         };
         let target = if self.research_graph_view {
@@ -264,7 +269,7 @@ impl App {
             self.refuse("Press G and put the cursor on a node.");
             return;
         };
-        let Some(game) = self.game.as_mut() else {
+        let Some(game) = self.game_mut() else {
             return;
         };
         match game.dev_unlock_research(&id) {

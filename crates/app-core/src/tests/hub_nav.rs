@@ -182,11 +182,15 @@ fn the_duty_table_keeps_left_and_right_for_its_columns() {
     let width = app.base_staff_table().columns.len();
     for col in 1..width {
         app.handle_key(GameKey::Right);
-        assert_eq!(app.work_column, col);
+        assert_eq!(app.run.as_mut().unwrap().work_column, col);
         assert_eq!(app.mode, Mode::BaseStaff);
     }
     app.handle_key(GameKey::Right);
-    assert_eq!(app.work_column, width - 1, "no tab beyond the last column");
+    assert_eq!(
+        app.run.as_mut().unwrap().work_column,
+        width - 1,
+        "no tab beyond the last column"
+    );
     assert_eq!(app.mode, Mode::BaseStaff);
     for _ in 1..width {
         app.handle_key(GameKey::Left);

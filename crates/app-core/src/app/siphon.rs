@@ -9,14 +9,18 @@ use crate::*;
 impl App {
     /// Opens the screen on one siphon, the hub's Siphon page.
     pub(crate) fn open_siphon_for(&mut self, siphon: Entity) {
-        self.siphon = Some(siphon);
+        if let Some(run) = &mut self.run {
+            run.siphon = Some(siphon);
+        }
         self.menu_selected = 0;
         self.mode = Mode::Siphon;
     }
 
     /// Ends the page's work: back to the map, the hub with it.
     pub(crate) fn leave_siphon(&mut self) {
-        self.siphon = None;
+        if let Some(run) = &mut self.run {
+            run.siphon = None;
+        }
         self.mode = Mode::Playing;
     }
 
@@ -25,10 +29,10 @@ impl App {
     /// an occupied siphon shows one row that releases its program, an empty
     /// one is the `Game::base_staff` picker.
     pub(crate) fn handle_siphon_key(&mut self, key: GameKey) {
-        let Some(siphon) = self.siphon else {
+        let Some(siphon) = self.run.as_ref().and_then(|run| run.siphon) else {
             return;
         };
-        let Some(game) = &self.game else { return };
+        let Some(game) = self.game() else { return };
         let holder = game.siphon_holder(siphon);
         let staff = if holder.is_none() {
             game.base_staff()
@@ -39,7 +43,7 @@ impl App {
         let Some(idx) = self.selected_index(key, rows) else {
             return;
         };
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let outcome = match holder {
             Some(program) => game.release_siphoned(program),
             None => game.siphon_program(staff[idx], siphon),

@@ -18,11 +18,11 @@ pub(super) fn seeded(seed: u32, alerts: Vec<Alert>) -> App {
     let assets_dir = test_assets_dir();
     let mut app = test_app(seed);
     let path = scratch_path("alerts_seed", seed);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let mut data = save::load_from_file(&path).unwrap();
     data.alerts = alerts;
     save::save_to_file(&path, &data).unwrap();
-    app.game = feral_processes_engine::Game::load(&path, &assets_dir).ok();
+    app.set_game_for_test(feral_processes_engine::Game::load(&path, &assets_dir).ok());
     let _ = std::fs::remove_file(&path);
     app
 }
@@ -47,18 +47,18 @@ fn n_opens_the_board_from_the_surface_and_marks_everything_read() {
             "Every Depot is full.",
         )],
     );
-    assert_eq!(app.game.as_ref().unwrap().unread_alerts(), 1);
+    assert_eq!(app.game().unwrap().unread_alerts(), 1);
 
     app.handle_key(GameKey::Char('N'));
 
     assert_eq!(app.mode, Mode::Alerts);
-    assert_eq!(app.game.as_ref().unwrap().unread_alerts(), 0);
+    assert_eq!(app.game().unwrap().unread_alerts(), 0);
 }
 
 #[test]
 fn n_opens_the_board_from_the_stack() {
     let mut app = app_owning_a_program_and_an_extractor_deep(20002, &[], &[], true);
-    assert!(app.game.as_ref().unwrap().is_underground());
+    assert!(app.game().unwrap().is_underground());
 
     app.handle_key(GameKey::Char('N'));
 
@@ -80,8 +80,7 @@ fn numbered_alerts(n: usize) -> Vec<Alert> {
 }
 
 fn texts(app: &App) -> Vec<String> {
-    app.game
-        .as_ref()
+    app.game()
         .unwrap()
         .alerts()
         .into_iter()
@@ -174,11 +173,11 @@ fn dismissing_the_last_row_clamps_the_selection() {
     app.handle_key(GameKey::Char('N'));
     app.menu_selected = 1;
     app.handle_key(GameKey::Char('x'));
-    assert_eq!(app.game.as_ref().unwrap().alerts().len(), 1);
+    assert_eq!(app.game().unwrap().alerts().len(), 1);
     assert_eq!(app.menu_selected, 0);
 
     app.handle_key(GameKey::Char('x'));
-    assert_eq!(app.game.as_ref().unwrap().alerts().len(), 0);
+    assert_eq!(app.game().unwrap().alerts().len(), 0);
     assert_eq!(app.menu_selected, 0);
 }
 
@@ -207,8 +206,7 @@ fn a_notification_waits_for_the_board_to_close() {
     assert_eq!(app.mode, Mode::Alerts);
 
     assert!(
-        app.game
-            .as_mut()
+        app.game_mut()
             .unwrap()
             .notify(feral_processes_engine::notifications::NotificationKind::Breach),
         "an Always notification queues every time"

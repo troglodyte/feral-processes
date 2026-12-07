@@ -44,8 +44,7 @@ fn stocked_app(seed: u32) -> App {
 fn open_compile_of(app: &mut App, item: &str) {
     open_command(app, "Compile an item");
     let idx = app
-        .game
-        .as_ref()
+        .game()
         .unwrap()
         .craft_recipes()
         .iter()
@@ -72,12 +71,15 @@ fn open_quantity_page(app: &mut App) {
 fn careful_compiling_toggles_on_the_quantity_page_and_never_leaks() {
     let mut app = test_app(700);
     open_quantity_page(&mut app);
-    assert!(!app.careful_craft, "a page opens uncareful");
+    assert!(
+        !app.run.as_mut().unwrap().careful_craft,
+        "a page opens uncareful"
+    );
 
     app.handle_key(GameKey::Char('c'));
-    assert!(app.careful_craft, "[C] turns it on");
+    assert!(app.run.as_mut().unwrap().careful_craft, "[C] turns it on");
     app.handle_key(GameKey::Char('c'));
-    assert!(!app.careful_craft, "and off again");
+    assert!(!app.run.as_mut().unwrap().careful_craft, "and off again");
 
     app.handle_key(GameKey::Char('c'));
     app.handle_key(GameKey::Esc);
@@ -86,7 +88,7 @@ fn careful_compiling_toggles_on_the_quantity_page_and_never_leaks() {
     assert!(app.hub_on_rail, "Esc on the Compile tab goes to the rail");
     open_quantity_page(&mut app);
     assert!(
-        !app.careful_craft,
+        !app.run.as_mut().unwrap().careful_craft,
         "the next compile starts from the same place the last one did"
     );
 }
@@ -101,7 +103,7 @@ fn careful_compiling_toggles_on_the_quantity_page_and_never_leaks() {
 #[test]
 fn every_commit_path_charges_the_careful_price() {
     fn ledger(app: &App, item: &ItemId) -> (u32, u32) {
-        let status = app.game.as_ref().unwrap().player_status();
+        let status = app.game().unwrap().player_status();
         let of = |id: &ItemId| -> u32 {
             status
                 .inventory
@@ -186,8 +188,7 @@ fn shift_and_ctrl_reach_the_max_affordable_compile() {
     let mut app = stocked_app(701);
     open_compile_of(&mut app, "ice_breaker");
     let max = app
-        .game
-        .as_ref()
+        .game()
         .unwrap()
         .max_craftable(&ItemId::from("ice_breaker"), false);
     assert!(max >= 4, "the fixture should afford a batch worth halving");
@@ -255,7 +256,7 @@ fn committing_a_craft_opens_the_compiling_screen_rather_than_finishing_at_once()
         "a committed batch should open the compiling screen"
     );
     assert!(
-        app.game.as_ref().unwrap().hand_craft_in_progress(),
+        app.game().unwrap().hand_craft_in_progress(),
         "the engine should have a compile armed"
     );
     assert_eq!(
@@ -285,7 +286,7 @@ fn a_key_during_compiling_aborts_and_returns_to_the_compile_tab() {
     assert_eq!(app.mode, Mode::Craft, "any key aborts back to the tab");
     assert!(app.hub_at().is_some());
     assert!(
-        !app.game.as_ref().unwrap().hand_craft_in_progress(),
+        !app.game().unwrap().hand_craft_in_progress(),
         "an abort should clear the engine's in-flight compile"
     );
 }
@@ -307,7 +308,13 @@ fn a_compile_fills_at_the_selected_world_speed() {
             Mode::Compiling,
             "the batch should still be running"
         );
-        app.compile_progress.as_ref().unwrap().ticks_done
+        app.run
+            .as_ref()
+            .unwrap()
+            .compile_progress
+            .as_ref()
+            .unwrap()
+            .ticks_done
     };
 
     let normal = ticks_after_half_a_second(WorldSpeed::Normal);
@@ -347,8 +354,7 @@ fn advancing_to_completion_returns_to_the_compile_tab_and_reports_the_outcome() 
 /// compile rolls per unit, so a batch can land in either.
 fn held(app: &App, item: &str) -> u32 {
     let id = ItemId::from(item);
-    app.game
-        .as_ref()
+    app.game()
         .unwrap()
         .player_status()
         .inventory
@@ -377,12 +383,12 @@ fn a_compile_advances_the_world_at_the_idle_tick_rate() {
     app.handle_key(GameKey::Char('5'));
     app.handle_key(GameKey::Enter);
     assert_eq!(app.mode, Mode::Compiling, "the batch should have armed");
-    let before = app.game.as_ref().unwrap().current_tick();
+    let before = app.game().unwrap().current_tick();
 
     app.advance_compile(1.0);
 
     assert_eq!(
-        app.game.as_ref().unwrap().current_tick() - before,
+        app.game().unwrap().current_tick() - before,
         u64::from(WORLD_SPEED_MULTIPLIER),
         "one real second of compiling should move the clock exactly as far \
          as one real second of standing on the map touching nothing"
@@ -402,8 +408,8 @@ fn a_compile_that_spends_ticks_autosaves_like_any_other_span_of_them() {
     let mut app = stocked_app(720);
     let path = scratch_path("compile_autosave", 720);
     let _ = std::fs::remove_file(&path);
-    app.current_save_path = Some(path.clone());
-    app.last_autosave_tick = app.game.as_ref().unwrap().current_tick();
+    app.run.as_mut().unwrap().current_save_path = Some(path.clone());
+    app.run.as_mut().unwrap().last_autosave_tick = app.game().unwrap().current_tick();
 
     open_compile_of(&mut app, "ice_breaker");
     // Sized against the interval rather than trusting one unit to clear it:
@@ -411,8 +417,7 @@ fn a_compile_that_spends_ticks_autosaves_like_any_other_span_of_them() {
     // under fifty ticks, so a one-unit batch would pass this test without
     // ever reaching an autosave.
     let per_unit = app
-        .game
-        .as_ref()
+        .game()
         .unwrap()
         .hand_craft_ticks(&ItemId::from("ice_breaker"));
     let quantity = crate::AUTOSAVE_INTERVAL_TICKS as u32 / per_unit + 1;
@@ -448,12 +453,12 @@ fn a_run_that_ends_mid_compile_still_gets_its_defeat_cue() {
     // reboots, with the player already at zero. Nothing has ticked yet, so
     // `death_handling_system` has not seen it and the compile still arms.
     let path = scratch_path("compile_gameover", 721);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let mut data = save::load_from_file(&path).unwrap();
     data.difficulty = DifficultyMode::Permadeath;
     data.player.hp = 0;
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &test_assets_dir()).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &test_assets_dir()).unwrap()));
 
     open_compile_of(&mut app, "ice_breaker");
     app.handle_key(GameKey::Enter);
@@ -479,11 +484,11 @@ fn a_run_that_ends_mid_compile_still_gets_its_defeat_cue() {
 fn stocked_app_at_power(seed: u32, power: f32) -> App {
     let mut app = stocked_app(seed);
     let path = scratch_path("craft_power", seed);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let mut data = save::load_from_file(&path).unwrap();
     data.player.power = power;
     save::save_to_file(&path, &data).unwrap();
-    app.game = Game::load(&path, &test_assets_dir()).ok();
+    app.set_game_for_test(Game::load(&path, &test_assets_dir()).ok());
     let _ = std::fs::remove_file(&path);
     app.mode = Mode::Playing;
     app
@@ -497,8 +502,7 @@ fn compiling_the_most_with_a_flat_reserve_names_power_not_materials() {
     let mut app = stocked_app_at_power(711, 1.0);
     open_compile_of(&mut app, "ice_breaker");
     assert_eq!(
-        app.game
-            .as_ref()
+        app.game()
             .unwrap()
             .max_craftable(&ItemId::from("ice_breaker"), false),
         0,
@@ -528,7 +532,7 @@ const FIELD: [&str; 3] = ["ice_breaker", "outlet", "power_cell"];
 /// A Workbench beside the party and material to spend.
 fn app_at_a_stocked_bench(seed: u32) -> App {
     let mut app = app_at_a_workbench(seed);
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     game.dev_give_item(&ItemId::from("core_fragment"), 200)
         .unwrap();
     app
@@ -548,7 +552,7 @@ fn open_bench_compile(app: &mut App) {
 }
 
 fn picks_in_bench_list(app: &App, item: &str) -> usize {
-    let game = app.game.as_ref().unwrap();
+    let game = app.game().unwrap();
     craft_list(true, game)
         .iter()
         .position(|r| r.result == ItemId::from(item))
@@ -559,7 +563,7 @@ fn picks_in_bench_list(app: &App, item: &str) -> usize {
 fn the_base_menu_beside_a_workbench_lists_only_field_recipes() {
     let mut app = app_at_a_stocked_bench(710);
     open_command(&mut app, "Compile an item");
-    let game = app.game.as_ref().unwrap();
+    let game = app.game().unwrap();
     let listed: Vec<String> = craft_list(app.craft_at_bench(), game)
         .iter()
         .map(|r| r.result.to_string())
@@ -640,15 +644,15 @@ fn losing_the_bench_mid_compile_aborts_the_batch() {
     app.handle_key(GameKey::Char('3'));
     app.handle_key(GameKey::Enter);
     assert_eq!(app.mode, Mode::Compiling);
-    assert!(app.game.as_ref().unwrap().hand_craft_in_progress());
+    assert!(app.game().unwrap().hand_craft_in_progress());
 
     let bench = app.held_structure().unwrap();
-    app.game.as_mut().unwrap().remove_structure(bench).unwrap();
+    app.game_mut().unwrap().remove_structure(bench).unwrap();
     app.advance_compile(1.0);
 
     assert_ne!(app.mode, Mode::Compiling, "the hub closed under the batch");
     assert!(
-        !app.game.as_ref().unwrap().hand_craft_in_progress(),
+        !app.game().unwrap().hand_craft_in_progress(),
         "leaving Compiling must disarm the batch and refund the unit in flight"
     );
 }
@@ -693,7 +697,7 @@ fn ordering_missing_with_nothing_missing_is_refused_on_the_page() {
     app.handle_key(GameKey::Char('o'));
     assert_eq!(app.mode, Mode::CraftQuantity);
     assert_eq!(app.status_line.as_deref(), Some("Nothing is missing."));
-    assert!(app.game.as_ref().unwrap().work_orders().is_empty());
+    assert!(app.game().unwrap().work_orders().is_empty());
 }
 
 #[test]
@@ -703,5 +707,5 @@ fn ordering_what_the_base_cannot_make_names_it_and_files_nothing() {
     assert_eq!(app.mode, Mode::CraftQuantity);
     let line = app.status_line.clone().expect("the refusal is shown");
     assert!(line.starts_with("Can't order "), "got: {line}");
-    assert!(app.game.as_ref().unwrap().work_orders().is_empty());
+    assert!(app.game().unwrap().work_orders().is_empty());
 }

@@ -1,6 +1,7 @@
 //! The map screen — movement, and the keys that open every other mode.
 
 use crate::DEV_CONSOLE_KEY;
+use crate::run::{game_of, game_of_mut};
 use crate::*;
 
 /// The shared "did the world actually move" rule behind `stepped` and
@@ -56,7 +57,7 @@ fn stepped_paced(game: &mut Game, dx: i32, dy: i32, bite: &mut i32) -> (bool, u3
     (acted, owed)
 }
 
-/// Which keys hand the map's camera back to the party — see `App::watching`.
+/// Which keys hand the map's camera back to the party — see `Run::watching`.
 ///
 /// Esc is the advertised way out. The movement keys are here because
 /// walking while the camera sits somewhere else is walking blind, and the
@@ -110,7 +111,7 @@ impl App {
         if self.mode != Mode::Playing {
             return;
         }
-        if self.game.as_ref().is_some_and(|g| g.is_underground()) {
+        if game_of(&self.run).is_some_and(|g| g.is_underground()) {
             self.stack_zoom = (self.stack_zoom + 1).min(STACK_MAP_MAX_ZOOM);
         } else {
             self.zoom = (self.zoom + 1).min(MAX_ZOOM);
@@ -122,7 +123,7 @@ impl App {
         if self.mode != Mode::Playing {
             return;
         }
-        if self.game.as_ref().is_some_and(|g| g.is_underground()) {
+        if game_of(&self.run).is_some_and(|g| g.is_underground()) {
             self.stack_zoom = self.stack_zoom.saturating_sub(1).max(STACK_MAP_MIN_ZOOM);
         } else {
             self.zoom = self.zoom.saturating_sub(1).max(MIN_ZOOM);
@@ -135,8 +136,11 @@ impl App {
         // refusal path of its own. Esc consumes the press, having nothing
         // else to do on this screen; a step releases and **still steps**,
         // because a swallowed movement key reads as the game having frozen.
-        if self.watching.is_some() && releases_the_camera(key) {
-            self.watching = None;
+        if let Some(run) = &mut self.run
+            && run.watching.is_some()
+            && releases_the_camera(key)
+        {
+            run.watching = None;
             if key == GameKey::Esc {
                 return;
             }
@@ -155,8 +159,11 @@ impl App {
         // while paused is meant to wait for the clock, so unpausing it with
         // the very key that resumes the clock must not read as the player
         // asking for anything but that (task C).
-        if !is_move_key(key) && !is_clock_key(key) && self.walk.is_some() {
-            self.walk = None;
+        if !is_move_key(key)
+            && !is_clock_key(key)
+            && self.run.as_ref().is_some_and(|run| run.walk.is_some())
+        {
+            self.end_walk();
             // Cancelling was this Esc's job; the menu waits for the next.
             if key == GameKey::Esc {
                 return;
@@ -218,12 +225,14 @@ impl App {
             }
             // The Excavation plan: its cursor opens over the player's tile.
             GameKey::Char('m') => {
-                match self.game.as_ref().and_then(|g| g.field_pos()) {
+                match game_of(&self.run).and_then(|g| g.field_pos()) {
                     Some(party) => {
-                        self.excavate_cursor = Some(party);
-                        self.excavate_anchor = None;
-                        self.excavate_brush = None;
-                        self.excavate_plot = false;
+                        if let Some(run) = &mut self.run {
+                            run.excavate_cursor = Some(party);
+                            run.excavate_anchor = None;
+                            run.excavate_brush = None;
+                            run.excavate_plot = false;
+                        }
                         self.mode = Mode::Excavate;
                     }
                     None => self.refuse("Nothing to excavate down here."),
@@ -232,10 +241,12 @@ impl App {
             }
             // Stockpile zones share the plan's cursor and box.
             GameKey::Char('z') => {
-                match self.game.as_ref().and_then(|g| g.field_pos()) {
+                match game_of(&self.run).and_then(|g| g.field_pos()) {
                     Some(party) => {
-                        self.excavate_cursor = Some(party);
-                        self.excavate_anchor = None;
+                        if let Some(run) = &mut self.run {
+                            run.excavate_cursor = Some(party);
+                            run.excavate_anchor = None;
+                        }
                         self.mode = Mode::Stockpile;
                     }
                     None => self.refuse("Nowhere to mark a stockpile down here."),
@@ -244,19 +255,21 @@ impl App {
             }
             GameKey::Char('t') => {
                 // Underground the same key opens whoever is selling *here*.
-                if self.game.as_ref().is_some_and(|g| g.market_underfoot()) {
+                if game_of(&self.run).is_some_and(|g| g.market_underfoot()) {
                     self.menu_selected = 0;
                     self.mode = Mode::StackMarket;
                     return;
                 }
-                if self.game.as_ref().is_some_and(|g| g.is_underground()) {
+                if game_of(&self.run).is_some_and(|g| g.is_underground()) {
                     self.refuse("There's nobody selling anything here.");
                     return;
                 }
                 // Opening the trader list from the map is a fresh visit, not
                 // the tail of a sale begun in the inventory.
-                self.trade_origin = TradeOrigin::Trader;
-                self.pending_trade_choice = None;
+                if let Some(run) = &mut self.run {
+                    run.trade_origin = TradeOrigin::Trader;
+                    run.pending_trade_choice = None;
+                }
                 self.mode = Mode::Trade;
                 return;
             }
@@ -264,7 +277,7 @@ impl App {
             // rather than a fallthrough for `f`'s reason: picking a tool up
             // is not an action and must not cost a turn.
             GameKey::Char('n') => {
-                match self.game.as_mut() {
+                match game_of_mut(&mut self.run) {
                     Some(game) if !game.is_underground() => {
                         game.toggle_mining();
                     }
@@ -355,19 +368,19 @@ impl App {
             // through its `_ => {}` as a swallowed keypress with no refusal
             // and nothing in the log, which is how `r` shipped broken.
             GameKey::Char('1') => {
-                self.info_tab = InfoTab::Base;
+                self.set_info_tab(InfoTab::Base);
                 return;
             }
             GameKey::Char('2') => {
-                self.info_tab = InfoTab::Crew;
+                self.set_info_tab(InfoTab::Crew);
                 return;
             }
             GameKey::Char('3') => {
-                self.info_tab = InfoTab::Pack;
+                self.set_info_tab(InfoTab::Pack);
                 return;
             }
             GameKey::Char('4') => {
-                self.info_tab = InfoTab::Contracts;
+                self.set_info_tab(InfoTab::Contracts);
                 return;
             }
             GameKey::Char('s') => {
@@ -399,7 +412,7 @@ impl App {
         // forward, back, and turn in place. Deliberately the same keys rather
         // than a separate set — walking is walking, and the view makes which
         // one you're doing obvious.
-        if self.game.as_ref().is_some_and(|g| g.is_underground()) {
+        if game_of(&self.run).is_some_and(|g| g.is_underground()) {
             self.handle_stack_key(key, is_move_key);
             return;
         }
@@ -429,7 +442,9 @@ impl App {
         if !self.paused
             && let Some((dx, dy)) = step_delta(key)
         {
-            self.walk = Some(Walk::Step(dx, dy));
+            if let Some(run) = &mut self.run {
+                run.walk = Some(Walk::Step(dx, dy));
+            }
             return;
         }
 
@@ -446,7 +461,9 @@ impl App {
         // keep answering `bool`.
         let mut ground_bite = 0;
         let acted = {
-            let Some(game) = &mut self.game else { return };
+            let Some(game) = game_of_mut(&mut self.run) else {
+                return;
+            };
             match key {
                 _ if let Some((dx, dy)) = step_delta(key) => {
                     stepped(game, dx, dy, &mut ground_bite)
@@ -558,7 +575,9 @@ impl App {
         // returns before it can clear the line that explains why.
         let mut refusal = None;
         let acted = {
-            let Some(game) = &mut self.game else { return };
+            let Some(game) = game_of_mut(&mut self.run) else {
+                return;
+            };
             match key {
                 GameKey::Up | GameKey::Char('k') => {
                     game.step_forward();
@@ -673,15 +692,13 @@ impl App {
     /// does not forgive the debt a step already incurred — the same rule
     /// `spend_walk_tick`'s own tail holds for it.
     pub(crate) fn enter_battle_if_started(&mut self) -> bool {
-        let entered_battle = self
-            .game
-            .as_ref()
+        let entered_battle = game_of(&self.run)
             .map(|g| g.has_active_battle())
             .unwrap_or(false);
         if entered_battle {
             self.mode = self.opened_battle_mode();
             self.pending_sounds.push(SoundEvent::BattleStart);
-            self.walk = None;
+            self.end_walk();
         }
         entered_battle
     }
@@ -726,16 +743,20 @@ impl App {
         // `Mode::Settlement` on some later, unrelated action once the fight
         // is over, so this always calls `take_visit` and only
         // assigns the mode when no battle started.
-        if let Some(visit) = self.game.as_mut().and_then(|g| g.take_visit())
+        if let Some(visit) = game_of_mut(&mut self.run).and_then(|g| g.take_visit())
             && !entered_battle
         {
             match visit {
                 Visit::Settlement(key) => {
-                    self.pending_settlement = Some(key);
+                    if let Some(run) = &mut self.run {
+                        run.pending_settlement = Some(key);
+                    }
                     self.mode = Mode::Settlement;
                 }
                 Visit::Outpost(tile) => {
-                    self.pending_outpost = Some(tile);
+                    if let Some(run) = &mut self.run {
+                        run.pending_outpost = Some(tile);
+                    }
                     self.mode = Mode::OutpostVisit;
                 }
             }
@@ -761,7 +782,7 @@ impl App {
 
     /// `update_realtime`'s loop body: spends one clock tick on the pending
     /// walk, or idles when there is none. Split out of that loop so the
-    /// `&mut self.game` borrow a step needs can end before `after_world_action`
+    /// `game_of_mut(&mut self.run)` borrow a step needs can end before `after_world_action`
     /// and `refuse` — each `&mut self` whole — are called; that borrow-scoping
     /// is the only reason this isn't written inline there.
     ///
@@ -783,28 +804,25 @@ impl App {
     /// are outstanding, so the player waits on drag ground rather than
     /// crossing it in a burst.
     pub(crate) fn spend_walk_tick(&mut self) {
-        if self.drag_ticks_owed > 0 {
-            self.drag_ticks_owed -= 1;
-            if let Some(game) = &mut self.game {
-                game.idle_tick();
-            }
+        let Some(run) = &mut self.run else { return };
+        if run.drag_ticks_owed > 0 {
+            run.drag_ticks_owed -= 1;
+            run.game.idle_tick();
             return;
         }
-        let Some(walk) = self.walk else {
-            if let Some(game) = &mut self.game {
-                game.idle_tick();
-            }
+        let Some(walk) = run.walk else {
+            run.game.idle_tick();
             return;
         };
         let mut ground_bite = 0;
         let mut no_route = false;
         let mut drag_owed = 0;
         let acted = {
-            let Some(game) = &mut self.game else { return };
+            let game = &mut run.game;
             let before = game.current_tick();
             let acted = match walk {
                 Walk::Step(dx, dy) => {
-                    self.walk = None;
+                    run.walk = None;
                     let (acted, owed) = stepped_paced(game, dx, dy, &mut ground_bite);
                     drag_owed = owed;
                     acted
@@ -820,22 +838,22 @@ impl App {
                             // say — would otherwise be asked again next
                             // tick and answer the same `Toward` forever.
                             if game.field_pos() == before {
-                                self.walk = None;
+                                run.walk = None;
                             }
                             acted
                         }
                         TravelStep::Last(dx, dy) => {
-                            self.walk = None;
+                            run.walk = None;
                             let (acted, owed) = stepped_paced(game, dx, dy, &mut ground_bite);
                             drag_owed = owed;
                             acted
                         }
                         TravelStep::Arrived | TravelStep::Gone => {
-                            self.walk = None;
+                            run.walk = None;
                             false
                         }
                         TravelStep::NoRoute => {
-                            self.walk = None;
+                            run.walk = None;
                             no_route = true;
                             false
                         }
@@ -856,7 +874,7 @@ impl App {
             }
             acted
         };
-        self.drag_ticks_owed = drag_owed;
+        run.drag_ticks_owed = drag_owed;
         // A step that hurt the player ends the walk right here — "the
         // player should stop moving if weather is making them take
         // damage" (task B). The damage is already announced by
@@ -868,7 +886,7 @@ impl App {
         // otherwise keep walking the party across ground that is hurting
         // them.
         if ground_bite > 0 {
-            self.walk = None;
+            self.end_walk();
         }
         self.after_world_action(acted, true, ground_bite);
         if no_route {
@@ -882,9 +900,9 @@ impl App {
         //
         // `drag_ticks_owed` is left alone even here: a step onto drag
         // ground that also opened a fight still owes what it owes, and
-        // `App::install_game` is the one place that debt clears.
+        // the run being replaced or dropped is what clears that debt.
         if self.mode != Mode::Playing {
-            self.walk = None;
+            self.end_walk();
         }
     }
 }

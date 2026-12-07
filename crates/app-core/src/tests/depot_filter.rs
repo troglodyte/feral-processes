@@ -21,7 +21,13 @@ fn filter_screen(seed: u32, depots: i32) -> App {
 }
 
 fn row_of(app: &App, id: &str) -> usize {
-    let screen = app.depot_filter.as_ref().expect("the screen is open");
+    let screen = app
+        .run
+        .as_ref()
+        .unwrap()
+        .depot_filter
+        .as_ref()
+        .expect("the screen is open");
     screen
         .view
         .rows
@@ -31,7 +37,13 @@ fn row_of(app: &App, id: &str) -> usize {
 }
 
 fn allowed(app: &App, id: &str) -> bool {
-    let screen = app.depot_filter.as_ref().expect("the screen is open");
+    let screen = app
+        .run
+        .as_ref()
+        .unwrap()
+        .depot_filter
+        .as_ref()
+        .expect("the screen is open");
     screen.view.rows[row_of(app, id)].allowed
 }
 
@@ -72,14 +84,14 @@ fn deny_all_and_allow_all_write_every_row() {
     let mut app = filter_screen(3302, 1);
 
     app.handle_key(GameKey::Char('D'));
-    let screen = app.depot_filter.as_ref().unwrap();
+    let screen = app.run.as_mut().unwrap().depot_filter.as_ref().unwrap();
     assert!(
         screen.view.rows.iter().all(|r| !r.allowed),
         "deny-all closes every row"
     );
 
     app.handle_key(GameKey::Char('A'));
-    let screen = app.depot_filter.as_ref().unwrap();
+    let screen = app.run.as_mut().unwrap().depot_filter.as_ref().unwrap();
     assert!(screen.view.rows.iter().all(|r| r.allowed));
 }
 
@@ -90,7 +102,7 @@ fn the_lowercase_keys_do_nothing() {
     let mut app = filter_screen(3303, 1);
 
     app.handle_key(GameKey::Char('d'));
-    let screen = app.depot_filter.as_ref().unwrap();
+    let screen = app.run.as_mut().unwrap().depot_filter.as_ref().unwrap();
     assert!(screen.view.rows.iter().all(|r| r.allowed), "d is not D");
 }
 
@@ -119,14 +131,19 @@ fn turning_back_to_inventory_comes_up_zeroed() {
     app.handle_key(GameKey::ShiftTab);
 
     assert_eq!(app.mode, Mode::Transfer);
-    assert!(app.depot_filter.is_none());
+    assert!(app.run.as_mut().unwrap().depot_filter.is_none());
     assert!(
-        app.basket_amounts.iter().all(|n| *n == 0),
+        app.run
+            .as_mut()
+            .unwrap()
+            .basket_amounts
+            .iter()
+            .all(|n| *n == 0),
         "the basket comes back at zero"
     );
     assert_eq!(
-        app.basket_amounts.len(),
-        app.basket_rows.len(),
+        app.run.as_mut().unwrap().basket_amounts.len(),
+        app.run.as_mut().unwrap().basket_rows.len(),
         "and the two lists are written together"
     );
 }
@@ -141,6 +158,9 @@ fn a_denial_closes_the_put_on_the_picker_behind_it() {
     app.handle_key(GameKey::ShiftTab);
 
     let row = app
+        .run
+        .as_ref()
+        .unwrap()
         .basket_rows
         .iter()
         .find_map(|r| r.item().filter(|r| r.item == item(ITEM)))
@@ -170,7 +190,7 @@ fn an_empty_depot_and_an_empty_pack_still_open_the_picker() {
 
     assert_eq!(app.mode, Mode::Transfer);
     assert!(
-        app.basket_rows.is_empty(),
+        app.run.as_mut().unwrap().basket_rows.is_empty(),
         "nothing to move, and that is fine"
     );
 

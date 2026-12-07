@@ -9,6 +9,7 @@
 //! own: it is one question about one row, and a mode would owe a row in every
 //! exhaustive list for it.
 
+use crate::run::game_of_mut;
 use crate::*;
 use feral_processes_engine::ImplantView;
 use feral_processes_engine::implants::ImplantId;
@@ -34,11 +35,11 @@ impl App {
     /// Opens the screen, the hub's Splice page. The implants are the
     /// player's own, so the page needs no rig handle.
     pub(crate) fn open_splice_rig(&mut self) {
-        let Some(game) = &self.game else {
+        let Some(run) = &mut self.run else {
             return;
         };
-        self.splice_rig = Some(SpliceRigScreen {
-            view: game.implant_view(),
+        run.splice_rig = Some(SpliceRigScreen {
+            view: run.game.implant_view(),
             confirm: None,
         });
         self.menu_selected = 0;
@@ -46,24 +47,27 @@ impl App {
     }
 
     fn refresh_splice_rig(&mut self) {
-        let Some(game) = &self.game else { return };
-        if let Some(screen) = &mut self.splice_rig {
-            screen.view = game.implant_view();
+        let Some(run) = &mut self.run else {
+            return;
+        };
+        if let Some(screen) = run.splice_rig.as_mut() {
+            screen.view = run.game.implant_view();
             screen.confirm = None;
         }
-        let rows = self.splice_rig.as_ref().map_or(0, SpliceRigScreen::rows);
+        let rows = run.splice_rig.as_ref().map_or(0, SpliceRigScreen::rows);
         self.menu_selected = self.menu_selected.min(rows.saturating_sub(1));
     }
 
     pub(crate) fn handle_splice_rig_key(&mut self, key: GameKey) {
-        let Some(screen) = &self.splice_rig else {
+        let Some(screen) = self.run.as_ref().and_then(|run| run.splice_rig.as_ref()) else {
             return;
         };
         if let Some(item) = screen.confirm.clone() {
             match key {
                 GameKey::Char('Y') => self.install_splice_item(&item),
                 GameKey::Esc | GameKey::Char('N') => {
-                    if let Some(screen) = &mut self.splice_rig {
+                    if let Some(screen) = self.run.as_mut().and_then(|run| run.splice_rig.as_mut())
+                    {
                         screen.confirm = None;
                     }
                 }
@@ -104,7 +108,11 @@ impl App {
     }
 
     fn selected_splice_row(&self) -> Option<SpliceRow> {
-        let view = &self.splice_rig.as_ref()?.view;
+        let view = &self
+            .run
+            .as_ref()
+            .and_then(|run| run.splice_rig.as_ref())?
+            .view;
         let at = self.menu_selected;
         match view.installed.get(at) {
             Some(row) => Some(SpliceRow::Installed(row.id.clone())),
@@ -119,7 +127,7 @@ impl App {
     /// cap. The question is only for the player's own sake: the engine
     /// allows it either way.
     fn begin_splice_install(&mut self, item: ItemId) {
-        let Some(screen) = &mut self.splice_rig else {
+        let Some(screen) = self.run.as_mut().and_then(|run| run.splice_rig.as_mut()) else {
             return;
         };
         let load = screen
@@ -136,7 +144,9 @@ impl App {
     }
 
     fn install_splice_item(&mut self, item: &ItemId) {
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = game_of_mut(&mut self.run) else {
+            return;
+        };
         let outcome = game.install_implant(item);
         self.report(outcome);
         self.refresh_splice_rig();
@@ -144,7 +154,9 @@ impl App {
     }
 
     fn remove_splice_implant(&mut self, id: &ImplantId) {
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = game_of_mut(&mut self.run) else {
+            return;
+        };
         let outcome = game.remove_implant(id);
         self.report(outcome);
         self.refresh_splice_rig();

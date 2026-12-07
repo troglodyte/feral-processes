@@ -43,12 +43,12 @@ fn app_with_perk_points(seed: u32, perk_points: u32) -> App {
 fn app_with_points(seed: u32, stat_points: u32, perk_points: u32) -> App {
     let mut app = test_app(seed);
     let path = scratch_path("party_hub_points", seed);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let mut data = save::load_from_file(&path).unwrap();
     data.player.stat_points = stat_points;
     data.player.perk_points = perk_points;
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &test_assets_dir()).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &test_assets_dir()).unwrap()));
     let _ = std::fs::remove_file(&path);
     app
 }
@@ -323,28 +323,35 @@ fn perk_bought_and_respec_return_to_perks_in_page_with_the_row_kept() {
 fn perk_previews_are_fresh_after_a_rail_turn() {
     let mut app = app_with_perk_points(31023, 20);
     open_via_menu(&mut app, 'p', "Perks");
-    let stale = app.perk_previews.clone();
+    let stale = app.run.as_ref().unwrap().perk_previews.clone();
     // Turn away, change the perks under the page, turn back.
     app.handle_key(GameKey::Esc);
     app.handle_key(GameKey::ShiftTab);
     assert_eq!(app.mode, Mode::PartyRoutines);
-    let id = app.game.as_mut().unwrap().perk_defs()[0].id;
-    app.game
-        .as_mut()
+    let id = app.game_mut().unwrap().perk_defs()[0].id;
+    app.game_mut()
         .unwrap()
         .buy_perk(id)
         .expect("a point to spend");
     app.handle_key(GameKey::Tab);
     assert_eq!(app.mode, Mode::Perks);
 
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     let fresh: Vec<_> = game
         .perk_defs()
         .into_iter()
         .map(|def| game.preview_perk(def.id))
         .collect();
-    assert_eq!(app.perk_previews, fresh, "the rail turn refreshed them");
-    assert_ne!(app.perk_previews, stale, "and they moved with the purchase");
+    assert_eq!(
+        app.run.as_ref().unwrap().perk_previews,
+        fresh,
+        "the rail turn refreshed them"
+    );
+    assert_ne!(
+        app.run.as_ref().unwrap().perk_previews,
+        stale,
+        "and they moved with the purchase"
+    );
 }
 
 #[test]
@@ -352,21 +359,20 @@ fn i_reopening_on_perks_refreshes_the_previews() {
     let mut app = app_with_perk_points(31024, 20);
     open_via_menu(&mut app, 'p', "Perks");
     press(&mut app, &[GameKey::Esc, GameKey::Esc]);
-    let id = app.game.as_mut().unwrap().perk_defs()[0].id;
-    app.game
-        .as_mut()
+    let id = app.game_mut().unwrap().perk_defs()[0].id;
+    app.game_mut()
         .unwrap()
         .buy_perk(id)
         .expect("a point to spend");
     app.handle_key(GameKey::Char('i'));
     assert_eq!(app.mode, Mode::Perks);
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     let fresh: Vec<_> = game
         .perk_defs()
         .into_iter()
         .map(|def| game.preview_perk(def.id))
         .collect();
-    assert_eq!(app.perk_previews, fresh);
+    assert_eq!(app.run.as_ref().unwrap().perk_previews, fresh);
 }
 
 // ----- PARTY: one entry per member -----
@@ -374,7 +380,7 @@ fn i_reopening_on_perks_refreshes_the_previews() {
 /// A run owning `count` programs, every one of them stood in the party.
 fn app_with_a_party(seed: u32, count: i32) -> App {
     let mut app = app_owning_distant_programs(seed, count);
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     for pet in game.owned_pets() {
         game.add_companion(pet.entity).expect("room in the party");
     }
@@ -382,7 +388,7 @@ fn app_with_a_party(seed: u32, count: i32) -> App {
 }
 
 fn member_entities(app: &mut App) -> Vec<Entity> {
-    let mut pets = app.game.as_mut().unwrap().owned_pets();
+    let mut pets = app.game_mut().unwrap().owned_pets();
     pets.retain(|p| p.party_slot.is_some());
     pets.sort_by_key(|p| p.party_slot);
     pets.into_iter().map(|p| p.entity).collect()
@@ -418,7 +424,10 @@ fn a_member_page_acts_on_its_own_member_whatever_the_roster_row_was() {
     app.handle_key(GameKey::Down);
     app.handle_key(GameKey::Char('E'));
     assert_eq!(app.mode, Mode::CompanionEquip);
-    assert_eq!(app.pending_equip_program, Some(members[1]));
+    assert_eq!(
+        app.run.as_mut().unwrap().pending_equip_program,
+        Some(members[1])
+    );
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode, Mode::PartyMember);
     assert_eq!(app.hub_page(), Some(&HubPageKey::Member(members[1])));

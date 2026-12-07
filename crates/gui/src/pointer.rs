@@ -331,12 +331,14 @@ pub(crate) mod tests {
             tmp.join("arenas"),
             tmp.join("telemetry.jsonl"),
         );
-        app.game = feral_processes_engine::Game::new(
-            seed,
-            feral_processes_engine::DifficultyMode::Forgiving,
-            &assets,
-        )
-        .ok();
+        app.set_game_for_test(
+            feral_processes_engine::Game::new(
+                seed,
+                feral_processes_engine::DifficultyMode::Forgiving,
+                &assets,
+            )
+            .ok(),
+        );
         app.mode = Mode::Playing;
         // Leaving a hub shows whatever notice the run had waiting.
         app.handle_key(GameKey::Esc);
@@ -788,7 +790,7 @@ pub(crate) mod tests {
     #[test]
     fn a_keycap_that_closes_a_hub_does_not_also_travel() {
         let mut app = new_app(41320);
-        let start = app.game.as_ref().unwrap().player_status().position;
+        let start = app.game().unwrap().player_status().position;
         let mut both = Both::new(Some(map_layout(start)));
         app.handle_key(GameKey::Char('b'));
         assert!(app.hub_at().is_some());
@@ -803,7 +805,7 @@ pub(crate) mod tests {
             app.update_realtime(1.0 / app.world_speed.ticks_per_second());
         }
         assert_eq!(
-            app.game.as_ref().unwrap().player_status().position,
+            app.game().unwrap().player_status().position,
             start,
             "the same click travelled on the map under it"
         );
@@ -885,8 +887,8 @@ pub(crate) mod tests {
     /// of the click, on an otherwise untouched world, is guaranteed to
     /// answer the click's own later call identically.
     fn find_a_routable_offset(app: &mut App) -> ((i32, i32), (i32, i32)) {
-        let player = app.game.as_ref().unwrap().player_status().position;
-        let game = app.game.as_mut().unwrap();
+        let player = app.game().unwrap().player_status().position;
+        let game = app.game_mut().unwrap();
         for radius in 2..8 {
             for &(dx, dy) in &[(radius, 0), (-radius, 0), (0, radius), (0, -radius)] {
                 let target = (player.0 + dx, player.1 + dy);
@@ -940,7 +942,7 @@ pub(crate) mod tests {
     #[test]
     fn the_reader_answers_a_hover_after_a_rest_and_not_while_held() {
         let mut app = app_on_the_map(6601);
-        let start = app.game.as_ref().unwrap().player_status().position;
+        let start = app.game().unwrap().player_status().position;
         let layout = map_layout(start);
         let mut both = Both::new(Some(layout));
         both.settle(&mut app);
@@ -997,7 +999,7 @@ pub(crate) mod tests {
     fn a_press_and_release_within_tolerance_travels_to_the_release_tile() {
         let mut app = app_on_the_map(6501);
         let ((dx, dy), (sx, sy)) = find_a_routable_offset(&mut app);
-        let start = app.game.as_ref().unwrap().player_status().position;
+        let start = app.game().unwrap().player_status().position;
         let mut both = Both::new(Some(map_layout(start)));
         both.settle(&mut app);
 
@@ -1011,7 +1013,7 @@ pub(crate) mod tests {
         app.update_realtime(1.0 / app.world_speed.ticks_per_second());
 
         assert_eq!(
-            app.game.as_ref().unwrap().player_status().position,
+            app.game().unwrap().player_status().position,
             (start.0 + sx, start.1 + sy),
             "a press+release within tolerance must travel toward the release tile"
         );
@@ -1022,7 +1024,7 @@ pub(crate) mod tests {
     #[test]
     fn a_press_and_release_beyond_tolerance_is_not_a_click() {
         let mut app = app_on_the_map(6502);
-        let start = app.game.as_ref().unwrap().player_status().position;
+        let start = app.game().unwrap().player_status().position;
         let mut both = Both::new(Some(map_layout(start)));
         both.settle(&mut app);
 
@@ -1037,7 +1039,7 @@ pub(crate) mod tests {
         }
 
         assert_eq!(
-            app.game.as_ref().unwrap().player_status().position,
+            app.game().unwrap().player_status().position,
             start,
             "a press+release beyond tolerance must not queue a travel"
         );
@@ -1050,7 +1052,7 @@ pub(crate) mod tests {
     fn an_alt_click_on_the_map_still_travels() {
         let mut app = app_on_the_map(6503);
         let ((dx, dy), (sx, sy)) = find_a_routable_offset(&mut app);
-        let start = app.game.as_ref().unwrap().player_status().position;
+        let start = app.game().unwrap().player_status().position;
         let mut both = Both::new(Some(map_layout(start)));
         both.settle(&mut app);
 
@@ -1060,7 +1062,7 @@ pub(crate) mod tests {
         app.update_realtime(1.0 / app.world_speed.ticks_per_second());
 
         assert_eq!(
-            app.game.as_ref().unwrap().player_status().position,
+            app.game().unwrap().player_status().position,
             (start.0 + sx, start.1 + sy),
             "Alt+click on the map did not travel"
         );
@@ -1072,7 +1074,7 @@ pub(crate) mod tests {
     #[test]
     fn a_frame_over_the_pane_sets_the_apps_hover_tile_and_off_it_clears_it() {
         let mut app = app_on_the_map(6701);
-        let start = app.game.as_ref().unwrap().player_status().position;
+        let start = app.game().unwrap().player_status().position;
         let layout = map_layout(start);
         let mut both = Both::new(Some(layout));
         both.settle(&mut app);
@@ -1097,12 +1099,11 @@ pub(crate) mod tests {
             if app.tactical_player_turn() {
                 break;
             }
-            assert!(app.game.as_mut().unwrap().tactical_ai_turn());
+            assert!(app.game_mut().unwrap().tactical_ai_turn());
         }
         assert!(app.tactical_player_turn(), "the player's turn never came");
         let hostile = app
-            .game
-            .as_mut()
+            .game_mut()
             .unwrap()
             .tactical_view()
             .unwrap()
@@ -1116,7 +1117,7 @@ pub(crate) mod tests {
             ..Default::default()
         });
         assert!(
-            app.tactical_target.is_some(),
+            app.run.as_ref().unwrap().tactical_target.is_some(),
             "the primary click marked nothing"
         );
 
@@ -1127,7 +1128,8 @@ pub(crate) mod tests {
         both.frame(&mut app, Frame::at(x, y, 0.25).release().secondary());
 
         assert_eq!(
-            app.tactical_target, None,
+            app.run.as_ref().unwrap().tactical_target,
+            None,
             "the secondary click never reached app-core"
         );
     }

@@ -29,7 +29,7 @@ pub(crate) fn app_wearing_weapon(
     let assets_dir = test_assets_dir();
     let mut app = test_app(seed);
     let path = scratch_path("gear", seed);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
 
     let mut data = save::load_from_file(&path).unwrap();
     data.player.inventory = inventory
@@ -43,7 +43,7 @@ pub(crate) fn app_wearing_weapon(
     data.zone = zone;
     save::save_to_file(&path, &data).unwrap();
 
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
     app.mode = Mode::Playing;
     app
@@ -62,7 +62,7 @@ pub(crate) fn app_carrying_affixed_gear(seed: u32, item: &str, affix: &str, zone
     let assets_dir = test_assets_dir();
     let mut app = test_app(seed);
     let path = scratch_path("affixed", seed);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
 
     let mut data = save::load_from_file(&path).unwrap();
     data.zone = zone;
@@ -80,7 +80,7 @@ pub(crate) fn app_carrying_affixed_gear(seed: u32, item: &str, affix: &str, zone
     )];
     save::save_to_file(&path, &data).unwrap();
 
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
     app.mode = Mode::Playing;
     app
@@ -131,7 +131,7 @@ pub(crate) fn app_at_a_contract_broker(seed: u32, underground: bool) -> App {
     let mut app = test_app(seed);
     let path = scratch_path("broker", seed);
     found_the_base(&mut app);
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     game.save(&path).unwrap();
 
     let mut data = save::load_from_file(&path).unwrap();
@@ -177,7 +177,7 @@ pub(crate) fn app_at_a_contract_broker(seed: u32, underground: bool) -> App {
     };
     data.locale = locale;
     save::save_to_file(&path, &data).unwrap();
-    app.game = Game::load(&path, &assets_dir).ok();
+    app.set_game_for_test(Game::load(&path, &assets_dir).ok());
     let _ = std::fs::remove_file(&path);
     // The Broker fixtures are all about the *board*, and a run still running
     // the onboarding chain has an empty one by design.
@@ -198,7 +198,7 @@ pub(crate) fn app_at_a_contract_broker(seed: u32, underground: bool) -> App {
 /// is exactly what the screen colours on.
 pub(crate) fn skip_tutorial(app: &mut App) {
     let path = scratch_path("skip_tutorial", 0);
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     let ids: Vec<_> = game
         .contract_catalogue()
         .into_iter()
@@ -222,7 +222,7 @@ pub(crate) fn skip_tutorial(app: &mut App) {
     // The install the app was built with, not `test_assets_dir()` — they are
     // the same today, and a modded fixture is what would tell them apart.
     let assets = app.assets_dir.clone();
-    app.game = Game::load(&path, &assets).ok();
+    app.set_game_for_test(Game::load(&path, &assets).ok());
     let _ = std::fs::remove_file(&path);
 }
 
@@ -235,13 +235,13 @@ pub(crate) fn skip_tutorial(app: &mut App) {
 /// answer a question about the contracts screen with a battle.
 pub(crate) fn walk_far_from_the_base(app: &mut App) {
     let path = scratch_path("off_base", 0);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let mut data = save::load_from_file(&path).unwrap();
     // Past the pocket's floor: being off the floor is the whole of being off
     // the base.
     stand_save_on_field(&mut data, TEST_POCKET_HALF_WIDTH + 10, 0);
     save::save_to_file(&path, &data).unwrap();
-    app.game = Game::load(&path, &test_assets_dir()).ok();
+    app.set_game_for_test(Game::load(&path, &test_assets_dir()).ok());
     let _ = std::fs::remove_file(&path);
 }
 
@@ -265,7 +265,7 @@ pub(crate) fn app_beside_depots(seed: u32, depots: i32, filled: u32, pack: &[(&s
     let path = scratch_path("deposit", seed);
     let _cleanup = RemoveOnDrop(&path);
     found_the_base(&mut app);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
 
     let mut data = save::load_from_file(&path).unwrap();
     let ballast = if filled > 0 {
@@ -310,7 +310,7 @@ pub(crate) fn app_beside_depots(seed: u32, depots: i32, filled: u32, pack: &[(&s
     stand_save_on_field(&mut data, 0, 0);
     save::save_to_file(&path, &data).unwrap();
 
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     app.mode = Mode::Playing;
     app
 }
@@ -342,7 +342,7 @@ pub(crate) fn app_beside_a_rebuild_site(seed: u32, depot: bool) -> App {
     let mut app = app_in_base_with_programs(seed, 2);
     let path = scratch_path("rebuild_site", seed);
     let _cleanup = RemoveOnDrop(&path);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let mut data = save::load_from_file(&path).unwrap();
     data.build_sites.push(save::BuildSiteSave {
         position: (1, 0),
@@ -381,7 +381,7 @@ pub(crate) fn app_beside_a_rebuild_site(seed: u32, depot: bool) -> App {
         });
     }
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &test_assets_dir()).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &test_assets_dir()).unwrap()));
     app.mode = Mode::Playing;
     app
 }
@@ -392,13 +392,13 @@ pub(crate) fn app_beside_two_rebuild_sites(seed: u32) -> App {
     let mut app = app_beside_a_rebuild_site(seed, false);
     let path = scratch_path("two_sites", seed);
     let _cleanup = RemoveOnDrop(&path);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let mut data = save::load_from_file(&path).unwrap();
     let mut second = data.build_sites[0].clone();
     second.position = (0, -1);
     data.build_sites.push(second);
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &test_assets_dir()).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &test_assets_dir()).unwrap()));
     app.mode = Mode::Playing;
     app
 }
@@ -415,7 +415,7 @@ pub(crate) fn app_in_base_with_a_research_node(seed: u32) -> App {
     let mut app = test_app(seed);
     let path = scratch_path("research_base", seed);
     found_the_base(&mut app);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let _cleanup = RemoveOnDrop(&path);
 
     let mut data = save::load_from_file(&path).unwrap();
@@ -454,7 +454,7 @@ pub(crate) fn app_in_base_with_a_research_node(seed: u32) -> App {
         });
     }
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     stand_in_base(&mut app);
     app
 }
@@ -476,7 +476,7 @@ pub(crate) fn app_in_base_with_routine_tree_open(seed: u32) -> App {
     let mut app = test_app(seed);
     let path = scratch_path("routine_tree_open", seed);
     found_the_base(&mut app);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let _cleanup = RemoveOnDrop(&path);
 
     let mut data = save::load_from_file(&path).unwrap();
@@ -505,7 +505,7 @@ pub(crate) fn app_in_base_with_routine_tree_open(seed: u32) -> App {
         study_yield: None,
     });
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     stand_in_base(&mut app);
     app
 }
@@ -526,12 +526,12 @@ pub(crate) fn app_in_base(seed: u32) -> App {
 /// fixture whose test fuses two programs needs this call first.
 pub(crate) fn mark_researched(app: &mut App, id: &str) {
     let path = scratch_path("mark_researched", 0);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let _cleanup = RemoveOnDrop(&path);
     let mut data = save::load_from_file(&path).unwrap();
     data.researched.push(id.to_string());
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &test_assets_dir()).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &test_assets_dir()).unwrap()));
 }
 
 /// Adds one tamed program to `app`'s roster, caught at `zone` — the one
@@ -549,7 +549,7 @@ pub(crate) fn app_beside_stocked_machines(seed: u32, stock: &[(&str, u32)]) -> A
     let path = scratch_path("collect", seed);
     let _cleanup = RemoveOnDrop(&path);
     found_the_base(&mut app);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
 
     let mut data = save::load_from_file(&path).unwrap();
     let output: Vec<(feral_processes_engine::items::ItemId, u32)> = stock
@@ -584,7 +584,7 @@ pub(crate) fn app_beside_stocked_machines(seed: u32, stock: &[(&str, u32)]) -> A
     stand_save_on_field(&mut data, 0, 0);
     save::save_to_file(&path, &data).unwrap();
 
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     app.mode = Mode::Playing;
     app
 }
@@ -655,7 +655,7 @@ pub(super) fn app_at_a_bench(
     let mut app = test_app(seed);
     let path = scratch_path(kind, seed);
     found_the_base(&mut app);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let _cleanup = RemoveOnDrop(&path);
 
     let mut data = save::load_from_file(&path).unwrap();
@@ -692,7 +692,7 @@ pub(super) fn app_at_a_bench(
         data.player.weapon_wear = wear;
     }
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &test_assets_dir()).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &test_assets_dir()).unwrap()));
     stand_in_base(&mut app);
     app
 }
@@ -723,7 +723,7 @@ pub(crate) fn app_inside_a_base_with_a_production_line(seed: u32) -> App {
     let assets_dir = test_assets_dir();
     let mut app = app_inside_a_small_base_with_programs(seed, false, 1);
     let path = scratch_path("line_base", seed);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let mut data = save::load_from_file(&path).unwrap();
     let substrate_factory = save::StructureSave {
         recipe: Some("blank_substrate".into()),
@@ -750,7 +750,7 @@ pub(crate) fn app_inside_a_base_with_a_production_line(seed: u32) -> App {
     };
     data.structures.push(substrate_factory);
     save::save_to_file(&path, &data).unwrap();
-    app.game = Game::load(&path, &assets_dir).ok();
+    app.set_game_for_test(Game::load(&path, &assets_dir).ok());
     let _ = std::fs::remove_file(&path);
     app
 }
@@ -775,7 +775,7 @@ pub(crate) fn app_with_a_breeding_bay(seed: u32, seeds: u32, first_resting: bool
     let mut app = app_inside_a_small_base_with_programs(seed, false, 2);
     let assets_dir = test_assets_dir();
     let path = scratch_path("breeding_bay", seed);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let mut data = save::load_from_file(&path).unwrap();
     data.structures.push(save::StructureSave {
         recipe: None,
@@ -810,7 +810,7 @@ pub(crate) fn app_with_a_breeding_bay(seed: u32, seeds: u32, first_resting: bool
     // Beside the bay, so `[c]` finds it.
     stand_save_on_field(&mut data, 0, 0);
     save::save_to_file(&path, &data).unwrap();
-    app.game = Game::load(&path, &assets_dir).ok();
+    app.set_game_for_test(Game::load(&path, &assets_dir).ok());
     let _ = std::fs::remove_file(&path);
     app.mode = Mode::Playing;
     app
@@ -819,15 +819,14 @@ pub(crate) fn app_with_a_breeding_bay(seed: u32, seeds: u32, first_resting: bool
 /// Opens the bay's sheet the way inspecting it does.
 pub(crate) fn open_the_bay_sheet(app: &mut App) -> Entity {
     let bay = app
-        .game
-        .as_mut()
+        .game_mut()
         .unwrap()
         .structure_report()
         .into_iter()
         .find(|s| s.label == "Breeding Bay")
         .expect("the fixture builds a bay")
         .entity;
-    app.pending_structure_manifest = Some(bay);
+    app.run.as_mut().unwrap().pending_structure_manifest = Some(bay);
     app.mode = Mode::StructureManifest;
     bay
 }
@@ -839,7 +838,7 @@ pub(crate) fn app_beside_a_machine_west_and_a_depot_east(seed: u32) -> App {
     let mut app = app_beside_a_machine(seed, "factory", None);
     let path = scratch_path("machine_west_depot_east", seed);
     let _cleanup = RemoveOnDrop(&path);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let mut data = save::load_from_file(&path).unwrap();
     let factory = data
         .structures
@@ -871,7 +870,7 @@ pub(crate) fn app_beside_a_machine_west_and_a_depot_east(seed: u32) -> App {
         study_yield: None,
     });
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &test_assets_dir()).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &test_assets_dir()).unwrap()));
     app.mode = Mode::Playing;
     app
 }
@@ -883,7 +882,7 @@ pub(crate) fn app_between_a_depot_and_a_machine(seed: u32) -> App {
     let mut app = app_beside_a_machine(seed, "factory", None);
     let path = scratch_path("depot_and_machine", seed);
     let _cleanup = RemoveOnDrop(&path);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let mut data = save::load_from_file(&path).unwrap();
     data.structures.push(save::StructureSave {
         recipe: None,
@@ -909,7 +908,7 @@ pub(crate) fn app_between_a_depot_and_a_machine(seed: u32) -> App {
         study_yield: None,
     });
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &test_assets_dir()).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &test_assets_dir()).unwrap()));
     app.mode = Mode::Playing;
     app
 }
@@ -921,7 +920,7 @@ pub(crate) fn app_beside_a_machine_and_two_depots(seed: u32) -> App {
     let mut app = app_between_a_depot_and_a_machine(seed);
     let path = scratch_path("machine_and_two_depots", seed);
     let _cleanup = RemoveOnDrop(&path);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let mut data = save::load_from_file(&path).unwrap();
     data.structures.push(save::StructureSave {
         recipe: None,
@@ -947,7 +946,7 @@ pub(crate) fn app_beside_a_machine_and_two_depots(seed: u32) -> App {
         study_yield: None,
     });
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &test_assets_dir()).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &test_assets_dir()).unwrap()));
     app.mode = Mode::Playing;
     app
 }
@@ -959,7 +958,7 @@ pub(crate) fn app_beside_a_set_machine_holding_output(seed: u32) -> App {
     let mut app = app_beside_a_machine(seed, "factory", Some("bytecode_block"));
     let path = scratch_path("machine_with_output", seed);
     let _cleanup = RemoveOnDrop(&path);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let mut data = save::load_from_file(&path).unwrap();
     let factory = data
         .structures
@@ -968,7 +967,7 @@ pub(crate) fn app_beside_a_set_machine_holding_output(seed: u32) -> App {
         .expect("the factory from app_beside_a_machine");
     factory.stock_output = vec![(ItemId::from("bytecode_block"), 3)];
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &test_assets_dir()).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &test_assets_dir()).unwrap()));
     app.mode = Mode::Playing;
     app
 }
@@ -982,7 +981,7 @@ pub(crate) fn app_beside_a_machine(seed: u32, kind: &str, recipe: Option<&str>) 
     let mut app = test_app(seed);
     let path = scratch_path("machine", seed);
     found_the_base(&mut app);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
 
     let mut data = save::load_from_file(&path).unwrap();
     stand_save_on_field(&mut data, 0, 0);
@@ -1011,7 +1010,7 @@ pub(crate) fn app_beside_a_machine(seed: u32, kind: &str, recipe: Option<&str>) 
     });
     save::save_to_file(&path, &data).unwrap();
 
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
     app.mode = Mode::Playing;
     app
@@ -1031,8 +1030,7 @@ pub(crate) fn type_text(app: &mut App, text: &str) {
 pub(crate) fn app_with_a_stalled_base_ai(seed: u32) -> App {
     let mut app = app_in_base_with_a_research_node(seed);
     tame_program_at_zone(&mut app, 1);
-    app.game
-        .as_mut()
+    app.game_mut()
         .unwrap()
         .dev_fuse_base_ai(true)
         .expect("a staff program and a Research Station stand");

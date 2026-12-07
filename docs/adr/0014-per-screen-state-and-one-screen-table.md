@@ -1,15 +1,15 @@
 # 0014 Per-screen state and one exhaustive screen table
 
-- Status: Proposed
-- Decided by: Claude — proposed, awaiting the user
-- Date: 2026-10-21
+- Status: Agreed
+- Decided by: Claude, delegated by the user
+- Date: 2026-10-21 (agreed 2026-12-07)
 - Pattern: State; table-driven dispatch
 
 ## Context
 
-`Mode` (`crates/app-core/src/lib.rs`) is a plain id with about 158 variants, and the data a screen needs — `pending_craft`, `fuse_name_input`, `pending_plot` and their kin — sits on `App` beside it.
+`Mode` (`crates/app-core/src/lib.rs`) is a plain id with 178 variants, and the data a screen needs — `pending_craft`, `fuse_name_input`, `pending_plot` and their kin — sits on `App` beside it.
 So a screen can be open without its data.
-Handlers recover with "missing data, go back to the map", and the gui census in `render::tests` keeps `NEEDS_PENDING_STATE`, a hand list of 29 screens it cannot draw from a fresh `App`.
+Handlers recover with "missing data, go back to the map", and the gui census in `render::tests` keeps `NEEDS_PENDING_STATE`, a hand list of 42 screens it cannot draw from a fresh `App`.
 
 What a mode is, is spread over several lists: the census's `ALL_MODES`, `Mode::is_battle`, the Shift/Ctrl fold list, `needs_status_banner`, `hub_of`, and `render::draw_mode_overlay`'s match with its `_ => {}` arm.
 A missed entry in some of these is silent.
@@ -17,6 +17,8 @@ A missed entry in some of these is silent.
 Hubs already solved this for their own screens.
 Since 2026-10-20 a hub is a `HubKind` impl in its own module, `App::handle_hub_nav` is the one nav rule, and gui names no hub.
 `RigToolScreen` and `DepotFilterScreen` already keep their state in a per-screen struct.
+
+Between 2026-10-21 and 2026-12-07 `Mode` grew from about 158 variants to 178 and `NEEDS_PENDING_STATE` from 29 to 42, so the cost rises with every feature.
 
 Split out of [0006](0006-per-screen-state-and-a-per-run-struct.md), part (b).
 

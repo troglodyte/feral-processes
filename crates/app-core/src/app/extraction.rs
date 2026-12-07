@@ -7,7 +7,7 @@
 use crate::*;
 
 impl App {
-    /// Two phases sharing one `Mode`, `App::pending_downed_program_index`
+    /// Two phases sharing one `Mode`, `Run::pending_downed_program_index`
     /// the whole difference — `None` is the list, `Some(index)` is that
     /// row's tool-and-yield page. Not `Mode::Develop`'s two-`Mode` shape:
     /// there is no per-tier ladder here to keep apart from the list.
@@ -21,26 +21,30 @@ impl App {
         // Only reached with a program picked: the hub nav takes Esc and Left
         // on the list itself and steps them to the rail.
         if matches!(key, GameKey::Esc | GameKey::Left) {
-            self.pending_downed_program_index = None;
+            if let Some(run) = &mut self.run {
+                run.pending_downed_program_index = None;
+            }
             self.menu_selected = 0;
             return;
         }
-        match self.pending_downed_program_index {
+        match self
+            .run
+            .as_ref()
+            .and_then(|run| run.pending_downed_program_index)
+        {
             None => {
-                let Some(len) = self.game.as_ref().map(|g| g.downed_program_rows().len()) else {
+                let Some(len) = self.game().map(|g| g.downed_program_rows().len()) else {
                     return;
                 };
                 if let Some(idx) = self.selected_index(key, len) {
-                    self.pending_downed_program_index = Some(idx);
+                    if let Some(run) = &mut self.run {
+                        run.pending_downed_program_index = Some(idx);
+                    }
                     self.menu_selected = 0;
                 }
             }
             Some(program_index) => {
-                let Some(options) = self
-                    .game
-                    .as_ref()
-                    .map(|g| g.extraction_options(program_index))
-                else {
+                let Some(options) = self.game().map(|g| g.extraction_options(program_index)) else {
                     return;
                 };
                 if options.is_empty() {
@@ -57,8 +61,7 @@ impl App {
                 // no way for the two to disagree about which tool a
                 // highlighted row means.
                 let outcome = self
-                    .game
-                    .as_mut()
+                    .game_mut()
                     .unwrap()
                     .extract_program(program_index, &tool_id);
                 self.report(outcome);
@@ -66,7 +69,9 @@ impl App {
                 // and on a refusal (game over, a battle opening under the
                 // player) the tool page for it is no longer a page worth
                 // being on.
-                self.pending_downed_program_index = None;
+                if let Some(run) = &mut self.run {
+                    run.pending_downed_program_index = None;
+                }
                 self.menu_selected = 0;
             }
         }

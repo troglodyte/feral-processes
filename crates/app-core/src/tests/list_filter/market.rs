@@ -15,7 +15,7 @@ fn open(credits: u32) -> App {
 }
 
 fn view(app: &mut App) -> StackMarketView {
-    app.game.as_mut().unwrap().stack_market().unwrap()
+    app.game_mut().unwrap().stack_market().unwrap()
 }
 
 /// The leading run of a row name that the filter can be typed from (the
@@ -79,7 +79,16 @@ fn shift_sell_and_inspect_use_the_filtered_cargo_row() {
 
     app.handle_key(GameKey::Char('I'));
     assert_eq!(app.mode, Mode::ItemDescribe);
-    assert_eq!(app.pending_inspect.as_ref().unwrap().copy, last.copy);
+    assert_eq!(
+        app.run
+            .as_mut()
+            .unwrap()
+            .pending_inspect
+            .as_ref()
+            .unwrap()
+            .copy,
+        last.copy
+    );
     app.handle_key(GameKey::Enter);
     assert_eq!(app.mode, Mode::StackMarket);
     assert_eq!(app.menu_selected, pos, "filter and highlight come back");

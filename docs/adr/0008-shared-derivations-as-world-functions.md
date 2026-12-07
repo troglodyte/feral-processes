@@ -1,8 +1,8 @@
 # 0008 Shared derivations are functions of `&World`
 
-- Status: Proposed
-- Decided by: Claude — proposed, awaiting the user
-- Date: 2026-10-16 (narrowed 2026-10-21)
+- Status: Agreed
+- Decided by: Claude, delegated by the user
+- Date: 2026-10-16 (narrowed 2026-10-21; agreed 2026-12-07)
 - Pattern: Shared pure function
 - Depends on: [0005](0005-engine-queries-take-self-not-mut-self.md)
 

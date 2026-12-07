@@ -91,7 +91,7 @@ impl App {
         let offers = view.offers.len();
         let mut proceeds = 0u32;
         let mut claimed = 0u32;
-        for (i, n) in self.caravan_amounts.iter().enumerate() {
+        for (i, n) in self.caravan_amounts().iter().enumerate() {
             match caravan_row(i, offers, view.sells.len()) {
                 Some(CaravanRow::Sell(s)) => {
                     proceeds = proceeds.saturating_add(view.sells[s].unit_price * n);
@@ -154,7 +154,7 @@ impl App {
     /// Why the Trader tab has no wagon to deal with, `None` when it has
     /// one. The tab's empty line and its keys' refusal are this sentence.
     pub fn trader_absence(&mut self) -> Option<&'static str> {
-        let game = self.game.as_mut()?;
+        let game = self.game_mut()?;
         match game.caravan_reach() {
             CaravanReach::AtCaravan => None,
             CaravanReach::NoCaravan => Some(NO_TRADER),
@@ -165,14 +165,18 @@ impl App {
 
     pub(crate) fn handle_caravan_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.caravan_amounts.clear();
+            if let Some(run) = &mut self.run {
+                run.caravan_amounts.clear();
+            }
             self.close_screen();
             return;
         }
-        let Some(view) = self.game.as_mut().and_then(|g| g.caravan_view()) else {
+        let Some(view) = self.game_mut().and_then(|g| g.caravan_view()) else {
             // No wagon to deal with: the Trader tab says why and has no rows
             // to act on, so a key that would act says it again.
-            self.caravan_amounts.clear();
+            if let Some(run) = &mut self.run {
+                run.caravan_amounts.clear();
+            }
             let browsing = matches!(
                 key,
                 GameKey::Up | GameKey::Down | GameKey::PageUp | GameKey::PageDown
@@ -187,8 +191,10 @@ impl App {
         // that does not tick — which is all of them but Enter. The two lists
         // cannot move without a tick, so index alignment holds by
         // construction rather than by a check.
-        if self.caravan_amounts.len() != total {
-            self.caravan_amounts = vec![0; total];
+        if self.caravan_amounts().len() != total
+            && let Some(run) = &mut self.run
+        {
+            run.caravan_amounts = vec![0; total];
         }
         // A cursor past the end must resolve to a row rather than index off
         // it, and it gets there on its own: a committed basket drops bought
@@ -203,11 +209,19 @@ impl App {
                 self.scroll(key, total)
             }
             GameKey::Enter => self.commit_caravan_basket(&view),
-            GameKey::Char('N') => self.caravan_amounts.iter_mut().for_each(|n| *n = 0),
+            GameKey::Char('N') => {
+                if let Some(run) = &mut self.run {
+                    run.caravan_amounts.iter_mut().for_each(|n| *n = 0);
+                }
+            }
             GameKey::Char('A') => {
                 for row in 0..total {
                     let want = self.caravan_sell_available(&view, row);
-                    if let Some(n) = self.caravan_amounts.get_mut(row) {
+                    if let Some(n) = self
+                        .run
+                        .as_mut()
+                        .and_then(|run| run.caravan_amounts.get_mut(row))
+                    {
                         *n = want;
                     }
                 }
@@ -243,11 +257,15 @@ impl App {
     /// rather than as the number it is allowed.
     fn edit_caravan_row(&mut self, view: &CaravanView, f: impl FnOnce(u32, u32) -> u32) {
         let row = self.menu_selected;
-        if row >= self.caravan_amounts.len() {
+        if row >= self.caravan_amounts().len() {
             return;
         }
         let ceiling = self.caravan_ceiling(view, row);
-        if let Some(n) = self.caravan_amounts.get_mut(row) {
+        if let Some(n) = self
+            .run
+            .as_mut()
+            .and_then(|run| run.caravan_amounts.get_mut(row))
+        {
             *n = f(*n, ceiling).min(ceiling);
         }
     }
@@ -256,7 +274,7 @@ impl App {
     fn commit_caravan_basket(&mut self, view: &CaravanView) {
         let mut sells = Vec::new();
         let mut buys = Vec::new();
-        for (i, n) in self.caravan_amounts.iter().enumerate() {
+        for (i, n) in self.caravan_amounts().iter().enumerate() {
             if *n == 0 {
                 continue;
             }
@@ -266,7 +284,7 @@ impl App {
                 None => {}
             }
         }
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let outcome = game.commit_caravan_basket(sells, buys);
         let committed = outcome.is_ok();
         match outcome {
@@ -282,8 +300,8 @@ impl App {
         // Cleared only on a commit that landed: a refused basket is what the
         // player has to fix, and clearing it would delete the thing the
         // refusal is about.
-        if committed {
-            self.caravan_amounts.clear();
+        if committed && let Some(run) = &mut self.run {
+            run.caravan_amounts.clear();
         }
         self.close_if_gone();
     }
@@ -296,12 +314,10 @@ impl App {
         if self.mode == Mode::GameOver {
             return;
         }
-        if self
-            .game
-            .as_mut()
-            .is_some_and(|g| g.caravan_view().is_none())
+        if self.game_mut().is_some_and(|g| g.caravan_view().is_none())
+            && let Some(run) = &mut self.run
         {
-            self.caravan_amounts.clear();
+            run.caravan_amounts.clear();
         }
     }
 }

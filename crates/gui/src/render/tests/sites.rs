@@ -21,12 +21,12 @@ const LONG_NAME: &str =
 fn sites_app() -> App {
     use feral_processes_engine::save;
     let mut app = census_app();
-    let (px, py) = app.game.as_ref().unwrap().field_pos().unwrap();
+    let (px, py) = app.game().unwrap().field_pos().unwrap();
     let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let nth = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let path = std::env::temp_dir().join(format!("fp_gui_sites_{}_{nth}.bin", std::process::id()));
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let mut data = save::load_from_file(&path).unwrap();
     data.settlements.0.clear();
     data.outposts.clear();
@@ -71,7 +71,9 @@ fn sites_app() -> App {
         });
     }
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(feral_processes_engine::Game::load(&path, &root.join("assets")).unwrap());
+    app.set_game_for_test(Some(
+        feral_processes_engine::Game::load(&path, &root.join("assets")).unwrap(),
+    ));
     let _ = std::fs::remove_file(&path);
     app
 }
@@ -151,13 +153,14 @@ fn every_sites_tab_draws_as_many_selectable_rows_as_app_core_counts() {
             for _ in 0..6 {
                 let site = app.held_site();
                 let expect = app.sites_row_count();
-                let game = app.game.as_mut().unwrap();
-                let rows = site_rows(game, app.mode, site, 0);
+                let mode = app.mode;
+                let game = app.game_mut().unwrap();
+                let rows = site_rows(game, mode, site, 0);
                 assert_eq!(
                     selectable(&rows),
                     expect,
                     "{:?} at {site:?} draws a different number of rows than app-core counts",
-                    app.mode
+                    mode
                 );
                 seen += 1;
                 n += 1;
@@ -385,8 +388,7 @@ fn every_sites_tab_draws_a_refusal_once() {
 fn the_rail_elides_a_longest_outpost_name_and_no_coordinates_show() {
     let mut app = sites_app();
     let longest = "W".repeat(feral_processes_engine::tuning::OUTPOST_NAME_MAX);
-    app.game
-        .as_mut()
+    app.game_mut()
         .unwrap()
         .rename_outpost((520, 500), &longest)
         .unwrap();

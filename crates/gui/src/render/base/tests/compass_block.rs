@@ -8,7 +8,7 @@ fn shapes_with_compass(point: bool) -> (Vec<bevy_egui::egui::epaint::ClippedShap
     let mut app = playing_app();
     let mut arrow = ' ';
     if point {
-        let game = app.game.as_mut().expect("a game");
+        let game = app.game_mut().expect("a game");
         let first = game.compass_targets().first().cloned();
         arrow = first.as_ref().map(|r| r.arrow).unwrap_or(' ');
         game.set_compass_bearing(first.map(|r| r.target));
@@ -62,7 +62,7 @@ fn the_block_names_the_destination_and_points_home_with_none_picked() {
 
     let home = {
         let mut app = playing_app();
-        let game = app.game.as_mut().expect("a game");
+        let game = app.game_mut().expect("a game");
         let rows = game.compass_targets();
         let home = rows
             .iter()

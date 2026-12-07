@@ -89,7 +89,7 @@ impl App {
             self.mode = Mode::Playing;
             return;
         }
-        let Some(view) = self.game.as_mut().and_then(|g| g.stack_market()) else {
+        let Some(view) = self.game_mut().and_then(|g| g.stack_market()) else {
             // The stall was bought out by the purchase that just landed.
             self.mode = Mode::Playing;
             return;
@@ -147,14 +147,14 @@ impl App {
     /// What may be bought is decided by `Game`, exactly as `execute_trade`
     /// does for the surface — this only reports the answer.
     fn buy_market_offer(&mut self, index: usize) {
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let outcome = game.buy_market_offer(index);
         self.report(outcome);
         self.close_if_bought_out();
     }
 
     fn sell_to_market(&mut self, copy: GearCopy, qty: u32) {
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let outcome = game.sell_to_market(copy, qty);
         self.report(outcome);
         self.close_if_bought_out();
@@ -169,11 +169,7 @@ impl App {
         if self.mode == Mode::GameOver {
             return;
         }
-        if self
-            .game
-            .as_mut()
-            .is_some_and(|g| g.stack_market().is_none())
-        {
+        if self.game_mut().is_some_and(|g| g.stack_market().is_none()) {
             self.mode = Mode::Playing;
         }
     }

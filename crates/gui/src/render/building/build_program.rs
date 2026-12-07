@@ -9,7 +9,7 @@ use super::*;
 /// the same door that list used, so the figure did not move when the screen
 /// under it did.
 pub(super) fn upgrade_cost_display(app: &mut App, structure: Entity) -> Vec<String> {
-    let Some(game) = app.game.as_mut() else {
+    let Some(game) = app.game_mut() else {
         return Vec::new();
     };
     let Some(cost) = game.upgrade_cost(structure) else {
@@ -141,7 +141,7 @@ pub(crate) fn build_program_rows(
 }
 
 /// The picker `Mode::BuildProgram` draws: which program pays for the order
-/// `App::pending_build` is holding.
+/// `Run::pending_build` is holding.
 ///
 /// The empty list goes out through `draw_popup`'s refusal argument rather
 /// than as a `Row`, which is what keeps it off the `Row::Item` span

@@ -13,7 +13,7 @@ fn the_fuse_picker_offers_owned_programs_parked_far_from_the_player() {
     let mut app = app_owning_distant_programs(740, 2);
     mark_researched(&mut app, "program_refactoring");
     assert_eq!(
-        app.game.as_mut().unwrap().owned_pets().len(),
+        app.game_mut().unwrap().owned_pets().len(),
         2,
         "fixture should hand the player exactly two programs to fuse"
     );
@@ -39,7 +39,7 @@ fn the_fuse_picker_offers_owned_programs_parked_far_from_the_player() {
     assert_eq!(app.status_line, None, "the fusion should not be refused");
     assert_eq!(app.mode, Mode::Playing);
     assert_eq!(
-        app.game.as_mut().unwrap().owned_pets().len(),
+        app.game_mut().unwrap().owned_pets().len(),
         1,
         "both inputs are consumed and one fused program remains"
     );

@@ -181,7 +181,7 @@ fn base_report_marks_are_its_flags() {
     ];
     let mut any_marked = false;
     for app in &apps {
-        let flags = app.game.as_ref().unwrap().base_report_flags();
+        let flags = app.game().unwrap().base_report_flags();
         let pages = rail(app, Hub::Base);
         for (title, _, marked) in &pages {
             match BASE_REPORT_PAGES.iter().position(|p| p.title == *title) {
@@ -411,7 +411,7 @@ fn a_held_key_that_left_the_rail_is_forgotten_on_reopen() {
     // The bay is gone: the remembered Breed page is not on the rail.
     let mut app = app_inside_a_small_base_with_programs(41061, false, 2);
     let breed = HubPageKey::Named("Breed");
-    app.hub_last[Hub::Base.slot()] = Some((breed, Mode::Breed));
+    app.run.as_mut().unwrap().hub_last[Hub::Base.slot()] = Some((breed, Mode::Breed));
     app.handle_key(GameKey::Char('b'));
     assert_eq!(app.hub_at(), Some((Hub::Base, 0, 0)));
 

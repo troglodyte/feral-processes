@@ -18,12 +18,12 @@ fn the_programs_page_opens_the_develop_picker_and_esc_backs_all_the_way_out() {
 
     pick_row(&mut app, 0);
     assert_eq!(app.mode, Mode::DevelopProgram);
-    assert!(app.pending_develop_target.is_some());
+    assert!(app.run.as_ref().unwrap().pending_develop_target.is_some());
 
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode, Mode::Develop, "Esc backs out one page");
     assert!(
-        app.pending_develop_target.is_none(),
+        app.run.as_ref().unwrap().pending_develop_target.is_none(),
         "and forgets which program was picked, or the next visit develops the old one"
     );
     app.handle_key(GameKey::Esc);
@@ -36,7 +36,7 @@ fn the_programs_page_opens_the_develop_picker_and_esc_backs_all_the_way_out() {
 fn the_develop_row_is_hidden_with_no_programs_to_develop() {
     let mut none = test_app(4080);
     assert!(
-        none.game.as_mut().unwrap().owned_pets().is_empty(),
+        none.game_mut().unwrap().owned_pets().is_empty(),
         "test premise: a fresh run owns no programs yet"
     );
     let rows: Vec<_> = party_rows(&mut none)
@@ -63,12 +63,12 @@ fn opening_a_ring_from_the_screen_spends_the_rings_and_holds_the_page() {
     let mut app = app_ready_to_develop(81);
     open_via_menu(&mut app, 'p', "Develop a program");
     pick_row(&mut app, 0);
-    let target = app.pending_develop_target.unwrap();
+    let target = app.run.as_ref().unwrap().pending_develop_target.unwrap();
 
     app.handle_key(GameKey::Char('r'));
 
     assert_eq!(app.mode, Mode::DevelopProgram, "the page holds");
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     assert_eq!(
         game.owned_pets()
             .iter()
@@ -104,8 +104,7 @@ fn app_ready_to_spend(seed: u32) -> App {
 }
 
 fn takeable(app: &mut App, target: Entity) -> Vec<String> {
-    app.game
-        .as_mut()
+    app.game_mut()
         .unwrap()
         .talent_options(target)
         .into_iter()
@@ -117,13 +116,13 @@ fn takeable(app: &mut App, target: Entity) -> Vec<String> {
 #[test]
 fn picking_a_takeable_node_buys_it() {
     let mut app = app_ready_to_spend(83);
-    let target = app.pending_develop_target.unwrap();
+    let target = app.run.as_ref().unwrap().pending_develop_target.unwrap();
     let offered = takeable(&mut app, target);
     assert_eq!(offered.len(), 2, "tier 1 offers a decision");
 
     pick_row(&mut app, 0);
 
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     assert_eq!(
         game.talent_options(target)
             .into_iter()
@@ -141,7 +140,7 @@ fn picking_a_node_with_no_points_lands_in_the_status_line_and_holds_the_page() {
     let mut app = app_owning_a_developed_program(84, TALENT_START_LEVEL, 1);
     open_via_menu(&mut app, 'p', "Develop a program");
     pick_row(&mut app, 0);
-    let target = app.pending_develop_target.unwrap();
+    let target = app.run.as_ref().unwrap().pending_develop_target.unwrap();
     assert!(
         takeable(&mut app, target).is_empty(),
         "test premise: a capped program has earned nothing to spend"
@@ -164,15 +163,15 @@ fn picking_a_node_with_no_points_lands_in_the_status_line_and_holds_the_page() {
 #[test]
 fn the_ring_and_the_ladder_are_reachable_from_the_same_page() {
     let mut app = app_ready_to_spend(85);
-    let target = app.pending_develop_target.unwrap();
+    let target = app.run.as_ref().unwrap().pending_develop_target.unwrap();
 
     app.handle_key(GameKey::Char('r'));
     assert_eq!(app.mode, Mode::DevelopProgram);
-    assert_eq!(app.game.as_mut().unwrap().owned_pets()[0].ring, 2);
+    assert_eq!(app.game_mut().unwrap().owned_pets()[0].ring, 2);
 
     pick_row(&mut app, 0);
     assert_eq!(app.mode, Mode::DevelopProgram);
-    assert_eq!(app.game.as_mut().unwrap().owned_pets()[0].talents, 1);
+    assert_eq!(app.game_mut().unwrap().owned_pets()[0].talents, 1);
     assert!(
         !takeable(&mut app, target).is_empty(),
         "one point left, so tier 2 is on offer without leaving the page"

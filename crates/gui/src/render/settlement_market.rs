@@ -14,7 +14,7 @@ use super::*;
 pub(super) struct SettlementMarketBasket {
     pub(super) view: SettlementMarketView,
     /// `(amount, ceiling)` per row, index-aligned with the drawn list exactly
-    /// as `App::settlement_amounts` is.
+    /// as `Run::settlement_amounts` is.
     pub(super) cells: Vec<(u32, u32)>,
     /// What the purse holds once this basket commits.
     pub(super) purse: u32,

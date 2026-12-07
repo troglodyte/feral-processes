@@ -46,17 +46,17 @@ fn seed_profile(path: &Path) {
 }
 
 fn player_atk(app: &App) -> i32 {
-    app.game.as_ref().unwrap().player_status().atk
+    app.game().unwrap().player_status().atk
 }
 
 fn player_stat_points(app: &App) -> u32 {
-    app.game.as_ref().unwrap().player_status().stat_points
+    app.game().unwrap().player_status().stat_points
 }
 
 /// Breaches to zone 2 through the real breach and lets one tick land, which
 /// is what earns `breach_zone_2`.
 fn breach_and_tick(app: &mut App) {
-    app.game.as_mut().unwrap().warp_to_zone(2).unwrap();
+    app.game_mut().unwrap().warp_to_zone(2).unwrap();
     app.handle_key(GameKey::Char('.'));
 }
 
@@ -128,7 +128,7 @@ fn loading_a_save_does_not_re_apply_rewards() {
     assert_eq!(paid, 1, "the new game should be paid");
 
     let save_path = scratch_profile("noload_save").with_extension("bin");
-    app.game.as_mut().unwrap().save(&save_path).unwrap();
+    app.game_mut().unwrap().save(&save_path).unwrap();
     app.load_game(save_path.clone());
     let _ = std::fs::remove_file(&save_path);
     let _ = std::fs::remove_file(&path);

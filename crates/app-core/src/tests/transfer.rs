@@ -23,7 +23,7 @@ fn item(id: &str) -> feral_processes_engine::items::ItemId {
 }
 
 fn amounts(app: &App) -> Vec<i64> {
-    app.basket_amounts.clone()
+    app.run.as_ref().unwrap().basket_amounts.clone()
 }
 
 /// Opens the picker on the first of two mining nodes — a shelf with no Depot
@@ -45,13 +45,13 @@ fn picker(seed: u32) -> App {
 /// make them assert something else.
 fn picker_with_shelf(seed: u32, shelf: u32) -> App {
     let mut app = picker(seed);
-    app.basket_rows = vec![TransferEntry::Item(TransferRow {
+    app.run.as_mut().unwrap().basket_rows = vec![TransferEntry::Item(TransferRow {
         item: item(ITEM),
         on_shelves: shelf,
         carried: 0,
         can_put: 0,
     })];
-    app.basket_amounts = vec![0];
+    app.run.as_mut().unwrap().basket_amounts = vec![0];
     app.menu_selected = 0;
     app
 }
@@ -82,7 +82,10 @@ fn depot_picker(seed: u32, filled: u32, pack: &[(&str, u32)]) -> App {
 }
 
 fn row_of(app: &App, id: &str) -> usize {
-    app.basket_rows
+    app.run
+        .as_ref()
+        .unwrap()
+        .basket_rows
         .iter()
         .position(|r| r.item().is_some_and(|r| r.item == item(id)))
         .unwrap_or_else(|| panic!("no row for {id}"))
@@ -97,9 +100,12 @@ fn c_opens_the_transfer_window_with_an_empty_basket() {
     open_structure_page(&mut app);
 
     assert_eq!(app.mode, Mode::Transfer);
-    assert_eq!(app.basket_rows.len(), 1);
+    assert_eq!(app.run.as_mut().unwrap().basket_rows.len(), 1);
     assert_eq!(
-        app.basket_rows[0].item().unwrap().on_shelves,
+        app.run.as_mut().unwrap().basket_rows[0]
+            .item()
+            .unwrap()
+            .on_shelves,
         6,
         "one machine's shelf, not both pooled"
     );
@@ -115,13 +121,13 @@ fn c_opens_the_transfer_window_with_an_empty_basket() {
 #[test]
 fn opening_the_transfer_window_spends_no_turn() {
     let mut app = app_beside_stocked_machines(971, &[(ITEM, 6)]);
-    let before = app.game.as_ref().unwrap().current_tick();
+    let before = app.game().unwrap().current_tick();
     app.status_line = Some("still explaining something".to_string());
 
     open_structure_page(&mut app);
 
     assert_eq!(app.mode, Mode::Transfer);
-    assert_eq!(app.game.as_ref().unwrap().current_tick(), before);
+    assert_eq!(app.game().unwrap().current_tick(), before);
     assert_eq!(
         app.status_line.as_deref(),
         Some("still explaining something")
@@ -136,7 +142,7 @@ fn c_beside_an_empty_machine_opens_an_empty_window() {
     open_structure_page(&mut app);
 
     assert_eq!(app.mode, Mode::Transfer);
-    assert!(app.basket_rows.is_empty());
+    assert!(app.run.as_mut().unwrap().basket_rows.is_empty());
 }
 
 /// **`-` takes out and `+` puts in**, the keyboard's left-to-right matching
@@ -149,11 +155,16 @@ fn minus_takes_out_and_plus_puts_in() {
     app.menu_selected = row;
 
     app.handle_key(GameKey::Char('-'));
-    assert_eq!(app.basket_amounts[row], 1, "- takes off the shelf");
+    assert_eq!(
+        app.run.as_mut().unwrap().basket_amounts[row],
+        1,
+        "- takes off the shelf"
+    );
     app.handle_key(GameKey::Char('+'));
     app.handle_key(GameKey::Char('+'));
     assert_eq!(
-        app.basket_amounts[row], -1,
+        app.run.as_mut().unwrap().basket_amounts[row],
+        -1,
         "+ walks back through zero and puts into the Depot"
     );
 }
@@ -184,15 +195,28 @@ fn shift_is_a_target_and_ctrl_is_a_step_that_terminates() {
     app.menu_selected = row;
 
     app.handle_key(GameKey::ShiftLeft);
-    assert_eq!(app.basket_amounts[row], 0, "nothing of it on the shelf");
+    assert_eq!(
+        app.run.as_mut().unwrap().basket_amounts[row],
+        0,
+        "nothing of it on the shelf"
+    );
     app.handle_key(GameKey::ShiftRight);
-    assert_eq!(app.basket_amounts[row], -1, "the Depot has room for one");
+    assert_eq!(
+        app.run.as_mut().unwrap().basket_amounts[row],
+        -1,
+        "the Depot has room for one"
+    );
     app.handle_key(GameKey::ShiftRight);
-    assert_eq!(app.basket_amounts[row], -1, "and a target is idempotent");
+    assert_eq!(
+        app.run.as_mut().unwrap().basket_amounts[row],
+        -1,
+        "and a target is idempotent"
+    );
 
     app.handle_key(GameKey::CtrlLeft);
     assert_eq!(
-        app.basket_amounts[row], 0,
+        app.run.as_mut().unwrap().basket_amounts[row],
+        0,
         "a gap of one closes rather than stranding the last unit"
     );
 
@@ -219,19 +243,31 @@ fn the_put_budget_is_shared_but_never_counts_the_row_being_edited() {
     let first = row_of(&app, ITEM);
     let second = row_of(&app, "power_cell");
 
-    assert_eq!(app.put_available(first), 3, "the Depot's whole room");
+    assert_eq!(
+        app.run.as_ref().unwrap().put_available(first),
+        3,
+        "the Depot's whole room"
+    );
     app.menu_selected = first;
     app.handle_key(GameKey::ShiftRight);
-    assert_eq!(app.basket_amounts[first], -3);
+    assert_eq!(app.run.as_mut().unwrap().basket_amounts[first], -3);
 
-    assert_eq!(app.put_available(second), 0, "the room is spent");
     assert_eq!(
-        app.put_available(first),
+        app.run.as_ref().unwrap().put_available(second),
+        0,
+        "the room is spent"
+    );
+    assert_eq!(
+        app.run.as_ref().unwrap().put_available(first),
         3,
         "the row being edited does not spend its own budget"
     );
     app.handle_key(GameKey::Char('-'));
-    assert_eq!(app.basket_amounts[first], -2, "so it can be lowered again");
+    assert_eq!(
+        app.run.as_mut().unwrap().basket_amounts[first],
+        -2,
+        "so it can be lowered again"
+    );
 }
 
 /// **The reported case.** A Depot at exactly `capacity` leaves every put at
@@ -245,21 +281,21 @@ fn a_full_depot_closes_every_put_and_touches_no_take() {
     let pack = row_of(&app, "power_cell");
 
     assert_eq!(
-        app.take_available(shelf),
+        app.run.as_ref().unwrap().take_available(shelf),
         depot_capacity(),
         "the shelf is untouched"
     );
-    assert_eq!(app.put_available(pack), 0);
+    assert_eq!(app.run.as_ref().unwrap().put_available(pack), 0);
 
     app.menu_selected = shelf;
     app.handle_key(GameKey::ShiftLeft);
     assert_eq!(
-        app.basket_amounts[shelf],
+        app.run.as_mut().unwrap().basket_amounts[shelf],
         depot_capacity() as i64,
         "take everything on it"
     );
     assert_eq!(
-        app.put_available(pack),
+        app.run.as_ref().unwrap().put_available(pack),
         0,
         "a pending take does not credit the Depot's room"
     );
@@ -270,10 +306,18 @@ fn a_full_depot_closes_every_put_and_touches_no_take() {
 #[test]
 fn basket_room_tells_no_depot_apart_from_a_full_one() {
     let app = picker(979);
-    assert_eq!(app.basket_room, None, "an Extractor has no room");
+    assert_eq!(
+        app.run.as_ref().unwrap().basket_room,
+        None,
+        "an Extractor has no room"
+    );
 
     let app = depot_picker(980, depot_capacity(), &[(ITEM, 1)]);
-    assert_eq!(app.basket_room, Some(0), "a Depot with nothing left");
+    assert_eq!(
+        app.run.as_ref().unwrap().basket_room,
+        Some(0),
+        "a Depot with nothing left"
+    );
 }
 
 /// A digit is a quantity here, not a row pick — the whole reason this screen
@@ -286,23 +330,36 @@ fn digits_type_into_the_rows_current_sign() {
     app.menu_selected = row;
 
     app.handle_key(GameKey::Char('3'));
-    assert_eq!(app.basket_amounts[row], 3, "a row at zero types a take");
+    assert_eq!(
+        app.run.as_mut().unwrap().basket_amounts[row],
+        3,
+        "a row at zero types a take"
+    );
 
     app.handle_key(GameKey::Char('+'));
     app.handle_key(GameKey::Char('+'));
     app.handle_key(GameKey::Char('+'));
     app.handle_key(GameKey::Char('+'));
-    assert_eq!(app.basket_amounts[row], -1);
+    assert_eq!(app.run.as_mut().unwrap().basket_amounts[row], -1);
     app.handle_key(GameKey::Char('2'));
-    assert_eq!(app.basket_amounts[row], -12, "and keeps the sign it is in");
+    assert_eq!(
+        app.run.as_mut().unwrap().basket_amounts[row],
+        -12,
+        "and keeps the sign it is in"
+    );
 
     app.handle_key(GameKey::Backspace);
-    assert_eq!(app.basket_amounts[row], -1, "Backspace keeps it too");
+    assert_eq!(
+        app.run.as_mut().unwrap().basket_amounts[row],
+        -1,
+        "Backspace keeps it too"
+    );
 
     app.handle_key(GameKey::Char('9'));
     app.handle_key(GameKey::Char('9'));
     assert_eq!(
-        app.basket_amounts[row], -40,
+        app.run.as_mut().unwrap().basket_amounts[row],
+        -40,
         "clamped as it is typed, to what the pack holds"
     );
 }
@@ -335,14 +392,31 @@ fn take_everything_overwrites_a_pending_give() {
     let shelf = row_of(&app, ITEM);
     app.menu_selected = pack;
     app.handle_key(GameKey::ShiftRight);
-    assert!(app.basket_amounts[pack] < 0, "a give is pending");
+    assert!(
+        app.run.as_mut().unwrap().basket_amounts[pack] < 0,
+        "a give is pending"
+    );
 
     app.handle_key(GameKey::Char('A'));
-    assert_eq!(app.basket_amounts[pack], 0, "nothing of it on the shelf");
-    assert_eq!(app.basket_amounts[shelf], SHELF as i64);
+    assert_eq!(
+        app.run.as_mut().unwrap().basket_amounts[pack],
+        0,
+        "nothing of it on the shelf"
+    );
+    assert_eq!(
+        app.run.as_mut().unwrap().basket_amounts[shelf],
+        SHELF as i64
+    );
 
     app.handle_key(GameKey::Char('N'));
-    assert!(app.basket_amounts.iter().all(|n| *n == 0));
+    assert!(
+        app.run
+            .as_mut()
+            .unwrap()
+            .basket_amounts
+            .iter()
+            .all(|n| *n == 0)
+    );
 }
 
 /// Uppercase is reserved for screen actions across every screen in the game.
@@ -384,7 +458,7 @@ fn enter_moves_both_halves_and_spends_one_turn() {
     let mut app = depot_picker(986, SHELF, &[("power_cell", 5)]);
     let shelf = row_of(&app, ITEM);
     let pack = row_of(&app, "power_cell");
-    let before = app.game.as_ref().unwrap().current_tick();
+    let before = app.game().unwrap().current_tick();
     let at = TransferAt::Structure(app.held_structure().unwrap());
 
     app.menu_selected = shelf;
@@ -394,7 +468,7 @@ fn enter_moves_both_halves_and_spends_one_turn() {
     app.handle_key(GameKey::Enter);
 
     assert_eq!(app.mode, Mode::Playing);
-    let game = app.game.as_ref().unwrap();
+    let game = app.game().unwrap();
     assert_eq!(game.current_tick(), before + 1, "one commit, one turn");
     let offer = game.transfer_offer_at(at);
     let shelf_now = offer.iter().find(|r| r.item == item(ITEM)).unwrap();
@@ -414,24 +488,24 @@ fn enter_moves_both_halves_and_spends_one_turn() {
 #[test]
 fn enter_on_an_empty_basket_moves_nothing() {
     let mut app = picker(987);
-    let before = app.game.as_ref().unwrap().current_tick();
+    let before = app.game().unwrap().current_tick();
     let at = TransferAt::Structure(app.held_structure().unwrap());
-    let offer = app.game.as_ref().unwrap().transfer_offer_at(at);
+    let offer = app.game().unwrap().transfer_offer_at(at);
 
     app.handle_key(GameKey::Enter);
 
     assert_eq!(app.mode, Mode::Playing);
-    assert_eq!(app.game.as_ref().unwrap().current_tick(), before);
-    assert_eq!(app.game.as_ref().unwrap().transfer_offer_at(at), offer);
+    assert_eq!(app.game().unwrap().current_tick(), before);
+    assert_eq!(app.game().unwrap().transfer_offer_at(at), offer);
 }
 
 /// Abandoning the screen moves nothing and costs no turn.
 #[test]
 fn esc_moves_nothing_and_spends_no_turn() {
     let mut app = picker(988);
-    let before = app.game.as_ref().unwrap().current_tick();
+    let before = app.game().unwrap().current_tick();
     let at = TransferAt::Structure(app.held_structure().unwrap());
-    let offer = app.game.as_ref().unwrap().transfer_offer_at(at);
+    let offer = app.game().unwrap().transfer_offer_at(at);
 
     app.handle_key(GameKey::Char('9'));
     app.handle_key(GameKey::Esc);
@@ -443,8 +517,8 @@ fn esc_moves_nothing_and_spends_no_turn() {
     app.handle_key(GameKey::Esc);
 
     assert_eq!(app.mode, Mode::Playing);
-    assert_eq!(app.game.as_ref().unwrap().current_tick(), before);
-    assert_eq!(app.game.as_ref().unwrap().transfer_offer_at(at), offer);
+    assert_eq!(app.game().unwrap().current_tick(), before);
+    assert_eq!(app.game().unwrap().transfer_offer_at(at), offer);
 }
 
 /// Every exit clears all three fields, so a reopened screen can never show a
@@ -458,12 +532,19 @@ fn both_exits_leave_nothing_stale() {
             app.handle_key(key);
         }
 
-        assert!(app.basket_rows.is_empty(), "{leave:?} left rows behind");
         assert!(
-            app.basket_amounts.is_empty(),
+            app.run.as_mut().unwrap().basket_rows.is_empty(),
+            "{leave:?} left rows behind"
+        );
+        assert!(
+            app.run.as_mut().unwrap().basket_amounts.is_empty(),
             "{leave:?} left a basket behind"
         );
-        assert_eq!(app.basket_room, None, "{leave:?} left a room figure");
+        assert_eq!(
+            app.run.as_ref().unwrap().basket_room,
+            None,
+            "{leave:?} left a room figure"
+        );
     }
 }
 
@@ -490,9 +571,9 @@ fn carrier_picker(held: usize, racked: usize, rack_room: u32) -> App {
     for i in 0..racked {
         rows.push(carrier(&format!("the level {} Sentinel", 100 + i), true));
     }
-    app.basket_amounts = vec![0; rows.len()];
-    app.basket_rows = rows;
-    app.basket_rack_room = rack_room;
+    app.run.as_mut().unwrap().basket_amounts = vec![0; rows.len()];
+    app.run.as_mut().unwrap().basket_rows = rows;
+    app.run.as_mut().unwrap().basket_rack_room = rack_room;
     app.menu_selected = 0;
     app
 }
@@ -504,17 +585,25 @@ fn a_carrier_row_clamps_to_one_either_way() {
     for key in [GameKey::Char('+'), GameKey::Char('+'), GameKey::Char('+')] {
         app.handle_key(key);
     }
-    assert_eq!(app.basket_amounts[0], -1);
+    assert_eq!(app.run.as_mut().unwrap().basket_amounts[0], -1);
     app.handle_key(GameKey::Char('-'));
-    assert_eq!(app.basket_amounts[0], 0, "and no further the other way");
+    assert_eq!(
+        app.run.as_mut().unwrap().basket_amounts[0],
+        0,
+        "and no further the other way"
+    );
     app.handle_key(GameKey::Char('-'));
-    assert_eq!(app.basket_amounts[0], 0, "a pack-side carrier has no take");
+    assert_eq!(
+        app.run.as_mut().unwrap().basket_amounts[0],
+        0,
+        "a pack-side carrier has no take"
+    );
 
     app.menu_selected = 1;
     app.handle_key(GameKey::Char('-'));
-    assert_eq!(app.basket_amounts[1], 1);
+    assert_eq!(app.run.as_mut().unwrap().basket_amounts[1], 1);
     app.handle_key(GameKey::Char('-'));
-    assert_eq!(app.basket_amounts[1], 1);
+    assert_eq!(app.run.as_mut().unwrap().basket_amounts[1], 1);
 }
 
 /// The Ctrl half-step must land on the end rather than stalling, which is
@@ -530,12 +619,20 @@ fn both_modifier_pairs_land_a_carrier_row_on_its_end() {
     ] {
         let mut app = carrier_picker(1, 0, 8);
         app.handle_key(key);
-        assert_eq!(app.basket_amounts[0], want, "{key:?} on a pack-side row");
+        assert_eq!(
+            app.run.as_mut().unwrap().basket_amounts[0],
+            want,
+            "{key:?} on a pack-side row"
+        );
     }
     for (key, want) in [(GameKey::ShiftLeft, 1), (GameKey::CtrlLeft, 1)] {
         let mut app = carrier_picker(0, 1, 8);
         app.handle_key(key);
-        assert_eq!(app.basket_amounts[0], want, "{key:?} on a racked row");
+        assert_eq!(
+            app.run.as_mut().unwrap().basket_amounts[0],
+            want,
+            "{key:?} on a racked row"
+        );
     }
 }
 
@@ -546,28 +643,36 @@ fn the_pack_ceiling_is_the_store_less_what_is_held_and_pending() {
     // offered, and once it is pending the second is not.
     let mut app = carrier_picker(MAX_DOWNED_PROGRAMS - 1, 2, 8);
     let first = MAX_DOWNED_PROGRAMS - 1;
-    assert_eq!(app.take_available(first), 1);
+    assert_eq!(app.run.as_ref().unwrap().take_available(first), 1);
     app.menu_selected = first;
     app.handle_key(GameKey::Char('-'));
-    assert_eq!(app.basket_amounts[first], 1);
+    assert_eq!(app.run.as_mut().unwrap().basket_amounts[first], 1);
     assert_eq!(
-        app.take_available(first + 1),
+        app.run.as_ref().unwrap().take_available(first + 1),
         0,
         "the other rows' pending takes spend the store's room"
     );
     // And a pending put frees it again — the net is what the commit checks.
     app.menu_selected = 0;
     app.handle_key(GameKey::Char('+'));
-    assert_eq!(app.take_available(first + 1), 1);
+    assert_eq!(app.run.as_ref().unwrap().take_available(first + 1), 1);
 }
 
 #[test]
 fn the_rack_budget_is_shared_across_the_pack_side_rows() {
     let mut app = carrier_picker(2, 0, 1);
-    assert_eq!(app.put_available(0), 1);
+    assert_eq!(app.run.as_ref().unwrap().put_available(0), 1);
     app.handle_key(GameKey::Char('+'));
-    assert_eq!(app.put_available(1), 0, "one slot, one put");
-    assert_eq!(app.put_available(0), 1, "the edited row keeps its own");
+    assert_eq!(
+        app.run.as_ref().unwrap().put_available(1),
+        0,
+        "one slot, one put"
+    );
+    assert_eq!(
+        app.run.as_ref().unwrap().put_available(0),
+        1,
+        "the edited row keeps its own"
+    );
 }
 
 /// A digit is a quantity on this screen, and a carrier has none — so `7`
@@ -576,14 +681,14 @@ fn the_rack_budget_is_shared_across_the_pack_side_rows() {
 fn a_digit_on_a_carrier_row_does_not_set_seven() {
     let mut app = carrier_picker(0, 1, 8);
     app.handle_key(GameKey::Char('7'));
-    assert_eq!(app.basket_amounts[0], 1);
+    assert_eq!(app.run.as_mut().unwrap().basket_amounts[0], 1);
 }
 
 #[test]
 fn take_everything_fills_a_carrier_row_to_one_and_no_further() {
     let mut app = carrier_picker(1, 2, 8);
     app.handle_key(GameKey::Char('A'));
-    assert_eq!(app.basket_amounts, vec![0, 1, 1]);
+    assert_eq!(app.run.as_mut().unwrap().basket_amounts, vec![0, 1, 1]);
 }
 
 /// The row's position less the item count is its `rack_offer_at` index, which
@@ -591,14 +696,22 @@ fn take_everything_fills_a_carrier_row_to_one_and_no_further() {
 #[test]
 fn the_basket_names_carriers_by_their_offer_index() {
     let mut app = picker(981);
-    let items = app.basket_rows.len();
+    let items = app.run.as_mut().unwrap().basket_rows.len();
     assert!(items > 0, "the fixture stocks item rows");
-    app.basket_rows.push(carrier("the level 3 Scrapper", true));
-    app.basket_rows.push(carrier("the level 4 Scrapper", true));
-    app.basket_amounts = vec![0; app.basket_rows.len()];
-    app.basket_amounts[items + 1] = 1;
+    app.run
+        .as_mut()
+        .unwrap()
+        .basket_rows
+        .push(carrier("the level 3 Scrapper", true));
+    app.run
+        .as_mut()
+        .unwrap()
+        .basket_rows
+        .push(carrier("the level 4 Scrapper", true));
+    app.run.as_mut().unwrap().basket_amounts = vec![0; app.run.as_mut().unwrap().basket_rows.len()];
+    app.run.as_mut().unwrap().basket_amounts[items + 1] = 1;
 
-    let basket = app.basket_request();
+    let basket = app.run.as_ref().unwrap().basket_request();
     assert_eq!(basket.carriers, vec![1]);
     assert!(basket.take.is_empty() && basket.give.is_empty());
 }
@@ -608,7 +721,7 @@ fn the_basket_names_carriers_by_their_offer_index() {
 #[test]
 fn c_opens_the_transfer_for_a_downed_program_with_no_shelf_beside() {
     let mut app = app_in_base_holding_a_downed_program(973);
-    let game = app.game.as_ref().unwrap();
+    let game = app.game().unwrap();
     assert!(game.adjacent_structures().is_empty(), "no shelf beside");
     assert_eq!(
         game.rack_offer_at(TransferAt::PackOnly).len(),
@@ -630,7 +743,13 @@ fn c_beside_a_refit_bench_lets_the_basket_put_cores_up_to_its_capacity() {
     open_structure_page(&mut app);
     assert_eq!(app.mode, Mode::Transfer);
     let row = row_of(&app, "annealed_core");
-    assert_eq!(app.basket_rows[row].item().unwrap().can_put, 20);
+    assert_eq!(
+        app.run.as_mut().unwrap().basket_rows[row]
+            .item()
+            .unwrap()
+            .can_put,
+        20
+    );
     app.menu_selected = row;
     for _ in 0..25 {
         app.handle_key(GameKey::Char('+'));

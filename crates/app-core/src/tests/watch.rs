@@ -21,8 +21,7 @@ fn watching_app(seed: u32) -> (App, Entity) {
         app.handle_key(GameKey::Char('.'));
     }
     let staff = app
-        .game
-        .as_ref()
+        .game()
         .unwrap()
         .base_staff()
         .first()
@@ -34,8 +33,8 @@ fn watching_app(seed: u32) -> (App, Entity) {
 /// Opens `entity`'s manifest the way the roster does, without walking the
 /// menus to get there.
 fn open_manifest(app: &mut App, entity: Entity, origin: ManifestOrigin) {
-    app.pending_manifest = Some(entity);
-    app.manifest_origin = origin;
+    app.run.as_mut().unwrap().pending_manifest = Some(entity);
+    app.run.as_mut().unwrap().manifest_origin = origin;
     app.mode = Mode::Manifest;
 }
 
@@ -43,14 +42,14 @@ fn open_manifest(app: &mut App, entity: Entity, origin: ManifestOrigin) {
 fn w_on_a_staff_manifest_starts_watching_and_returns_to_the_map() {
     let (mut app, staff) = watching_app(7);
     assert!(
-        app.game.as_ref().unwrap().watch_position(staff).is_some(),
+        app.game().unwrap().watch_position(staff).is_some(),
         "fixture must own a watchable program or this proves nothing"
     );
     open_manifest(&mut app, staff, ManifestOrigin::Roster);
 
     app.handle_key(GameKey::Char('W'));
 
-    assert_eq!(app.watching, Some(staff));
+    assert_eq!(app.run.as_ref().unwrap().watching, Some(staff));
     assert_eq!(
         app.mode,
         Mode::Playing,
@@ -65,8 +64,7 @@ fn w_on_a_staff_manifest_starts_watching_and_returns_to_the_map() {
 #[test]
 fn w_on_a_program_the_sim_never_walks_is_refused() {
     let (mut app, staff) = watching_app(7);
-    app.game
-        .as_mut()
+    app.game_mut()
         .unwrap()
         .add_companion(staff)
         .expect("a fresh party has room");
@@ -74,7 +72,7 @@ fn w_on_a_program_the_sim_never_walks_is_refused() {
 
     app.handle_key(GameKey::Char('W'));
 
-    assert_eq!(app.watching, None);
+    assert_eq!(app.run.as_ref().unwrap().watching, None);
     assert_eq!(
         app.mode,
         Mode::Manifest,
@@ -91,11 +89,11 @@ fn esc_on_the_map_hands_the_camera_back() {
     let (mut app, staff) = watching_app(7);
     open_manifest(&mut app, staff, ManifestOrigin::Roster);
     app.handle_key(GameKey::Char('W'));
-    assert_eq!(app.watching, Some(staff));
+    assert_eq!(app.run.as_ref().unwrap().watching, Some(staff));
 
     app.handle_key(GameKey::Esc);
 
-    assert_eq!(app.watching, None);
+    assert_eq!(app.run.as_ref().unwrap().watching, None);
     assert_eq!(app.mode, Mode::Playing);
 }
 
@@ -107,13 +105,13 @@ fn a_step_hands_the_camera_back_and_still_steps() {
     let (mut app, staff) = watching_app(7);
     open_manifest(&mut app, staff, ManifestOrigin::Roster);
     app.handle_key(GameKey::Char('W'));
-    let before = app.game.as_ref().unwrap().field_pos().unwrap();
+    let before = app.game().unwrap().field_pos().unwrap();
 
     walk(&mut app, GameKey::Right);
 
-    assert_eq!(app.watching, None);
+    assert_eq!(app.run.as_ref().unwrap().watching, None);
     assert_ne!(
-        app.game.as_ref().unwrap().field_pos().unwrap(),
+        app.game().unwrap().field_pos().unwrap(),
         before,
         "the movement key must still move — releasing is not swallowing"
     );
@@ -127,7 +125,7 @@ fn the_camera_lets_go_when_the_program_stops_being_watchable() {
     let (mut app, staff) = watching_app(7);
     open_manifest(&mut app, staff, ManifestOrigin::Roster);
     app.handle_key(GameKey::Char('W'));
-    assert_eq!(app.watching, Some(staff));
+    assert_eq!(app.run.as_ref().unwrap().watching, Some(staff));
 
     go_underground(&mut app);
 
@@ -137,7 +135,8 @@ fn the_camera_lets_go_when_the_program_stops_being_watchable() {
         "nothing to watch from inside the Stack"
     );
     assert_eq!(
-        app.watching, None,
+        app.run.as_ref().unwrap().watching,
+        None,
         "and the read is what clears the field, so the next frame does not \
          ask again"
     );
@@ -150,6 +149,33 @@ fn lowercase_w_no_longer_watches() {
     let (mut app, staff) = watching_app(11);
     open_manifest(&mut app, staff, ManifestOrigin::Roster);
     app.handle_key(GameKey::Char('w'));
-    assert_eq!(app.watching, None);
+    assert_eq!(app.run.as_ref().unwrap().watching, None);
     assert_eq!(app.mode, Mode::Manifest);
+}
+
+/// The watched program is an `Entity` of the run that started the watch. A
+/// loaded run hands the same ids to other bodies, so a watch that survived
+/// the swap would follow a stranger.
+#[test]
+fn loading_a_run_drops_the_watch() {
+    let mut app = test_app(2711);
+    let path = scratch_path("load_drops_watch", 2711);
+    app.game_mut().unwrap().save(&path).unwrap();
+    app.run.as_mut().unwrap().watching = Some(crate::Entity::PLACEHOLDER);
+
+    app.load_game(path.clone());
+    let _ = std::fs::remove_file(&path);
+
+    assert!(app.game().is_some(), "test premise: the load took");
+    assert_eq!(app.run.as_ref().unwrap().watching, None);
+}
+
+#[test]
+fn leaving_a_run_drops_the_watch() {
+    let mut app = test_app(2711);
+    app.run.as_mut().unwrap().watching = Some(crate::Entity::PLACEHOLDER);
+
+    app.leave_run();
+
+    assert_eq!(app.watching(), None);
 }

@@ -63,6 +63,7 @@ mod research;
 mod respec;
 mod routine_craft;
 mod routines;
+mod run;
 mod saves;
 mod settlement;
 mod settlement_aid;

@@ -22,7 +22,7 @@ impl App {
     /// The rows the filter leaves: (item name, held count). The popup
     /// windows itself around `menu_selected`.
     pub fn dev_item_rows(&self) -> Vec<(String, u32)> {
-        let Some(game) = self.game.as_ref() else {
+        let Some(game) = self.game() else {
             return Vec::new();
         };
         let items = game.dev_plain_items();
@@ -40,14 +40,14 @@ impl App {
             self.close_dev_picker();
             return;
         }
-        let Some(game) = self.game.as_ref() else {
+        let Some(game) = self.game() else {
             return;
         };
         let visible = dev_item_visible(game, self.filter_text());
         let Some(pos) = self.selected_index(key, visible.len()) else {
             return;
         };
-        let Some(game) = self.game.as_mut() else {
+        let Some(game) = self.game_mut() else {
             return;
         };
         let id = game.dev_plain_items()[visible[pos]].0.clone();

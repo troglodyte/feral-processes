@@ -27,14 +27,14 @@ fn app_at_a_settlement(seed: u32) -> (App, SettlementKey) {
     let (key, _) = place_settlement_east_of_player(&mut app);
 
     let path = scratch_path("settlement_market", seed);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let mut data = save::load_from_file(&path).unwrap();
     data.player.inventory = vec![
         (ItemId::from(ids::CREDITS), 100_000),
         (ItemId::from(ids::CORE_FRAGMENT), 40),
     ];
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
     (app, key)
 }
@@ -50,8 +50,7 @@ fn app_at_the_market(seed: u32) -> (App, SettlementKey) {
 }
 
 fn view(app: &mut App, key: SettlementKey) -> SettlementMarketView {
-    app.game
-        .as_mut()
+    app.game_mut()
         .unwrap()
         .settlement_view(key)
         .expect("the party is standing beside the town")
@@ -75,7 +74,7 @@ fn first_sell_row(app: &mut App, key: SettlementKey) -> usize {
 fn m_opens_the_market_from_the_hub_page() {
     let (app, _) = app_at_the_market(970);
     assert!(
-        app.settlement_amounts.is_empty(),
+        app.run.as_ref().unwrap().settlement_amounts.is_empty(),
         "the basket opens empty; the first keypress sizes it"
     );
 }
@@ -89,17 +88,24 @@ fn esc_returns_to_the_settlement_page_and_clears_the_basket() {
     let row = first_sell_row(&mut app, key);
     app.menu_selected = row;
     app.handle_key(GameKey::Right);
-    assert_eq!(app.settlement_amounts[row], 1, "Right should raise a row");
+    assert_eq!(
+        app.run.as_mut().unwrap().settlement_amounts[row],
+        1,
+        "Right should raise a row"
+    );
 
     app.handle_key(GameKey::Esc);
 
     assert_eq!(app.mode, Mode::Settlement);
     assert_eq!(
-        app.pending_settlement,
+        app.run.as_mut().unwrap().pending_settlement,
         Some(key),
         "backing out of the shelf does not leave the town"
     );
-    assert!(app.settlement_amounts.is_empty(), "a stale basket survived");
+    assert!(
+        app.run.as_mut().unwrap().settlement_amounts.is_empty(),
+        "a stale basket survived"
+    );
 }
 
 /// The commit is `Game::commit_settlement_basket` — the shared
@@ -123,7 +129,7 @@ fn enter_commits_the_basket_through_the_shared_core() {
         "one unit sold should be one unit paid for"
     );
     assert!(
-        app.settlement_amounts.is_empty(),
+        app.run.as_mut().unwrap().settlement_amounts.is_empty(),
         "a committed basket is cleared"
     );
     assert!(
@@ -168,19 +174,24 @@ fn shift_and_ctrl_reach_the_market_unfolded() {
 
     app.handle_key(GameKey::ShiftRight);
     assert_eq!(
-        app.settlement_amounts[row], held,
+        app.run.as_mut().unwrap().settlement_amounts[row],
+        held,
         "ShiftRight is a target: the whole stack"
     );
 
     app.handle_key(GameKey::CtrlLeft);
     assert_eq!(
-        app.settlement_amounts[row],
+        app.run.as_mut().unwrap().settlement_amounts[row],
         held.div_ceil(2),
         "CtrlLeft halves the gap to zero"
     );
 
     app.handle_key(GameKey::ShiftLeft);
-    assert_eq!(app.settlement_amounts[row], 0, "ShiftLeft empties the row");
+    assert_eq!(
+        app.run.as_mut().unwrap().settlement_amounts[row],
+        0,
+        "ShiftLeft empties the row"
+    );
 }
 
 /// One budget across every offer row, the caravan's rule: a pending sale
@@ -220,7 +231,7 @@ fn a_hostile_town_keeps_the_screen_open_and_refuses_the_basket() {
 
     let assets_dir = test_assets_dir();
     let path = scratch_path("settlement_hostile", 9_411);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let mut data = save::load_from_file(&path).unwrap();
     data.standings.0.insert(
         key,
@@ -231,7 +242,7 @@ fn a_hostile_town_keeps_the_screen_open_and_refuses_the_basket() {
         },
     );
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
 
     app.handle_key(GameKey::Enter);

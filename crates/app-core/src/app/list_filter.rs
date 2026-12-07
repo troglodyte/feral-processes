@@ -14,6 +14,7 @@ use crate::app::inventory::{INVENTORY_SLOT_ROWS, inventory_visible};
 use crate::app::stack_market::market_visible;
 use crate::app::tactical::tactical_items_visible;
 use crate::app::trade::trade_visible;
+use crate::run::game_of;
 use crate::{App, GameKey, Mode};
 
 /// One screen's filter. `row` is the highlight to restore when the player
@@ -145,7 +146,7 @@ impl App {
 
     /// Where the highlight lands when the filter changes.
     fn first_match_row(&self) -> usize {
-        match (self.mode, &self.game) {
+        match (self.mode, game_of(&self.run)) {
             // The three slot rows are pinned above the items.
             (Mode::Inventory, Some(game)) => {
                 if inventory_visible(game, self.filter_text()).is_empty() {
@@ -162,9 +163,13 @@ impl App {
     /// restored highlight can't land past its end.
     fn filtered_len(&mut self) -> Option<usize> {
         let filter = self.filter_text().to_owned();
-        let structure = self.pending_trade_structure;
+        let structure = self
+            .run
+            .as_ref()
+            .and_then(|run| run.pending_trade_structure);
         let at_bench = self.craft_at_bench();
-        let game = self.game.as_mut()?;
+        let run = self.run.as_mut()?;
+        let (game, design_draft) = (&mut run.game, &run.design_draft);
         match self.mode {
             Mode::TradeAction => Some(trade_visible(game, structure?, &filter).total()),
             Mode::StackMarket => {
@@ -175,7 +180,7 @@ impl App {
             Mode::DevItemPicker => Some(dev_item_visible(game, &filter).len()),
             Mode::Craft => Some(craft_visible(at_bench, game, &filter).len()),
             Mode::WeaponBuildPick => {
-                Some(design_pick_visible(game, &self.design_draft, &filter).len() + 1)
+                Some(design_pick_visible(game, design_draft, &filter).len() + 1)
             }
             Mode::PutDown => Some(put_down_visible(&game.put_down_options(), &filter).len()),
             Mode::TacticalItem => Some(tactical_items_visible(game, &filter).len()),

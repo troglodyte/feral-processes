@@ -2,6 +2,7 @@
 //! it, from a key press to a committed `BattleAction`.
 
 use crate::app::input::shortcut_row;
+use crate::run::{game_of, game_of_mut};
 use crate::*;
 
 impl App {
@@ -63,7 +64,7 @@ impl App {
         // anything. The refusal is unreachable — this handler only runs in
         // `Mode::Battle` — so there is nothing to put on the status line.
         if raw == 'T' {
-            if let Some(game) = &mut self.game {
+            if let Some(game) = game_of_mut(&mut self.run) {
                 let _ = game.taunt();
             }
             return;
@@ -75,8 +76,7 @@ impl App {
         // `a`/`d` can't match it, so they fall through to the per-slot menu
         // below.
         let party = self
-            .game
-            .as_ref()
+            .game()
             .map(|g| g.battle_party_commands())
             .unwrap_or_default();
         if let Some(command) = party
@@ -93,7 +93,9 @@ impl App {
         // cost the player a round.
         let c = raw.to_ascii_lowercase();
 
-        let Some(game) = &self.game else { return };
+        let Some(game) = game_of(&self.run) else {
+            return;
+        };
         let Some(slot) = game.battle_active_slot() else {
             return;
         };
@@ -115,18 +117,24 @@ impl App {
                 }
             }
             TargetSpec::EnemyGroup => {
-                self.pending_battle_action = Some(option.kind);
+                if let Some(run) = &mut self.run {
+                    run.pending_battle_action = Some(option.kind);
+                }
                 self.menu_selected = 0;
                 self.mode = Mode::BattleTarget;
             }
             TargetSpec::SpecialAbility => {
-                self.pending_battle_action = Some(option.kind);
-                self.pending_special_ability = None;
+                if let Some(run) = &mut self.run {
+                    run.pending_battle_action = Some(option.kind);
+                    run.pending_special_ability = None;
+                }
                 self.menu_selected = 0;
                 self.mode = Mode::BattleSpecial;
             }
             TargetSpec::InventoryItem => {
-                self.pending_battle_action = Some(option.kind);
+                if let Some(run) = &mut self.run {
+                    run.pending_battle_action = Some(option.kind);
+                }
                 self.menu_selected = 0;
                 self.mode = Mode::BattleItem;
             }
@@ -142,7 +150,9 @@ impl App {
                 // Bound inside the arm, not before the match: the other two
                 // arms call `&mut self` methods, and a `game` borrow held
                 // across the match would collide with them.
-                let Some(game) = &mut self.game else { return };
+                let Some(game) = game_of_mut(&mut self.run) else {
+                    return;
+                };
                 let escaped = game.battle_flee();
                 let still_active = game.has_active_battle();
                 // Unconditionally: a *refused* flee still resolves a round
@@ -167,7 +177,9 @@ impl App {
             PartyCommandKind::AutoResolve => self.auto_resolve(),
             PartyCommandKind::AllAttack => {
                 if needs_target {
-                    self.pending_party_attack = true;
+                    if let Some(run) = &mut self.run {
+                        run.pending_party_attack = true;
+                    }
                     self.menu_selected = 0;
                     self.mode = Mode::BattleTarget;
                 } else {
@@ -181,7 +193,9 @@ impl App {
     /// resolve-and-transition tail matches `commit_battle_action`'s, since a
     /// full party is a full party however it got there.
     fn plan_every_slot(&mut self, action: BattleAction) {
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = game_of_mut(&mut self.run) else {
+            return;
+        };
         if let Err(reason) = game.battle_plan_remaining(action) {
             self.refuse(reason);
             return;
@@ -213,8 +227,8 @@ impl App {
     /// not recorded a second time.
     pub(crate) fn auto_resolve(&mut self) {
         let tactical = self.mode == Mode::TacticalBattle;
-        let App { game, arena, .. } = self;
-        let Some(game) = game.as_mut() else { return };
+        let App { run, arena, .. } = self;
+        let Some(game) = game_of_mut(run) else { return };
         let outcome = game.auto_resolve_battle_with(|g| {
             if let Some(watch) = arena.as_mut().and_then(|s| s.watch.as_mut()) {
                 watch.observe(g);
@@ -270,7 +284,9 @@ impl App {
     /// there is nothing left on screen for even one of them to land on by
     /// the time the results popup opens.
     fn drain_tactical_auto_resolve_cues(&mut self) {
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = game_of_mut(&mut self.run) else {
+            return;
+        };
         let cues = game.take_swing_cues();
         game.take_bolts();
         game.take_routine_cues();
@@ -290,17 +306,26 @@ impl App {
         if key == GameKey::Esc {
             // A Special got here through the ability picker, so backing out
             // returns there rather than discarding both choices at once.
-            if self.pending_special_ability.take().is_some() {
+            if self
+                .run
+                .as_mut()
+                .and_then(|run| run.pending_special_ability.take())
+                .is_some()
+            {
                 self.menu_selected = 0;
                 self.mode = Mode::BattleSpecial;
                 return;
             }
-            self.pending_battle_action = None;
-            self.pending_party_attack = false;
+            if let Some(run) = &mut self.run {
+                run.pending_battle_action = None;
+                run.pending_party_attack = false;
+            }
             self.mode = Mode::Battle;
             return;
         }
-        let Some(game) = &self.game else { return };
+        let Some(game) = game_of(&self.run) else {
+            return;
+        };
         let Some(view) = game.battle_view() else {
             return;
         };
@@ -318,27 +343,38 @@ impl App {
         let Some(group) = picked else { return };
         // Checked before `active_slot`: a party-wide fill plans every open
         // slot, so it has no one slot to be waiting on.
-        if self.pending_party_attack {
-            self.pending_party_attack = false;
+        if self
+            .run
+            .as_ref()
+            .is_some_and(|run| run.pending_party_attack)
+        {
+            if let Some(run) = &mut self.run {
+                run.pending_party_attack = false;
+            }
             self.plan_every_slot(BattleAction::Attack { group });
             return;
         }
         let Some(slot) = active_slot else { return };
-        let Some(kind) = self.pending_battle_action else {
+        let Some(kind) = self.run.as_ref().and_then(|run| run.pending_battle_action) else {
             return;
         };
         let Some(action) = action_from(
             kind,
             Collected {
                 group: Some(group),
-                ability: self.pending_special_ability,
+                ability: self
+                    .run
+                    .as_ref()
+                    .and_then(|run| run.pending_special_ability),
                 ..Collected::default()
             },
         ) else {
             return;
         };
-        self.pending_battle_action = None;
-        self.pending_special_ability = None;
+        if let Some(run) = &mut self.run {
+            run.pending_battle_action = None;
+            run.pending_special_ability = None;
+        }
         self.commit_battle_action(slot, action);
     }
 
@@ -348,7 +384,10 @@ impl App {
     /// option lists rather than authoring one.
     pub fn battle_target_title(&self) -> String {
         let plain = || "Pick a target".to_string();
-        let (Some(game), Some(kind)) = (&self.game, self.pending_battle_action) else {
+        let (Some(game), Some(kind)) = (
+            game_of(&self.run),
+            self.run.as_ref().and_then(|run| run.pending_battle_action),
+        ) else {
             return plain();
         };
         let Some(slot) = game.battle_active_slot() else {
@@ -357,12 +396,15 @@ impl App {
         // A Special is named by the ability picked a step earlier, not by
         // the generic "[s]pecial" the action menu shows.
         let name = if kind == ActionKind::Special {
-            self.pending_special_ability.and_then(|i| {
-                game.battle_special_options(slot)
-                    .into_iter()
-                    .find(|o| o.index == i)
-                    .map(|o| o.name)
-            })
+            self.run
+                .as_ref()
+                .and_then(|run| run.pending_special_ability)
+                .and_then(|i| {
+                    game.battle_special_options(slot)
+                        .into_iter()
+                        .find(|o| o.index == i)
+                        .map(|o| o.name)
+                })
         } else {
             game.battle_action_options(slot)
                 .into_iter()
@@ -379,12 +421,16 @@ impl App {
     /// hands off to `Mode::BattleTarget` for who it lands on.
     pub(crate) fn handle_battle_special_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.pending_battle_action = None;
-            self.pending_special_ability = None;
+            if let Some(run) = &mut self.run {
+                run.pending_battle_action = None;
+                run.pending_special_ability = None;
+            }
             self.mode = Mode::Battle;
             return;
         }
-        let Some(game) = &self.game else { return };
+        let Some(game) = game_of(&self.run) else {
+            return;
+        };
         let Some(slot) = game.battle_active_slot() else {
             return;
         };
@@ -405,7 +451,9 @@ impl App {
         }
         // Which picker comes next is the ability's own business, read off the
         // engine's option rather than decided here.
-        self.pending_special_ability = Some(chosen.index);
+        if let Some(run) = &mut self.run {
+            run.pending_special_ability = Some(chosen.index);
+        }
         self.menu_selected = 0;
         match chosen.targeting {
             SpecialTargeting::Ally => self.mode = Mode::BattleAlly,
@@ -422,8 +470,10 @@ impl App {
             // crashes the game costs a run, and there is no board here to
             // aim a relocation at whatever the filter did.
             SpecialTargeting::Relocate => {
-                self.pending_battle_action = None;
-                self.pending_special_ability = None;
+                if let Some(run) = &mut self.run {
+                    run.pending_battle_action = None;
+                    run.pending_special_ability = None;
+                }
                 self.refuse(format!("{} needs a battle map.", chosen.name));
             }
             // Nothing left to choose — commit the action now rather than
@@ -440,8 +490,10 @@ impl App {
                     target,
                     image: None,
                 };
-                self.pending_battle_action = None;
-                self.pending_special_ability = None;
+                if let Some(run) = &mut self.run {
+                    run.pending_battle_action = None;
+                    run.pending_special_ability = None;
+                }
                 self.commit_battle_action(slot, action);
             }
         }
@@ -451,12 +503,16 @@ impl App {
     /// party-facing Special.
     pub(crate) fn handle_battle_ally_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.pending_special_ability = None;
+            if let Some(run) = &mut self.run {
+                run.pending_special_ability = None;
+            }
             self.menu_selected = 0;
             self.mode = Mode::BattleSpecial;
             return;
         }
-        let Some(game) = &self.game else { return };
+        let Some(game) = game_of(&self.run) else {
+            return;
+        };
         let Some(slot) = game.battle_active_slot() else {
             return;
         };
@@ -464,21 +520,26 @@ impl App {
         let Some(idx) = self.battle_row(key, allies.len()) else {
             return;
         };
-        let Some(kind) = self.pending_battle_action else {
+        let Some(kind) = self.run.as_ref().and_then(|run| run.pending_battle_action) else {
             return;
         };
         let Some(action) = action_from(
             kind,
             Collected {
-                ability: self.pending_special_ability,
+                ability: self
+                    .run
+                    .as_ref()
+                    .and_then(|run| run.pending_special_ability),
                 ally: Some(allies[idx].slot),
                 ..Collected::default()
             },
         ) else {
             return;
         };
-        self.pending_battle_action = None;
-        self.pending_special_ability = None;
+        if let Some(run) = &mut self.run {
+            run.pending_battle_action = None;
+            run.pending_special_ability = None;
+        }
         self.commit_battle_action(slot, action);
     }
 
@@ -492,12 +553,16 @@ impl App {
     /// only this door ever sets.
     pub(crate) fn handle_battle_emulate_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.pending_special_ability = None;
+            if let Some(run) = &mut self.run {
+                run.pending_special_ability = None;
+            }
             self.menu_selected = 0;
             self.mode = Mode::BattleSpecial;
             return;
         }
-        let Some(game) = &self.game else { return };
+        let Some(game) = game_of(&self.run) else {
+            return;
+        };
         let Some(slot) = game.battle_active_slot() else {
             return;
         };
@@ -505,7 +570,11 @@ impl App {
         let Some(idx) = self.battle_row(key, options.len()) else {
             return;
         };
-        let Some(ability) = self.pending_special_ability else {
+        let Some(ability) = self
+            .run
+            .as_ref()
+            .and_then(|run| run.pending_special_ability)
+        else {
             return;
         };
         let action = BattleAction::Special {
@@ -513,19 +582,25 @@ impl App {
             target: SpecialTarget::WholeParty,
             image: Some(options[idx].species.clone()),
         };
-        self.pending_battle_action = None;
-        self.pending_special_ability = None;
+        if let Some(run) = &mut self.run {
+            run.pending_battle_action = None;
+            run.pending_special_ability = None;
+        }
         self.commit_battle_action(slot, action);
     }
 
     /// Picks which consumable the action chosen in `Mode::Battle` spends.
     pub(crate) fn handle_battle_item_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.pending_battle_action = None;
+            if let Some(run) = &mut self.run {
+                run.pending_battle_action = None;
+            }
             self.mode = Mode::Battle;
             return;
         }
-        let Some(game) = &self.game else { return };
+        let Some(game) = game_of(&self.run) else {
+            return;
+        };
         let Some(slot) = game.battle_active_slot() else {
             return;
         };
@@ -541,9 +616,11 @@ impl App {
         if key == GameKey::Char('T') {
             let thrown = items.get(self.menu_selected.min(items.len().saturating_sub(1)));
             let thrown = thrown.cloned();
-            self.pending_battle_action = None;
+            if let Some(run) = &mut self.run {
+                run.pending_battle_action = None;
+            }
             self.mode = Mode::Battle;
-            if let (Some(item), Some(game)) = (thrown, self.game.as_mut())
+            if let (Some(item), Some(game)) = (thrown, game_of_mut(&mut self.run))
                 && let Err(reason) = game.throw_item(&item)
             {
                 self.refuse(reason);
@@ -554,7 +631,7 @@ impl App {
         let Some(idx) = self.battle_row(key, items.len()) else {
             return;
         };
-        let Some(kind) = self.pending_battle_action else {
+        let Some(kind) = self.run.as_ref().and_then(|run| run.pending_battle_action) else {
             return;
         };
         let Some(action) = action_from(
@@ -566,14 +643,18 @@ impl App {
         ) else {
             return;
         };
-        self.pending_battle_action = None;
+        if let Some(run) = &mut self.run {
+            run.pending_battle_action = None;
+        }
         self.commit_battle_action(slot, action);
     }
 
     /// Records `action` for `slot`, and resolves the round once every slot
     /// has one.
     pub(crate) fn commit_battle_action(&mut self, slot: usize, action: BattleAction) {
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = game_of_mut(&mut self.run) else {
+            return;
+        };
         if let Err(reason) = game.battle_set_action(slot, action) {
             self.refuse(reason);
             // Back to the roster even on failure. Whichever picker led here
@@ -656,7 +737,7 @@ impl App {
     /// owes the map, so all of them call this rather than the engine
     /// directly.
     pub(crate) fn leave_battle_result(&mut self) {
-        if let Some(game) = &mut self.game {
+        if let Some(game) = game_of_mut(&mut self.run) {
             game.prune_battle_narration();
         }
     }
@@ -665,7 +746,9 @@ impl App {
     /// Clearing a slot also clears every slot after it — the player chose
     /// those in light of the choice they're now taking back.
     fn battle_back_up(&mut self) {
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = game_of_mut(&mut self.run) else {
+            return;
+        };
         let Some(slot) = game.battle_active_slot() else {
             return;
         };

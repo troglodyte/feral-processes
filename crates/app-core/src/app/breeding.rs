@@ -12,11 +12,14 @@ impl App {
     /// The bay this breeding is for: the one a sheet or the `[c]` hub named,
     /// else, on the base report, the bay the engine picks for it.
     pub fn breeding_bay(&self) -> Option<Entity> {
-        self.pending_breed_bay.or_else(|| {
-            self.hub_for(Mode::Breed)
-                .and(self.game.as_ref())
-                .and_then(|g| g.base_breeding_bay())
-        })
+        self.run
+            .as_ref()
+            .and_then(|run| run.pending_breed_bay)
+            .or_else(|| {
+                self.hub_for(Mode::Breed)
+                    .and(self.game())
+                    .and_then(|g| g.base_breeding_bay())
+            })
     }
 
     /// Picks the first parent from the whole roster, as fusion does: the
@@ -33,42 +36,43 @@ impl App {
         // the first pick rather than after both parents and the confirm.
         if key == GameKey::Enter
             && let Some(bay) = self.breeding_bay()
-            && !self.game.as_ref().is_some_and(|g| bay_has_room(g, bay))
+            && !self.game().is_some_and(|g| bay_has_room(g, bay))
         {
             self.refuse(BreedRefusal::NoFreeSlot.reason());
             return;
         }
         // Likewise a breed with no seed to spend: `Game::breed` would refuse
         // it only on the confirm page.
-        if key == GameKey::Enter
-            && self
-                .game
-                .as_ref()
-                .is_some_and(|g| g.breeding_seeds_held() == 0)
-        {
+        if key == GameKey::Enter && self.game().is_some_and(|g| g.breeding_seeds_held() == 0) {
             self.refuse(BreedRefusal::NoSeed.reason());
             return;
         }
         if let Some(parent) = self.pick_parent(key, None) {
-            self.pending_breed_first = Some(parent);
+            if let Some(run) = &mut self.run {
+                run.pending_breed_first = Some(parent);
+            }
             self.mode = Mode::BreedSecond;
         }
     }
 
     /// Picks the second parent. Esc steps back to re-pick the first.
     pub(crate) fn handle_breed_second_key(&mut self, key: GameKey) {
-        let Some(first) = self.pending_breed_first else {
+        let Some(first) = self.run.as_ref().and_then(|run| run.pending_breed_first) else {
             self.leave_breeding();
             return;
         };
         if key == GameKey::Esc {
-            self.pending_breed_first = None;
+            if let Some(run) = &mut self.run {
+                run.pending_breed_first = None;
+            }
             self.status_line = None;
             self.mode = Mode::Breed;
             return;
         }
         if let Some(parent) = self.pick_parent(key, Some(first)) {
-            self.pending_breed_second = Some(parent);
+            if let Some(run) = &mut self.run {
+                run.pending_breed_second = Some(parent);
+            }
             self.mode = Mode::BreedConfirm;
         }
     }
@@ -77,20 +81,22 @@ impl App {
     pub(crate) fn handle_breed_confirm_key(&mut self, key: GameKey) {
         let (Some(bay), Some(first), Some(second)) = (
             self.breeding_bay(),
-            self.pending_breed_first,
-            self.pending_breed_second,
+            self.run.as_ref().and_then(|run| run.pending_breed_first),
+            self.run.as_ref().and_then(|run| run.pending_breed_second),
         ) else {
             self.leave_breeding();
             return;
         };
         match key {
             GameKey::Esc => {
-                self.pending_breed_second = None;
+                if let Some(run) = &mut self.run {
+                    run.pending_breed_second = None;
+                }
                 self.status_line = None;
                 self.mode = Mode::BreedSecond;
             }
             GameKey::Enter => {
-                let Some(game) = &mut self.game else { return };
+                let Some(game) = self.game_mut() else { return };
                 match game.breed(first, second, bay) {
                     Ok(_) => {
                         self.status_line = None;
@@ -106,7 +112,7 @@ impl App {
     /// The roster row `key` picks, minus `exclude`, or `None` — after
     /// saying why when that program cannot be a parent right now.
     fn pick_parent(&mut self, key: GameKey, exclude: Option<Entity>) -> Option<Entity> {
-        let game = self.game.as_mut()?;
+        let game = self.game_mut()?;
         let candidates: Vec<Entity> = game
             .owned_pets()
             .into_iter()
@@ -115,7 +121,7 @@ impl App {
             .collect();
         let idx = self.selected_index(key, candidates.len())?;
         let parent = candidates[idx];
-        match self.game.as_ref()?.breed_refusal(parent) {
+        match self.game()?.breed_refusal(parent) {
             Some(refusal) => {
                 self.refuse(refusal.reason());
                 None
@@ -131,9 +137,11 @@ impl App {
     /// hatching. On the base report, back to its Breed page, which shows the
     /// same. Outside both (no bay left standing), back to the map.
     fn leave_breeding(&mut self) {
-        self.pending_breed_bay = None;
-        self.pending_breed_first = None;
-        self.pending_breed_second = None;
+        if let Some(run) = &mut self.run {
+            run.pending_breed_bay = None;
+            run.pending_breed_first = None;
+            run.pending_breed_second = None;
+        }
         if let Some(bay) = self.held_structure() {
             self.enter_structure_page(bay, StructurePage::Info);
         } else if let Some((hub, page, _)) = self.hub_for(Mode::Breed) {

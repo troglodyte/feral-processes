@@ -241,16 +241,16 @@ impl App {
         }
         if let Some(cell) = entered
             && self.on_board(cell)
+            && let Some(run) = &mut self.run
         {
-            self.tactical_cursor = Some(cell);
+            run.tactical_cursor = Some(cell);
         }
     }
 
     /// Whether `cell` is one of the board's own — the pane can name cells
     /// past the edge, and a tile target does not know where the edge is.
     fn on_board(&mut self, cell: (i32, i32)) -> bool {
-        self.game
-            .as_mut()
+        self.game_mut()
             .and_then(|g| g.tactical_view())
             .is_some_and(|v| {
                 (0..v.board.side).contains(&cell.0) && (0..v.board.side).contains(&cell.1)
@@ -274,7 +274,9 @@ impl App {
                 // aim at, so the aim stays open rather than being spent on
                 // a refusal Enter could never produce.
                 PointerButton::Primary if self.on_board(cell) => {
-                    self.tactical_cursor = Some(cell);
+                    if let Some(run) = &mut self.run {
+                        run.tactical_cursor = Some(cell);
+                    }
                     self.commit_tactical_aim(cell);
                 }
                 PointerButton::Primary => {}
@@ -295,8 +297,9 @@ impl App {
     /// auto-attack the click does exactly what a key does there, which is
     /// stop the robot and nothing else.
     fn tactical_board_click(&mut self, cell: (i32, i32), button: PointerButton) {
-        if self.tactical_auto {
-            self.tactical_auto = false;
+        let Some(run) = &mut self.run else { return };
+        if run.tactical_auto {
+            run.tactical_auto = false;
             self.status_line = Some("Auto-attack off.".to_string());
             self.stop_player_walk();
             return;
@@ -305,13 +308,13 @@ impl App {
             return;
         }
         if button != PointerButton::Primary {
-            self.tactical_target = None;
+            self.clear_tactical_target();
             return;
         }
         match self.hostile_at(cell) {
             Some((hostile, mark)) => self.tactical_pick_or_swing(hostile, mark),
             None => {
-                self.tactical_target = None;
+                self.clear_tactical_target();
                 self.tactical_walk_to(cell);
             }
         }
@@ -320,7 +323,7 @@ impl App {
     /// The hostile body standing on `cell`, with the mark a click on it
     /// would leave — the acting body's turn, read off the live view.
     fn hostile_at(&mut self, cell: (i32, i32)) -> Option<(crate::Entity, TargetMark)> {
-        let game = self.game.as_mut()?;
+        let game = self.game_mut()?;
         let view = game.tactical_view()?;
         let hostile = game
             .tactical_occupant(cell)
@@ -341,17 +344,23 @@ impl App {
     /// again; a landed one clears it.
     fn tactical_pick_or_swing(&mut self, hostile: crate::Entity, mark: TargetMark) {
         let marked = self.tactical_target_cell().is_some()
-            && self.tactical_target.map(|m| m.target) == Some(hostile);
+            && self
+                .run
+                .as_ref()
+                .and_then(|run| run.tactical_target)
+                .map(|m| m.target)
+                == Some(hostile);
         if !marked {
-            self.tactical_target = Some(mark);
+            if let Some(run) = &mut self.run {
+                run.tactical_target = Some(mark);
+            }
             return;
         }
         let landed = self
-            .game
-            .as_mut()
+            .game_mut()
             .is_some_and(|game| game.tactical_attack(hostile));
         if landed {
-            self.tactical_target = None;
+            self.clear_tactical_target();
         } else {
             self.refuse("Not from here.");
         }
@@ -364,10 +373,9 @@ impl App {
     /// the click path validates through it, so no turn-change event is
     /// needed to keep a stale mark from reaching `Game::tactical_attack`.
     pub fn tactical_target_cell(&mut self) -> Option<(i32, i32)> {
-        let mark = self.tactical_target?;
+        let mark = self.run.as_ref()?.tactical_target?;
         let cell = self
-            .game
-            .as_mut()
+            .game_mut()
             .and_then(|g| g.tactical_view())
             .filter(|v| {
                 v.round == mark.round && v.active.map(|i| v.order[i].entity) == Some(mark.actor)
@@ -375,9 +383,16 @@ impl App {
             .and_then(|v| v.bodies.into_iter().find(|b| b.entity == mark.target))
             .map(|b| b.cell);
         if cell.is_none() {
-            self.tactical_target = None;
+            self.clear_tactical_target();
         }
         cell
+    }
+
+    /// Drops the hostile a click marked for a second click to swing at.
+    pub(crate) fn clear_tactical_target(&mut self) {
+        if let Some(run) = &mut self.run {
+            run.tactical_target = None;
+        }
     }
 
     /// The walk a primary click on the hovered cell would commit, for the
@@ -391,7 +406,7 @@ impl App {
         let Some(cell) = self.hovered_tile() else {
             return Vec::new();
         };
-        let Some(game) = &mut self.game else {
+        let Some(game) = self.game_mut() else {
             return Vec::new();
         };
         if game.tactical_walking() {

@@ -8,6 +8,7 @@
 //! however it likes.
 
 mod app;
+mod run;
 mod text_field;
 
 /// The one separator between key chips on every hint line, here so the
@@ -129,6 +130,7 @@ pub enum TransferSource {
 
 use app::arena::{ArenaPickKind, ArenaSession};
 use app::travel::Walk;
+pub use run::Run;
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -1133,6 +1135,17 @@ impl InfoTab {
         InfoTab::Contracts,
     ];
 
+    /// The tab a party on (`true`) or off the base's floor opens on: BASE on
+    /// it, CREW off it. The bare field and the Stack read as the same
+    /// "outside".
+    pub(crate) fn for_floor(on_base_floor: bool) -> InfoTab {
+        if on_base_floor {
+            InfoTab::Base
+        } else {
+            InfoTab::Crew
+        }
+    }
+
     /// What the tab row calls it.
     pub fn label(self) -> &'static str {
         match self {
@@ -1568,8 +1581,8 @@ pub enum Mode {
     SaveAction,
     Playing,
     /// The transfer picker, opened with `c` beside a stocked machine or a
-    /// Depot. One row per item (`App::basket_rows`) and a **signed** amount
-    /// per row (`App::basket_amounts`): negative puts into an adjacent
+    /// Depot. One row per item (`Run::basket_rows`) and a **signed** amount
+    /// per row (`Run::basket_amounts`): negative puts into an adjacent
     /// Depot, positive takes off an adjacent `Stock`. Enter moves exactly
     /// that basket, in one action.
     ///
@@ -1636,7 +1649,7 @@ pub enum Mode {
     TacticalResult,
     Transfer,
     /// One Depot's allow/deny list, a tab of a Depot's BESIDE YOU entry in `i`,
-    /// opened from it — see `App::depot_filter`.
+    /// opened from it — see `Run::depot_filter`.
     ///
     /// A screen of its own rather than a section of the picker: the picker
     /// is a basket of quantities committed in one action, and this is a
@@ -1648,12 +1661,12 @@ pub enum Mode {
     /// which is the player's own slots: a rig's tool is the *rig's*.
     RigTool,
     /// What the Extractor, Factory, Assembler or Printer beside the party
-    /// makes — `[c]` beside it. See `App::machine_recipe`.
+    /// makes — `[c]` beside it. See `Run::machine_recipe`.
     MachineRecipe,
     /// Asks before a recipe change empties a set machine.
     MachineRecipeConfirm,
     /// Build an implant into the player or cut one out — the Splice
-    /// page of a Splice Rig's hub. See `App::splice_rig`.
+    /// page of a Splice Rig's hub. See `Run::splice_rig`.
     SpliceRig,
     /// Picking an action for the party member in `Game::battle_active_slot`.
     /// The menu comes from `Game::battle_action_options`, so the action set
@@ -1695,7 +1708,7 @@ pub enum Mode {
     Build,
     BuildDirection,
     /// Picking which owned program pays for the order assembled in
-    /// `App::pending_build` — see `Game::programs_for_build`. Reached from
+    /// `Run::pending_build` — see `Game::programs_for_build`. Reached from
     /// `Mode::BuildDirection` for a deploy or from `U` on a structure's Info
     /// tab for an upgrade, and never for a Home: a fresh run owns zero programs, so a
     /// Home that needed one to found would be unfoundable, and
@@ -1725,7 +1738,7 @@ pub enum Mode {
     /// so Esc simply closes it.
     Siphon,
     /// The Workbench's Build routine page: the six part rows, the name field
-    /// and Compile. The draft lives in `App::routine_draft`.
+    /// and Compile. The draft lives in `Run::routine_draft`.
     RoutineBuild,
     /// The parts that fit one build row, with how many are held.
     RoutineBuildPick,
@@ -1735,7 +1748,7 @@ pub enum Mode {
     BuiltRoutines,
     /// The Workbench's Build weapon page: the Frame and modifier rows, the
     /// affixes, the name field and Compile. The draft lives in
-    /// `App::design_draft`.
+    /// `Run::design_draft`.
     WeaponBuild,
     /// The parts that fit one Build weapon row. Type to filter.
     WeaponBuildPick,
@@ -1787,7 +1800,7 @@ pub enum Mode {
     /// this screen. What this screen writes is which *jobs* a staffed (or
     /// away) program may be handed: `Space` toggles the highlighted cell,
     /// `A` toggles a whole column, `<`/`>` moves the highlighted row in the
-    /// scheduler's own pick order. `App::work_column` is the column half of
+    /// scheduler's own pick order. `Run::work_column` is the column half of
     /// the cursor; `menu_selected` is the row half, as everywhere else.
     BaseStaff,
     /// Warns that demolishing the Home destroys every other base structure
@@ -1801,7 +1814,7 @@ pub enum Mode {
     RemoveDirection,
     /// Aiming a placeable item at one of the four neighbouring tiles,
     /// reached with `[P]lace` from `Mode::InventoryItemAction`. The item is
-    /// held in `App::pending_trap` until the direction commits it, and Esc
+    /// held in `Run::pending_trap` until the direction commits it, and Esc
     /// clears it. `Mode::BuildDirection`'s exact shape one verb over — a
     /// popup like every other picker, so it does not join
     /// `needs_status_banner`.
@@ -1812,11 +1825,11 @@ pub enum Mode {
     /// surface, where the two screens never both apply.
     FrameMap,
     /// The manifest — a full read-only stat sheet for the player, a program
-    /// you own, or a wild one. `App::pending_manifest` is the subject.
+    /// you own, or a wild one. `Run::pending_manifest` is the subject.
     Manifest,
     /// The dossier — the second page about whatever body `Mode::Manifest`
     /// is showing. Five attributes with their old-school names beside them,
-    /// over a derived header. `App::pending_manifest` is the subject here
+    /// over a derived header. `Run::pending_manifest` is the subject here
     /// too, deliberately: this is a page of the manifest, not a screen that
     /// tracks its own body, so paging with ←/→ and then opening `[D]`
     /// cannot show one program's sheet and another's attributes.
@@ -1829,12 +1842,12 @@ pub enum Mode {
     Dossier,
     /// A read-only detail sheet for one structure, opened when
     /// `Mode::InspectDirection` finds a structure nearer than any creature.
-    /// `App::pending_structure_manifest` is the subject. Separate from `Mode::Manifest`
+    /// `Run::pending_structure_manifest` is the subject. Separate from `Mode::Manifest`
     /// rather than a subject variant of it because the two share almost no
     /// fields — a structure has no HP, level, XP or stats.
     StructureManifest,
     /// The environment paragraph for one cell of a Stack frame, opened with
-    /// `x` + a direction while underground. `App::pending_description` is
+    /// `x` + a direction while underground. `Run::pending_description` is
     /// the text — already composed by the engine, since what a place says is
     /// the engine's business and not the shell's. A plain popup: any key
     /// leaves, like `Mode::StructureManifest`, because there is nothing to
@@ -1842,7 +1855,7 @@ pub enum Mode {
     CellDescribe,
     /// A settlement's identity page — name, kind, specialty, temperament,
     /// blurb — the whole of `Game::settlement_report`. Reached two ways that
-    /// land on the same screen and the same `App::pending_settlement`:
+    /// land on the same screen and the same `Run::pending_settlement`:
     /// walking into the tile drains `Game::take_visit` in
     /// `App::after_world_action`, and `x` toward one resolves
     /// `InspectTarget::Settlement` through `Game::settlement_key`. A plain
@@ -1864,11 +1877,11 @@ pub enum Mode {
     Settlement,
     /// A settlement's shelf, opened with `[M]` from `Mode::Settlement` —
     /// Phase 3's market. `Mode::Caravan`'s shape exactly: one basket
-    /// (`App::settlement_amounts`), Left/Right edits the highlighted row,
+    /// (`Run::settlement_amounts`), Left/Right edits the highlighted row,
     /// Enter commits both halves in one turn through
     /// `Game::commit_settlement_basket`, and the screen stays open after a
     /// commit rather than dropping to the map. It differs in two ways a
-    /// caravan's page does not: `App::pending_settlement` is the subject
+    /// caravan's page does not: `Run::pending_settlement` is the subject
     /// (shared with the hub page rather than a fresh field, since a
     /// settlement — unlike a wagon — never rolls away while its basket is
     /// open), and Esc returns to `Mode::Settlement` rather than the map,
@@ -1882,7 +1895,7 @@ pub enum Mode {
     /// **this town's jobs alone**, because a contract is delivered where it
     /// was signed and a row that could not act reads as a broken key.
     SettlementBoard,
-    /// An outpost's own page, opened from `App::pending_outpost` — the
+    /// An outpost's own page, opened from `Run::pending_outpost` — the
     /// bump cue's `Visit::Outpost` arm, drained in `after_world_action`
     /// exactly like `Mode::Settlement`'s own settlement key. Every figure
     /// comes from one derivation, `Game::outpost_report`.
@@ -1914,16 +1927,16 @@ pub enum Mode {
     /// the things you might want that slot to become, not a separate errand.
     EquipSwap,
     InventoryItemAction,
-    /// The Mod Bench screen for `App::mod_copy`: one row per affix slot,
+    /// The Mod Bench screen for `Run::mod_copy`: one row per affix slot,
     /// filled rows strippable with `R`, empty rows opening
     /// `Mode::ModPickAffix` with Enter. Reached with `[M]` from
     /// `Mode::InventoryItemAction`.
     ModCopy,
-    /// The Refit Bench view for `App::refit_copy`: the copy's condition and
+    /// The Refit Bench view for `Run::refit_copy`: the copy's condition and
     /// the bench's repair points and cores. Read-only. Reached with `[R]`
     /// from `Mode::InventoryItemAction` or a slot's swap screen.
     RefitCopy,
-    /// The researched affixes that fit `App::mod_copy`, each with its stats
+    /// The researched affixes that fit `Run::mod_copy`, each with its stats
     /// and `apply_cost`. A row applies it; a refusal stays here on the
     /// status line.
     ModPickAffix,
@@ -1931,7 +1944,7 @@ pub enum Mode {
     /// would go on at, what it does to the wearer's chance of landing a
     /// swing, and — if it grants a routine — what fires that routine, what
     /// it lands on, what it hits for and what it costs. All of it out of one
-    /// `Game::gear_detail` call; `App::pending_inspect` is the subject.
+    /// `Game::gear_detail` call; `Run::pending_inspect` is the subject.
     ///
     /// Reached with `[I]` from every list that names a piece of gear, and
     /// with `[d]` from `Mode::InventoryItemAction`. Esc steps back to
@@ -1947,7 +1960,7 @@ pub enum Mode {
     /// `D` from the map and from `Mode::Inventory` —
     /// see `docs/superpowers/specs/2026-09-04-program-extraction-design.md`,
     /// section 6. One row per program held (`Game::downed_program_rows`)
-    /// until `App::pending_downed_program_index` names one; then the page
+    /// until `Run::pending_downed_program_index` names one; then the page
     /// swaps to that program's installed tools and what each would give
     /// (`Game::extraction_options`), and picking one calls
     /// `Game::extract_program`. One `Mode` rather than `Mode::Develop`'s
@@ -1969,14 +1982,14 @@ pub enum Mode {
     /// `Mode::Companion`. The same three rows the inventory screen leads
     /// with, for the program under the highlight rather than for the player;
     /// picking one opens the *existing* `Mode::EquipSwap` with
-    /// `App::pending_swap_target` set.
+    /// `Run::pending_swap_target` set.
     CompanionEquip,
     /// What one program remembers, reached with `R` from `Mode::Companion`.
     /// The derived Mood figure at the head — the word from
     /// `views::morale_band` and the signed sum beside it, the same pair the
     /// manifest's MEMORIES box draws — and one entry per thing it holds, all
     /// out of `Game::memory_report` and `Game::morale`;
-    /// `App::pending_memory_program` is the subject.
+    /// `Run::pending_memory_program` is the subject.
     ///
     /// **`R` and not the `M` the spec asked for**: `M` on the roster has
     /// opened the manifest since well before memories existed. A page, not a
@@ -1985,13 +1998,13 @@ pub enum Mode {
     CompanionMemories,
     Fuse,
     FuseSecond,
-    /// Typing a name (`App::fuse_name_input`) for the program that'll
+    /// Typing a name (`Run::fuse_name_input`) for the program that'll
     /// result from fusing `pending_fuse_first`/`pending_fuse_second` —
     /// blank keeps the default species name. Reached after picking both
     /// programs in `Mode::Fuse`/`Mode::FuseSecond`; Enter actually runs the
     /// fusion.
     FuseName,
-    /// Picking the first parent for a Breeding Bay (`App::pending_breed_bay`).
+    /// Picking the first parent for a Breeding Bay (`Run::pending_breed_bay`).
     /// Reached with `B` from the bay's structure sheet while it has a free
     /// slot. A program still resting from its last breeding is listed but
     /// refuses with the engine's own reason.
@@ -2001,7 +2014,7 @@ pub enum Mode {
     /// The seed cost and the last chance to back out; Enter runs
     /// `Game::breed`.
     BreedConfirm,
-    /// Typing a new display name (`App::rename_input`) for the program
+    /// Typing a new display name (`Run::rename_input`) for the program
     /// highlighted on the roster — the same text-entry idiom
     /// `Mode::FuseName` uses. Blank and Enter clears the name back to the
     /// species. Reached with `N` from `Mode::Companion`.
@@ -2035,7 +2048,7 @@ pub enum Mode {
     /// standing in. Entered from `Mode::FieldRoutine` when the chosen row's
     /// `FieldRoutineView::second_pick` is `FieldRoutinePick::Cell`.
     ///
-    /// The cursor (`App::field_cursor`) starts on the party's own cell,
+    /// The cursor (`Run::field_cursor`) starts on the party's own cell,
     /// walks with the same keys the map already walks with, and is clamped
     /// to the frame's bounds — an out-of-bounds coordinate is unreachable
     /// rather than lethal. Enter commits, Esc backs out spending nothing,
@@ -2130,7 +2143,7 @@ pub enum Mode {
     /// Cargo routes are sent from `b`'s site pages.
     Dispatch,
     /// Multi-select over `Game::base_staff`, opened with `[S]` from
-    /// `Mode::Dispatch`. `App::dispatch_squad` is the toggled set — `[X]`
+    /// `Mode::Dispatch`. `Run::dispatch_squad` is the toggled set — `[X]`
     /// toggles the highlighted candidate, Enter dispatches through
     /// `Game::dispatch_sortie`. Every refusal lands before anything is
     /// spent, so a squad picked past the base's own provisioning just says
@@ -2139,8 +2152,8 @@ pub enum Mode {
     /// A cargo basket over `Game::base_stock`, opened with `[C]` from
     /// `Mode::Dispatch` — `Mode::SettlementMarket`'s basket shape, one
     /// door over: Left/Right edits the highlighted row,
-    /// `App::route_cargo_amounts` is the basket, Enter dispatches through
-    /// `Game::dispatch_route`. `App::route_standing` is a toggle for
+    /// `Run::route_cargo_amounts` is the basket, Enter dispatches through
+    /// `Game::dispatch_route`. `Run::route_standing` is a toggle for
     /// whether the trip repeats — the engine's own `RouteRefusal::
     /// NoStandingRoutes` is what refuses it below Warm, so this screen
     /// never pre-filters the toggle into invisibility.
@@ -2158,7 +2171,7 @@ pub enum Mode {
     /// and this one takes all of it back at once.
     RespecPerksConfirm,
     /// Confirming a talent respec on the program held in
-    /// `App::pending_develop_target`.
+    /// `Run::pending_develop_target`.
     RespecTalentsConfirm,
     /// The research tree (see `Game::research_nodes`). Stays open after each
     /// unlock so several nodes can be taken in one visit.
@@ -2225,7 +2238,7 @@ pub enum Mode {
     /// closes.
     ///
     /// Opened by `g` on the surface; underground the same key opens
-    /// `FrameMap`. The pan centre is `App::world_map_center`, because
+    /// `FrameMap`. The pan centre is `Run::world_map_center`, because
     /// `Mode` holds unit variants only.
     WorldMap,
     /// Every structure in the zone a program can work, and what is assigned
@@ -2359,7 +2372,7 @@ pub enum Mode {
     HelpPage,
     /// A notification, taking the whole window until Esc dismisses it.
     ///
-    /// `App::pending_notification` is the subject, and `after_tick` is the
+    /// `Run::pending_notification` is the subject, and `after_tick` is the
     /// only thing that sets this mode — **only from `Mode::Playing`**, which
     /// is the whole of what makes a queued notification safe. A fight, any
     /// picker, text entry and the excavation plan are all untouched;
@@ -2373,7 +2386,7 @@ pub enum Mode {
     /// burst arrives one at a time rather than being collapsed or dropped.
     Notification,
     /// The level-up summary, shown once a level lands and the player is
-    /// back on the map — see `App::pending_level_up` and correction 8 of
+    /// back on the map — see `Run::pending_level_up` and correction 8 of
     /// `docs/superpowers/plans/2026-09-24-level-up-summary.md` (deleted;
     /// `git show c272adee:<path>` reads it).
     ///
@@ -2390,13 +2403,13 @@ pub enum Mode {
     /// answer "what do I do with what I just earned."
     LevelUp,
     /// The page a perk purchase opens: what the level bought and what it
-    /// moved, from `App::pending_perk_report`. `Enter` or `Esc` returns to
+    /// moved, from `Run::pending_perk_report`. `Enter` or `Esc` returns to
     /// `Mode::Perks` with the highlight kept, so buying several levels is
     /// key, page, key.
     PerkBought,
     /// Spending banked stat points on attributes: the creation Points
-    /// screen, generalised. `App::stat_allocation` is the subject and
-    /// `App::allocation_spent` the pending spend - `Mode` is `Copy` with
+    /// screen, generalised. `Run::stat_allocation` is the subject and
+    /// `Run::allocation_spent` the pending spend - `Mode` is `Copy` with
     /// unit variants, so neither can ride the variant.
     ///
     /// `Enter` commits through `Game::spend_stat_points` and `Esc` leaves
@@ -2419,8 +2432,8 @@ pub enum Mode {
     /// leave the Phase-Manifold Basin? `y` calls `Game::escape_basin` and
     /// opens `Mode::Ending`; `n` or Esc stays. Nothing has happened yet.
     BasinExitConfirm,
-    /// The ending text, paged through: `App::ending_screens` is the subject
-    /// and `App::ending_page` the cursor (`Mode` is `Copy` with unit
+    /// The ending text, paged through: `Run::ending_screens` is the subject
+    /// and `Run::ending_page` the cursor (`Mode` is `Copy` with unit
     /// variants, so neither can ride the variant). Enter or Right turns the
     /// page, Left goes back, and past the last page (or Esc) play resumes.
     /// The escape has already happened by the time this opens.
@@ -2767,7 +2780,7 @@ pub enum TradeChoice {
 
 /// The order being assembled, held between the direction step (a deploy) or
 /// the roster pick (an upgrade) and the program picker (`Mode::BuildProgram`)
-/// that confirms it — see `App::pending_build`.
+/// that confirms it — see `Run::pending_build`.
 ///
 /// Home is never held here: it takes the old direct path straight from
 /// `handle_build_direction_key`, so this enum only ever describes an order
@@ -2776,7 +2789,7 @@ pub enum TradeChoice {
 pub enum PendingBuild {
     /// A new structure, at the offset from the party picked in
     /// `Mode::BuildDirection`. `structure` is a def id, `Game::place_structure`'s
-    /// own currency for "which kind" — the same string `App::pending_structure`
+    /// own currency for "which kind" — the same string `Run::pending_structure`
     /// carries while the direction is still being asked.
     Deploy { structure: String, dx: i32, dy: i32 },
     /// An existing structure, and the tier its crew would raise it to.
@@ -2868,9 +2881,10 @@ pub fn base_popup_parent(mode: Mode) -> Option<Mode> {
 
 pub struct App {
     pub mode: Mode,
-    pub game: Option<Game>,
+    /// The live run, if there is one. `leave_run` sets it to `None` and
+    /// `install_game` replaces it, so nothing in it outlives its run.
+    pub run: Option<Run>,
     pub status_line: Option<String>,
-    history_written: bool,
     assets_dir: PathBuf,
     /// Directory saves are read from/written to — see `App::list_saves`.
     saves_dir: PathBuf,
@@ -2880,10 +2894,6 @@ pub struct App {
     /// core. A `Mutex` because the renderer only ever holds `&App`, and
     /// `App` sits in a bevy `Resource`, which must be `Sync`.
     save_cache: std::sync::Mutex<HashMap<PathBuf, CachedSave>>,
-    /// Which file the active session's manual/auto-saves go to. `None`
-    /// until a game is started (which immediately saves to claim a new
-    /// slot) or loaded (which points this at the picked file).
-    current_save_path: Option<PathBuf>,
     /// The save picked from `Mode::LoadGame`, awaiting a Load/Delete choice
     /// from `Mode::SaveAction`.
     pub pending_save: Option<PathBuf>,
@@ -2911,57 +2921,23 @@ pub struct App {
     /// back" work.
     pub help_stack: Vec<String>,
     pub quit: bool,
-    /// Which structure *kind* `Mode::BuildDirection` is about to place. Public
-    /// because that screen names it: the build menu's row is off screen by
-    /// then, so a renderer without this can only draw an anonymous compass.
-    pub pending_structure: Option<String>,
-    /// The category `Mode::Build` has open, or `None` on its top level.
-    /// Cleared whenever the Deploy tab is entered, so the menu never reopens
-    /// inside a category the player left by some other door.
-    pub build_category: Option<feral_processes_engine::structures::StructureCategory>,
-    /// Which item `Mode::TrapDirection` is about to place — `pending_structure`'s
-    /// shape one verb over. Cleared by the commit and by Esc alike, so a
-    /// cancelled placement leaves nothing behind to be spent later.
-    pub pending_trap: Option<ItemId>,
-    /// The order awaiting a program pick on `Mode::BuildProgram` — see
-    /// `PendingBuild`. `None` on every other screen, and cleared the moment
-    /// the picker resolves it, Esc included: nothing about this is a "last
-    /// build" memory, it exists only while that one screen is up.
-    pub pending_build: Option<PendingBuild>,
-    /// Which structure `Mode::StructureAssign` is setting standing orders on
-    /// — the row that was highlighted on the roster.
-    pending_post_structure: Option<Entity>,
     /// Which screen opened the screen that is up, if one did — where
     /// `App::close_screen` sends Esc. `None` for a screen reached straight
     /// from the map, and cleared the moment the map is reached again.
     ///
     /// Always a group menu.
     menu_origin: Option<Mode>,
-    /// The screen last on screen in each hub that `HubKind::remembers`,
-    /// indexed by `Hub::slot`, so `b` and `i` reopen where the player left
-    /// off. `None` until a hub has been opened, which lands on its first
-    /// page.
-    hub_last: [Option<(HubPageKey, Mode)>; Hub::ALL.len()],
     /// The hub that is open and its page's key, checked against `mode` on
     /// every read (ADR 0043). `None` whenever the player is not in a hub.
     hub_place: Option<app::hub::HubPlace>,
     /// The rail the held page was last shown on, for `settle_hub` to find
     /// where the hold goes if that page leaves the rail while open.
     hub_rail_seen: Option<app::hub::RailSeen>,
-    /// The Sites page and tab a launched site screen (market, board, post
-    /// picker, outpost take, route cargo) was opened from, so its Esc lands
-    /// back on that exact tab (`App::leave_site_screen`). Cleared with
-    /// `menu_origin` when the map is reached.
-    site_return: Option<(HubPageKey, Mode)>,
     /// Whether the Save & quit page is asking "quit without saving?".
     quit_unsaved_pending: bool,
     /// Whether the open game menu was reached from a run (Esc on the map)
     /// rather than the main menu. See `App::open_game_menu`.
     game_menu_in_run: bool,
-    /// The command-page row that opened the screen the player is on, so Esc
-    /// lands back with the highlight on it. Taken when the mode returns to a
-    /// command page and cleared with `menu_origin`.
-    command_return_row: Option<usize>,
     /// The dev keypad's highlighted row while a picker is open. A picker
     /// spends `menu_selected` as its scroll offset, so Esc restores the
     /// keypad's row from here (`close_dev_picker`).
@@ -2970,153 +2946,9 @@ pub struct App {
     /// current screen's rows (`menu_selected`). The renderer draws the
     /// highlight on this half alone, so there is never a second one to read.
     pub hub_on_rail: bool,
-    /// The Home picked for demolition, awaiting `Mode::RemoveConfirm` (see
-    /// `Game::remove_structure`).
-    pending_remove_structure: Option<Entity>,
-    /// Which owned program the map's camera is following, if any — started
-    /// with `W` on that program's manifest and handed back by `Esc`, by a
-    /// step, or by the program ceasing to be watchable.
-    ///
-    /// **Transient, and deliberately not saved**, `BattleReveal`'s
-    /// precedent: a loaded game opens on the party, so this costs no
-    /// `SAVE_FORMAT_VERSION` bump. Read every frame through
-    /// [`App::watch_center`], which is also what releases it — the release
-    /// cannot be a list of things that might end a watch, because a list is
-    /// what grows a case short.
-    pub watching: Option<Entity>,
-    /// Whose stat sheet `Mode::Manifest` is showing — the player, a program
-    /// you own, or the wild one `Mode::InspectDirection` just found.
-    pub pending_manifest: Option<Entity>,
-    /// Which face of an owned program's sheet is up. Reset by
-    /// `leave_manifest`; paging between programs keeps it.
-    pub manifest_tab: ManifestTab,
-    /// Which structure `Mode::StructureManifest` is showing — whatever the
-    /// inspector found in the direction you pointed. Not `pending_structure`:
-    /// that one is a structure *kind* awaiting placement in `Mode::Build`.
-    pub pending_structure_manifest: Option<Entity>,
-    /// What `Mode::CellDescribe` is showing. Held rather than re-derived per
-    /// frame because the paragraph is a function of the party's *facing* at
-    /// the moment `x` was pressed, and the popup must not change under the
-    /// player if something later moves them.
-    pub pending_description: Option<String>,
-    /// The notification on screen in `Mode::Notification`. The **one**
-    /// writer is `App::show_next_notification`; a second one is three
-    /// distinct failures inherited, `GearInspect`'s rule.
-    pub pending_notification: Option<feral_processes_engine::notifications::Notification>,
-    /// The report on screen in `Mode::LevelUp`. Written by
-    /// `App::show_next_notification`, `pending_notification`'s own rule —
-    /// and it is checked first, so a level earned in the same tick a
-    /// notification queued takes the screen before the notification does —
-    /// and by `App::reopen_level_up`, from `last_level_up`.
-    pub pending_level_up: Option<LevelUpReport>,
-    /// The latest level-up page, kept once it closes so `L` on your own
-    /// Manifest can show it again while points are left to spend. The
-    /// engine hands each report over once, so this is the only copy. Not
-    /// saved: a reload loses the page, never the points.
-    pub last_level_up: Option<LevelUpReport>,
-    /// Where `Mode::LevelUp` and the screens it opens go back to.
-    pub level_up_origin: LevelUpOrigin,
-    /// The Points screen on show in `Mode::AllocateStats`. Its **one**
-    /// writer is `App::open_stat_allocation`.
-    pub stat_allocation: Option<StatAllocation>,
-    /// What the pending spend on the Points screen would change in a fight.
-    /// The **one** writer is `App::refresh_allocation_duel`, called on open
-    /// and after every spend key; never on the creation wizard's Points
-    /// step, where it stays `None`.
-    pub allocation_duel: Option<DuelComparison>,
-    /// What one more level of each perk would change, indexed as
-    /// `Game::perk_defs`. The **one** writer is `App::refresh_perk_previews`,
-    /// run by `App::handle_key`'s hub bookkeeping on every entry to
-    /// `Mode::Perks`, so no route into the page (rail turn, `p`, a return
-    /// from a sub-screen) shows a stale list.
-    pub perk_previews: Vec<Option<PerkPreview>>,
-    /// The report on screen in `Mode::PerkBought`. Its one writer is
-    /// `handle_perks_key`.
-    pub pending_perk_report: Option<PerkReport>,
-    /// The screens on show in `Mode::Ending`, fetched once by
-    /// `App::escape_basin`, its one writer.
-    pub ending_screens: Vec<feral_processes_engine::story::EndingScreen>,
-    /// Which of `ending_screens` is showing.
-    pub ending_page: usize,
-    /// The spend pending on `stat_allocation`, per attribute. Empty when
-    /// the screen opens; the allocation's methods take it as an argument.
-    pub allocation_spent:
-        std::collections::BTreeMap<feral_processes_engine::attributes::AttributeId, u32>,
-    /// Where `Mode::AllocateStats` was opened from, and so where it returns.
-    pub allocation_origin: AllocationOrigin,
-    /// Which screen `Mode::Manifest` was opened from, and so where Esc goes
-    /// back to. See `ManifestOrigin`.
-    pub manifest_origin: ManifestOrigin,
     /// Which of the log's two channels the map's pane shows. Cycled with `F`;
     /// see `LogFilter`.
     pub log_filter: LogFilter,
-    /// Which pane of the HUD's info column is open — see [`InfoTab`]. Kept
-    /// in step with the base boundary by `App::sync_info_tab_to_locale`,
-    /// which a manual `1`/`2`/`3`/`4` press overrides until the next
-    /// crossing.
-    pub info_tab: InfoTab,
-    /// Whether the party stood on the base floor when `info_tab` was last
-    /// synced (`Game::on_base_floor`; the bare field and the Stack read the
-    /// same here).
-    /// UI bookkeeping only, exactly as [`InfoTab`] is: not saved, and it
-    /// exists solely so `sync_info_tab_to_locale` can tell an actual
-    /// crossing from staying put.
-    last_on_base_floor: bool,
-    /// The first program picked in `Mode::Fuse`, awaiting a second from
-    /// `Mode::FuseSecond` before `Game::fuse_companions` is actually called.
-    pub pending_fuse_first: Option<Entity>,
-    /// The second program picked in `Mode::FuseSecond`, awaiting a name
-    /// from `Mode::FuseName` before `Game::fuse_companions` is actually
-    /// called.
-    pub pending_fuse_second: Option<Entity>,
-    /// The Breeding Bay whose sheet opened `Mode::Breed`, held across the
-    /// three pages because the sheet's own subject is dropped on leaving it.
-    pub pending_breed_bay: Option<Entity>,
-    /// The first parent picked in `Mode::Breed`.
-    pub pending_breed_first: Option<Entity>,
-    /// The second parent picked in `Mode::BreedSecond`.
-    pub pending_breed_second: Option<Entity>,
-    /// Characters typed so far on the fuse-naming page (see `Mode::FuseName`).
-    pub fuse_name_input: String,
-    /// The program being renamed in `Mode::RenamePet`, captured when `N` is
-    /// pressed rather than re-read from the highlight on Enter — the roster
-    /// reorders itself around a name change, so the row index is not a
-    /// stable handle across the page.
-    pub pending_rename: Option<Entity>,
-    /// Characters typed so far on the renaming page (see `Mode::RenamePet`).
-    pub rename_input: String,
-    /// The routine holder picked in `Mode::RoutineTarget` — the player or one
-    /// of their programs — awaiting a slot pick from `Mode::Routines`.
-    pub pending_routine_holder: Option<Entity>,
-    /// The program picked in `Mode::Refactor`, awaiting an upgrade pick from
-    /// `Mode::RefactorItem`.
-    pub pending_refactor_target: Option<Entity>,
-    /// The program picked in `Mode::Develop`, whose rings and talents
-    /// `Mode::DevelopProgram` then spends on.
-    pub pending_develop_target: Option<Entity>,
-    /// The program picked in `Mode::Extract`, awaiting a routine pick from
-    /// `Mode::ExtractPick`.
-    pub pending_extract_program: Option<Entity>,
-    /// The routine index picked in `Mode::ExtractPick`, awaiting confirmation
-    /// from `Mode::ExtractConfirm` before `Game::extract_routine` is called.
-    pub pending_extract_index: Option<usize>,
-    /// The index into `Game::field_routines` picked in `Mode::FieldRoutine`,
-    /// awaiting a target from `Mode::FieldRoutineAlly` before
-    /// `Game::run_field_routine` is called. `None` outside that wait — a
-    /// routine needing no ally runs straight from `Mode::FieldRoutine` and
-    /// never sets this.
-    pub pending_field_routine: Option<usize>,
-    /// Where the cell cursor is aimed in `Mode::FieldRoutineCell`, in frame
-    /// coordinates. `None` outside that mode — a routine needing no cell
-    /// never sets it, and Esc and a committed jump both clear it.
-    pub field_cursor: Option<(i32, i32)>,
-    /// Where the cell cursor is aimed in `Mode::TacticalAim`, in **battle
-    /// map** coordinates.
-    ///
-    /// A separate coordinate space from `field_cursor`'s frame and the
-    /// map's field coordinates. `None` outside
-    /// that mode; opening it puts the cursor on the acting body's own cell.
-    pub tactical_cursor: Option<(i32, i32)>,
     /// The pointer target under the pointer, as of the frame just drawn
     /// (`App::handle_pointer_event`), for a renderer to tint through
     /// `App::hovered`. On the map it is a `MapTile`, which the aim cursor's
@@ -3131,318 +2963,6 @@ pub struct App {
     /// opens it (`App::forge_pointer_click`). Cleared whenever the picker
     /// is entered.
     pub(crate) picker_clicked: Option<usize>,
-    /// The hostile a click has picked for a second click to swing at.
-    /// Per fight and per turn, never saved: `settle_tactical_end` clears it
-    /// and `tactical_target_cell` drops it once its turn has passed.
-    pub tactical_target: Option<TargetMark>,
-    /// What the cursor above will commit to. `None` outside
-    /// `Mode::TacticalAim`, and taken rather than read on commit so a
-    /// second Enter cannot spend the same action twice.
-    pub pending_tactical: Option<TacticalIntent>,
-    /// The routine index (a position in `actor_abilities`, `TacticalIntent::
-    /// Routine`'s own reading) awaiting an image from `Mode::TacticalEmulate`
-    /// — todo #100 Task 6. `None` outside that mode: Emulate has no cell to
-    /// aim, so it never reaches `pending_tactical`, and this is its own
-    /// door instead of a `TacticalIntent` variant that would carry a cell
-    /// `commit_tactical_aim` never has anything to fill.
-    pub pending_tactical_emulate: Option<usize>,
-    /// Seconds owed toward the wild side's next beat.
-    ///
-    /// **Seconds and not beats**, because a tactical fight has two rates: a
-    /// body mid-walk owes a step and everything else owes a turn, and a
-    /// carry counted in one of them cannot be spent against the other.
-    ///
-    /// `BattleReveal::accumulated`'s counterpart, and **transient, not
-    /// saved**, for its reason: a fight is not serialized, so neither is
-    /// what a fight is part-way through.
-    pub tactical_carry: f32,
-    /// Whether the party's own turns are being spent for the player.
-    ///
-    /// **The engine is not told.** `Game::tactical_awaits_input` still answers
-    /// `true` for every party body, because every party body really is the
-    /// player's to command — this is app-core deciding to answer for one, and
-    /// `Game::tactical_auto_beat` is the door it answers through. So the whole
-    /// feature is this flag, the key that clears it, and which beat door
-    /// `advance_tactical` reaches for.
-    ///
-    /// Transient and per fight, for `tactical_carry`'s reason above and one
-    /// more: a fight the player did not open hands-off is a fight they can
-    /// lose a companion in before they have read the board.
-    pub tactical_auto: bool,
-    /// Where the box cursor is aimed, in field coordinates, shared
-    /// by `Mode::Excavate`, `Mode::Stockpile` and `Mode::WallBox`. `None`
-    /// outside those and
-    /// the brush picker —
-    /// opening the mode puts it on the party's own cell and leaving clears
-    /// it.
-    ///
-    /// A different coordinate space from `App::field_cursor` above, which is
-    /// in Stack frame coordinates. Nothing converts between them and nothing
-    /// should: the two modes are reachable from different locales.
-    pub excavate_cursor: Option<(i32, i32)>,
-    /// The far corner of the box being drawn in either box mode, once
-    /// `space` has dropped it.
-    /// `None` while the cursor is loose, which is what makes `space` a
-    /// two-press verb rather than a drag.
-    pub excavate_anchor: Option<(i32, i32)>,
-    /// The Excavation plan's brush — `None` is today's plain cut-or-tile
-    /// mark; `[F]` opens `Mode::ExcavateBrush` to pick a finish or strip
-    /// instead. Reset to `None` whenever the mode opens, the
-    /// same way `excavate_anchor` is: a brush left over from the last visit
-    /// would paint the first box drawn this time with a choice the player
-    /// never made this session.
-    pub excavate_brush: Option<FinishOrder>,
-    /// Whether the Excavation plan's boxes mark farm plots instead of
-    /// rock. Reset whenever the plan opens, the brush's reason.
-    pub excavate_plot: bool,
-    /// The plot `Mode::FarmRecipe` is choosing a recipe for.
-    pub pending_plot: Option<Entity>,
-    /// The action kind picked in `Mode::Battle`, awaiting an enemy group
-    /// from `Mode::BattleTarget` before it becomes a `BattleAction`.
-    pub pending_battle_action: Option<ActionKind>,
-    /// Set when `Mode::BattleTarget` was opened by the party-wide `[A]ll
-    /// attack` rather than by one slot's Attack — the group picked then plans
-    /// every open slot instead of just `battle_active_slot`.
-    pub pending_party_attack: bool,
-    /// The ability index picked in `Mode::BattleSpecial`, awaiting a group
-    /// from `Mode::BattleTarget` before it becomes a `BattleAction::Special`.
-    pub pending_special_ability: Option<usize>,
-    /// The cargo row picked on `Mode::Inventory`, as `(item, fusion tier)`
-    /// — a fused copy and its ordinary spares are separate rows and every
-    /// action on one has to say which it meant.
-    pub pending_inventory_item: Option<GearCopy>,
-    /// The copy `Mode::ModCopy` is editing. Re-keyed from the copy each
-    /// apply or strip hands back, because a modded copy is a different
-    /// ledger key from the one the screen was opened on.
-    pub mod_copy: Option<GearCopy>,
-    /// The copy `Mode::RefitCopy` is showing.
-    pub refit_copy: Option<GearCopy>,
-    /// What `Mode::ItemDescribe` is showing, and where Esc goes — see
-    /// `GearInspect`. Set by every `[I]` and by `[d]` on the action list,
-    /// so the page has one subject however it was reached.
-    pub pending_inspect: Option<GearInspect>,
-    /// The equipment slot picked on `Mode::Inventory` or
-    /// `Mode::CompanionEquip`, awaiting a replacement (or an unequip) from
-    /// `Mode::EquipSwap`.
-    pub pending_swap_slot: Option<EquipmentSlot>,
-    /// Who the pending swap is *for*. `None` means the player, which is what
-    /// keeps the inventory screen's flow untouched; the roster sets it to the
-    /// program whose slot page opened the picker. Cleared on every exit from
-    /// `Mode::EquipSwap`, including the commit path — it says which picker is
-    /// open, not which program the slot page is about, and
-    /// `pending_equip_program` is the field that outlives it.
-    pub pending_swap_target: Option<Entity>,
-    /// The program `Mode::CompanionMemories` is showing the memories of,
-    /// picked with `R` on the roster.
-    ///
-    /// Its own field rather than `pending_equip_program` reused, for
-    /// `GearInspect`'s reason: a page whose subject is inherited from
-    /// another page's field is a distinct failure per axis, and the two are
-    /// set by different keys and cleared at different times.
-    pub pending_memory_program: Option<Entity>,
-    /// Where Esc on `Mode::CompanionMemories` goes: the roster when `R` was
-    /// pressed there, the manifest when it was pressed on a sheet.
-    pub memories_origin: Mode,
-    /// The highlight the page was opened from, parked while the page uses
-    /// `menu_selected` as its scroll position (the history screen's
-    /// mechanism) and put back on Esc.
-    pub memories_return_row: usize,
-    /// The settlement `Mode::Settlement` is showing, set from either of the
-    /// two doors onto it: `Game::take_visit`, drained in
-    /// `after_world_action` the tick a bump lands on the tile, or
-    /// `Game::settlement_key` off the `Entity` an `x` toward one resolves
-    /// to. A key rather than an `Entity` because the bump cue already hands
-    /// back one — `Game::settlement_report`'s own reason for taking the
-    /// same type.
-    pub pending_settlement: Option<SettlementKey>,
-    /// The outpost tile `Mode::OutpostVisit` is showing, set from
-    /// `Game::take_visit`'s `Visit::Outpost` arm the tick a bump lands on
-    /// it — `pending_settlement`'s own shape, one tile of content over. A
-    /// tile rather than an `Entity` because an outpost is a record with no
-    /// entity at all (design spec §2), so there is nothing else to hold.
-    pub pending_outpost: Option<(i32, i32)>,
-    /// The text `Mode::OutpostName` is editing, for the outpost in
-    /// `pending_outpost`.
-    pub outpost_name: TextField,
-    /// The program `Mode::CompanionEquip` is showing the slots of, picked
-    /// with `E` on the roster.
-    pub pending_equip_program: Option<Entity>,
-    /// The inventory item picked for erasure, awaiting a quantity from
-    /// `Mode::EraseQuantity`.
-    pub pending_erase: Option<GearCopy>,
-    /// Digits typed so far on the erase-quantity page.
-    pub erase_quantity_input: String,
-    /// Which held program's tool page `Mode::DownedPrograms` is showing —
-    /// an index into `Game::downed_program_rows`, not an `Entity`, since a
-    /// `DownedProgram` is a plain value in a `Vec` rather than a spawned
-    /// body. `None` is the list page; `Some` is the tool-and-yield page for
-    /// that row. Session state, not save state — cleared on Esc or on an
-    /// extraction attempt of either outcome, never carried past the mode.
-    pub pending_downed_program_index: Option<usize>,
-    /// What is on offer, snapshotted when the transfer picker opens — one
-    /// row per item, carrying what the adjacent shelves hold of it and what
-    /// the pack could put back.
-    ///
-    /// Snapshotted rather than re-derived per keypress, which is the
-    /// opposite of what the trade screen does. The amounts below are pending
-    /// state *indexed into this list*, so re-deriving opens a gap where the
-    /// two lengths disagree. Nothing ticks while a menu is open, so the
-    /// snapshot cannot go stale — the commit is the first tick.
-    pub basket_rows: Vec<TransferEntry>,
-    /// How much of each `basket_rows` entry the player has asked for, and in
-    /// which direction: **negative puts in, positive takes out**. Same length
-    /// as that list, all zeroes on open. Written with it, so the two cannot
-    /// drift apart.
-    ///
-    /// `i64` rather than a pair of `u32`s: one signed number is what makes a
-    /// row's two ends one axis the arrows walk along, and it is wide enough
-    /// that a magnitude clamped against a modded Depot's `u32` capacity
-    /// cannot overflow.
-    pub basket_amounts: Vec<i64>,
-    /// Room left across the adjacent Depots — the ceiling every *put* is
-    /// clamped against, shared across the rows, see `App::put_available`.
-    ///
-    /// **`None` is "no Depot beside you"; `Some(0)` is "a Depot with nothing
-    /// left".** Keeping those distinguishable is what stops the screen
-    /// drawing a room line reading 0 beside an Extractor, which would claim
-    /// the base is full when it has no shelf at all. Never infer the `None`
-    /// from a zero.
-    pub basket_room: Option<u32>,
-    /// Which door `App::commit_transfer` spends the basket through — see
-    /// `TransferSource`. Set by whichever opener called `App::open_transfer`
-    /// and read only at the commit.
-    pub transfer_source: TransferSource,
-    /// Free slots across the adjacent Quarantine Racks — `basket_room`'s
-    /// counterpart on the carrier axis, and the ceiling every carrier *put*
-    /// is clamped against.
-    ///
-    /// A plain `u32` and not an `Option`: the screen says nothing about
-    /// racks that a zero could be mistaken for. Where a carrier may go is
-    /// already legible from the rows — a pack-side carrier with nowhere to
-    /// put it simply will not move.
-    pub basket_rack_room: u32,
-    /// The Depot whose allow/deny list `Mode::DepotFilter` is editing, and
-    /// what it last read of it — `None` whenever that screen is shut.
-    ///
-    /// Unlike the basket above this is not pending state: every keypress
-    /// writes through to the engine and re-reads, so what is here is a
-    /// cache of the answer rather than an edit waiting to be committed.
-    pub depot_filter: Option<DepotFilterScreen>,
-    /// The rig `Mode::RigTool` is fitting, and what it last read of it.
-    /// Session state, `depot_filter`'s reason — the screen acts on a
-    /// machine, so it is re-read after every edit rather than restored.
-    pub rig_tool: Option<RigToolScreen>,
-    /// The machine `Mode::MachineRecipe` is setting, and what it last read
-    /// of it. Session state, `rig_tool`'s reason.
-    pub machine_recipe: Option<MachineRecipeScreen>,
-    /// What `Mode::SpliceRig` last read of the player's implants, and the
-    /// install it is asking to confirm. Session state, `rig_tool`'s reason.
-    pub splice_rig: Option<SpliceRigScreen>,
-    /// The Power Siphon `Mode::Siphon` is acting on. Re-validated against
-    /// `Game::adjacent_structures` on every key, since the machine can be
-    /// destroyed or walked away from while the screen is open.
-    pub siphon: Option<Entity>,
-    /// The routine the Workbench's build page is designing.
-    pub routine_draft: RoutineDraft,
-    /// The weapon the Workbench's Build weapon page is designing.
-    pub design_draft: DesignDraft,
-    /// How many of each caravan row the basket is holding, **index-aligned**
-    /// with the drawn list: the wagon's offers first, then the cargo it will
-    /// take, exactly as `caravan_row` resolves them.
-    ///
-    /// Unsigned, unlike `basket_amounts`: the sign is fixed by which section
-    /// a row is in, so there is no direction for a number to carry. An offer
-    /// row is `0..=1` — a shelf slot is spent whole and `CaravanOffer::qty`
-    /// is part of the price the player was quoted.
-    ///
-    /// Index alignment is safe because **editing costs no tick** and neither
-    /// list can change without one. Cleared on commit and on leaving, so a
-    /// reopened wagon never shows a stale basket.
-    pub caravan_amounts: Vec<u32>,
-    /// How many of each settlement market row the basket is holding —
-    /// `caravan_amounts`' shape exactly, index-aligned with
-    /// `Game::settlement_view`'s drawn list the same way. Index alignment is
-    /// safe for the same reason: editing costs no tick and neither list can
-    /// change without one.
-    pub settlement_amounts: Vec<u32>,
-    /// The sortie site picked with `[S]` on `Mode::Dispatch`, awaiting a
-    /// squad from `Mode::SortieSquad` before `Game::dispatch_sortie` is
-    /// called. The whole id rather than a board index — `sortie_board`'s
-    /// three-state rule means the board can shrink under this page, and the
-    /// id is what still finds the same row (or says it is gone).
-    pub pending_dispatch_site: Option<SortieId>,
-    /// The squad being built on `Mode::SortieSquad` — every base-staff
-    /// program `[X]` has toggled in, in toggle order. Cleared on the way in
-    /// and on the way out, `careful_craft`'s reason: a squad left standing
-    /// from an earlier visit would silently dispatch programs the player is
-    /// no longer looking at.
-    pub dispatch_squad: Vec<Entity>,
-    /// The destination picked with `[C]` on `Mode::Dispatch`, awaiting a
-    /// cargo basket from `Mode::RouteCargo` before `Game::dispatch_route` or
-    /// `Game::dispatch_outpost_route` is called.
-    pub pending_dispatch_destination: Option<RouteDestinationId>,
-    /// How many of each `Game::base_stock` row the cargo basket is holding —
-    /// `settlement_amounts`' shape exactly, index-aligned with that list the
-    /// same way.
-    pub route_cargo_amounts: Vec<u32>,
-    /// Whether the pending route is a standing arrangement rather than a
-    /// one-off — `standing_order`'s shape, cleared on the way in for the
-    /// same reason: a toggle left set would silently commit the next basket
-    /// to repeat.
-    pub route_standing: bool,
-    /// The recipe result picked in `Mode::Craft`, awaiting a quantity from
-    /// `Mode::CraftQuantity` before `Game::craft` is actually called.
-    pub pending_craft: Option<ItemId>,
-    /// Digits typed so far on the craft-quantity page.
-    pub craft_quantity_input: String,
-    /// Whether the pending compile spends extra material for a better
-    /// quality floor — see `Game::craft`.
-    ///
-    /// Cleared when the quantity page opens rather than when it closes, so
-    /// a toggle can never outlive the batch it was set for: the next
-    /// compile would otherwise quietly charge half again for a floor the
-    /// player did not ask for, on a page that had stopped mentioning it.
-    pub careful_craft: bool,
-    /// The compile `App::advance_compile` is driving while `Mode::Compiling`
-    /// is open — the engine's own report, so the bar can never show a
-    /// number the loop did not actually spend. `None` before the first tick
-    /// lands and once the batch is over, which is also the frame the mode
-    /// leaves `Mode::Compiling`.
-    pub compile_progress: Option<HandCraftProgress>,
-    /// Sub-tick carry against `world_speed`'s rate, `BattleReveal::
-    /// accumulated`'s reason: a frame covering less than one tick's worth of
-    /// wall-clock time must not be rounded away and lost.
-    compile_ticks_carry: f32,
-    /// The item picked in `Mode::WorkOrderPick`, awaiting a quantity from
-    /// `Mode::WorkOrderQuantity` before `Game::queue_work_order` is called.
-    /// The same two-page shape the compile flow uses.
-    pub pending_order: Option<ItemId>,
-    /// Digits typed so far on the work-order quantity page.
-    pub order_quantity_input: String,
-    /// Whether the pending order is a level the base holds forever rather
-    /// than a batch it makes once — see `WorkOrder::standing`.
-    ///
-    /// Cleared where `careful_craft` is and for its reason: a flag that
-    /// outlived its page would turn the next batch into a standing order on
-    /// a screen that had gone back to saying nothing about it.
-    pub standing_order: bool,
-    /// The trading post picked in `Mode::Trade`, awaiting a line-item pick
-    /// from `Mode::TradeAction`.
-    pub pending_trade_structure: Option<Entity>,
-    /// The sell/buy line item picked in `Mode::TradeAction`, awaiting a
-    /// quantity from `Mode::TradeQuantity` before `Game::sell_item`/
-    /// `Game::buy_item` is actually called.
-    pub pending_trade_choice: Option<TradeChoice>,
-    /// Which screen the in-flight trade was started from — see
-    /// `TradeOrigin`. Set when a trade begins, read when it ends.
-    pub trade_origin: TradeOrigin,
-    /// The program picked in `Mode::TradeAction`, awaiting confirmation in
-    /// `Mode::TradeProgramConfirm`. Holds the whole priced row rather than
-    /// just the entity, so the confirmation shows the payout and detach list
-    /// the player was actually offered.
-    pub pending_trade_program: Option<ProgramSaleOption>,
-    /// Digits typed so far on the trade-quantity page.
-    pub trade_quantity_input: String,
     /// How many screen characters render each world tile along each axis.
     pub zoom: u16,
     /// How close the Stack's corner map is drawn in: `STACK_MAP_MIN_ZOOM`
@@ -3465,27 +2985,6 @@ pub struct App {
     pub paused: bool,
     /// How fast the idle clock runs while not `paused` — `,` on the map.
     pub world_speed: WorldSpeed,
-    /// What the clock is about to spend its next tick on — an arrow's
-    /// queued step, or a route toward a click. `App::update_realtime`'s own
-    /// field, read and cleared nowhere else, so `handle_key`'s tail never
-    /// ticks on an unpaused arrow (`travel-on-the-clock`).
-    ///
-    /// Not saved: a walk is intent, not state, so a reload drops it rather
-    /// than resuming a route into whatever the loaded save put on that
-    /// tile. Cleared in `App::install_game`, the one door both a new game
-    /// and a load share.
-    walk: Option<Walk>,
-    /// Drag ground's extra ticks, owed and not yet spent — `Game::
-    /// move_player_paced`'s own report, paid one plain `idle_tick` a clock
-    /// tick by `App::spend_walk_tick` rather than all at once, which is
-    /// what stops the clocked walk from fast-forwarding the world past the
-    /// speed setting on drag ground (`travel-on-the-clock`'s task A). The
-    /// walk itself does not advance while this is nonzero: the player
-    /// waits out the ground's cost before the next step is asked for.
-    ///
-    /// Not saved, `walk`'s own reason, and cleared everywhere `walk` is
-    /// cleared for the same one.
-    drag_ticks_owed: u32,
     /// Which row is highlighted on the current menu, for Up/Down-plus-Enter
     /// navigation (see `App::selected_index`); the classic battle screen
     /// also takes a typed row label (`App::battle_row`). Reset to 0 every
@@ -3493,18 +2992,6 @@ pub struct App {
     pub menu_selected: usize,
     /// Typed list filters, innermost last (see `app::list_filter`).
     pub(crate) list_filters: Vec<app::list_filter::ListFilter>,
-    /// The column half of `Mode::BaseStaff`'s cursor — `menu_selected` is
-    /// the row half, shared with every other menu. A second field rather
-    /// than widening `menu_selected` into a pair, since only this one
-    /// screen has a column to point at; reset to 0 whenever `BaseStaff` is
-    /// entered, `menu_selected`'s own rule.
-    pub work_column: usize,
-    /// The chunk at the middle of `Mode::WorldMap`'s grid. Set to the
-    /// party's chunk on opening and moved by the arrows; not saved.
-    pub world_map_center: (i32, i32),
-    /// Whether `Mode::WorldMap`'s arrows drive the place list rather than
-    /// pan the grid. Tab flips it; `open_world_map` clears it. Not saved.
-    pub world_map_list_focused: bool,
     /// Whether `Mode::HelpPage`'s Up/Down move `help_link_selected` through
     /// the further-reading links rather than scroll the prose. Tab flips it;
     /// every page change clears it. Not saved.
@@ -3518,27 +3005,13 @@ pub struct App {
     /// Session state: it survives closing and reopening the screen, which
     /// is what a player who prefers one view expects.
     pub research_graph_view: bool,
-    /// The game tick (see `Game::current_tick`) as of the last autosave —
-    /// reset to the current tick whenever a game starts or loads, so a
-    /// resumed session doesn't immediately autosave on its very first move.
-    last_autosave_tick: u64,
     /// Sound cues queued up by the most recent `handle_key` calls, awaiting
     /// `take_sounds` — see `SoundEvent`.
     pending_sounds: Vec<SoundEvent>,
-    /// What each revealed battle line did, awaiting `take_pending_impacts`.
-    /// Filled as the reveal releases lines so a frontend's floats land with
-    /// the narration instead of ahead of it.
-    pending_impacts: Vec<Impact>,
-    /// Paces battle narration into the log pane — see `App::advance_reveal`.
-    reveal: BattleReveal,
     /// Seconds `status_line` has been on screen — see `App::advance_status`.
     /// Reset by every key press, so the window belongs to the most recent
     /// message rather than the first one.
     status_age: f32,
-    /// Sub-tick carry against `world_speed`, `compile_ticks_carry`'s shape —
-    /// reset whenever the clock is held so leaving a menu or unpausing never
-    /// fires time banked while it was.
-    realtime_ticks_carry: f32,
     /// Where `Mode::ArenaLoad` reads scenarios from and `Mode::ArenaSave`
     /// writes them to. A constructor parameter beside `saves_dir` rather
     /// than something derived here: `App` takes its paths from the

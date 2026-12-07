@@ -171,7 +171,7 @@ impl Hub {
         }
     }
 
-    /// Index into `App::hub_last`.
+    /// Index into `Run::hub_last`.
     pub(crate) fn slot(self) -> usize {
         self as usize
     }
@@ -295,7 +295,10 @@ impl App {
         let kind = hub.kind();
         let pages = kind.pages(self);
         let Some(first) = pages.first() else { return };
-        let last = self.hub_last[hub.slot()]
+        let last = self
+            .run
+            .as_ref()
+            .and_then(|run| run.hub_last[hub.slot()])
             .filter(|_| kind.remembers())
             .filter(|(key, mode)| pages.iter().any(|p| &p.key == key && p.offers(*mode)));
         match last {
@@ -512,16 +515,23 @@ impl App {
             // abandoned; an open Deploy category steps back to the list of
             // categories first.
             GameKey::Esc => {
-                self.splice_rig
+                self.run
                     .as_ref()
+                    .and_then(|run| run.splice_rig.as_ref())
                     .is_some_and(|s| s.confirm.is_some())
                     || self.quit_unsaved_pending
-                    || (self.mode == Mode::Build && self.build_category.is_some())
+                    || (self.mode == Mode::Build
+                        && self
+                            .run
+                            .as_ref()
+                            .is_some_and(|run| run.build_category.is_some()))
             }
             // A manifest shown as a hub tab walks its faces with the arrows
             // (`step_manifest_face`); off its first face Left is still its
             // own, and from the first it goes to the rail.
-            GameKey::Left if self.mode == Mode::Manifest => self.manifest_tab != ManifestTab::Stats,
+            GameKey::Left if self.mode == Mode::Manifest => {
+                self.manifest_tab() != ManifestTab::Stats
+            }
             // A page with a filter keeps the braces for it.
             GameKey::Char('{' | '}') => self.filter_applied(),
             // A level row spends Left on the level; a toggle's Left still
@@ -535,13 +545,15 @@ impl App {
             // The Trader tab's arrows are the basket's: Left lowers the
             // highlighted row, so the rail is Esc away. With no wagon there
             // is no basket, and Left is the rail's again.
-            GameKey::Left if self.mode == Mode::Caravan => self
-                .game
-                .as_mut()
-                .is_some_and(|g| g.caravan_view().is_some()),
+            GameKey::Left if self.mode == Mode::Caravan => {
+                self.game_mut().is_some_and(|g| g.caravan_view().is_some())
+            }
             // The duty table spends Left on its column cursor, so it only
             // leaves off its first column.
-            GameKey::Left => self.mode == Mode::BaseStaff && self.work_column > 0,
+            GameKey::Left => {
+                self.mode == Mode::BaseStaff
+                    && self.run.as_ref().map_or(0, |run| run.work_column) > 0
+            }
             _ => false,
         }
     }
@@ -551,7 +563,11 @@ impl App {
     }
 
     fn in_downed_drill_down(&self) -> bool {
-        self.mode == Mode::DownedPrograms && self.pending_downed_program_index.is_some()
+        self.mode == Mode::DownedPrograms
+            && self
+                .run
+                .as_ref()
+                .is_some_and(|run| run.pending_downed_program_index.is_some())
     }
 }
 

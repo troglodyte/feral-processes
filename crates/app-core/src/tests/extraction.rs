@@ -30,7 +30,11 @@ fn pressing_uppercase_d_opens_the_downed_programs_screen_from_the_pack() {
 
     assert_eq!(app.mode, Mode::DownedPrograms);
     assert!(
-        app.pending_downed_program_index.is_none(),
+        app.run
+            .as_mut()
+            .unwrap()
+            .pending_downed_program_index
+            .is_none(),
         "opening the screen lands on the list, not a program's tool page"
     );
 }
@@ -54,7 +58,7 @@ fn lowercase_d_does_nothing_in_the_pack() {
         "lowercase d must neither open the downed programs screen nor pick a row"
     );
     assert_eq!(app.filter_text(), "d", "the letter is filter text");
-    assert_eq!(app.pending_inventory_item, None);
+    assert_eq!(app.run.as_mut().unwrap().pending_inventory_item, None);
 }
 
 /// The store is a top-level screen, not a pocket of the pack: a body downs
@@ -71,7 +75,11 @@ fn pressing_uppercase_d_on_the_map_opens_the_downed_programs_screen() {
 
     assert_eq!(app.mode, Mode::DownedPrograms);
     assert!(
-        app.pending_downed_program_index.is_none(),
+        app.run
+            .as_mut()
+            .unwrap()
+            .pending_downed_program_index
+            .is_none(),
         "opening the screen lands on the list, not a program's tool page"
     );
 }
@@ -87,7 +95,7 @@ fn pressing_uppercase_d_on_the_map_opens_the_downed_programs_screen() {
 fn the_store_opens_underground() {
     let mut app = app_underground(9011);
     assert!(
-        app.game.as_ref().unwrap().is_underground(),
+        app.game().unwrap().is_underground(),
         "test premise: the party is down the Stack"
     );
 
@@ -130,7 +138,7 @@ fn esc_from_the_pack_route_steps_to_the_rail_and_then_out_to_the_map() {
 fn an_out_of_range_row_is_ignored_on_an_empty_store() {
     let mut app = test_app(9003);
     assert!(
-        app.game.as_mut().unwrap().downed_program_rows().is_empty(),
+        app.game_mut().unwrap().downed_program_rows().is_empty(),
         "test premise: a fresh run holds nothing"
     );
     open_hub_screen(&mut app, Mode::Inventory);
@@ -140,7 +148,11 @@ fn an_out_of_range_row_is_ignored_on_an_empty_store() {
 
     assert_eq!(app.mode, Mode::DownedPrograms, "the list page holds");
     assert!(
-        app.pending_downed_program_index.is_none(),
+        app.run
+            .as_mut()
+            .unwrap()
+            .pending_downed_program_index
+            .is_none(),
         "there was no row 1 to pick"
     );
 }
@@ -156,7 +168,7 @@ fn picking_a_row_opens_the_tool_page_and_esc_backs_out_to_the_list() {
     pick_row(&mut app, 0);
 
     assert_eq!(
-        app.pending_downed_program_index,
+        app.run.as_mut().unwrap().pending_downed_program_index,
         Some(0),
         "the first row names index 0 in Game::downed_program_rows"
     );
@@ -170,7 +182,11 @@ fn picking_a_row_opens_the_tool_page_and_esc_backs_out_to_the_list() {
         "Esc backs out one page, not out of the screen"
     );
     assert!(
-        app.pending_downed_program_index.is_none(),
+        app.run
+            .as_mut()
+            .unwrap()
+            .pending_downed_program_index
+            .is_none(),
         "and forgets which program was picked, or the next visit reopens its tool page"
     );
 }
@@ -182,8 +198,11 @@ fn picking_a_tool_extracts_the_program_and_returns_to_the_list() {
     open_hub_screen(&mut app, Mode::Inventory);
     app.handle_key(GameKey::Char('D'));
     pick_row(&mut app, 0);
-    assert_eq!(app.pending_downed_program_index, Some(0));
-    let game = app.game.as_ref().unwrap();
+    assert_eq!(
+        app.run.as_mut().unwrap().pending_downed_program_index,
+        Some(0)
+    );
+    let game = app.game().unwrap();
     assert_eq!(
         game.installed_tools()
             .iter()
@@ -201,11 +220,15 @@ fn picking_a_tool_extracts_the_program_and_returns_to_the_list() {
         "extracting returns to the list, not out of the screen"
     );
     assert!(
-        app.pending_downed_program_index.is_none(),
+        app.run
+            .as_mut()
+            .unwrap()
+            .pending_downed_program_index
+            .is_none(),
         "the tool page for a now-extracted program is gone"
     );
     assert!(
-        app.game.as_mut().unwrap().downed_program_rows().is_empty(),
+        app.game_mut().unwrap().downed_program_rows().is_empty(),
         "the extracted program must be gone from the store"
     );
     assert_eq!(
@@ -242,15 +265,22 @@ fn the_screen_is_the_players_own_hands_and_a_row_pays_the_pack() {
 
     app.handle_key(GameKey::Char('Q'));
     assert!(
-        app.pending_downed_program_index.is_none(),
+        app.run
+            .as_mut()
+            .unwrap()
+            .pending_downed_program_index
+            .is_none(),
         "`Q` is unbound on the list page, and must not pick a row there"
     );
 
     pick_row(&mut app, 0);
-    assert_eq!(app.pending_downed_program_index, Some(0));
+    assert_eq!(
+        app.run.as_mut().unwrap().pending_downed_program_index,
+        Some(0)
+    );
     app.handle_key(GameKey::Char('L'));
     assert_eq!(
-        app.pending_downed_program_index,
+        app.run.as_mut().unwrap().pending_downed_program_index,
         Some(0),
         "`L` is unbound on the tool page, and must not pick a tool row there"
     );
@@ -258,8 +288,7 @@ fn the_screen_is_the_players_own_hands_and_a_row_pays_the_pack() {
     // A hand extraction pays the player through `grant_loot`, which is what
     // says the row spent the program into the pack rather than a machine.
     let carried = |app: &App| -> u32 {
-        app.game
-            .as_ref()
+        app.game()
             .unwrap()
             .player_status()
             .inventory
@@ -271,7 +300,7 @@ fn the_screen_is_the_players_own_hands_and_a_row_pays_the_pack() {
     pick_row(&mut app, 0);
 
     assert_eq!(
-        app.game.as_mut().unwrap().downed_program_rows().len(),
+        app.game_mut().unwrap().downed_program_rows().len(),
         2,
         "the picked row should spend exactly the one program it is on"
     );
@@ -299,7 +328,7 @@ fn c_beside_a_rig_opens_the_tool_holder() {
 
     assert_eq!(app.mode, Mode::RigTool);
     assert!(
-        app.rig_tool.is_some(),
+        app.run.as_mut().unwrap().rig_tool.is_some(),
         "the screen carries the rig it opened"
     );
 
@@ -307,7 +336,10 @@ fn c_beside_a_rig_opens_the_tool_holder() {
     assert_eq!(app.mode, Mode::RigTool, "Esc goes to the rail first");
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode, Mode::Playing);
-    assert!(app.rig_tool.is_none(), "and drops it on the way out");
+    assert!(
+        app.run.as_mut().unwrap().rig_tool.is_none(),
+        "and drops it on the way out"
+    );
 }
 
 /// The hub follows the party: out of the rig's reach its entry goes.
@@ -323,6 +355,6 @@ fn the_tool_holder_closes_when_the_party_leaves_the_rig() {
     app.settle_hub();
 
     assert_eq!(app.hub_page(), Some(&HubPageKey::Named("You")));
-    assert!(app.rig_tool.is_none());
+    assert!(app.run.as_mut().unwrap().rig_tool.is_none());
     assert!(app.held_structure().is_none());
 }

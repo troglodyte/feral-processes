@@ -6,10 +6,7 @@ use crate::*;
 
 fn queue(app: &mut App, kind: feral_processes_engine::notifications::NotificationKind) {
     assert!(
-        app.game
-            .as_mut()
-            .expect("a fixture with a game")
-            .notify(kind),
+        app.game_mut().expect("a fixture with a game").notify(kind),
         "an Always notification queues every time"
     );
 }
@@ -40,7 +37,7 @@ fn a_notification_waits_for_the_map_and_is_not_dropped() {
         Mode::Notification,
         "back on the map, the waiting notification takes the screen"
     );
-    assert!(app.pending_notification.is_some());
+    assert!(app.run.as_ref().unwrap().pending_notification.is_some());
 }
 
 /// Esc dismisses, and the queue drains one at a time rather than the
@@ -58,16 +55,31 @@ fn esc_dismisses_one_and_the_last_returns_to_the_map() {
     );
     app.handle_key(GameKey::Char('.'));
     assert_eq!(app.mode, Mode::Notification);
-    let first = app.pending_notification.clone().expect("one on screen");
+    let first = app
+        .run
+        .as_ref()
+        .unwrap()
+        .pending_notification
+        .clone()
+        .expect("one on screen");
 
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode, Mode::Notification, "the second one follows");
-    let second = app.pending_notification.clone().expect("two queued");
+    let second = app
+        .run
+        .as_ref()
+        .unwrap()
+        .pending_notification
+        .clone()
+        .expect("two queued");
     assert_ne!(first.title, second.title, "not the same one twice");
 
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode, Mode::Playing);
-    assert!(app.pending_notification.is_none(), "the subject is cleared");
+    assert!(
+        app.run.as_ref().unwrap().pending_notification.is_none(),
+        "the subject is cleared"
+    );
 }
 
 /// Anything but Esc or Enter must leave the notification exactly as it was — the
@@ -83,7 +95,13 @@ fn only_esc_or_enter_dismisses_a_notification() {
     );
     app.handle_key(GameKey::Char('.'));
     assert_eq!(app.mode, Mode::Notification);
-    let shown = app.pending_notification.clone().expect("one on screen");
+    let shown = app
+        .run
+        .as_ref()
+        .unwrap()
+        .pending_notification
+        .clone()
+        .expect("one on screen");
 
     for key in [GameKey::Char('.'), GameKey::Char('x'), GameKey::Right] {
         app.handle_key(key);
@@ -93,7 +111,7 @@ fn only_esc_or_enter_dismisses_a_notification() {
             "{key:?} must not dismiss the notification"
         );
         assert_eq!(
-            app.pending_notification.as_ref(),
+            app.run.as_ref().unwrap().pending_notification.as_ref(),
             Some(&shown),
             "{key:?} must not change which notification is on screen"
         );
@@ -116,7 +134,7 @@ fn only_the_map_gives_up_the_screen() {
         app.mode = guarded;
         app.show_next_notification();
         assert_eq!(app.mode, guarded, "{guarded:?} was interrupted");
-        assert!(app.pending_notification.is_none());
+        assert!(app.run.as_ref().unwrap().pending_notification.is_none());
     }
 
     let mut app = test_app(9103);
@@ -135,15 +153,19 @@ fn only_the_map_gives_up_the_screen() {
 #[test]
 fn founding_the_base_opens_the_tutorial() {
     let mut app = test_app(9104);
-    app.game
-        .as_mut()
+    app.game_mut()
         .unwrap()
         .place_structure("home", 0, 0, None)
         .unwrap();
     app.handle_key(GameKey::Char('.'));
     assert_eq!(app.mode, Mode::Notification);
     assert_eq!(
-        app.pending_notification.as_ref().map(|n| n.title.as_str()),
+        app.run
+            .as_ref()
+            .unwrap()
+            .pending_notification
+            .as_ref()
+            .map(|n| n.title.as_str()),
         Some("Your Base")
     );
 }
@@ -163,7 +185,7 @@ fn enter_dismisses_a_notification() {
     app.handle_key(GameKey::Enter);
 
     assert_ne!(app.mode, Mode::Notification);
-    assert!(app.pending_notification.is_none());
+    assert!(app.run.as_ref().unwrap().pending_notification.is_none());
 }
 
 mod ftue_keys {
@@ -176,7 +198,7 @@ mod ftue_keys {
     /// A guidance popup on screen, over a fresh profile file.
     fn on_a_guidance_popup(seed: u32) -> App {
         let mut app = test_app(seed);
-        let game = app.game.as_mut().expect("a fixture with a game");
+        let game = app.game_mut().expect("a fixture with a game");
         assert!(game.ftue(FtueTrigger::Event(FtueEvent::FirstRaid)));
         app.handle_key(GameKey::Char('.'));
         assert_eq!(app.mode, Mode::Notification);
@@ -189,8 +211,7 @@ mod ftue_keys {
         app.handle_key(GameKey::Char('d'));
         assert_eq!(app.mode, Mode::Playing);
         assert!(
-            app.game
-                .as_ref()
+            app.game()
                 .unwrap()
                 .profile()
                 .ftue
@@ -207,14 +228,11 @@ mod ftue_keys {
         let mut app = on_a_guidance_popup(9112);
         app.handle_key(GameKey::Char('T'));
         assert_eq!(app.mode, Mode::Playing);
-        assert!(!app.game.as_ref().unwrap().guidance_enabled());
+        assert!(!app.game().unwrap().guidance_enabled());
         let (disk, _) = Profile::load(&app.profile_path);
         assert!(!disk.ftue.enabled);
         // A later earn flushes the engine's copy over the app's.
-        app.game
-            .as_mut()
-            .unwrap()
-            .ftue_never("event:first_town_raid");
+        app.game_mut().unwrap().ftue_never("event:first_town_raid");
         app.after_tick();
         let (disk, _) = Profile::load(&app.profile_path);
         assert!(!disk.ftue.enabled);
@@ -234,7 +252,7 @@ mod ftue_keys {
         app.handle_key(GameKey::Char('d'));
         app.handle_key(GameKey::Char('t'));
         assert_eq!(app.mode, Mode::Notification);
-        assert!(app.game.as_ref().unwrap().guidance_enabled());
+        assert!(app.game().unwrap().guidance_enabled());
     }
 }
 
@@ -252,8 +270,8 @@ mod focused {
         for _ in 0..4 {
             app.handle_key(GameKey::Char('.'));
         }
-        let staff = app.game.as_ref().unwrap().base_staff()[0];
-        let game = app.game.as_mut().unwrap();
+        let staff = app.game().unwrap().base_staff()[0];
+        let game = app.game_mut().unwrap();
         assert!(game.notify_with(
             NotificationKind::ProgramDecompiled,
             NotifyArgs {
@@ -275,7 +293,7 @@ mod focused {
             "fixture must be placeable"
         );
         app.handle_key(GameKey::Char('w'));
-        assert_eq!(app.watching, Some(staff));
+        assert_eq!(app.run.as_ref().unwrap().watching, Some(staff));
         assert_eq!(app.mode, Mode::Playing);
         assert_eq!(app.notification_focus(), None, "nothing pending, no focus");
     }
@@ -285,7 +303,7 @@ mod focused {
         let (mut app, _) = on_a_notice(9202, false);
         assert_eq!(app.notification_focus(), None);
         app.handle_key(GameKey::Char('W'));
-        assert_eq!(app.watching, None);
+        assert_eq!(app.run.as_ref().unwrap().watching, None);
         assert_eq!(app.mode, Mode::Notification);
     }
 
@@ -297,8 +315,7 @@ mod focused {
         let (disk, _) = feral_processes_engine::achievements::Profile::load(&app.profile_path);
         assert_eq!(disk.notifications_never, ["milestone_program_decompiled"]);
         assert!(
-            !app.game
-                .as_mut()
+            !app.game_mut()
                 .unwrap()
                 .notify(NotificationKind::ProgramDecompiled)
         );
@@ -308,19 +325,12 @@ mod focused {
     fn d_on_a_guidance_popup_still_goes_to_the_ftue_path() {
         // Covered in full by `ftue_keys`; this pins that it files no kind.
         let mut app = test_app(9204);
-        let game = app.game.as_mut().unwrap();
+        let game = app.game_mut().unwrap();
         assert!(game.ftue(feral_processes_engine::ftue::FtueTrigger::Event(
             feral_processes_engine::ftue::FtueEvent::FirstRaid
         )));
         app.handle_key(GameKey::Char('.'));
         app.handle_key(GameKey::Char('d'));
-        assert!(
-            app.game
-                .as_ref()
-                .unwrap()
-                .profile()
-                .notifications_never
-                .is_empty()
-        );
+        assert!(app.game().unwrap().profile().notifications_never.is_empty());
     }
 }

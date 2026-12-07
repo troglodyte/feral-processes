@@ -52,14 +52,16 @@ pub(crate) fn draw_playing_base(
     let log_lines = app.visible_log(log_capacity);
     let log_filter = app.log_filter;
     // Before the `game` borrow, like `log_filter` above.
-    let info_tab = app.info_tab;
+    let info_tab = app.info_tab();
     let filtered_out = app.filtered_out_log_lines();
     // Before the `game` borrow, like `status_line` above. `None` outside
     // `Mode::Excavate` and its brush picker, which is what keeps the cursor
     // off the map the rest of the time without the renderer having to know
     // the mode's rules.
     let plan = app
-        .excavate_cursor
+        .run
+        .as_ref()
+        .and_then(|run| run.excavate_cursor)
         .filter(|_| {
             matches!(
                 app.mode,
@@ -68,7 +70,7 @@ pub(crate) fn draw_playing_base(
         })
         .map(|cursor| PlanCursor {
             cursor,
-            anchor: app.excavate_anchor,
+            anchor: app.run.as_ref().and_then(|run| run.excavate_anchor),
         });
     // Before the `game` borrow, `plan`'s rule. No mode gate needed: a walk
     // is only ever set on `Mode::Playing`, and any key that leaves the map
@@ -76,11 +78,11 @@ pub(crate) fn draw_playing_base(
     let travel = app.travel_goal();
     // Before the `game` borrow, like `plan` and `log_filter` above — and
     // this one is a *read that releases*: `App::watch_center` drops
-    // `App::watching` the moment the engine stops answering, which is the
+    // `Run::watching` the moment the engine stops answering, which is the
     // single rule behind "the program was dissolved, dispatched, taken into
     // the party, or the party left base space".
     let watch = app.watch_center();
-    let watching = app.watching;
+    let watching = app.watching();
     // Likewise before the borrow, and likewise resolved per frame: where the
     // open notice's subject is, if it has one on this map.
     let notice_focus = app.notification_focus();
@@ -90,11 +92,10 @@ pub(crate) fn draw_playing_base(
     // Before the `game` borrow, `plan`'s rule. The preview is a **call**
     // into the geometry that resolves the routine, never a second
     // derivation, so a drawn blast and a delivered one cannot differ.
-    let tactical_cursor = app.tactical_cursor;
-    let tactical_preview: Vec<(i32, i32)> = match (app.tactical_cursor, app.pending_tactical) {
+    let tactical_cursor = app.tactical_cursor();
+    let tactical_preview: Vec<(i32, i32)> = match (app.tactical_cursor(), app.pending_tactical()) {
         (Some(aim), Some(feral_processes_app_core::TacticalIntent::Routine(index))) => app
-            .game
-            .as_mut()
+            .game_mut()
             .map(|g| g.tactical_shape_cells(index, aim))
             .unwrap_or_default(),
         _ => Vec::new(),
@@ -103,10 +104,10 @@ pub(crate) fn draw_playing_base(
     // reason: `tactical_placeable_cells` is empty for every shape but
     // `Radius` (the engine's own gate), so this needs no shape check here —
     // it is a call, not a second "is this a splash" test.
-    let tactical_placeable: Vec<(i32, i32)> = match (app.tactical_cursor, app.pending_tactical) {
+    let tactical_placeable: Vec<(i32, i32)> = match (app.tactical_cursor(), app.pending_tactical())
+    {
         (Some(_), Some(feral_processes_app_core::TacticalIntent::Routine(index))) => app
-            .game
-            .as_mut()
+            .game_mut()
             .map(|g| g.tactical_placeable_cells(index))
             .unwrap_or_default(),
         // A relocation's two cursors outline the two sets its own door
@@ -114,13 +115,11 @@ pub(crate) fn draw_playing_base(
         // body may be sent to. Calls, not a second derivation: the outline
         // and the commit must not disagree about one cell.
         (Some(_), Some(feral_processes_app_core::TacticalIntent::TeleportSubject(_))) => app
-            .game
-            .as_ref()
+            .game()
             .map(|g| g.teleport_subjects())
             .unwrap_or_default(),
         (Some(_), Some(feral_processes_app_core::TacticalIntent::TeleportTo { subject, .. })) => {
-            app.game
-                .as_ref()
+            app.game()
                 .map(|g| g.teleport_destinations(subject))
                 .unwrap_or_default()
         }
@@ -144,21 +143,20 @@ pub(crate) fn draw_playing_base(
     // screen the board is the copy the engine kept, and it counts as a
     // fight for everything the map pane gates on one.
     let finished_fight = mode == Mode::TacticalResult;
-    let in_tactical = finished_fight || app.game.as_ref().is_some_and(|g| g.in_tactical_battle());
+    let in_tactical = finished_fight || app.game().is_some_and(|g| g.in_tactical_battle());
     // The keybar's content for as long as a fight is open, built before the
     // `game` borrow like every other read on this list. None on the results
     // screen: the popup says how to leave, and the frozen board's actor-less
     // view would read as the wild side still moving.
-    let tactical_auto = app.tactical_auto;
+    let tactical_auto = app.tactical_auto();
     let tactical_actions: Option<Vec<(String, String)>> = app
-        .game
-        .as_mut()
+        .game_mut()
         .filter(|_| !finished_fight)
         .and_then(|g| g.tactical_view())
         .map(|v| tactical::keybar_rows(mode, &v, tactical_auto, tactical_cursor));
     // A fight's bar replaces the map's whole, as one group.
     let keybar = tactical_actions.map_or(map_keybar, |actions| vec![actions]);
-    let game = app.game.as_mut()?;
+    let game = app.game_mut()?;
 
     let stock_rows = game.base_stock();
     let research = game.research_readout();

@@ -2244,7 +2244,7 @@ impl Game {
     /// their names, over a derived header and one sentence of provenance.
     ///
     /// `&self` and `Option`, mirroring `Game::manifest` — the subject is
-    /// `App::pending_manifest`, which the manifest already pages through
+    /// `Run::pending_manifest`, which the manifest already pages through
     /// with the arrow keys, and `None` is a body that is gone.
     ///
     /// **The header folds the stored attribute values, not a re-derived

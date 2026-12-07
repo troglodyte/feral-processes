@@ -2,7 +2,7 @@
 //! the map can draw a sprite for, and its art state) and `Mode::SpriteEditor`
 //! (`canvas::draw_canvas_grid`, `canvas::draw_swatch_grid` and a live preview
 //! cell). Both close `render::tests::every_screen_draws_a_refusal_exactly_once`'s
-//! two undrawn entries — see `render/mod.rs::ALL_MODES`.
+//! two undrawn entries — see `Mode::ALL`.
 //!
 //! **The picker has no scroll**, unlike every menu `draw_popup` sizes: 54
 //! subjects (every species, structure and floor finish, plus `player` and

@@ -272,7 +272,7 @@ fn pulling_the_starter_leaves_it_re_forgeable_and_its_row_present() {
 /// A refusal from any of the three verbs lands on the screen's own status
 /// line, rather than layering a second copy — the trap the spec's section 6
 /// amendment warns `needs_status_banner` membership would open (`Mode::Tools`
-/// must join `ALL_MODES` only). This only holds that the highlighted tool's
+/// must join `Mode::ALL` only). This only holds that the highlighted tool's
 /// name appears once inside the built `String`, which says nothing about
 /// how many times the popup actually *paints* it — gui's
 /// `every_screen_draws_a_refusal_exactly_once` is what really holds that

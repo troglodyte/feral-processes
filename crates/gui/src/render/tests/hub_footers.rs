@@ -1,7 +1,6 @@
 //! A hub page draws no key footer of its own: the hub's key bar is the one
 //! place keys are explained. A popup keeps its footer.
 
-use super::refusals::ALL_MODES;
 use super::*;
 use crate::paint::{painted_text, with_painter};
 use crate::render::popup::DROPPED_KEY_HINTS;
@@ -38,7 +37,7 @@ fn template_app(name: &str) -> App {
 /// Every hub screen, drawn on its page, in the states that change its rows.
 fn hub_cases() -> Vec<(App, Mode)> {
     let mut cases = Vec::new();
-    for mode in ALL_MODES {
+    for &mode in Mode::ALL {
         let mut app = census_app();
         app.mode = mode;
         app.settle_hub();

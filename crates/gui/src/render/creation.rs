@@ -637,7 +637,7 @@ pub(in crate::render) mod tests {
         );
     }
 
-    /// **The refusal census, turned ninety degrees.** `ALL_MODES` walks the
+    /// **The refusal census, turned ninety degrees.** `Mode::ALL` walks the
     /// wizard as one mode, so it only ever exercises whichever step the
     /// census app happens to have left the cursor on. Walking
     /// `CreationStep::ALL` is what says the other six can say why they

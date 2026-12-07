@@ -1557,8 +1557,24 @@ pub enum CreationRow {
     },
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Mode {
+/// Declares `Mode` and `Mode::ALL` from one list, so the census that walks
+/// every screen cannot fall behind a new variant (it was a hand list that
+/// did not fail to compile). Doc comments ride through as attributes.
+macro_rules! modes {
+    ($($(#[$meta:meta])* $variant:ident,)*) => {
+        #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+        pub enum Mode {
+            $($(#[$meta])* $variant,)*
+        }
+
+        impl Mode {
+            /// Every screen, in declaration order.
+            pub const ALL: &'static [Mode] = &[$(Mode::$variant,)*];
+        }
+    };
+}
+
+modes! {
     MainMenu,
     /// The character-creation wizard, opened with `[n]` from the main menu.
     ///
@@ -2999,7 +3015,7 @@ pub struct App {
     /// The highlighted further-reading link while they have focus.
     pub help_link_selected: usize,
     /// Whether the research screen is drawing the graph rather than the
-    /// list. A view flag and not a `Mode`, so `ALL_MODES` and every mode
+    /// list. A view flag and not a `Mode`, so `Mode::ALL` and every mode
     /// census stay as they are. Opens on the graph.
     ///
     /// Session state: it survives closing and reopening the screen, which

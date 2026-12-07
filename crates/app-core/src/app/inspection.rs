@@ -251,7 +251,9 @@ impl App {
                 ) {
                     game.record_shelf_seen(key);
                 }
-                self.settlement_amounts.clear();
+                if let Some(run) = &mut self.run {
+                    run.settlement_amounts.clear();
+                }
                 self.mode = Mode::SettlementMarket;
             }
             // `[J]` for jobs, and the same reach check for the same reason:

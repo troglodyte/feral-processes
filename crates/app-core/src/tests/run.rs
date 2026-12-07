@@ -86,6 +86,13 @@ fn dirty_the_screens(run: &mut Run) {
             body: Vec::new(),
         });
     run.ending_page = 1;
+    run.caravan_amounts.push(2);
+    run.settlement_amounts.push(2);
+    run.pending_dispatch_site = Some(SortieId("a site".into()));
+    run.dispatch_squad.push(Entity::PLACEHOLDER);
+    run.pending_dispatch_destination = Some(RouteDestinationId::Outpost((1, 1)));
+    run.route_cargo_amounts.push(2);
+    run.route_standing = true;
     run.depot_filter = Some(DepotFilterScreen {
         depot: Entity::PLACEHOLDER,
         view: feral_processes_engine::views::DepotFilterView {
@@ -206,6 +213,13 @@ fn assert_screens_start_clean(run: &Run) {
     assert!(run.pending_perk_report.is_none());
     assert!(run.ending_screens.is_empty());
     assert_eq!(run.ending_page, 0);
+    assert!(run.caravan_amounts.is_empty());
+    assert!(run.settlement_amounts.is_empty());
+    assert_eq!(run.pending_dispatch_site, None);
+    assert!(run.dispatch_squad.is_empty());
+    assert_eq!(run.pending_dispatch_destination, None);
+    assert!(run.route_cargo_amounts.is_empty());
+    assert!(!run.route_standing);
     assert!(run.depot_filter.is_none());
     assert!(run.rig_tool.is_none());
     assert!(run.machine_recipe.is_none());

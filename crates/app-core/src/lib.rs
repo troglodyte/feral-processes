@@ -2981,50 +2981,6 @@ pub struct App {
     /// opens it (`App::forge_pointer_click`). Cleared whenever the picker
     /// is entered.
     pub(crate) picker_clicked: Option<usize>,
-    /// How many of each caravan row the basket is holding, **index-aligned**
-    /// with the drawn list: the wagon's offers first, then the cargo it will
-    /// take, exactly as `caravan_row` resolves them.
-    ///
-    /// Unsigned, unlike `basket_amounts`: the sign is fixed by which section
-    /// a row is in, so there is no direction for a number to carry. An offer
-    /// row is `0..=1` — a shelf slot is spent whole and `CaravanOffer::qty`
-    /// is part of the price the player was quoted.
-    ///
-    /// Index alignment is safe because **editing costs no tick** and neither
-    /// list can change without one. Cleared on commit and on leaving, so a
-    /// reopened wagon never shows a stale basket.
-    pub caravan_amounts: Vec<u32>,
-    /// How many of each settlement market row the basket is holding —
-    /// `caravan_amounts`' shape exactly, index-aligned with
-    /// `Game::settlement_view`'s drawn list the same way. Index alignment is
-    /// safe for the same reason: editing costs no tick and neither list can
-    /// change without one.
-    pub settlement_amounts: Vec<u32>,
-    /// The sortie site picked with `[S]` on `Mode::Dispatch`, awaiting a
-    /// squad from `Mode::SortieSquad` before `Game::dispatch_sortie` is
-    /// called. The whole id rather than a board index — `sortie_board`'s
-    /// three-state rule means the board can shrink under this page, and the
-    /// id is what still finds the same row (or says it is gone).
-    pub pending_dispatch_site: Option<SortieId>,
-    /// The squad being built on `Mode::SortieSquad` — every base-staff
-    /// program `[X]` has toggled in, in toggle order. Cleared on the way in
-    /// and on the way out, `careful_craft`'s reason: a squad left standing
-    /// from an earlier visit would silently dispatch programs the player is
-    /// no longer looking at.
-    pub dispatch_squad: Vec<Entity>,
-    /// The destination picked with `[C]` on `Mode::Dispatch`, awaiting a
-    /// cargo basket from `Mode::RouteCargo` before `Game::dispatch_route` or
-    /// `Game::dispatch_outpost_route` is called.
-    pub pending_dispatch_destination: Option<RouteDestinationId>,
-    /// How many of each `Game::base_stock` row the cargo basket is holding —
-    /// `settlement_amounts`' shape exactly, index-aligned with that list the
-    /// same way.
-    pub route_cargo_amounts: Vec<u32>,
-    /// Whether the pending route is a standing arrangement rather than a
-    /// one-off — `standing_order`'s shape, cleared on the way in for the
-    /// same reason: a toggle left set would silently commit the next basket
-    /// to repeat.
-    pub route_standing: bool,
     /// The recipe result picked in `Mode::Craft`, awaiting a quantity from
     /// `Mode::CraftQuantity` before `Game::craft` is actually called.
     pub pending_craft: Option<ItemId>,

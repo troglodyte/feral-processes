@@ -192,7 +192,10 @@ fn s_on_a_highlighted_site_opens_the_squad_picker() {
     app.menu_selected = 0;
     app.handle_key(GameKey::Char('S'));
     assert_eq!(app.mode, Mode::SortieSquad);
-    assert_eq!(app.pending_dispatch_site, Some(sites[0].id.clone()));
+    assert_eq!(
+        app.run.as_mut().unwrap().pending_dispatch_site,
+        Some(sites[0].id.clone())
+    );
 }
 
 /// Toggling a candidate into the squad with `[X]` and dispatching with Enter
@@ -210,7 +213,10 @@ fn x_toggles_a_candidate_and_enter_dispatches_the_squad() {
     assert!(!candidates.is_empty(), "the fixture owns a staff program");
     app.menu_selected = 0;
     app.handle_key(GameKey::Char('X'));
-    assert_eq!(app.dispatch_squad, vec![candidates[0].entity]);
+    assert_eq!(
+        app.run.as_mut().unwrap().dispatch_squad,
+        vec![candidates[0].entity]
+    );
 
     // The base would be emptied by sending its only staffer — the engine's
     // own guard, surfaced through the one refusal door.
@@ -233,10 +239,10 @@ fn esc_from_the_squad_picker_drops_the_pending_squad() {
     app.menu_selected = 0;
     app.handle_key(GameKey::Char('S'));
     app.handle_key(GameKey::Char('X'));
-    assert!(!app.dispatch_squad.is_empty());
+    assert!(!app.run.as_mut().unwrap().dispatch_squad.is_empty());
 
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode, Mode::Dispatch);
-    assert!(app.pending_dispatch_site.is_none());
-    assert!(app.dispatch_squad.is_empty());
+    assert!(app.run.as_mut().unwrap().pending_dispatch_site.is_none());
+    assert!(app.run.as_mut().unwrap().dispatch_squad.is_empty());
 }

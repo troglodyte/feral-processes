@@ -511,7 +511,9 @@ impl App {
                 .and_then(|run| run.pending_inspect.as_ref())
                 .is_some_and(|i| i.from == Mode::Caravan);
         if self.mode != Mode::Caravan && !inspecting_from_caravan {
-            self.caravan_amounts.clear();
+            if let Some(run) = &mut self.run {
+                run.caravan_amounts.clear();
+            }
         }
         // A hub that remembers is reopened where the player last was.
         self.settle_hub();

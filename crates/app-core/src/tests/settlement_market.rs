@@ -74,7 +74,7 @@ fn first_sell_row(app: &mut App, key: SettlementKey) -> usize {
 fn m_opens_the_market_from_the_hub_page() {
     let (app, _) = app_at_the_market(970);
     assert!(
-        app.settlement_amounts.is_empty(),
+        app.run.as_ref().unwrap().settlement_amounts.is_empty(),
         "the basket opens empty; the first keypress sizes it"
     );
 }
@@ -88,7 +88,11 @@ fn esc_returns_to_the_settlement_page_and_clears_the_basket() {
     let row = first_sell_row(&mut app, key);
     app.menu_selected = row;
     app.handle_key(GameKey::Right);
-    assert_eq!(app.settlement_amounts[row], 1, "Right should raise a row");
+    assert_eq!(
+        app.run.as_mut().unwrap().settlement_amounts[row],
+        1,
+        "Right should raise a row"
+    );
 
     app.handle_key(GameKey::Esc);
 
@@ -98,7 +102,10 @@ fn esc_returns_to_the_settlement_page_and_clears_the_basket() {
         Some(key),
         "backing out of the shelf does not leave the town"
     );
-    assert!(app.settlement_amounts.is_empty(), "a stale basket survived");
+    assert!(
+        app.run.as_mut().unwrap().settlement_amounts.is_empty(),
+        "a stale basket survived"
+    );
 }
 
 /// The commit is `Game::commit_settlement_basket` — the shared
@@ -122,7 +129,7 @@ fn enter_commits_the_basket_through_the_shared_core() {
         "one unit sold should be one unit paid for"
     );
     assert!(
-        app.settlement_amounts.is_empty(),
+        app.run.as_mut().unwrap().settlement_amounts.is_empty(),
         "a committed basket is cleared"
     );
     assert!(
@@ -167,19 +174,24 @@ fn shift_and_ctrl_reach_the_market_unfolded() {
 
     app.handle_key(GameKey::ShiftRight);
     assert_eq!(
-        app.settlement_amounts[row], held,
+        app.run.as_mut().unwrap().settlement_amounts[row],
+        held,
         "ShiftRight is a target: the whole stack"
     );
 
     app.handle_key(GameKey::CtrlLeft);
     assert_eq!(
-        app.settlement_amounts[row],
+        app.run.as_mut().unwrap().settlement_amounts[row],
         held.div_ceil(2),
         "CtrlLeft halves the gap to zero"
     );
 
     app.handle_key(GameKey::ShiftLeft);
-    assert_eq!(app.settlement_amounts[row], 0, "ShiftLeft empties the row");
+    assert_eq!(
+        app.run.as_mut().unwrap().settlement_amounts[row],
+        0,
+        "ShiftLeft empties the row"
+    );
 }
 
 /// One budget across every offer row, the caravan's rule: a pending sale

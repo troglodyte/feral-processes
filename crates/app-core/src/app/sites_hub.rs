@@ -310,7 +310,9 @@ impl App {
                 if let Some(game) = self.game_mut() {
                     game.record_shelf_seen(k);
                 }
-                self.settlement_amounts.clear();
+                if let Some(run) = &mut self.run {
+                    run.settlement_amounts.clear();
+                }
                 self.launch_from_site(Mode::SettlementMarket);
             }
             (Mode::SiteJobs, Some(RouteDestinationId::Settlement(k)), GameKey::Enter) => {
@@ -466,9 +468,11 @@ impl App {
             self.refuse(line);
             return;
         }
-        self.pending_dispatch_destination = Some(site);
-        self.route_cargo_amounts.clear();
-        self.route_standing = false;
+        if let Some(run) = &mut self.run {
+            run.pending_dispatch_destination = Some(site);
+            run.route_cargo_amounts.clear();
+            run.route_standing = false;
+        }
         self.launch_from_site(Mode::RouteCargo);
     }
 

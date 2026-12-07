@@ -96,13 +96,6 @@ impl App {
             pointer_hover: None,
             pointer_stroke: None,
             picker_clicked: None,
-            caravan_amounts: Vec::new(),
-            settlement_amounts: Vec::new(),
-            pending_dispatch_site: None,
-            dispatch_squad: Vec::new(),
-            pending_dispatch_destination: None,
-            route_cargo_amounts: Vec::new(),
-            route_standing: false,
             pending_craft: None,
             craft_quantity_input: String::new(),
             careful_craft: false,
@@ -672,6 +665,28 @@ impl App {
     /// Whether the party's own turns are being spent for the player.
     pub fn tactical_auto(&self) -> bool {
         self.run.as_ref().is_some_and(|run| run.tactical_auto)
+    }
+
+    /// How many of each caravan row the basket holds; empty with no run.
+    pub fn caravan_amounts(&self) -> &[u32] {
+        self.run.as_ref().map_or(&[], |run| &run.caravan_amounts)
+    }
+
+    /// How many of each settlement market row the basket holds.
+    pub fn settlement_amounts(&self) -> &[u32] {
+        self.run.as_ref().map_or(&[], |run| &run.settlement_amounts)
+    }
+
+    /// How many of each stock row the route's cargo basket holds.
+    pub fn route_cargo_amounts(&self) -> &[u32] {
+        self.run
+            .as_ref()
+            .map_or(&[], |run| &run.route_cargo_amounts)
+    }
+
+    /// The programs toggled into the squad being built for a sortie.
+    pub fn dispatch_squad(&self) -> &[Entity] {
+        self.run.as_ref().map_or(&[], |run| &run.dispatch_squad)
     }
 
     /// Whose stat sheet `Mode::Manifest` is showing.

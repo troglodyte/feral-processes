@@ -1178,7 +1178,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
             let cells = (0..view.offers.len() + view.sells.len())
                 .map(|row| {
                     (
-                        app.caravan_amounts.get(row).copied().unwrap_or(0),
+                        app.caravan_amounts().get(row).copied().unwrap_or(0),
                         app.caravan_ceiling(&view, row),
                     )
                 })
@@ -1204,7 +1204,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
                         let cells = (0..view.offers.len() + view.sells.len())
                             .map(|row| {
                                 (
-                                    app.settlement_amounts.get(row).copied().unwrap_or(0),
+                                    app.settlement_amounts().get(row).copied().unwrap_or(0),
                                     app.settlement_ceiling(&view, row),
                                 )
                             })

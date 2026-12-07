@@ -6,7 +6,7 @@
 //! row each here. `screen` has no `_` arm, so a new mode is a compile error
 //! until it has a row; most share one with their kin.
 
-use crate::{App, Mode, RigToolScreen};
+use crate::{App, DepotFilterScreen, Mode, RigToolScreen};
 
 /// The data a screen holds while it is open. A mode that holds nothing is
 /// `Legacy`: its data still lives on `Run`, and migrates here one family at a
@@ -17,6 +17,7 @@ pub enum ScreenState {
     #[default]
     Legacy,
     RigTool(RigToolScreen),
+    DepotFilter(DepotFilterScreen),
 }
 
 impl ScreenState {
@@ -25,6 +26,7 @@ impl ScreenState {
         match self {
             ScreenState::Legacy => None,
             ScreenState::RigTool(_) => Some(Mode::RigTool),
+            ScreenState::DepotFilter(_) => Some(Mode::DepotFilter),
         }
     }
 }
@@ -112,6 +114,7 @@ macro_rules! held {
 
 held! {
     RigTool(RigToolScreen): rig_tool, rig_tool_mut;
+    DepotFilter(DepotFilterScreen): depot_filter, depot_filter_mut;
 }
 
 impl App {
@@ -328,7 +331,7 @@ pub fn screen(mode: Mode) -> Screen {
             popup_parent: Some(Mode::MachineRecipe),
             ..MAP
         },
-        Mode::RigTool => Screen {
+        Mode::RigTool | Mode::DepotFilter => Screen {
             holds_state: true,
             ..MAP
         },
@@ -352,7 +355,6 @@ pub fn screen(mode: Mode) -> Screen {
         | Mode::TacticalRoutine
         | Mode::TacticalEmulate
         | Mode::TacticalResult
-        | Mode::DepotFilter
         | Mode::MachineRecipe
         | Mode::SpliceRig
         | Mode::Siphon

@@ -1200,7 +1200,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
     // and `game` below borrows `app.game_mut()`. It is one Depot's rows, so
     // the clone is the item catalogue once per frame rather than per row.
     let depot_filter = match app.mode() {
-        Mode::DepotFilter => app.run.as_ref().and_then(|run| run.depot_filter.clone()),
+        Mode::DepotFilter => app.depot_filter().cloned(),
         _ => None,
     };
     let siphon = app.run.as_ref().and_then(|run| run.siphon);

@@ -352,7 +352,6 @@ impl App {
     pub(crate) fn drop_page_state(&mut self) {
         self.clear_basket();
         if let Some(run) = &mut self.run {
-            run.depot_filter = None;
             run.machine_recipe = None;
             run.siphon = None;
             run.splice_rig = None;

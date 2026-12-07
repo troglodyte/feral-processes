@@ -131,14 +131,6 @@ fn dirty_the_screens(run: &mut Run) {
     run.pending_dispatch_destination = Some(RouteDestinationId::Outpost((1, 1)));
     run.route_cargo_amounts.push(2);
     run.route_standing = true;
-    run.depot_filter = Some(DepotFilterScreen {
-        depot: Entity::PLACEHOLDER,
-        view: feral_processes_engine::views::DepotFilterView {
-            tile: (1, 1),
-            room: 3,
-            rows: Vec::new(),
-        },
-    });
     run.machine_recipe = Some(MachineRecipeScreen {
         machine: Entity::PLACEHOLDER,
         view: feral_processes_engine::views::MachineRecipeView {
@@ -266,7 +258,6 @@ fn assert_screens_start_clean(run: &Run) {
     assert_eq!(run.pending_dispatch_destination, None);
     assert!(run.route_cargo_amounts.is_empty());
     assert!(!run.route_standing);
-    assert!(run.depot_filter.is_none());
     assert!(run.machine_recipe.is_none());
     assert!(run.splice_rig.is_none());
     assert_eq!(run.siphon, None);

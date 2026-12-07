@@ -3,7 +3,7 @@
 
 use super::support::*;
 use crate::*;
-use feral_processes_engine::views::RigToolView;
+use feral_processes_engine::views::{DepotFilterView, RigToolView};
 
 fn a_rig_screen() -> ScreenState {
     ScreenState::RigTool(RigToolScreen {
@@ -14,6 +14,17 @@ fn a_rig_screen() -> ScreenState {
             installed: None,
             candidates: Vec::new(),
             built_in: false,
+        },
+    })
+}
+
+fn a_filter_screen() -> ScreenState {
+    ScreenState::DepotFilter(DepotFilterScreen {
+        depot: Entity::PLACEHOLDER,
+        view: DepotFilterView {
+            tile: (1, 1),
+            room: 3,
+            rows: Vec::new(),
         },
     })
 }
@@ -45,7 +56,7 @@ fn go_refuses_a_screen_that_holds_data() {
 
 /// Every mode whose row says it holds state, so a mode marked in the table
 /// without a `ScreenState` variant (or the reverse) fails here.
-const HELD: &[Mode] = &[Mode::RigTool];
+const HELD: &[Mode] = &[Mode::RigTool, Mode::DepotFilter];
 
 #[test]
 fn the_table_marks_exactly_the_screens_that_hold_state() {
@@ -60,7 +71,7 @@ fn the_table_marks_exactly_the_screens_that_hold_state() {
 
 #[test]
 fn a_state_names_a_mode_whose_row_holds_state() {
-    let states = [a_rig_screen()];
+    let states = [a_rig_screen(), a_filter_screen()];
     for state in states {
         let mode = state.mode().expect("a held state names its screen");
         assert!(screen(mode).holds_state, "{mode:?}");
@@ -92,4 +103,19 @@ fn a_remembered_tool_holder_reopens_with_its_data() {
 
     assert_eq!(app.mode(), Mode::RigTool, "the hub reopens where it was");
     assert!(app.rig_tool().is_some(), "through the page's own opener");
+}
+
+#[test]
+fn the_filter_does_not_survive_a_turn_away_and_back() {
+    let mut app = app_beside_depots(7106, 1, 6, &[("core_fragment", 4)]);
+    open_structure_page(&mut app);
+    app.handle_key(GameKey::Tab);
+    assert_eq!(app.mode(), Mode::DepotFilter);
+    assert!(app.depot_filter().is_some());
+    app.handle_key(GameKey::ShiftTab);
+    assert_ne!(app.mode(), Mode::DepotFilter);
+    assert!(app.depot_filter().is_none(), "the page's data went with it");
+    app.handle_key(GameKey::Tab);
+    assert_eq!(app.mode(), Mode::DepotFilter);
+    assert!(app.depot_filter().is_some(), "and the way back re-reads it");
 }

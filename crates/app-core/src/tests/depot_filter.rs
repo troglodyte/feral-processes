@@ -21,13 +21,7 @@ fn filter_screen(seed: u32, depots: i32) -> App {
 }
 
 fn row_of(app: &App, id: &str) -> usize {
-    let screen = app
-        .run
-        .as_ref()
-        .unwrap()
-        .depot_filter
-        .as_ref()
-        .expect("the screen is open");
+    let screen = app.depot_filter().expect("the screen is open");
     screen
         .view
         .rows
@@ -37,13 +31,7 @@ fn row_of(app: &App, id: &str) -> usize {
 }
 
 fn allowed(app: &App, id: &str) -> bool {
-    let screen = app
-        .run
-        .as_ref()
-        .unwrap()
-        .depot_filter
-        .as_ref()
-        .expect("the screen is open");
+    let screen = app.depot_filter().expect("the screen is open");
     screen.view.rows[row_of(app, id)].allowed
 }
 
@@ -84,14 +72,14 @@ fn deny_all_and_allow_all_write_every_row() {
     let mut app = filter_screen(3302, 1);
 
     app.handle_key(GameKey::Char('D'));
-    let screen = app.run.as_mut().unwrap().depot_filter.as_ref().unwrap();
+    let screen = app.depot_filter().unwrap();
     assert!(
         screen.view.rows.iter().all(|r| !r.allowed),
         "deny-all closes every row"
     );
 
     app.handle_key(GameKey::Char('A'));
-    let screen = app.run.as_mut().unwrap().depot_filter.as_ref().unwrap();
+    let screen = app.depot_filter().unwrap();
     assert!(screen.view.rows.iter().all(|r| r.allowed));
 }
 
@@ -102,7 +90,7 @@ fn the_lowercase_keys_do_nothing() {
     let mut app = filter_screen(3303, 1);
 
     app.handle_key(GameKey::Char('d'));
-    let screen = app.run.as_mut().unwrap().depot_filter.as_ref().unwrap();
+    let screen = app.depot_filter().unwrap();
     assert!(screen.view.rows.iter().all(|r| r.allowed), "d is not D");
 }
 
@@ -131,7 +119,7 @@ fn turning_back_to_inventory_comes_up_zeroed() {
     app.handle_key(GameKey::ShiftTab);
 
     assert_eq!(app.mode(), Mode::Transfer);
-    assert!(app.run.as_mut().unwrap().depot_filter.is_none());
+    assert!(app.depot_filter().is_none());
     assert!(
         app.run
             .as_mut()

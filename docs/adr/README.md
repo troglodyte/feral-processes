@@ -1,7 +1,7 @@
 # Architecture decision records
 
-This directory is where architecture and coding decisions are recorded and agreed between the user and Claude.
-A decision is written here before code builds on it, so the user sees it first.
+This directory is where architecture and coding decisions are recorded.
+A decision is written here before code builds on it.
 
 One file per decision, numbered in the order written, never renumbered.
 Records are never deleted: a rejected idea stays on file so it is not re-proposed from scratch.
@@ -51,7 +51,9 @@ Before writing code, any of these needs a record:
 3. **Crate or module boundaries.** A new crate, a new subsystem directory, or code moving between crates.
 4. **Bending a standing record.** A change that contradicts or stretches an Agreed or Accepted record.
 
-Claude writes the record as Proposed and stops for the user's OK.
+Code structure is Claude's call (the user, 2026-12-07): Claude writes the record as Agreed, builds it, and says what was chosen.
+It stays Proposed, and waits for the user's OK, when it changes gameplay, makes saves stop loading, or reverses a decision the user made.
+Between two sound structures, take the better long-term foundation even when it is somewhat more work.
 A spec links to the ADR rather than burying the decision in a bullet.
 
 ## Where things live

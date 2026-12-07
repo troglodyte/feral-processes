@@ -73,8 +73,14 @@ the README's index and pattern index and the records they point to. An ADR
 comes first when a change: (1) puts content in data — a new `assets/<kind>/`
 or new fields on existing `.ron` files; (2) adds a pattern or abstraction not
 in the pattern index; (3) moves a crate or module boundary; or (4) bends an
-Agreed or Accepted record. Write it as Proposed and stop for the user's OK
-before code; never build on a Proposed record. Specs link the ADR.
+Agreed or Accepted record. Specs link the ADR.
+
+**Code structure is Claude's call: decide, record, build, and say what was
+chosen — don't ask.** Pick the better long-term foundation even when it is
+somewhat more work: sections are expected to grow more complex. Write the ADR
+as Agreed, `Decided by: Claude, delegated by the user`. Still write it as
+Proposed and stop for the user's OK when it changes gameplay, makes saves stop
+loading, or reverses a decision the user made.
 
 ## Content: data or code
 

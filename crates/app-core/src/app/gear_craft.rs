@@ -178,7 +178,7 @@ impl App {
     }
 
     fn refuse_craft(&mut self, why: &GearCraftRefusal) {
-        let Some(game) = &self.game else { return };
+        let Some(game) = self.game() else { return };
         let line = gear_craft_refusal_line(game, why);
         self.refuse(line);
     }
@@ -214,7 +214,7 @@ impl App {
 
     fn compile_weapon_draft(&mut self) {
         let draft = std::mem::take(&mut self.design_draft);
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         match game.compile_weapon(draft.name.as_str(), draft.gear_parts()) {
             Ok(_) => {
                 self.design_draft = DesignDraft {
@@ -242,7 +242,7 @@ impl App {
             self.leave_design_pick();
             return;
         };
-        let Some(game) = &self.game else { return };
+        let Some(game) = self.game() else { return };
         let visible = design_pick_visible(game, &self.design_draft, self.filter_text());
         let Some(idx) = self.selected_index(key, visible.len() + 1) else {
             return;
@@ -266,7 +266,7 @@ impl App {
     }
 
     fn pick_part(&mut self, category: Category, src: usize) {
-        let Some(game) = &self.game else { return };
+        let Some(game) = self.game() else { return };
         let options = game.design_part_options(
             category,
             &self.design_draft.parts,
@@ -308,7 +308,7 @@ impl App {
 
     /// Toggles one affix; the list stays open so several can be taken.
     fn toggle_affix(&mut self, src: usize) {
-        let Some(game) = &self.game else { return };
+        let Some(game) = self.game() else { return };
         let options = game.design_affix_options(&self.design_draft.affixes);
         let affix = options[src].affix.clone();
         if options[src].chosen {
@@ -328,7 +328,7 @@ impl App {
     /// Drops every modifier the Frame (or the rest) no longer takes, so
     /// changing the Frame never leaves a design the engine would refuse.
     fn prune_design(&mut self) {
-        let Some(game) = &self.game else { return };
+        let Some(game) = self.game() else { return };
         let draft = &self.design_draft;
         let kept: Vec<WeaponPart> = draft
             .parts
@@ -368,16 +368,16 @@ impl App {
     }
 
     pub(crate) fn handle_weapon_salvage_key(&mut self, key: GameKey) {
-        let Some(game) = &self.game else { return };
+        let Some(game) = self.game() else { return };
         let rows = game.salvage_rows();
         let Some(idx) = self.selected_index(key, rows.len()) else {
             return;
         };
         let copy = rows[idx].copy.clone();
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let outcome = game.salvage_weapon(&copy);
         self.report_craft(outcome);
-        let left = self.game.as_ref().map_or(0, |g| g.salvage_rows().len());
+        let left = self.game().map_or(0, |g| g.salvage_rows().len());
         self.menu_selected = self.menu_selected.min(left.saturating_sub(1));
     }
 }

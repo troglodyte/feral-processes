@@ -155,7 +155,7 @@ fn saved_run(app: &mut App, name: &str) -> save::SaveData {
         "feral_processes_creation_read_{name}_{}.sav",
         std::process::id()
     ));
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let data = save::load_from_file(&path).unwrap();
     let _ = std::fs::remove_file(&path);
     data
@@ -290,7 +290,10 @@ fn enter_alone_walks_every_step_forward() {
         assert_eq!(app.creation_step(), next, "Enter on {step:?}");
     }
     press(&mut app, GameKey::Enter);
-    assert!(app.game.is_some(), "Enter on the Name step starts the run");
+    assert!(
+        app.game().is_some(),
+        "Enter on the Name step starts the run"
+    );
 }
 
 /// Backing out of the wizard must not have started anything — no `Game`,
@@ -301,7 +304,7 @@ fn esc_from_the_first_step_does_not_start_a_run() {
     press(&mut app, ch('n'));
     press(&mut app, GameKey::Esc);
     assert_eq!(app.mode, Mode::MainMenu);
-    assert!(app.game.is_none(), "backing out started a run");
+    assert!(app.game().is_none(), "backing out started a run");
     assert!(app.list_saves().is_empty(), "backing out claimed a save");
 }
 
@@ -332,7 +335,7 @@ fn the_name_step_commits_the_choice() {
     assert_eq!(app.creation_step(), CreationStep::Summary);
     press(&mut app, GameKey::Enter);
     assert!(
-        app.game.is_none(),
+        app.game().is_none(),
         "the summary is read back and accepted, not the last word"
     );
     assert_eq!(
@@ -345,7 +348,7 @@ fn the_name_step_commits_the_choice() {
         press(&mut app, ch(c));
     }
     press(&mut app, GameKey::Enter);
-    assert!(app.game.is_some(), "Enter on the name starts the run");
+    assert!(app.game().is_some(), "Enter on the name starts the run");
     settle(&mut app);
     assert_eq!(app.mode, Mode::Playing);
 
@@ -359,8 +362,7 @@ fn the_name_step_commits_the_choice() {
     // bought: stats are derived from attributes now, and a class authors its
     // own. Parity pays 6 HP a point over 50, Footprint 2 over 45.
     let class = app
-        .game
-        .as_ref()
+        .game()
         .unwrap()
         .class_defs()
         .iter()
@@ -373,7 +375,7 @@ fn the_name_step_commits_the_choice() {
     };
     assert_eq!(saved("parity"), class["parity"] + bought as i32);
     assert_eq!(saved("footprint"), class["footprint"]);
-    let max_hp = app.game.as_ref().unwrap().player_status().max_hp;
+    let max_hp = app.game().unwrap().player_status().max_hp;
     assert_eq!(
         max_hp,
         PLAYER_BASE_STATS.max_hp
@@ -715,11 +717,11 @@ fn the_preview_matches_what_is_paid() {
     let mut baseline = wizard_app_with_profile("matches_paid_baseline", &Profile::default());
     baseline.start_new_game(DifficultyMode::Forgiving, &CharacterChoice::default());
     settle(&mut baseline);
-    let baseline_status = baseline.game.as_ref().unwrap().player_status();
+    let baseline_status = baseline.game().unwrap().player_status();
 
     app.start_new_game(DifficultyMode::Forgiving, &CharacterChoice::default());
     settle(&mut app);
-    let status = app.game.as_ref().unwrap().player_status();
+    let status = app.game().unwrap().player_status();
 
     assert_eq!(
         status.stat_points,
@@ -728,10 +730,10 @@ fn the_preview_matches_what_is_paid() {
     );
     assert_eq!(status.perk_points, baseline_status.perk_points + 1);
 
-    let pets = app.game.as_mut().unwrap().owned_pets();
+    let pets = app.game_mut().unwrap().owned_pets();
     assert_eq!(
         pets.len(),
-        baseline.game.as_mut().unwrap().owned_pets().len() + 1
+        baseline.game_mut().unwrap().owned_pets().len() + 1
     );
     assert!(
         pets[0].name.contains("Scrapper"),
@@ -993,7 +995,7 @@ fn the_perk_step_reaches_the_started_run() {
     press(&mut app, GameKey::Enter); // no name, which starts the run
     settle(&mut app);
 
-    let game = app.game.as_ref().expect("the run did not start");
+    let game = app.game().expect("the run did not start");
     // The manifest is where a player reads their perks back, and it is
     // built from the same `Perks` component the purchase wrote.
     let view = game.manifest(game.player_entity()).expect("a player sheet");
@@ -1121,7 +1123,7 @@ fn the_profile_adds_its_perk_points_on_top_of_the_allowance() {
     press(&mut app, GameKey::Enter); // no name, which starts the run
     settle(&mut app);
 
-    let game = app.game.as_ref().expect("the run did not start");
+    let game = app.game().expect("the run did not start");
     let view = game.manifest(game.player_entity()).expect("a player sheet");
     let feral_processes_engine::ManifestSubject::Player(player) = &view.subject else {
         panic!("the player's own entity produced a program sheet");
@@ -1159,7 +1161,7 @@ fn an_unspent_perk_allowance_arrives_with_the_run() {
     press(&mut app, GameKey::Enter); // no name, which starts the run
     settle(&mut app);
 
-    let game = app.game.as_ref().expect("the run did not start");
+    let game = app.game().expect("the run did not start");
     let view = game.manifest(game.player_entity()).expect("a player sheet");
     let feral_processes_engine::ManifestSubject::Player(player) = &view.subject else {
         panic!("the player's own entity produced a program sheet");
@@ -1315,7 +1317,7 @@ fn a_picked_kit_reaches_the_started_run() {
     press(&mut app, GameKey::Enter); // no name, which starts the run
 
     // Not `Mode::Playing`: a fresh run may open on a notification screen.
-    let game = app.game.as_ref().expect("the run did not start");
+    let game = app.game().expect("the run did not start");
     let carried = game
         .player_status()
         .inventory
@@ -1743,7 +1745,7 @@ fn a_drawn_icon_reaches_the_profile_when_creation_finishes() {
     press(&mut app, ch('n')); // -> Summary
     press(&mut app, GameKey::Enter); // -> Name
     press(&mut app, GameKey::Enter); // starts the run
-    assert!(app.game.is_some(), "the run did not start");
+    assert!(app.game().is_some(), "the run did not start");
     settle(&mut app);
 
     let path = app.profile_path.clone();
@@ -1861,7 +1863,7 @@ fn taking_a_preset_leaves_the_profiles_drawing_alone() {
     press(&mut app, ch('n')); // -> Summary
     press(&mut app, GameKey::Enter); // -> Name
     press(&mut app, GameKey::Enter); // starts the run
-    assert!(app.game.is_some(), "the run did not start");
+    assert!(app.game().is_some(), "the run did not start");
     settle(&mut app);
 
     let (on_disk, warning) = Profile::load(&app.profile_path);
@@ -1982,6 +1984,6 @@ fn a_lifetime_score_pays_unspent_stat_points_after_creation() {
     press(&mut app, GameKey::Enter); // the summary
     press(&mut app, GameKey::Enter); // no name, which starts the run
     settle(&mut app);
-    let game = app.game.as_ref().expect("the run did not start");
+    let game = app.game().expect("the run did not start");
     assert_eq!(game.player_status().stat_points, want);
 }

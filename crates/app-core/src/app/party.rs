@@ -27,7 +27,7 @@ impl App {
         if self.companion_action(key) {
             return;
         }
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let rows = game.owned_pets().len();
         // Highlight only. Enter resolves to `menu_selected.min(len - 1)`, so
         // it reassigns the highlight to itself — inert, which is what this
@@ -50,7 +50,7 @@ impl App {
     /// key reads. Run on turning to a member's page and before each key, so
     /// a reorder or another page's highlight cannot aim a key elsewhere.
     pub(crate) fn select_member(&mut self, member: Entity) {
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         if let Some(row) = game.owned_pets().iter().position(|p| p.entity == member) {
             self.menu_selected = row;
         }
@@ -120,7 +120,7 @@ impl App {
     /// next two as well.
     fn strip_highlighted(&mut self) {
         let row = self.menu_selected;
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let Some((program, name)) = game
             .owned_pets()
             .get(row)
@@ -159,7 +159,7 @@ impl App {
     /// say, so it goes to the status line.
     fn toggle_party_member(&mut self) {
         let row = self.menu_selected;
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let Some((entity, member)) = game
             .owned_pets()
             .get(row)
@@ -210,7 +210,7 @@ impl App {
                     self.mode = self.roster_mode();
                     return;
                 };
-                let Some(game) = &mut self.game else { return };
+                let Some(game) = self.game_mut() else { return };
                 // Always `Some`, even when empty: the engine reads a blank
                 // as "drop the override", which is the only way back to the
                 // species name. `None` here would mean "leave it alone".
@@ -233,7 +233,7 @@ impl App {
     /// uppercase reaches app-core as a distinct key.
     fn open_companion_equip(&mut self) {
         let row = self.menu_selected;
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let Some(program) = game.owned_pets().get(row).map(|p| p.entity) else {
             return;
         };
@@ -256,7 +256,7 @@ impl App {
     /// the player, who has no roster row of their own.
     fn open_companion_manifest(&mut self) {
         let row = self.menu_selected;
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let Some(program) = game.owned_pets().get(row).map(|p| p.entity) else {
             return;
         };
@@ -274,7 +274,7 @@ impl App {
     /// indexes nothing with it, and the parked row is what Esc comes back to.
     fn open_companion_memories(&mut self) {
         let row = self.menu_selected;
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let Some(program) = game.owned_pets().get(row).map(|p| p.entity) else {
             return;
         };
@@ -300,7 +300,7 @@ impl App {
         }
         // The rows the renderer draws, `memory_report`'s own count: a
         // highlight past the last entry would scroll to nothing.
-        let rows = match (&self.game, self.pending_memory_program) {
+        let rows = match (self.game(), self.pending_memory_program) {
             (Some(game), Some(program)) => game.memory_report(program).len(),
             _ => 0,
         };
@@ -337,7 +337,7 @@ impl App {
             return;
         };
         let slot = EquipmentSlot::ALL[idx];
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let name = game
             .owned_pets()
             .into_iter()
@@ -360,7 +360,7 @@ impl App {
 
     fn begin_rename(&mut self) {
         let row = self.menu_selected;
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let Some(pet) = game.owned_pets().get(row).map(|p| p.entity) else {
             return;
         };
@@ -381,7 +381,7 @@ impl App {
     /// holds to it.
     fn toggle_wield(&mut self) {
         let row = self.menu_selected;
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let Some(pet) = game.owned_pets().get(row).map(|p| (p.entity, p.wielded)) else {
             return;
         };
@@ -400,7 +400,7 @@ impl App {
     /// in slot order, and the swap stays inside that prefix.
     fn shift_party_slot(&mut self, shift: SlotShift) {
         let row = self.menu_selected;
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let Some(entity) = game.owned_pets().get(row).map(|p| p.entity) else {
             return;
         };
@@ -425,7 +425,7 @@ impl App {
             self.close_screen();
             return;
         }
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let candidates = game.owned_pets();
         if let Some(idx) = self.selected_index(key, candidates.len()) {
             self.pending_fuse_first = Some(candidates[idx].entity);
@@ -441,7 +441,7 @@ impl App {
             self.close_screen();
             return;
         }
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let programs = game.owned_pets();
         if let Some(idx) = self.selected_index(key, programs.len()) {
             self.pending_develop_target = Some(programs[idx].entity);
@@ -468,7 +468,7 @@ impl App {
         match confirmed {
             Some(true) => {
                 if let Some(target) = self.pending_develop_target
-                    && let Some(game) = &mut self.game
+                    && let Some(game) = self.game_mut()
                 {
                     let outcome = game.respec_talents(target);
                     self.report(outcome);
@@ -491,7 +491,7 @@ impl App {
             return;
         };
         if matches!(key, GameKey::Char('r') | GameKey::Char('R')) {
-            let Some(game) = &mut self.game else { return };
+            let Some(game) = self.game_mut() else { return };
             let outcome = game.open_kernel_ring(target);
             self.report(outcome);
             return;
@@ -509,8 +509,7 @@ impl App {
         // points come from, and a second copy of that sentence in app-core is
         // the drift `ability_unavailable`'s row fragments already cost once.
         let rows = self
-            .game
-            .as_mut()
+            .game_mut()
             .map(|g| g.talent_options(target))
             .unwrap_or_default();
         let next_tier = rows
@@ -523,7 +522,7 @@ impl App {
             .map(|r| r.id)
             .collect();
         if let Some(idx) = self.selected_index(key, offered.len()) {
-            let Some(game) = &mut self.game else { return };
+            let Some(game) = self.game_mut() else { return };
             let outcome = game.take_talent(target, &offered[idx]);
             self.report(outcome);
             // The list the highlight was drawn against just moved on to the
@@ -543,7 +542,7 @@ impl App {
             self.close_screen();
             return;
         }
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let programs = game.owned_pets();
         if let Some(idx) = self.selected_index(key, programs.len()) {
             self.pending_refactor_target = Some(programs[idx].entity);
@@ -564,17 +563,16 @@ impl App {
             self.mode = Mode::Refactor;
             return;
         };
-        let Some(offered) = self.game.as_ref().map(|g| g.companion_upgrades()) else {
+        let Some(offered) = self.game().map(|g| g.companion_upgrades()) else {
             return;
         };
         if let Some(idx) = self.selected_index(key, offered.len()) {
             let item = offered[idx].item.clone();
-            let Some(game) = &mut self.game else { return };
+            let Some(game) = self.game_mut() else { return };
             let outcome = game.refactor_companion(target, &item);
             self.report(outcome);
             let left = self
-                .game
-                .as_ref()
+                .game()
                 .map(|g| g.companion_upgrades().len())
                 .unwrap_or(0);
             if left == 0 {
@@ -609,7 +607,7 @@ impl App {
             self.mode = Mode::Playing;
             return;
         };
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let candidates: Vec<_> = game
             .owned_pets()
             .into_iter()
@@ -655,7 +653,7 @@ impl App {
                 };
                 let name = (!self.fuse_name_input.is_empty()).then(|| self.fuse_name_input.clone());
                 self.fuse_name_input.clear();
-                let Some(game) = &mut self.game else { return };
+                let Some(game) = self.game_mut() else { return };
                 let outcome = game.fuse_companions(first, second, name);
                 self.report(outcome);
                 self.mode = Mode::Playing;

@@ -9,6 +9,7 @@
 //! own: it is one question about one row, and a mode would owe a row in every
 //! exhaustive list for it.
 
+use crate::run::{game_of, game_of_mut};
 use crate::*;
 use feral_processes_engine::ImplantView;
 use feral_processes_engine::implants::ImplantId;
@@ -34,7 +35,7 @@ impl App {
     /// Opens the screen, the hub's Splice page. The implants are the
     /// player's own, so the page needs no rig handle.
     pub(crate) fn open_splice_rig(&mut self) {
-        let Some(game) = &self.game else {
+        let Some(game) = game_of(&self.run) else {
             return;
         };
         self.splice_rig = Some(SpliceRigScreen {
@@ -46,7 +47,9 @@ impl App {
     }
 
     fn refresh_splice_rig(&mut self) {
-        let Some(game) = &self.game else { return };
+        let Some(game) = game_of(&self.run) else {
+            return;
+        };
         if let Some(screen) = &mut self.splice_rig {
             screen.view = game.implant_view();
             screen.confirm = None;
@@ -136,7 +139,9 @@ impl App {
     }
 
     fn install_splice_item(&mut self, item: &ItemId) {
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = game_of_mut(&mut self.run) else {
+            return;
+        };
         let outcome = game.install_implant(item);
         self.report(outcome);
         self.refresh_splice_rig();
@@ -144,7 +149,9 @@ impl App {
     }
 
     fn remove_splice_implant(&mut self, id: &ImplantId) {
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = game_of_mut(&mut self.run) else {
+            return;
+        };
         let outcome = game.remove_implant(id);
         self.report(outcome);
         self.refresh_splice_rig();

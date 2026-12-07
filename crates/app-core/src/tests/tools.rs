@@ -15,7 +15,7 @@ use crate::*;
 fn app_with_known_tool(seed: u32, tool: &str, cargo: &[(&str, u32)], level: u32) -> App {
     let mut app = test_app(seed);
     let path = scratch_path("known_tool", seed);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let mut data = save::load_from_file(&path).unwrap();
     data.known_tools = vec![ToolId(tool.to_string())];
     data.player.level = level;
@@ -23,7 +23,7 @@ fn app_with_known_tool(seed: u32, tool: &str, cargo: &[(&str, u32)], level: u32)
         .inventory
         .extend(cargo.iter().map(|(item, qty)| (ItemId::from(*item), *qty)));
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &test_assets_dir()).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &test_assets_dir()).unwrap()));
     let _ = std::fs::remove_file(&path);
     app
 }
@@ -34,14 +34,14 @@ fn app_with_known_tool(seed: u32, tool: &str, cargo: &[(&str, u32)], level: u32)
 fn app_with_cargo(seed: u32, cargo: &[(&str, u32)], level: u32) -> App {
     let mut app = test_app(seed);
     let path = scratch_path("cargo", seed);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let mut data = save::load_from_file(&path).unwrap();
     data.player.level = level;
     data.player
         .inventory
         .extend(cargo.iter().map(|(item, qty)| (ItemId::from(*item), *qty)));
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &test_assets_dir()).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &test_assets_dir()).unwrap()));
     let _ = std::fs::remove_file(&path);
     app
 }
@@ -51,13 +51,13 @@ fn app_with_cargo(seed: u32, cargo: &[(&str, u32)], level: u32) -> App {
 fn app_holding_a_carrier(seed: u32, tool: &str, level: u32) -> App {
     let mut app = app_with_known_tool(seed, tool, &[], level);
     let path = scratch_path("held_carrier", seed);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let mut data = save::load_from_file(&path).unwrap();
     data.player
         .inventory
         .push((ItemId::tool(&ToolId(tool.to_string())), 1));
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &test_assets_dir()).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &test_assets_dir()).unwrap()));
     let _ = std::fs::remove_file(&path);
     app
 }
@@ -80,7 +80,7 @@ fn the_inventory_hub_opens_the_tools_page_and_esc_backs_all_the_way_out() {
 #[test]
 fn the_tools_page_has_a_row_in_a_fresh_game() {
     let app = test_app(9401);
-    assert!(!app.game.as_ref().unwrap().tool_rows().is_empty());
+    assert!(!app.game().unwrap().tool_rows().is_empty());
 }
 
 /// Down on a one-row list wraps back onto it, re-asserted here because the
@@ -89,7 +89,7 @@ fn the_tools_page_has_a_row_in_a_fresh_game() {
 #[test]
 fn down_past_the_last_row_wraps_onto_it() {
     let mut app = test_app(9402);
-    let len = app.game.as_ref().unwrap().tool_rows().len();
+    let len = app.game().unwrap().tool_rows().len();
     assert_eq!(
         len, 1,
         "test premise: only the installed starter tool has a row"
@@ -117,7 +117,7 @@ fn f_forges_a_carrier_of_the_highlighted_known_tool() {
         1,
     );
     open_hub_screen(&mut app, Mode::Tools);
-    let rows = app.game.as_ref().unwrap().tool_rows();
+    let rows = app.game().unwrap().tool_rows();
     let core_tap_idx = rows
         .iter()
         .position(|r| r.id.as_str() == "core_tap")
@@ -128,8 +128,7 @@ fn f_forges_a_carrier_of_the_highlighted_known_tool() {
 
     assert_eq!(app.status_line, None, "a successful forge is not a refusal");
     let row = app
-        .game
-        .as_ref()
+        .game()
         .unwrap()
         .tool_rows()
         .into_iter()
@@ -140,8 +139,7 @@ fn f_forges_a_carrier_of_the_highlighted_known_tool() {
         "forging must grant exactly one carrier"
     );
     assert_eq!(
-        app.game
-            .as_ref()
+        app.game()
             .unwrap()
             .player_status()
             .inventory
@@ -157,7 +155,7 @@ fn f_forges_a_carrier_of_the_highlighted_known_tool() {
 fn i_installs_a_held_carrier_beside_the_starter() {
     let mut app = app_holding_a_carrier(9404, "core_tap", 1);
     open_hub_screen(&mut app, Mode::Tools);
-    let rows = app.game.as_ref().unwrap().tool_rows();
+    let rows = app.game().unwrap().tool_rows();
     let core_tap_idx = rows
         .iter()
         .position(|r| r.id.as_str() == "core_tap")
@@ -175,8 +173,7 @@ fn i_installs_a_held_carrier_beside_the_starter() {
         "a successful install is not a refusal"
     );
     let row = app
-        .game
-        .as_ref()
+        .game()
         .unwrap()
         .tool_rows()
         .into_iter()
@@ -198,8 +195,7 @@ fn x_uninstalls_the_starter_and_its_row_survives() {
     open_hub_screen(&mut app, Mode::Tools);
     let starter = ToolId(tuning::STARTER_TOOL_ID.to_string());
     let starter_idx = app
-        .game
-        .as_ref()
+        .game()
         .unwrap()
         .tool_rows()
         .iter()
@@ -214,8 +210,7 @@ fn x_uninstalls_the_starter_and_its_row_survives() {
         "a successful uninstall is not a refusal"
     );
     let row = app
-        .game
-        .as_ref()
+        .game()
         .unwrap()
         .tool_rows()
         .into_iter()
@@ -235,8 +230,7 @@ fn pulling_the_starter_leaves_it_re_forgeable_and_its_row_present() {
     open_hub_screen(&mut app, Mode::Tools);
     let starter = ToolId(tuning::STARTER_TOOL_ID.to_string());
     let idx = app
-        .game
-        .as_ref()
+        .game()
         .unwrap()
         .tool_rows()
         .iter()
@@ -248,8 +242,7 @@ fn pulling_the_starter_leaves_it_re_forgeable_and_its_row_present() {
     assert_eq!(app.status_line, None, "pulling the starter must succeed");
 
     let idx = app
-        .game
-        .as_ref()
+        .game()
         .unwrap()
         .tool_rows()
         .iter()
@@ -264,8 +257,7 @@ fn pulling_the_starter_leaves_it_re_forgeable_and_its_row_present() {
         "the starter must still be forgeable once pulled"
     );
     let row = app
-        .game
-        .as_ref()
+        .game()
         .unwrap()
         .tool_rows()
         .into_iter()
@@ -294,8 +286,7 @@ fn a_refusal_from_forging_names_the_item_once_in_the_status_line() {
     let mut app = app_with_known_tool(9406, "core_tap", &[], 1);
     open_hub_screen(&mut app, Mode::Tools);
     let idx = app
-        .game
-        .as_ref()
+        .game()
         .unwrap()
         .tool_rows()
         .iter()

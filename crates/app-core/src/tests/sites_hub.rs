@@ -40,7 +40,7 @@ pub(super) fn set_sites(
 ) {
     let assets_dir = test_assets_dir();
     let path = scratch_path("sites_hub", 0);
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     game.save(&path).unwrap();
     let mut data = save::load_from_file(&path).unwrap();
     data.settlements.0.clear();
@@ -82,7 +82,7 @@ pub(super) fn set_sites(
         });
     }
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
 }
 
@@ -99,7 +99,7 @@ pub(super) fn app_with_far_sites(seed: u32) -> App {
 }
 
 pub(super) fn tick(app: &App) -> u64 {
-    app.game.as_ref().unwrap().current_tick()
+    app.game().unwrap().current_tick()
 }
 
 /// `b`'s rail from the first site or traffic page on, as `(title,
@@ -167,7 +167,7 @@ fn w_beside_a_town_opens_on_that_town() {
         ],
         &[],
     );
-    assert!(app.game.as_ref().unwrap().site_reach().on_base);
+    assert!(app.game().unwrap().site_reach().on_base);
     app.handle_key(GameKey::Char('w'));
     assert_eq!(
         app.hub_page(),
@@ -360,8 +360,7 @@ fn row_counts_follow_each_tab() {
     assert_eq!(app.outpost_stock_split(), (2, 0));
     assert_eq!(app.sites_row_count(), 3);
     let routes = app
-        .game
-        .as_mut()
+        .game_mut()
         .unwrap()
         .dispatch_outpost_route((520, 500), false);
     assert!(routes.is_ok(), "{routes:?}");
@@ -525,7 +524,7 @@ fn base_actions_work_beside_a_site_next_to_the_floor() {
 #[test]
 fn stop_repeating_clears_standing_and_keeps_the_trip() {
     let mut app = app_beside_birch(7128);
-    let sent = app.game.as_mut().unwrap().dispatch_route(
+    let sent = app.game_mut().unwrap().dispatch_route(
         TOWN_A,
         vec![(ItemId::from("cache_grain"), 3)],
         true,
@@ -536,7 +535,7 @@ fn stop_repeating_clears_standing_and_keeps_the_trip() {
     app.hub_on_rail = false;
     app.handle_key(GameKey::Char('S'));
     assert_eq!(app.status_line, None);
-    let reports = app.game.as_ref().unwrap().route_reports();
+    let reports = app.game().unwrap().route_reports();
     assert_eq!(reports.len(), 1);
     assert!(!reports[0].standing);
     app.handle_key(GameKey::Char('S'));
@@ -549,7 +548,7 @@ fn stop_repeating_clears_standing_and_keeps_the_trip() {
 #[test]
 fn abandon_from_the_hub_drops_the_contract() {
     let mut app = app_beside_birch(7129);
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     let rows = game.settlement_board(TOWN_B).expect("beside the counter");
     let row = rows.iter().find(|r| !r.tutorial).expect("a giveable job");
     let accepted = game.accept_contract(&row.id, Some(TOWN_B));
@@ -571,7 +570,7 @@ fn travel_from_the_hub_leaves_it_and_drains_the_visit() {
     app.handle_key(GameKey::Char('T'));
     assert!(app.hub_at().is_none(), "{:?}", app.status_line);
     assert!(tick(&app) > before, "{:?}", app.status_line);
-    assert!(app.game.as_mut().unwrap().take_visit().is_none());
+    assert!(app.game_mut().unwrap().take_visit().is_none());
 }
 
 #[test]
@@ -649,7 +648,7 @@ fn right_builds_a_manifest_and_enter_dispatches_the_route() {
     app.handle_key(GameKey::Enter);
     assert_eq!(app.mode, Mode::SiteRoutes, "back on the tab it came from");
     assert!(app.pending_dispatch_destination.is_none());
-    let reports = app.game.as_ref().unwrap().route_reports();
+    let reports = app.game().unwrap().route_reports();
     assert!(
         reports
             .iter()
@@ -703,17 +702,13 @@ fn stop_repeating_reaches_an_outpost_route_from_its_stock_tab() {
     let mut app = app_at_a_relay(7143, &ItemId::from("cache_grain"), 40);
     let tile = (520, 500);
     set_sites(&mut app, &[], &[(tile, Vec::new())]);
-    let sent = app
-        .game
-        .as_mut()
-        .unwrap()
-        .dispatch_outpost_route(tile, true);
+    let sent = app.game_mut().unwrap().dispatch_outpost_route(tile, true);
     assert!(sent.is_ok(), "{sent:?}");
     let post = HubPageKey::Site(RouteDestinationId::Outpost(tile));
     open_routes_tab(&mut app, post, Mode::OutpostStock);
     app.handle_key(GameKey::Char('S'));
     assert_eq!(app.status_line, None);
-    let reports = app.game.as_ref().unwrap().route_reports();
+    let reports = app.game().unwrap().route_reports();
     assert!(!reports[0].standing);
 }
 
@@ -722,12 +717,7 @@ fn stop_repeating_reaches_an_outpost_route_from_its_stock_tab() {
 #[test]
 fn arriving_within_reach_opens_the_town_page() {
     let mut app = app_at_a_relay(7144, &ItemId::from("cache_grain"), 10);
-    let anchor = app
-        .game
-        .as_mut()
-        .unwrap()
-        .anchor_position()
-        .expect("a base");
+    let anchor = app.game_mut().unwrap().anchor_position().expect("a base");
     let tile = (anchor.0, anchor.1 - TEST_POCKET_HALF_HEIGHT - 1);
     set_sites(&mut app, &[(TOWN_A, "Alder", tile)], &[]);
     // The party stands in reach of this one, so name the far page directly.
@@ -740,7 +730,7 @@ fn arriving_within_reach_opens_the_town_page() {
         "arriving in reach opens the page"
     );
     assert_eq!(app.pending_settlement, Some(TOWN_A));
-    assert!(app.game.as_mut().unwrap().take_visit().is_none());
+    assert!(app.game_mut().unwrap().take_visit().is_none());
 }
 
 #[test]
@@ -748,9 +738,9 @@ fn travel_below_allied_refuses_and_stays_on_the_tab() {
     let mut app = app_beside_birch(7145);
     super::settlement_aid::set_standing(&mut app, TOWN_A, 0);
     open_routes_tab(&mut app, site(TOWN_A), Mode::SiteStatus);
-    let before = app.game.as_ref().unwrap().player_status().position;
+    let before = app.game().unwrap().player_status().position;
     app.handle_key(GameKey::Char('T'));
-    assert_eq!(app.game.as_ref().unwrap().player_status().position, before);
+    assert_eq!(app.game().unwrap().player_status().position, before);
     assert_eq!(app.mode, Mode::SiteStatus);
     assert!(app.status_line.is_some());
 }
@@ -802,8 +792,7 @@ fn an_unvisited_allied_town_takes_a_route_from_the_base() {
     app.handle_key(GameKey::Enter);
     assert_eq!(app.mode, Mode::SiteRoutes, "{:?}", app.status_line);
     assert!(
-        app.game
-            .as_ref()
+        app.game()
             .unwrap()
             .route_reports()
             .iter()
@@ -821,11 +810,11 @@ fn an_unvisited_allied_town_takes_a_relay_trip_and_leaves_no_cue_dangling() {
     assert!(app.hub_at().is_none(), "{:?}", app.status_line);
     assert!(tick(&app) > before, "{:?}", app.status_line);
     assert_ne!(
-        app.game.as_ref().unwrap().player_status().position,
+        app.game().unwrap().player_status().position,
         (60, 60),
         "the party landed on the settlement tile"
     );
-    assert!(app.game.as_mut().unwrap().take_visit().is_none());
+    assert!(app.game_mut().unwrap().take_visit().is_none());
 }
 
 #[test]
@@ -850,8 +839,7 @@ fn type_text(app: &mut App, text: &str) {
 fn n_opens_the_field_holding_the_current_name() {
     let mut app = app_with_far_sites(7140);
     let tile = (520, 500);
-    app.game
-        .as_mut()
+    app.game_mut()
         .unwrap()
         .rename_outpost(tile, "Quarry")
         .unwrap();
@@ -893,7 +881,7 @@ fn renaming_from_sites_returns_to_that_outposts_status_tab() {
         (app.mode, app.hub_page()),
         (Mode::OutpostStatus, Some(&page))
     );
-    let game = app.game.as_ref().unwrap();
+    let game = app.game().unwrap();
     assert_eq!(game.outpost_destination_name(second), "Ridge");
     assert_ne!(game.outpost_destination_name(first), "Ridge");
     assert_eq!(tick(&app), before, "naming never advances the game");
@@ -907,7 +895,7 @@ fn esc_in_the_sites_name_field_keeps_the_name_and_returns() {
     app.handle_key(GameKey::Char('w'));
     app.enter_hub_at(Hub::Base, page, Mode::OutpostStatus);
     app.hub_on_rail = false;
-    let name = app.game.as_ref().unwrap().outpost_destination_name(tile);
+    let name = app.game().unwrap().outpost_destination_name(tile);
 
     app.handle_key(GameKey::Char('N'));
     type_text(&mut app, "zzz");
@@ -917,18 +905,14 @@ fn esc_in_the_sites_name_field_keeps_the_name_and_returns() {
         (app.mode, app.hub_page()),
         (Mode::OutpostStatus, Some(&page))
     );
-    assert_eq!(
-        app.game.as_ref().unwrap().outpost_destination_name(tile),
-        name
-    );
+    assert_eq!(app.game().unwrap().outpost_destination_name(tile), name);
 }
 
 #[test]
 fn the_rail_shows_the_new_name() {
     let mut app = app_with_far_sites(7143);
     let tile = (520, 500);
-    app.game
-        .as_mut()
+    app.game_mut()
         .unwrap()
         .rename_outpost(tile, "Quarry")
         .unwrap();
@@ -961,8 +945,7 @@ fn refused_off_site(seed: u32, page: HubPageKey, tab: Mode, key: GameKey) -> Str
     assert_eq!(tick(&app), before, "{tab:?} {key:?} spent a tick");
     let line = app.status_line.clone().expect("the door says why");
     assert!(
-        app.game
-            .as_ref()
+        app.game()
             .unwrap()
             .message_history(50)
             .iter()
@@ -1020,7 +1003,7 @@ fn recalling_crew_off_site_refuses_in_plain_words() {
 #[test]
 fn stopping_a_route_off_site_refuses_and_keeps_it_standing() {
     let mut app = app_with_far_sites(7166);
-    let sent = app.game.as_mut().unwrap().dispatch_route(
+    let sent = app.game_mut().unwrap().dispatch_route(
         TOWN_A,
         vec![(ItemId::from("cache_grain"), 3)],
         true,
@@ -1041,7 +1024,7 @@ fn stopping_a_route_off_site_refuses_and_keeps_it_standing() {
             Some(crate::app::sites_hub::SEVER_REACH_REFUSAL),
             "{tab:?}"
         );
-        let reports = app.game.as_ref().unwrap().route_reports();
+        let reports = app.game().unwrap().route_reports();
         assert!(reports[0].standing, "{tab:?} cut the route");
     }
 }
@@ -1059,7 +1042,7 @@ fn an_outpost_inside_a_towns_reach_still_answers_its_doors() {
         &[(post_tile, vec![(ItemId::from("cache_grain"), 4)])],
     );
     stand_in_base_at(&mut app, post_tile.0, post_tile.1 + 1);
-    let reach = app.game.as_ref().unwrap().site_reach();
+    let reach = app.game().unwrap().site_reach();
     assert_eq!(
         reach.beside,
         Some(RouteDestinationId::Settlement(TOWN_A)),

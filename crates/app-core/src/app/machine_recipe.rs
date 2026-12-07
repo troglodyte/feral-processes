@@ -56,10 +56,7 @@ impl App {
     /// Re-reads one machine into the screen, reporting whether it is still
     /// there. `false` leaves the screen empty; the hub's refresh closes it.
     fn show_machine_recipe(&mut self, machine: Entity) -> bool {
-        let view = self
-            .game
-            .as_ref()
-            .and_then(|g| g.machine_recipe_view(machine));
+        let view = self.game().and_then(|g| g.machine_recipe_view(machine));
         let Some(view) = view else {
             self.machine_recipe = None;
             return false;
@@ -124,7 +121,7 @@ impl App {
     }
 
     fn apply_machine_recipe(&mut self, machine: Entity, item: &ItemId) {
-        let Some(game) = &mut self.game else {
+        let Some(game) = self.game_mut() else {
             return;
         };
         let outcome = game.set_machine_recipe(machine, item);

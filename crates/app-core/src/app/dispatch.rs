@@ -90,14 +90,14 @@ impl App {
     /// The hub's numbered list: the sortie board. `None` with no Relay
     /// standing anywhere in the run, `sortie_board`'s own gate.
     pub fn dispatch_sites(&mut self) -> Option<Vec<SortieRow>> {
-        self.game.as_mut()?.sortie_board()
+        self.game_mut()?.sortie_board()
     }
 
     /// Every trip currently away, for the hub's read-only status list —
     /// `contract_sections`' shape again, but neither half is numbered: there
     /// is nothing on either row to pick.
     pub fn dispatch_trip_reports(&mut self) -> (Vec<SortieReport>, Vec<RouteReport>) {
-        let Some(game) = &self.game else {
+        let Some(game) = self.game() else {
             return (Vec::new(), Vec::new());
         };
         (game.sortie_reports(), game.route_reports())
@@ -134,7 +134,7 @@ impl App {
     /// `dispatch_squad`.
     pub fn sortie_squad_candidates(&mut self) -> Vec<SortieSquadRow> {
         let picked = self.dispatch_squad.clone();
-        let Some(game) = &self.game else {
+        let Some(game) = self.game() else {
             return Vec::new();
         };
         game.base_staff()
@@ -152,7 +152,7 @@ impl App {
     /// under a page left open, `sortie_board`'s own three-state rule.
     pub fn sortie_squad_site(&mut self) -> Option<SortieRow> {
         let id = self.pending_dispatch_site.clone()?;
-        let game = self.game.as_mut()?;
+        let game = self.game_mut()?;
         game.sortie_board()?.into_iter().find(|r| r.id == id)
     }
 
@@ -165,7 +165,7 @@ impl App {
             return Vec::new();
         };
         let squad = self.dispatch_squad.len();
-        let Some(game) = &self.game else {
+        let Some(game) = self.game() else {
             return Vec::new();
         };
         game.sortie_provision_cost(site.battles, squad)
@@ -207,7 +207,7 @@ impl App {
                     return;
                 };
                 let squad = self.dispatch_squad.clone();
-                let Some(game) = &mut self.game else { return };
+                let Some(game) = self.game_mut() else { return };
                 match game.dispatch_sortie(&site, &squad) {
                     Ok(()) => {
                         self.pending_dispatch_site = None;
@@ -243,7 +243,7 @@ impl App {
     pub fn route_cargo_basket(&mut self) -> Option<RouteCargoBasket> {
         match self.pending_dispatch_destination? {
             RouteDestinationId::Settlement(destination) => {
-                let game = self.game.as_ref()?;
+                let game = self.game()?;
                 let stock = game.base_stock();
                 if self.route_cargo_amounts.len() != stock.len() {
                     self.route_cargo_amounts = vec![0; stock.len()];
@@ -259,7 +259,7 @@ impl App {
                     })
                     .collect();
                 let cargo = route_cargo_manifest(&self.route_cargo_amounts, &stock);
-                let game = self.game.as_ref()?;
+                let game = self.game()?;
                 let quote = game.route_manifest_quote(destination, &cargo).unwrap_or(0);
                 let destination_name = game.settlement_name(destination);
                 Some(RouteCargoBasket {
@@ -272,7 +272,7 @@ impl App {
                 })
             }
             RouteDestinationId::Outpost(tile) => {
-                let game = self.game.as_ref()?;
+                let game = self.game()?;
                 let destination_name = game.outpost_destination_name(tile);
                 Some(RouteCargoBasket {
                     destination_name,
@@ -317,7 +317,7 @@ impl App {
     /// `Mode::RouteCargo`'s settlement branch — the original manifest
     /// builder, unchanged in every particular but its own entry point.
     fn handle_settlement_cargo_key(&mut self, destination: SettlementKey, key: GameKey) {
-        let Some(game) = &self.game else { return };
+        let Some(game) = self.game() else { return };
         let stock = game.base_stock();
         if self.route_cargo_amounts.len() != stock.len() {
             self.route_cargo_amounts = vec![0; stock.len()];
@@ -339,7 +339,7 @@ impl App {
             GameKey::Enter => {
                 let cargo = route_cargo_manifest(&self.route_cargo_amounts, &stock);
                 let standing = self.route_standing;
-                let Some(game) = &mut self.game else { return };
+                let Some(game) = self.game_mut() else { return };
                 match game.dispatch_route(destination, cargo, standing) {
                     Ok(()) => {
                         self.pending_dispatch_destination = None;
@@ -366,7 +366,7 @@ impl App {
             GameKey::Char('T') => self.route_standing = !self.route_standing,
             GameKey::Enter => {
                 let standing = self.route_standing;
-                let Some(game) = &mut self.game else { return };
+                let Some(game) = self.game_mut() else { return };
                 match game.dispatch_outpost_route(tile, standing) {
                     Ok(()) => {
                         self.pending_dispatch_destination = None;

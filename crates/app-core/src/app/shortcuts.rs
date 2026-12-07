@@ -250,7 +250,7 @@ impl App {
     pub fn shortcut_area(&self) -> Option<ShortcutArea> {
         match self.mode {
             Mode::Playing => {
-                let game = self.game.as_ref()?;
+                let game = self.game()?;
                 Some(if game.is_underground() {
                     ShortcutArea::Stack
                 } else if game.in_base_reach() {

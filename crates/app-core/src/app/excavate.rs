@@ -6,6 +6,7 @@
 //! cursor around a big box costs nothing, whatever the plan turns out to
 //! mark.
 
+use crate::run::{game_of, game_of_mut};
 use crate::*;
 use feral_processes_engine::crops::CropId;
 
@@ -71,7 +72,7 @@ impl App {
             }
             return BoxKey::Done;
         }
-        let Some(party) = self.game.as_ref().and_then(|g| g.field_pos()) else {
+        let Some(party) = game_of(&self.run).and_then(|g| g.field_pos()) else {
             // The party went underground out from under the mode — nothing
             // in here can happen there, so it closes.
             self.excavate_cursor = None;
@@ -112,7 +113,7 @@ impl App {
     pub(crate) fn handle_excavate_key(&mut self, key: GameKey) {
         match self.box_cursor_key(key) {
             BoxKey::Commit { anchor, corner } => {
-                if let Some(game) = &mut self.game {
+                if let Some(game) = game_of_mut(&mut self.run) {
                     if self.excavate_plot {
                         game.toggle_plot_box(anchor, corner);
                     } else {
@@ -123,11 +124,7 @@ impl App {
             BoxKey::Unhandled(GameKey::Char('P')) => {
                 // Inert with no crop loaded, `[F]`'s rule: a plot with
                 // nothing to grow is a tool that does nothing.
-                if self
-                    .game
-                    .as_ref()
-                    .is_some_and(|g| !g.crop_defs().is_empty())
-                {
+                if game_of(&self.run).is_some_and(|g| !g.crop_defs().is_empty()) {
                     self.excavate_plot = !self.excavate_plot;
                 }
             }
@@ -149,7 +146,7 @@ impl App {
     /// with an empty `FloorDb` — strip with no finish to lift is not a
     /// brush anyone asked for.
     pub fn excavate_brush_rows(&self) -> Vec<BrushRow> {
-        let Some(game) = &self.game else {
+        let Some(game) = game_of(&self.run) else {
             return Vec::new();
         };
         let defs = game.floor_defs();
@@ -217,7 +214,7 @@ impl App {
             None => ("box", "done"),
         };
         let mut rows = vec![row("↑↓←→", "move".into()), row("Space", space.into())];
-        if excavating && let Some(game) = &self.game {
+        if excavating && let Some(game) = game_of(&self.run) {
             let defs = game.floor_defs();
             if !defs.is_empty() {
                 let brush = match &self.excavate_brush {
@@ -246,7 +243,7 @@ impl App {
     /// The recipe picker's rows, every loaded crop in id order — the one
     /// list the keys and the popup both read.
     pub fn farm_recipe_rows(&self) -> Vec<CropRow> {
-        let Some(game) = &self.game else {
+        let Some(game) = game_of(&self.run) else {
             return Vec::new();
         };
         game.crop_defs()
@@ -263,8 +260,7 @@ impl App {
     /// there; row 0 for an unsown plot.
     pub(crate) fn farm_recipe_row(&self) -> usize {
         let current = self
-            .game
-            .as_ref()
+            .game()
             .zip(self.pending_plot)
             .and_then(|(g, plot)| g.plot_recipe(plot));
         self.farm_recipe_rows()
@@ -285,7 +281,7 @@ impl App {
             return;
         };
         let id = rows.swap_remove(idx).id;
-        if let (Some(plot), Some(game)) = (self.pending_plot.take(), self.game.as_mut())
+        if let (Some(plot), Some(game)) = (self.pending_plot.take(), game_of_mut(&mut self.run))
             && let Err(reason) = game.set_plot_recipe(plot, &id)
         {
             self.refuse(reason);

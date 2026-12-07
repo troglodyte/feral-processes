@@ -18,7 +18,7 @@ pub(super) fn app_at_a_relay(seed: u32, item: &ItemId, qty: u32) -> App {
     let mut app = test_app(seed);
     found_the_base(&mut app);
     let path = scratch_path("relay", seed);
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     game.save(&path).unwrap();
 
     let mut data = save::load_from_file(&path).unwrap();
@@ -72,7 +72,7 @@ pub(super) fn app_at_a_relay(seed: u32, item: &ItemId, qty: u32) -> App {
     // own note in the engine suite.
     stand_save_on_field(&mut data, 0, -1);
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
     app.mode = Mode::Playing;
     app
@@ -84,7 +84,7 @@ pub(super) fn app_at_a_relay(seed: u32, item: &ItemId, qty: u32) -> App {
 pub(super) fn register_a_known_settlement(app: &mut App, key: SettlementKey, tile: (i32, i32)) {
     let assets_dir = test_assets_dir();
     let path = scratch_path("dispatch_settlement", 0);
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     game.save(&path).unwrap();
     let mut data = save::load_from_file(&path).unwrap();
     // `Game::new` already ran `ensure_local_settlements`, so the fixture
@@ -120,7 +120,7 @@ pub(super) fn register_a_known_settlement(app: &mut App, key: SettlementKey, til
         },
     );
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
 }
 
@@ -136,18 +136,18 @@ fn a_dispatch_ready_app(seed: u32) -> (App, ItemId, SettlementKey) {
 
     let mut staffed = app_owning_distant_programs(seed + 1, 1);
     let src = scratch_path("dispatch_staff_src", seed);
-    staffed.game.as_mut().unwrap().save(&src).unwrap();
+    staffed.game_mut().unwrap().save(&src).unwrap();
     let mut staff_data = save::load_from_file(&src).unwrap();
     let _ = std::fs::remove_file(&src);
 
     let assets_dir = test_assets_dir();
     let path = scratch_path("dispatch_staff", seed);
-    let base = app.game.as_mut().unwrap();
+    let base = app.game_mut().unwrap();
     base.save(&path).unwrap();
     let mut base_data = save::load_from_file(&path).unwrap();
     base_data.creatures.append(&mut staff_data.creatures);
     save::save_to_file(&path, &base_data).unwrap();
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
     app.mode = Mode::Playing;
     (app, item, key)

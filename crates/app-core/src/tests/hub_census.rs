@@ -181,7 +181,7 @@ fn base_report_marks_are_its_flags() {
     ];
     let mut any_marked = false;
     for app in &apps {
-        let flags = app.game.as_ref().unwrap().base_report_flags();
+        let flags = app.game().unwrap().base_report_flags();
         let pages = rail(app, Hub::Base);
         for (title, _, marked) in &pages {
             match BASE_REPORT_PAGES.iter().position(|p| p.title == *title) {

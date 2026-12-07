@@ -30,7 +30,7 @@ impl App {
         if self.mode != Mode::Playing {
             return None;
         }
-        self.game.as_mut().filter(|g| !g.is_underground())
+        self.game_mut().filter(|g| !g.is_underground())
     }
 
     /// Sets a travel toward `(x, y)` — a click on the map. `Mode::Playing`

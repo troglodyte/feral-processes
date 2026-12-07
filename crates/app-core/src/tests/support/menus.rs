@@ -115,8 +115,7 @@ pub(crate) fn hub_of(mode: Mode) -> Option<(Hub, usize, usize)> {
 /// The structure the held BESIDE YOU entry names, as the engine reports it.
 pub(crate) fn held_beside(app: &App) -> AdjacentStructure {
     let held = app.held_structure().expect("a structure entry is held");
-    app.game
-        .as_ref()
+    app.game()
         .unwrap()
         .adjacent_structures()
         .into_iter()
@@ -222,7 +221,7 @@ pub(crate) fn on_the_info_tab_of(app: &mut App, name: &str) -> Entity {
 
 /// Whether `entity` is one of the structures beside the party.
 pub(crate) fn is_beside(app: &App, entity: Entity) -> bool {
-    let game = app.game.as_ref().unwrap();
+    let game = app.game().unwrap();
     game.adjacent_structures()
         .iter()
         .any(|s| s.entity == entity)

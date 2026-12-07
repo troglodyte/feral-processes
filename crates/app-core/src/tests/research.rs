@@ -8,8 +8,7 @@ use feral_processes_engine::{GraphDir, MessageKind, ResearchTree};
 /// `research_nodes()`, whose order changes as the player buys things.
 fn selected_research_id(app: &App) -> String {
     let nodes = app
-        .game
-        .as_ref()
+        .game()
         .expect("a run")
         .research_nodes(ResearchTree::Base);
     nodes[app.menu_selected.min(nodes.len() - 1)].id.clone()
@@ -17,8 +16,7 @@ fn selected_research_id(app: &App) -> String {
 
 /// Which project the base is working, as the screen would read it.
 fn active_project(app: &App) -> Option<String> {
-    app.game
-        .as_ref()
+    app.game()
         .expect("a run")
         .research_nodes(ResearchTree::Base)
         .into_iter()
@@ -109,7 +107,7 @@ fn a_project_needing_a_subject_opens_the_study_picker() {
     open_command(&mut app, "Research");
     to_the_list(&mut app);
     let gated: Vec<usize> = {
-        let game = app.game.as_ref().unwrap();
+        let game = app.game().unwrap();
         game.research_nodes(ResearchTree::Base)
             .iter()
             .enumerate()
@@ -166,11 +164,7 @@ fn a_refused_research_node_is_written_to_the_log_too() {
     pick_row(&mut app, 0);
 
     let banner = app.status_line.clone().expect("a refusal was reported");
-    let logged = app
-        .game
-        .as_ref()
-        .unwrap()
-        .message_log(crate::MESSAGE_LOG_CAP);
+    let logged = app.game().unwrap().message_log(crate::MESSAGE_LOG_CAP);
     let last = logged.last().expect("the log is not empty");
     assert_eq!(last.text, banner, "the banner and the log must agree");
     assert_eq!(last.kind, MessageKind::Refusal);
@@ -230,8 +224,7 @@ fn an_arrow_in_the_graph_view_lands_where_step_says() {
     ] {
         let from = selected_research_id(&app);
         let want = app
-            .game
-            .as_ref()
+            .game()
             .unwrap()
             .research_graph(ResearchTree::Base)
             .step(&from, dir);
@@ -290,11 +283,11 @@ fn enter_on_an_unreachable_node_refuses_without_filing() {
     );
     assert_eq!(active_project(&app), None, "nothing is taken on");
     assert!(
-        app.game.as_ref().unwrap().work_orders().is_empty(),
+        app.game().unwrap().work_orders().is_empty(),
         "and nothing is filed"
     );
     assert!(
-        !app.game.as_ref().unwrap().is_researched(&target),
+        !app.game().unwrap().is_researched(&target),
         "and nothing is unlocked"
     );
     assert_eq!(app.mode, Mode::Research, "the screen stays open");
@@ -323,8 +316,7 @@ fn esc_in_the_graph_view_returns_to_the_rail() {
 
 /// The routine tree's own project, as the screen would read it.
 fn active_routine_project(app: &App) -> Option<String> {
-    app.game
-        .as_ref()
+    app.game()
         .expect("a run")
         .research_nodes(ResearchTree::Routines)
         .into_iter()
@@ -351,15 +343,14 @@ fn the_research_page_opens_routine_research_and_esc_closes_it() {
 fn routine_research_lists_only_routine_nodes_and_row_keys_take_one_on() {
     let mut app = app_in_base_with_routine_tree_open(561);
     // A zone-1 Core is found before it is listed (ADR 0041).
-    app.game.as_mut().unwrap().discover_research(
+    app.game_mut().unwrap().discover_research(
         "part/core.damage.1",
         feral_processes_engine::DiscoverySource::Study,
     );
     open_command(&mut app, "Routine research");
     to_the_list(&mut app);
     let ids: Vec<String> = app
-        .game
-        .as_ref()
+        .game()
         .unwrap()
         .research_nodes(ResearchTree::Routines)
         .into_iter()
@@ -393,8 +384,7 @@ fn routine_research_graph_stepping_and_enter_stay_in_the_routine_tree() {
     let mut app = app_in_base_with_routine_tree_open(562);
     open_command(&mut app, "Routine research");
     let ids: Vec<String> = app
-        .game
-        .as_ref()
+        .game()
         .unwrap()
         .research_nodes(ResearchTree::Routines)
         .into_iter()
@@ -433,11 +423,7 @@ mod dev_unlock {
 
     /// Parks the graph cursor on the first node that is still `Locked`.
     fn cursor_on_a_blocked_node(app: &mut App) -> String {
-        let nodes = app
-            .game
-            .as_ref()
-            .unwrap()
-            .research_nodes(ResearchTree::Base);
+        let nodes = app.game().unwrap().research_nodes(ResearchTree::Base);
         let idx = nodes
             .iter()
             .position(|n| matches!(n.state, ResearchState::Locked { .. }))
@@ -451,11 +437,11 @@ mod dev_unlock {
         let mut app = open_research(601, true);
         assert!(app.research_graph_view);
         let id = cursor_on_a_blocked_node(&mut app);
-        assert!(!app.game.as_ref().unwrap().is_researched(&id));
+        assert!(!app.game().unwrap().is_researched(&id));
 
         app.handle_key(GameKey::Char('U'));
 
-        assert!(app.game.as_ref().unwrap().is_researched(&id));
+        assert!(app.game().unwrap().is_researched(&id));
     }
 
     #[test]
@@ -465,7 +451,7 @@ mod dev_unlock {
 
         app.handle_key(GameKey::Char('U'));
 
-        assert!(!app.game.as_ref().unwrap().is_researched(&id));
+        assert!(!app.game().unwrap().is_researched(&id));
         assert_eq!(app.mode, Mode::Research);
     }
 
@@ -489,7 +475,7 @@ mod dev_unlock {
 
         app.handle_key(GameKey::Char('U'));
 
-        assert!(app.game.as_ref().unwrap().is_researched(&taken));
+        assert!(app.game().unwrap().is_researched(&taken));
         assert_eq!(active_project(&app), None);
     }
 }
@@ -499,7 +485,7 @@ mod dev_unlock {
 #[test]
 fn the_research_menu_offers_train_your_ai_only_when_available() {
     let mut app = app_in_base_with_a_research_node(520);
-    assert!(app.game.as_ref().unwrap().base_ai_view().is_none());
+    assert!(app.game().unwrap().base_ai_view().is_none());
     open_command(&mut app, "Research");
     to_the_list(&mut app);
     app.handle_key(GameKey::Char('T'));
@@ -510,20 +496,14 @@ fn the_research_menu_offers_train_your_ai_only_when_available() {
 
     let mut app = app_with_a_stalled_base_ai(521);
     assert!(
-        app.game
-            .as_ref()
+        app.game()
             .unwrap()
             .base_ai_view()
             .is_some_and(|v| v.training_available)
     );
     open_command(&mut app, "Research");
     to_the_list(&mut app);
-    let nodes = app
-        .game
-        .as_ref()
-        .unwrap()
-        .research_nodes(ResearchTree::Base)
-        .len();
+    let nodes = app.game().unwrap().research_nodes(ResearchTree::Base).len();
     // Down from the top wraps onto the extra row.
     app.menu_selected = 0;
     app.handle_key(GameKey::Up);
@@ -535,17 +515,11 @@ fn entering_train_your_ai_opens_the_pin_subject_screen() {
     let mut app = app_with_a_stalled_base_ai(522);
     open_command(&mut app, "Research");
     to_the_list(&mut app);
-    let nodes = app
-        .game
-        .as_ref()
-        .unwrap()
-        .research_nodes(ResearchTree::Base)
-        .len();
+    let nodes = app.game().unwrap().research_nodes(ResearchTree::Base).len();
     pick_row(&mut app, nodes);
     assert_eq!(app.mode, Mode::PinSubject);
     assert!(
-        app.game
-            .as_ref()
+        app.game()
             .unwrap()
             .base_ai_view()
             .is_some_and(|v| v.training_selected)

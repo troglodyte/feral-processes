@@ -33,7 +33,7 @@ impl App {
     /// confirmation for the status line, like fuse-all's; only a refusal
     /// is history.
     pub(crate) fn autofit(&mut self, wearer: Entity) {
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         match game.autofit(wearer) {
             Ok(report) => self.status_line = Some(report.message),
             Err(e) => self.refuse(e),
@@ -57,7 +57,7 @@ impl App {
     /// than a line saying so — the same call `open_equip_swap` makes about a
     /// picker with no rows.
     pub(crate) fn inspect_worn(&mut self, wearer: Option<Entity>, slot: EquipmentSlot, from: Mode) {
-        let Some(game) = &self.game else { return };
+        let Some(game) = self.game() else { return };
         let entity = wearer.unwrap_or_else(|| game.player_entity());
         match game.worn(entity, slot) {
             Some(worn) => self.open_gear_inspect(worn.copy, wearer, from),
@@ -85,7 +85,7 @@ impl App {
         if self.take_filter_key(key) {
             return;
         }
-        let Some(game) = &self.game else { return };
+        let Some(game) = self.game() else { return };
         let inventory = game.player_status().inventory;
         let visible = inventory_visible(game, self.filter_text());
         let total = INVENTORY_SLOT_ROWS + visible.len();
@@ -110,7 +110,7 @@ impl App {
         // Fuses every matching pair in cargo for one turn, rather than the
         // action page's `[U]` per stack.
         if key == GameKey::Char('U') {
-            if let Some(game) = &mut self.game {
+            if let Some(game) = self.game_mut() {
                 match game.fuse_all_items() {
                     // A confirmation, not a refusal: it says what the key
                     // did, and nothing else visible from behind this popup
@@ -124,7 +124,7 @@ impl App {
 
         // Uppercase only: a lowercase letter is the page filter's.
         if key == GameKey::Char('A') {
-            if let Some(player) = self.game.as_ref().map(Game::player_entity) {
+            if let Some(player) = self.game().map(Game::player_entity) {
                 self.autofit(player);
             }
             return;
@@ -188,7 +188,7 @@ impl App {
     /// only arises for a bare slot with no gear in cargo that fits it —
     /// where opening a picker with no rows would just be a dead end.
     fn open_equip_swap(&mut self, slot: EquipmentSlot) {
-        let Some(game) = &self.game else { return };
+        let Some(game) = self.game() else { return };
         let wearer = game.player_entity();
         if equip_swap_rows(game, wearer, slot).is_empty() {
             let line = format!("Nothing in cargo fits your {} slot.", slot.label());
@@ -235,7 +235,7 @@ impl App {
             done(self);
             return;
         }
-        let Some(game) = &self.game else { return };
+        let Some(game) = self.game() else { return };
         let wearer = target.unwrap_or_else(|| game.player_entity());
         // Wear lands only on what is worn, so its condition has to be
         // readable from the slot itself. The view backs out to the player's
@@ -284,7 +284,7 @@ impl App {
         let Some(SwapRow { choice, .. }) = rows.into_iter().nth(visible[pos]) else {
             return;
         };
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let outcome = match &choice {
             SwapChoice::Equip(copy) => game.equip(wearer, copy),
             SwapChoice::Unequip => game.unequip(wearer, slot),
@@ -301,7 +301,7 @@ impl App {
     /// behalf it opens the existing picker with the item already decided,
     /// which is the `TradeOrigin::Inventory` path.
     fn quick_sell_from_inventory(&mut self, copy: GearCopy) {
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let traders = traders_in_range(game);
         match traders.as_slice() {
             [] => {
@@ -331,7 +331,7 @@ impl App {
             return;
         };
         let actions: Vec<char> = {
-            let Some(game) = &mut self.game else {
+            let Some(game) = self.game_mut() else {
                 self.mode = Mode::Inventory;
                 return;
             };
@@ -385,14 +385,14 @@ impl App {
             return;
         }
         if idx.map(|i| actions[i]) == Some('c') {
-            let Some(game) = &mut self.game else { return };
+            let Some(game) = self.game_mut() else { return };
             game.use_item(&copy.item);
             self.status_line = None;
             self.pending_inventory_item = None;
             self.mode = Mode::Inventory;
             return;
         }
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         // Equipping clears the status line (its result shows in the equipment
         // panel); a fuse hands back a confirmation to surface, since it
         // changes nothing else visible from behind the inventory popup. Both
@@ -425,7 +425,7 @@ impl App {
     /// the menu and falls back to the inventory rather than inventing an
     /// error for it.
     fn begin_sale_from_inventory(&mut self, copy: GearCopy) {
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let posts: Vec<_> = game
             .view_entities(MENU_SCAN_RADIUS, MENU_SCAN_RADIUS)
             .into_iter()
@@ -468,8 +468,7 @@ impl App {
             return;
         };
         let stack_qty = self
-            .game
-            .as_ref()
+            .game()
             .map(|g| {
                 g.player_status()
                     .inventory
@@ -516,7 +515,7 @@ impl App {
         if quantity == 0 {
             return;
         }
-        if let Some(game) = &mut self.game {
+        if let Some(game) = self.game_mut() {
             let outcome = game.erase_item(&copy, quantity);
             self.report(outcome);
         }

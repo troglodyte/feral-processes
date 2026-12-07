@@ -24,7 +24,7 @@ fn contracts_app() -> App {
         std::process::id()
     ));
     feral_processes_engine::save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &root.join("assets")).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &root.join("assets")).unwrap()));
     let _ = std::fs::remove_file(&path);
     app.mode = Mode::Playing;
     app
@@ -156,7 +156,7 @@ fn every_i_tab_registers_one_row_per_selectable_row() {
         .count();
     assert!(members > 0, "the census needs a real party member");
     assert!(
-        !app.game.as_ref().unwrap().adjacent_structures().is_empty(),
+        !app.game().unwrap().adjacent_structures().is_empty(),
         "the census needs a structure beside the party"
     );
     let (seen, wrong) = walk_hub(&mut app, Hub::Inventory, GameKey::Char('i'));

@@ -22,11 +22,11 @@ fn bumping_a_settlement_opens_its_page_with_the_key_set() {
 fn bumping_a_settlement_does_not_move_the_player() {
     let mut app = test_app(951);
     place_settlement_east_of_player(&mut app);
-    let before = app.game.as_ref().unwrap().player_status().position;
+    let before = app.game().unwrap().player_status().position;
 
     walk(&mut app, GameKey::Right);
 
-    let after = app.game.as_ref().unwrap().player_status().position;
+    let after = app.game().unwrap().player_status().position;
     assert_eq!(before, after, "a settlement admits nobody");
 }
 
@@ -104,14 +104,14 @@ fn the_settlement_cue_drains_even_when_a_battle_wins_the_bump() {
     assert_eq!(app.mode, Mode::Battle);
 
     for _ in 0..60 {
-        if !app.game.as_ref().is_some_and(|g| g.has_active_battle()) {
+        if !app.game().is_some_and(|g| g.has_active_battle()) {
             break;
         }
         app.handle_key(GameKey::Char('a'));
         app.finish_reveal();
     }
     assert!(
-        !app.game.as_ref().is_some_and(|g| g.has_active_battle()),
+        !app.game().is_some_and(|g| g.has_active_battle()),
         "sixty rounds did not finish the fight — combat setup changed"
     );
     assert_eq!(app.mode, Mode::BattleResult);

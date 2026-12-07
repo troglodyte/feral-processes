@@ -37,8 +37,7 @@ fn pick_structure(app: &mut App, id: &str) {
 }
 
 fn filed_walls(app: &App) -> usize {
-    app.game
-        .as_ref()
+    app.game()
         .unwrap()
         .build_order_report()
         .iter()
@@ -61,7 +60,7 @@ fn picking_the_wall_opens_the_box_cursor_on_the_party() {
 #[test]
 fn two_spaces_file_a_row_of_walls_and_spend_no_tick() {
     let mut app = app_in_the_base(6302);
-    let before = app.game.as_ref().unwrap().current_tick();
+    let before = app.game().unwrap().current_tick();
     pick_structure(&mut app, "wall");
 
     app.handle_key(GameKey::Char(' '));
@@ -74,7 +73,7 @@ fn two_spaces_file_a_row_of_walls_and_spend_no_tick() {
     assert_eq!(app.mode, Mode::WallBox, "the mode stays open");
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode, Mode::Build);
-    assert_eq!(app.game.as_ref().unwrap().current_tick(), before);
+    assert_eq!(app.game().unwrap().current_tick(), before);
 }
 
 /// Picked from the Deploy tab, the box goes back to it: Esc takes a dropped

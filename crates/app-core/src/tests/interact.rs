@@ -6,7 +6,7 @@ use super::support::*;
 use crate::*;
 
 fn site_count(app: &mut App) -> usize {
-    app.game.as_ref().unwrap().awaiting_program_sites().len()
+    app.game().unwrap().awaiting_program_sites().len()
 }
 
 #[test]

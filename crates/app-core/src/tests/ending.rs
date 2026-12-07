@@ -41,21 +41,21 @@ fn app_beside_the_exit_seeded(seed: u32, keys: u16) -> App {
     let mut app = test_app(seed);
     found_the_base(&mut app);
     let path = scratch_path("basin_exit", seed);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let mut data = save::load_from_file(&path).unwrap();
     stand_save_on_field(&mut data, 1, 0);
     data.zone = 10;
     data.player.phase_keys.held = keys;
     data.structures.push(structure("basin_exit", 2, 0));
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &test_assets_dir()).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &test_assets_dir()).unwrap()));
     let _ = std::fs::remove_file(&path);
     drain_notifications(&mut app);
     app
 }
 
 fn story_complete(app: &App) -> bool {
-    app.game.as_ref().unwrap().phase_keys().story_complete
+    app.game().unwrap().phase_keys().story_complete
 }
 
 #[test]
@@ -144,10 +144,10 @@ fn play_goes_on_after_the_ending() {
     app.handle_key(GameKey::Esc);
     app.handle_key(GameKey::Esc);
     dismiss_notifications(&mut app);
-    let tick = app.game.as_ref().unwrap().current_tick();
+    let tick = app.game().unwrap().current_tick();
     walk(&mut app, GameKey::Left);
     assert_eq!(app.mode, Mode::Playing);
-    assert!(app.game.as_ref().unwrap().current_tick() > tick);
+    assert!(app.game().unwrap().current_tick() > tick);
 }
 
 // Run score banking. Each test builds its app from its own seed, and
@@ -160,7 +160,7 @@ fn banked(app: &App) -> u64 {
 }
 
 fn card_total(app: &mut App) -> u64 {
-    app.game.as_mut().unwrap().score_card().total
+    app.game_mut().unwrap().score_card().total
 }
 
 /// Kills the player (`zero_the_players_hp`) and ticks, as a killing blow
@@ -171,7 +171,7 @@ fn flatline(app: &mut App) {
     let _ = std::fs::remove_file(&path);
     // The tick `death_handling_system` reacts to, then the same check the
     // map's key handler makes after it.
-    app.game.as_mut().unwrap().wait();
+    app.game_mut().unwrap().wait();
     app.check_game_over();
 }
 

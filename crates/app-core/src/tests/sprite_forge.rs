@@ -28,7 +28,7 @@ fn colour(canvas: Canvas) -> InstalledSprite {
 /// An app sitting on the main menu with no run behind it.
 fn app_with_sprite_forge(seed: u32) -> App {
     let mut app = test_app(seed);
-    app.game = None;
+    app.set_game_for_test(None);
     app.mode = Mode::MainMenu;
     app
 }

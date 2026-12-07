@@ -27,14 +27,14 @@ fn app_at_a_settlement(seed: u32) -> (App, SettlementKey) {
     let (key, _) = place_settlement_east_of_player(&mut app);
 
     let path = scratch_path("settlement_market", seed);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let mut data = save::load_from_file(&path).unwrap();
     data.player.inventory = vec![
         (ItemId::from(ids::CREDITS), 100_000),
         (ItemId::from(ids::CORE_FRAGMENT), 40),
     ];
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
     (app, key)
 }
@@ -50,8 +50,7 @@ fn app_at_the_market(seed: u32) -> (App, SettlementKey) {
 }
 
 fn view(app: &mut App, key: SettlementKey) -> SettlementMarketView {
-    app.game
-        .as_mut()
+    app.game_mut()
         .unwrap()
         .settlement_view(key)
         .expect("the party is standing beside the town")
@@ -220,7 +219,7 @@ fn a_hostile_town_keeps_the_screen_open_and_refuses_the_basket() {
 
     let assets_dir = test_assets_dir();
     let path = scratch_path("settlement_hostile", 9_411);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let mut data = save::load_from_file(&path).unwrap();
     data.standings.0.insert(
         key,
@@ -231,7 +230,7 @@ fn a_hostile_town_keeps_the_screen_open_and_refuses_the_basket() {
         },
     );
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
 
     app.handle_key(GameKey::Enter);

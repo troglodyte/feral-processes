@@ -48,7 +48,7 @@ impl App {
     }
 
     pub(crate) fn handle_routine_build_key(&mut self, key: GameKey) {
-        let Some(game) = &self.game else { return };
+        let Some(game) = self.game() else { return };
         let rows = game.build_rows(&self.routine_draft.parts);
         let Some(idx) = self.selected_index(key, BUILD_PAGE_ROWS) else {
             return;
@@ -72,7 +72,7 @@ impl App {
 
     fn compile_draft(&mut self) {
         let draft = std::mem::take(&mut self.routine_draft);
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         match game.build_routine(draft.name.as_str(), &draft.parts) {
             Ok(_) => {
                 self.routine_draft = RoutineDraft {
@@ -97,7 +97,7 @@ impl App {
             self.leave_pick();
             return;
         };
-        let Some(game) = &self.game else { return };
+        let Some(game) = self.game() else { return };
         let options = game.build_part_options(slot, &self.routine_draft.parts);
         let cap = game.part_cap();
         let Some(idx) = self.selected_index(key, options.len() + 1) else {
@@ -138,7 +138,7 @@ impl App {
     /// Drops every part the Core no longer takes, so changing the Core never
     /// leaves a build the engine would refuse.
     fn prune_draft(&mut self) {
-        let Some(game) = &self.game else { return };
+        let Some(game) = self.game() else { return };
         let parts = &self.routine_draft.parts;
         let core: Vec<Subroutine> = parts
             .iter()
@@ -178,7 +178,7 @@ impl App {
     }
 
     pub(crate) fn handle_built_routines_key(&mut self, key: GameKey) {
-        let Some(game) = &self.game else { return };
+        let Some(game) = self.game() else { return };
         let len = game.built_routine_rows().len();
         if self.selected_index(key, len).is_some() {
             self.refuse("Install it from the routines screen (m).");

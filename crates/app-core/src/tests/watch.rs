@@ -21,8 +21,7 @@ fn watching_app(seed: u32) -> (App, Entity) {
         app.handle_key(GameKey::Char('.'));
     }
     let staff = app
-        .game
-        .as_ref()
+        .game()
         .unwrap()
         .base_staff()
         .first()
@@ -43,7 +42,7 @@ fn open_manifest(app: &mut App, entity: Entity, origin: ManifestOrigin) {
 fn w_on_a_staff_manifest_starts_watching_and_returns_to_the_map() {
     let (mut app, staff) = watching_app(7);
     assert!(
-        app.game.as_ref().unwrap().watch_position(staff).is_some(),
+        app.game().unwrap().watch_position(staff).is_some(),
         "fixture must own a watchable program or this proves nothing"
     );
     open_manifest(&mut app, staff, ManifestOrigin::Roster);
@@ -65,8 +64,7 @@ fn w_on_a_staff_manifest_starts_watching_and_returns_to_the_map() {
 #[test]
 fn w_on_a_program_the_sim_never_walks_is_refused() {
     let (mut app, staff) = watching_app(7);
-    app.game
-        .as_mut()
+    app.game_mut()
         .unwrap()
         .add_companion(staff)
         .expect("a fresh party has room");
@@ -107,13 +105,13 @@ fn a_step_hands_the_camera_back_and_still_steps() {
     let (mut app, staff) = watching_app(7);
     open_manifest(&mut app, staff, ManifestOrigin::Roster);
     app.handle_key(GameKey::Char('W'));
-    let before = app.game.as_ref().unwrap().field_pos().unwrap();
+    let before = app.game().unwrap().field_pos().unwrap();
 
     walk(&mut app, GameKey::Right);
 
     assert_eq!(app.watching, None);
     assert_ne!(
-        app.game.as_ref().unwrap().field_pos().unwrap(),
+        app.game().unwrap().field_pos().unwrap(),
         before,
         "the movement key must still move — releasing is not swallowing"
     );
@@ -161,13 +159,13 @@ fn lowercase_w_no_longer_watches() {
 fn loading_a_run_drops_the_watch() {
     let mut app = test_app(2711);
     let path = scratch_path("load_drops_watch", 2711);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     app.watching = Some(crate::Entity::PLACEHOLDER);
 
     app.load_game(path.clone());
     let _ = std::fs::remove_file(&path);
 
-    assert!(app.game.is_some(), "test premise: the load took");
+    assert!(app.game().is_some(), "test premise: the load took");
     assert_eq!(app.watching, None);
 }
 

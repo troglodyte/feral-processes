@@ -24,11 +24,11 @@ fn bumping_an_outpost_opens_its_page_with_the_tile_set() {
 fn bumping_an_outpost_does_not_move_the_player() {
     let mut app = test_app(971);
     place_outpost_east_of_player(&mut app);
-    let before = app.game.as_ref().unwrap().player_status().position;
+    let before = app.game().unwrap().player_status().position;
 
     walk(&mut app, GameKey::Right);
 
-    let after = app.game.as_ref().unwrap().player_status().position;
+    let after = app.game().unwrap().player_status().position;
     assert_eq!(before, after, "an outpost admits nobody");
 }
 
@@ -295,7 +295,7 @@ fn lowercase_c_does_nothing_and_uppercase_c_opens_transfer() {
 fn place_outpost_with_stock(app: &mut App, stock: &[(&str, u32)]) -> (i32, i32) {
     let assets_dir = test_assets_dir();
     let path = scratch_path("outpost_stock", 0);
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     game.save(&path).unwrap();
 
     let mut data = save::load_from_file(&path).unwrap();
@@ -320,7 +320,7 @@ fn place_outpost_with_stock(app: &mut App, stock: &[(&str, u32)]) -> (i32, i32) 
     });
     save::save_to_file(&path, &data).unwrap();
 
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
     target
 }
@@ -330,11 +330,11 @@ fn n_on_the_visit_page_opens_the_field_and_enter_renames_and_returns() {
     let mut app = test_app(980);
     let tile = place_outpost_east_of_player(&mut app);
     walk(&mut app, GameKey::Right);
-    let before = app.game.as_ref().unwrap().current_tick();
+    let before = app.game().unwrap().current_tick();
 
     app.handle_key(GameKey::Char('N'));
     assert_eq!(app.mode, Mode::OutpostName);
-    let default = app.game.as_ref().unwrap().outpost_destination_name(tile);
+    let default = app.game().unwrap().outpost_destination_name(tile);
     assert_eq!(app.outpost_name.as_str(), default);
     for _ in 0..default.chars().count() {
         app.handle_key(GameKey::Backspace);
@@ -346,7 +346,7 @@ fn n_on_the_visit_page_opens_the_field_and_enter_renames_and_returns() {
 
     assert_eq!(app.mode, Mode::OutpostVisit);
     assert_eq!(app.pending_outpost, Some(tile));
-    let game = app.game.as_ref().unwrap();
+    let game = app.game().unwrap();
     assert_eq!(game.outpost_destination_name(tile), "Mine");
     assert_eq!(
         game.current_tick(),
@@ -360,15 +360,12 @@ fn esc_in_the_visit_pages_name_field_leaves_the_name() {
     let mut app = test_app(981);
     let tile = place_outpost_east_of_player(&mut app);
     walk(&mut app, GameKey::Right);
-    let default = app.game.as_ref().unwrap().outpost_destination_name(tile);
+    let default = app.game().unwrap().outpost_destination_name(tile);
 
     app.handle_key(GameKey::Char('N'));
     app.handle_key(GameKey::Char('x'));
     app.handle_key(GameKey::Esc);
 
     assert_eq!(app.mode, Mode::OutpostVisit);
-    assert_eq!(
-        app.game.as_ref().unwrap().outpost_destination_name(tile),
-        default
-    );
+    assert_eq!(app.game().unwrap().outpost_destination_name(tile), default);
 }

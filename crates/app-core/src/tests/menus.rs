@@ -18,12 +18,12 @@ fn pick_row_picks_from_a_non_zero_opening_row() {
         app.menu_selected, 1,
         "test premise: the confirm opens on No"
     );
-    let before = app.game.as_mut().unwrap().owned_pets().len();
+    let before = app.game_mut().unwrap().owned_pets().len();
 
     pick_row(&mut app, 0);
 
     assert_eq!(
-        app.game.as_mut().unwrap().owned_pets().len(),
+        app.game_mut().unwrap().owned_pets().len(),
         before - 1,
         "row 0 is Yes, so the program is extracted"
     );
@@ -34,7 +34,7 @@ fn pick_row_reaches_row_twelve() {
     let mut app = app_on_inventory_with_many_items(9102);
     open_hub_screen(&mut app, Mode::Inventory);
     assert!(
-        app.game.as_ref().unwrap().player_status().inventory.len() >= 13,
+        app.game().unwrap().player_status().inventory.len() >= 13,
         "test premise: a thirteen-row list"
     );
     highlight_row(&mut app, 12);
@@ -69,7 +69,7 @@ fn digits_and_lowercase_letters_pick_no_row() {
 fn digits_leave_a_long_screen_where_it_was() {
     let mut app = app_on_inventory_with_many_items(9103);
     open_hub_screen(&mut app, Mode::Inventory);
-    assert!(app.game.as_ref().unwrap().player_status().inventory.len() >= 12);
+    assert!(app.game().unwrap().player_status().inventory.len() >= 12);
     highlight_row(&mut app, 2);
     for c in '0'..='9' {
         app.handle_key(GameKey::Char(c));
@@ -87,7 +87,7 @@ fn digits_leave_a_long_screen_where_it_was() {
 #[test]
 fn mnemonic_letters_still_act() {
     let mut app = test_app(923);
-    app.game = None;
+    app.set_game_for_test(None);
     for (key, mode) in [
         ('a', Mode::Achievements),
         ('o', Mode::GameplayOptions),
@@ -124,7 +124,7 @@ fn the_companions_page_opens_the_manifest_on_you_and_esc_backs_out() {
     assert_eq!(app.manifest_origin, ManifestOrigin::Menu);
     assert_eq!(
         app.pending_manifest,
-        Some(app.game.as_ref().unwrap().player_entity()),
+        Some(app.game().unwrap().player_entity()),
         "the menu row opens subject 0, which is you"
     );
     app.handle_key(GameKey::Esc);
@@ -139,12 +139,12 @@ fn the_companions_page_opens_the_manifest_on_you_and_esc_backs_out() {
 #[test]
 fn the_manifest_menu_row_opens_on_you() {
     let mut app = test_app(71);
-    let player = app.game.as_ref().unwrap().player_status().position;
+    let player = app.game().unwrap().player_status().position;
 
     open_via_menu(&mut app, 'p', "Read a manifest");
     assert_eq!(app.mode, Mode::Manifest);
     let subject = app.pending_manifest.expect("the row opens a subject");
-    let view = app.game.as_ref().unwrap().manifest(subject).unwrap();
+    let view = app.game().unwrap().manifest(subject).unwrap();
     assert_eq!(view.name, "You", "you are always the first row");
     let ManifestSubject::Player(p) = view.subject else {
         panic!("row 1 is the player");
@@ -360,7 +360,7 @@ fn inspecting_a_direction_still_lands_on_the_manifest() {
 /// Perception, so something at the examine range is inside the fog's
 /// reach. Goes through the real derivation on load; no sight bypass.
 fn see_twelve_tiles(app: &mut App) {
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     let analysis = game
         .attributes_of(game.player_entity())
         .get(&"analysis".into())
@@ -372,7 +372,7 @@ fn see_twelve_tiles(app: &mut App) {
         .attributes
         .insert("analysis".into(), analysis + 14);
     feral_processes_engine::save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &test_assets_dir()).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &test_assets_dir()).unwrap()));
     let _ = std::fs::remove_file(&path);
 }
 

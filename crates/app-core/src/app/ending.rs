@@ -10,8 +10,7 @@ impl App {
     /// and should not march on through it when it is answered.
     pub(crate) fn open_basin_exit_prompt(&mut self) -> bool {
         let asked = self
-            .game
-            .as_mut()
+            .game_mut()
             .is_some_and(|game| game.take_basin_exit_prompt());
         if asked {
             self.walk = None;
@@ -39,7 +38,7 @@ impl App {
     /// The one writer of `ending_screens`. A refusal (the engine re-checks
     /// the gate) lands on the map's status line.
     fn escape_basin(&mut self) {
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         match game.escape_basin() {
             Ok(()) => {
                 self.ending_screens = game.ending_screens();

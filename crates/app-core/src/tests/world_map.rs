@@ -13,12 +13,7 @@ fn open(seed: u32) -> App {
 }
 
 fn party_chunk(app: &mut App) -> (i32, i32) {
-    app.game
-        .as_mut()
-        .unwrap()
-        .world_map((0, 0), 0)
-        .unwrap()
-        .party
+    app.game_mut().unwrap().world_map((0, 0), 0).unwrap().party
 }
 
 #[test]
@@ -138,11 +133,7 @@ fn c_points_at_the_highlighted_place_under_either_focus() {
         }
         app.handle_key(GameKey::Char('C'));
         assert_eq!(
-            app.game
-                .as_mut()
-                .unwrap()
-                .compass_bearing()
-                .map(|r| r.target),
+            app.game_mut().unwrap().compass_bearing().map(|r| r.target),
             Some(target),
             "focused={focused}"
         );
@@ -208,11 +199,7 @@ fn c_on_a_target_row_sets_the_compass() {
     app.menu_selected = idx;
     app.handle_key(GameKey::Char('C'));
     assert_eq!(
-        app.game
-            .as_mut()
-            .unwrap()
-            .compass_bearing()
-            .map(|r| r.target),
+        app.game_mut().unwrap().compass_bearing().map(|r| r.target),
         Some(target)
     );
     assert_eq!(app.mode, Mode::WorldMap);
@@ -221,12 +208,7 @@ fn c_on_a_target_row_sets_the_compass() {
 #[test]
 fn c_on_a_nest_refuses_and_leaves_the_bearing() {
     let mut app = open(915);
-    let before = app
-        .game
-        .as_mut()
-        .unwrap()
-        .compass_bearing()
-        .map(|r| r.target);
+    let before = app.game_mut().unwrap().compass_bearing().map(|r| r.target);
     let nest = WorldMapMark {
         chunk: (0, 0),
         kind: WorldMapMarkKind::Nest,
@@ -235,11 +217,7 @@ fn c_on_a_nest_refuses_and_leaves_the_bearing() {
     };
     app.steer_compass_at(&nest);
     assert_eq!(
-        app.game
-            .as_mut()
-            .unwrap()
-            .compass_bearing()
-            .map(|r| r.target),
+        app.game_mut().unwrap().compass_bearing().map(|r| r.target),
         before
     );
     assert!(app.status_line.as_deref().unwrap_or("").contains("nest"));

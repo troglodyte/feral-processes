@@ -137,8 +137,7 @@ fn allocation_owner(app: &App) -> Option<String> {
         Some(AllocationFor::Owned(StatOwner::Program(e))) => Some(e),
         _ => None,
     }?;
-    app.game
-        .as_ref()
+    app.game()
         .and_then(|game| game.manifest(program))
         .map(|view| view.name)
 }
@@ -197,7 +196,7 @@ pub(super) fn allocate_stats_rows(app: &App) -> Vec<Row> {
     // The player's own spend only: a program has no implants. Shown only
     // once there is Load, so a run that never splices sees no new row.
     if allocation_owner(app).is_none()
-        && let Some(game) = app.game.as_ref()
+        && let Some(game) = app.game()
         && let Some(row) = load_row(game.neural_load())
     {
         rows.push(row);
@@ -486,7 +485,7 @@ mod tests {
             game.attributes_of(program),
         );
         let mut app = shipped_app();
-        app.game = Some(game);
+        app.set_game_for_test(Some(game));
         app.stat_allocation = Some(allocation);
         app.mode = Mode::AllocateStats;
 

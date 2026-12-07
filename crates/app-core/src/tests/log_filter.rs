@@ -79,9 +79,9 @@ fn the_header_order_is_the_cycle_order() {
 #[test]
 fn cycling_the_filter_does_not_tick() {
     let mut app = test_app(142);
-    let before = app.game.as_ref().unwrap().current_tick();
+    let before = app.game().unwrap().current_tick();
     app.handle_key(GameKey::Char('f'));
-    assert_eq!(app.game.as_ref().unwrap().current_tick(), before);
+    assert_eq!(app.game().unwrap().current_tick(), before);
 }
 
 #[test]

@@ -28,7 +28,9 @@ fn template_app(name: &str) -> App {
     ));
     feral_processes_engine::save::save_to_file(&path, &data).unwrap();
     let mut app = census_app();
-    app.game = Some(feral_processes_engine::Game::load(&path, &root.join("assets")).unwrap());
+    app.set_game_for_test(Some(
+        feral_processes_engine::Game::load(&path, &root.join("assets")).unwrap(),
+    ));
     let _ = std::fs::remove_file(&path);
     app
 }
@@ -46,7 +48,7 @@ fn hub_cases() -> Vec<(App, Mode)> {
     }
     // Deploy with a category open is a second set of rows.
     let mut app = census_app();
-    let category = feral_processes_app_core::BuildMenu::of(app.game.as_mut().unwrap(), None)
+    let category = feral_processes_app_core::BuildMenu::of(app.game_mut().unwrap(), None)
         .rows
         .into_iter()
         .find_map(|r| match r {
@@ -169,7 +171,7 @@ fn every_dropped_footer_key_is_on_the_key_bar() {
 #[test]
 fn popups_keep_their_footer() {
     let mut app = census_app();
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     let m = crate::text::ui_metrics(720.0);
     let (_, shapes) = with_painter(|p| {
         crate::render::building::draw_build_menu(game, None, 0, None, p, &m);

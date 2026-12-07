@@ -87,7 +87,7 @@ fn pressing_uppercase_d_on_the_map_opens_the_downed_programs_screen() {
 fn the_store_opens_underground() {
     let mut app = app_underground(9011);
     assert!(
-        app.game.as_ref().unwrap().is_underground(),
+        app.game().unwrap().is_underground(),
         "test premise: the party is down the Stack"
     );
 
@@ -130,7 +130,7 @@ fn esc_from_the_pack_route_steps_to_the_rail_and_then_out_to_the_map() {
 fn an_out_of_range_row_is_ignored_on_an_empty_store() {
     let mut app = test_app(9003);
     assert!(
-        app.game.as_mut().unwrap().downed_program_rows().is_empty(),
+        app.game_mut().unwrap().downed_program_rows().is_empty(),
         "test premise: a fresh run holds nothing"
     );
     open_hub_screen(&mut app, Mode::Inventory);
@@ -183,7 +183,7 @@ fn picking_a_tool_extracts_the_program_and_returns_to_the_list() {
     app.handle_key(GameKey::Char('D'));
     pick_row(&mut app, 0);
     assert_eq!(app.pending_downed_program_index, Some(0));
-    let game = app.game.as_ref().unwrap();
+    let game = app.game().unwrap();
     assert_eq!(
         game.installed_tools()
             .iter()
@@ -205,7 +205,7 @@ fn picking_a_tool_extracts_the_program_and_returns_to_the_list() {
         "the tool page for a now-extracted program is gone"
     );
     assert!(
-        app.game.as_mut().unwrap().downed_program_rows().is_empty(),
+        app.game_mut().unwrap().downed_program_rows().is_empty(),
         "the extracted program must be gone from the store"
     );
     assert_eq!(
@@ -258,8 +258,7 @@ fn the_screen_is_the_players_own_hands_and_a_row_pays_the_pack() {
     // A hand extraction pays the player through `grant_loot`, which is what
     // says the row spent the program into the pack rather than a machine.
     let carried = |app: &App| -> u32 {
-        app.game
-            .as_ref()
+        app.game()
             .unwrap()
             .player_status()
             .inventory
@@ -271,7 +270,7 @@ fn the_screen_is_the_players_own_hands_and_a_row_pays_the_pack() {
     pick_row(&mut app, 0);
 
     assert_eq!(
-        app.game.as_mut().unwrap().downed_program_rows().len(),
+        app.game_mut().unwrap().downed_program_rows().len(),
         2,
         "the picked row should spend exactly the one program it is on"
     );

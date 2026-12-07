@@ -160,7 +160,7 @@ fn side(structure: &AdjacentStructure) -> &'static str {
 /// engine's clockwise order, its tabs the structure's pages. Two of a name
 /// say which side they are on.
 pub(crate) fn beside_pages(app: &App, section: &'static str) -> Vec<HubPage> {
-    let Some(game) = &app.game else {
+    let Some(game) = app.game() else {
         return Vec::new();
     };
     let beside = game.adjacent_structures();
@@ -206,7 +206,7 @@ impl App {
     /// Opens `i` on the first BESIDE YOU entry, cursor on the rail. Answers
     /// whether there was one.
     fn open_on_first_beside(&mut self) -> bool {
-        let Some(game) = &self.game else {
+        let Some(game) = self.game() else {
             return false;
         };
         let Some(first) = game.adjacent_structures().first().map(|s| s.entity) else {
@@ -284,8 +284,7 @@ impl App {
     /// The `tab`th page of the structure `entity`, if it is still beside
     /// the party and still offers that many.
     pub(crate) fn beside_page(&self, entity: Entity, tab: usize) -> Option<StructurePage> {
-        self.game
-            .as_ref()?
+        self.game()?
             .adjacent_structures()
             .into_iter()
             .find(|s| s.entity == entity)?
@@ -312,7 +311,7 @@ impl App {
             return;
         };
         let shown = base_popup_parent(self.mode).unwrap_or(self.mode);
-        let Some(game) = &self.game else { return };
+        let Some(game) = self.game() else { return };
         let here = game
             .adjacent_structures()
             .into_iter()

@@ -1,5 +1,6 @@
 //! Starting, saving, loading and ending a session.
 
+use crate::run::game_of_mut;
 use crate::*;
 use feral_processes_engine::notifications::NotificationSubject;
 
@@ -13,6 +14,28 @@ impl App {
     /// build machine and nowhere else.
     pub fn assets_dir(&self) -> &Path {
         &self.assets_dir
+    }
+
+    /// The live run's `Game`, for a caller that touches nothing else on
+    /// `App`. One that also needs another field borrows `self.run`
+    /// directly: this borrows all of `App`.
+    pub fn game(&self) -> Option<&Game> {
+        crate::run::game_of(&self.run)
+    }
+
+    /// `game`'s mutable twin, with the same borrow caveat.
+    pub fn game_mut(&mut self) -> Option<&mut Game> {
+        crate::run::game_of_mut(&mut self.run)
+    }
+
+    /// Puts `game` in a fresh run, or drops the run for `None`, for a
+    /// fixture that builds its own `Game`. Skips `install_game`'s
+    /// telemetry and tab sync, as the field assignment it replaces did.
+    /// Public and hidden because `#[cfg(test)]` does not cross crates and
+    /// gui's tests need it too.
+    #[doc(hidden)]
+    pub fn set_game_for_test(&mut self, game: Option<Game>) {
+        self.run = game.map(Run::new);
     }
 
     pub fn new(
@@ -46,7 +69,7 @@ impl App {
             routine_draft: RoutineDraft::default(),
             design_draft: DesignDraft::default(),
             mode: Mode::MainMenu,
-            game: None,
+            run: None,
             status_line: profile_warning,
             log_filter: LogFilter::default(),
             info_tab: InfoTab::default(),
@@ -229,8 +252,7 @@ impl App {
     /// because a blow comes before whatever it settled.
     pub fn take_sounds(&mut self) -> Vec<SoundEvent> {
         let mut sounds: Vec<SoundEvent> = self
-            .game
-            .as_mut()
+            .game_mut()
             .map(|game| game.take_swing_cues())
             .unwrap_or_default()
             .into_iter()
@@ -419,7 +441,7 @@ impl App {
         let Some(path) = &self.current_save_path else {
             return false;
         };
-        let Some(game) = &mut self.game else {
+        let Some(game) = game_of_mut(&mut self.run) else {
             return false;
         };
         match game.save(path) {
@@ -437,7 +459,7 @@ impl App {
     /// Drops the run and returns to the main menu. Reached from the game
     /// menu's Save & quit page and from the game-over screen.
     pub(crate) fn leave_run(&mut self) {
-        self.game = None;
+        self.run = None;
         self.watching = None;
         self.status_line = None;
         self.mode = Mode::MainMenu;
@@ -466,7 +488,9 @@ impl App {
         let Some(path) = self.current_save_path.clone() else {
             return;
         };
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = game_of_mut(&mut self.run) else {
+            return;
+        };
         let current = game.current_tick();
         if current.saturating_sub(self.last_autosave_tick) < AUTOSAVE_INTERVAL_TICKS {
             return;
@@ -545,7 +569,7 @@ impl App {
         if self.mode != Mode::Playing {
             return;
         }
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         if let Some(report) = game.take_level_up_report() {
             self.pending_level_up = Some(report);
             self.level_up_origin = LevelUpOrigin::Map;
@@ -584,7 +608,7 @@ impl App {
         }
         self.pending_notification = None;
         self.mode = Mode::Playing;
-        let next = self.game.as_mut().and_then(|game| game.take_notification());
+        let next = self.game_mut().and_then(|game| game.take_notification());
         if let Some(next) = next {
             self.pending_notification = Some(next);
             self.mode = Mode::Notification;
@@ -597,7 +621,7 @@ impl App {
     /// move or vanish meanwhile.
     pub fn notification_focus(&self) -> Option<(i32, i32)> {
         let subject = self.pending_notification.as_ref()?.subject.as_ref()?;
-        self.game.as_ref()?.subject_position(subject)
+        self.game()?.subject_position(subject)
     }
 
     /// The program `W` would follow, if the open notice names one the engine
@@ -610,7 +634,7 @@ impl App {
         else {
             return None;
         };
-        self.game.as_ref()?.watch_position(entity)?;
+        self.game()?.watch_position(entity)?;
         Some(entity)
     }
 
@@ -639,7 +663,7 @@ impl App {
         };
         let ftue_key = note.ftue_key.clone();
         let silence_key = note.silence_key;
-        let Some(game) = self.game.as_mut() else {
+        let Some(game) = game_of_mut(&mut self.run) else {
             return false;
         };
         if let Some(ftue_key) = ftue_key {
@@ -671,7 +695,7 @@ impl App {
         if self.telemetry_enabled {
             game.enable_telemetry();
         }
-        self.game = Some(game);
+        self.run = Some(Run::new(game));
         // A walk is intent aimed at the run that queued it — a fresh or
         // just-loaded one has no route in progress to resume, and a stale
         // `Travel` surviving the swap would send the party wherever that
@@ -706,7 +730,7 @@ impl App {
     /// reached, and this only overwrites `info_tab` when `last_on_base_floor`
     /// disagrees with where the party now stands.
     pub(crate) fn sync_info_tab_to_locale(&mut self, force: bool) {
-        let Some(game) = &self.game else { return };
+        let Some(game) = self.game() else { return };
         let on_floor = game.on_base_floor();
         if force || on_floor != self.last_on_base_floor {
             self.info_tab = if on_floor {
@@ -731,7 +755,7 @@ impl App {
         if !self.telemetry_enabled {
             return;
         }
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let records = game.take_telemetry();
         if records.is_empty() {
             return;
@@ -746,7 +770,7 @@ impl App {
     /// through `PendingProfileWrites`, because `after_tick` is not reached
     /// on the game-over path.
     pub(crate) fn bank_run_score(&mut self) {
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let delta = game.bank_run_score();
         if delta == 0 {
             return;
@@ -763,7 +787,7 @@ impl App {
     /// lose what it proved. A failed write costs the profile update and
     /// nothing else — it must never take the run down with it.
     pub(crate) fn flush_profile_writes(&mut self) {
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         if !game.take_pending_profile_writes() {
             return;
         }
@@ -797,7 +821,7 @@ impl App {
         let Some(path) = self.current_save_path.clone() else {
             return;
         };
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         if let Err(e) = game.save(&path) {
             self.status_line = Some(format!("Could not seal the run: {e}"));
         }
@@ -814,8 +838,7 @@ impl App {
     /// for a fight that was never a run.
     pub(crate) fn check_game_over(&mut self) {
         let over = self
-            .game
-            .as_ref()
+            .game()
             .map(|g| g.is_game_over().is_some())
             .unwrap_or(false);
         if !over {
@@ -826,7 +849,7 @@ impl App {
             return;
         }
         if !self.history_written {
-            if let Some(game) = &mut self.game {
+            if let Some(game) = game_of_mut(&mut self.run) {
                 let _ = game.write_history(&self.history_path);
             }
             self.history_written = true;

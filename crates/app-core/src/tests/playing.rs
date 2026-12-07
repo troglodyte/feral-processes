@@ -59,11 +59,11 @@ fn movement_keys_queue_exactly_one_step_or_battle_start_sound() {
 }
 
 fn tick_of(app: &App) -> u64 {
-    app.game.as_ref().unwrap().current_tick()
+    app.game().unwrap().current_tick()
 }
 
 fn player_pos(app: &App) -> (i32, i32) {
-    app.game.as_ref().unwrap().player_status().position
+    app.game().unwrap().player_status().position
 }
 
 /// `travel-on-the-clock`'s own claim: an unpaused arrow queues a step
@@ -375,8 +375,7 @@ fn c_reaches_the_transfer_action() {
     app.handle_key(GameKey::Char('c'));
 
     let said = app
-        .game
-        .as_ref()
+        .game()
         .unwrap()
         .message_log(200)
         .into_iter()
@@ -394,22 +393,19 @@ fn c_reaches_the_transfer_action() {
 fn n_toggles_the_players_bump_and_spends_no_turn() {
     let mut app = test_app(9101);
     stand_in_base(&mut app);
-    let tick = app.game.as_ref().unwrap().current_tick();
-    assert!(!app.game.as_ref().unwrap().mining());
+    let tick = app.game().unwrap().current_tick();
+    assert!(!app.game().unwrap().mining());
 
     app.handle_key(GameKey::Char('n'));
-    assert!(app.game.as_ref().unwrap().mining(), "n did not arm mining");
+    assert!(app.game().unwrap().mining(), "n did not arm mining");
     assert_eq!(
-        app.game.as_ref().unwrap().current_tick(),
+        app.game().unwrap().current_tick(),
         tick,
         "arming a tool spent a turn"
     );
 
     app.handle_key(GameKey::Char('n'));
-    assert!(
-        !app.game.as_ref().unwrap().mining(),
-        "n did not disarm mining"
-    );
+    assert!(!app.game().unwrap().mining(), "n did not disarm mining");
 }
 
 /// Underground there is no rock to cut, so `n` says so rather than arming a
@@ -420,7 +416,7 @@ fn n_is_refused_underground() {
 
     app.handle_key(GameKey::Char('n'));
 
-    assert!(!app.game.as_ref().unwrap().mining());
+    assert!(!app.game().unwrap().mining());
     assert!(
         app.status_line
             .as_deref()
@@ -479,7 +475,7 @@ fn acting_while_paused_still_spends_a_turn() {
 #[test]
 fn space_pauses_underground_too() {
     let mut app = app_underground(9104);
-    assert!(app.game.as_ref().unwrap().is_underground());
+    assert!(app.game().unwrap().is_underground());
 
     app.handle_key(GameKey::Char(' '));
 
@@ -727,7 +723,7 @@ fn an_idle_tick_that_opens_a_battle_switches_the_mode() {
     place_pursuing_guardian_adjacent(&mut app, 1, 0);
     assert_eq!(app.mode, Mode::Playing, "test premise: still on the map");
     assert!(
-        !app.game.as_ref().unwrap().has_active_battle(),
+        !app.game().unwrap().has_active_battle(),
         "test premise: no battle yet"
     );
     app.take_sounds();
@@ -736,7 +732,7 @@ fn an_idle_tick_that_opens_a_battle_switches_the_mode() {
     app.update_realtime(tick);
 
     assert!(
-        app.game.as_ref().unwrap().has_active_battle(),
+        app.game().unwrap().has_active_battle(),
         "test premise: pursuit_tick started the fight"
     );
     assert!(
@@ -774,14 +770,14 @@ fn an_owed_drag_tick_that_opens_a_battle_switches_the_mode() {
 
     place_pursuing_guardian_adjacent(&mut app, 1, 0);
     assert!(
-        !app.game.as_ref().unwrap().has_active_battle(),
+        !app.game().unwrap().has_active_battle(),
         "test premise: no battle yet"
     );
 
     app.update_realtime(tick);
 
     assert!(
-        app.game.as_ref().unwrap().has_active_battle(),
+        app.game().unwrap().has_active_battle(),
         "test premise: pursuit_tick started the fight while the drag debt was being paid"
     );
     assert!(
@@ -818,7 +814,7 @@ fn a_step_that_hurts_the_player_ends_a_travel() {
         2,
     );
     let start = player_pos(&app);
-    let start_hp = app.game.as_ref().unwrap().player_status().hp;
+    let start_hp = app.game().unwrap().player_status().hp;
     let tick = 1.0 / app.world_speed.ticks_per_second();
 
     app.travel_to(start.0 + 5, start.1);
@@ -845,7 +841,7 @@ fn a_step_that_hurts_the_player_ends_a_travel() {
         "the travel's first step must still land"
     );
     assert!(
-        app.game.as_ref().unwrap().player_status().hp < start_hp,
+        app.game().unwrap().player_status().hp < start_hp,
         "test premise: the step actually took damage"
     );
     assert_eq!(

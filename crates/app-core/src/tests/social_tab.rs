@@ -16,7 +16,7 @@ fn owned_pair(seed: u32) -> (App, Entity, Entity) {
     let programs: Vec<Entity> = subjects
         .iter()
         .copied()
-        .filter(|&e| app.game.as_ref().unwrap().social(e).is_some())
+        .filter(|&e| app.game().unwrap().social(e).is_some())
         .collect();
     assert!(programs.len() >= 2, "fixture must own two programs");
     (app, programs[0], programs[1])
@@ -95,8 +95,7 @@ fn watching_from_the_social_tab_resets_it() {
         app.handle_key(GameKey::Char('.'));
     }
     let staff = app
-        .game
-        .as_ref()
+        .game()
         .unwrap()
         .base_staff()
         .first()
@@ -113,7 +112,7 @@ fn watching_from_the_social_tab_resets_it() {
 #[test]
 fn tab_toggles_stats_and_score_on_the_players_own_sheet() {
     let (mut app, a, _) = owned_pair(7411);
-    let me = app.game.as_ref().unwrap().player_entity();
+    let me = app.game().unwrap().player_entity();
     open(&mut app, me);
     assert_eq!(app.manifest_tab, ManifestTab::Stats);
     app.handle_key(GameKey::Tab);
@@ -129,7 +128,7 @@ fn tab_toggles_stats_and_score_on_the_players_own_sheet() {
 #[test]
 fn the_score_face_does_not_answer_the_stats_keys() {
     let (mut app, _, _) = owned_pair(7412);
-    let me = app.game.as_ref().unwrap().player_entity();
+    let me = app.game().unwrap().player_entity();
     open(&mut app, me);
     app.handle_key(GameKey::Tab);
     app.handle_key(GameKey::Char('S'));
@@ -139,7 +138,7 @@ fn the_score_face_does_not_answer_the_stats_keys() {
 #[test]
 fn paging_from_the_score_face_to_a_program_falls_back_to_stats() {
     let (mut app, _, _) = owned_pair(7413);
-    let me = app.game.as_ref().unwrap().player_entity();
+    let me = app.game().unwrap().player_entity();
     open(&mut app, me);
     app.handle_key(GameKey::Tab);
     assert_eq!(app.manifest_tab, ManifestTab::Score);
@@ -151,7 +150,7 @@ fn paging_from_the_score_face_to_a_program_falls_back_to_stats() {
 #[test]
 fn paging_from_the_social_face_to_the_player_falls_back_to_stats() {
     let (mut app, a, _) = owned_pair(7414);
-    let me = app.game.as_ref().unwrap().player_entity();
+    let me = app.game().unwrap().player_entity();
     open(&mut app, a);
     app.handle_key(GameKey::Tab);
     assert_eq!(app.manifest_tab, ManifestTab::Social);

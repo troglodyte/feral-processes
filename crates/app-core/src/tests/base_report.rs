@@ -161,12 +161,12 @@ fn n_lands_on_alerts_with_everything_marked_read() {
             "Every Depot is full.",
         )],
     );
-    assert_eq!(app.game.as_ref().unwrap().unread_alerts(), 1);
+    assert_eq!(app.game().unwrap().unread_alerts(), 1);
     app.handle_key(GameKey::Char('b'));
     app.handle_key(GameKey::Esc);
     app.handle_key(GameKey::Char('N'));
     assert_eq!(app.mode, Mode::Alerts);
-    assert_eq!(app.game.as_ref().unwrap().unread_alerts(), 0);
+    assert_eq!(app.game().unwrap().unread_alerts(), 0);
     app.handle_key(GameKey::Esc);
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode, Mode::Playing);
@@ -183,9 +183,9 @@ fn paging_onto_alerts_marks_everything_read() {
         )],
     );
     app.handle_key(GameKey::Char('b'));
-    assert_eq!(app.game.as_ref().unwrap().unread_alerts(), 1);
+    assert_eq!(app.game().unwrap().unread_alerts(), 1);
     back_to(&mut app, Mode::Alerts);
-    assert_eq!(app.game.as_ref().unwrap().unread_alerts(), 0);
+    assert_eq!(app.game().unwrap().unread_alerts(), 0);
 }
 
 #[test]
@@ -235,14 +235,14 @@ fn a_digit_on_the_overview_picks_no_row() {
 #[test]
 fn the_screens_inside_the_hub_cost_no_game_time() {
     let mut app = test_app(30012);
-    let before = app.game.as_ref().unwrap().current_tick();
+    let before = app.game().unwrap().current_tick();
     app.handle_key(GameKey::Char('b'));
     for _ in 0..4 {
         app.handle_key(GameKey::Char(']'));
         app.handle_key(GameKey::Tab);
     }
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.game.as_ref().unwrap().current_tick(), before);
+    assert_eq!(app.game().unwrap().current_tick(), before);
 }
 
 #[test]
@@ -287,7 +287,7 @@ fn tab_walks_the_five_staff_tabs_and_left_goes_back_to_the_rail() {
 fn the_staff_screens_scroll_by_cursor_and_start_each_screen_at_the_top() {
     let mut app = test_app(30016);
     open_hub_screen(&mut app, Mode::StaffWellbeing);
-    let rows = app.game.as_ref().unwrap().need_coverage().len();
+    let rows = app.game().unwrap().need_coverage().len();
     assert!(rows >= 2, "the shipped catalogue has two needs");
     app.handle_key(GameKey::Tab);
     assert_eq!(app.mode, Mode::StaffCoverage);
@@ -407,7 +407,7 @@ fn work_orders_refuse_edits_underground() {
 fn queued_orders_cannot_be_cancelled_or_reordered_underground() {
     let mut app = app_inside_a_small_base(30026, false);
     let item = app.orderable_items()[0].0.clone();
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     for qty in [1, 2] {
         game.queue_work_order(WorkOrder::batch(item.clone(), qty))
             .unwrap();
@@ -415,8 +415,7 @@ fn queued_orders_cannot_be_cancelled_or_reordered_underground() {
     go_underground(&mut app);
     open_hub_screen(&mut app, Mode::WorkOrders);
     let quantities = |app: &App| -> Vec<u32> {
-        app.game
-            .as_ref()
+        app.game()
             .unwrap()
             .work_orders()
             .iter()
@@ -572,7 +571,7 @@ fn tab_walks_production_and_build_tabs() {
 fn the_list_cursor_wraps_over_each_screens_own_report_and_costs_no_time() {
     let mut app = app_inside_a_small_base(30020, false);
     {
-        let game = app.game.as_mut().unwrap();
+        let game = app.game_mut().unwrap();
         let r = TEST_POCKET_HALF_HEIGHT + 1;
         // Four cells in a row: four dig marks.
         game.toggle_mark_box((0, r), (3, r), None);
@@ -583,7 +582,7 @@ fn the_list_cursor_wraps_over_each_screens_own_report_and_costs_no_time() {
         assert_eq!(game.dig_marks().len(), 4, "precondition");
         assert_eq!(game.build_order_report().len(), 3, "precondition");
     }
-    let before = app.game.as_ref().unwrap().current_tick();
+    let before = app.game().unwrap().current_tick();
     for mode in [
         Mode::BaseMachines,
         Mode::BasePower,
@@ -596,7 +595,7 @@ fn the_list_cursor_wraps_over_each_screens_own_report_and_costs_no_time() {
         app.menu_selected = 0;
         app.hub_on_rail = false;
         let rows = {
-            let game = app.game.as_ref().unwrap();
+            let game = app.game().unwrap();
             match mode {
                 Mode::BaseMachines => game.machine_report().len(),
                 Mode::BasePower => game.power_report().lines.len(),
@@ -621,7 +620,7 @@ fn the_list_cursor_wraps_over_each_screens_own_report_and_costs_no_time() {
         assert_eq!(app.menu_selected, rows - 1, "{mode:?} wraps to the bottom");
         assert_eq!(app.mode, mode);
     }
-    assert_eq!(app.game.as_ref().unwrap().current_tick(), before);
+    assert_eq!(app.game().unwrap().current_tick(), before);
 }
 
 #[test]
@@ -929,7 +928,7 @@ fn the_rail_walks_past_the_research_tree_view() {
 fn the_study_tab_with_no_station_has_no_rows() {
     let mut app = app_owning_distant_programs(30114, 2);
     stand_in_base(&mut app);
-    let game = app.game.as_ref().unwrap();
+    let game = app.game().unwrap();
     assert!(game.study_station().is_none(), "precondition");
     assert!(game.base_staff().len() >= 2, "precondition");
     open_hub_screen(&mut app, Mode::PinSubject);
@@ -937,7 +936,7 @@ fn the_study_tab_with_no_station_has_no_rows() {
     assert_eq!(app.menu_selected, 0);
     app.handle_key(GameKey::Enter);
     assert_eq!(app.mode, Mode::PinSubject);
-    assert!(app.game.as_ref().unwrap().pinned_subject().is_none());
+    assert!(app.game().unwrap().pinned_subject().is_none());
 }
 
 /// Resting on Research with the tree view up, the rail has focus: every

@@ -306,8 +306,8 @@ impl App {
     /// `settle_after_round`, so every action that can end a battle reports
     /// through one hook rather than each remembering to.
     pub(crate) fn observe_arena_round(&mut self) {
-        let App { arena, game, .. } = self;
-        if let (Some(session), Some(game)) = (arena.as_mut(), game.as_ref())
+        let App { arena, run, .. } = self;
+        if let (Some(session), Some(game)) = (arena.as_mut(), crate::run::game_of(run))
             && let Some(watch) = &mut session.watch
         {
             watch.observe(game);
@@ -318,8 +318,8 @@ impl App {
     /// `settle_after_round` and from `check_game_over`, since a Permadeath
     /// player brought in on a `Save` source can end the run mid-round.
     pub(crate) fn finish_arena_fight(&mut self) {
-        let App { arena, game, .. } = self;
-        if let (Some(session), Some(game)) = (arena.as_mut(), game.as_ref())
+        let App { arena, run, .. } = self;
+        if let (Some(session), Some(game)) = (arena.as_mut(), crate::run::game_of(run))
             && let Some(watch) = &session.watch
         {
             session.outcome = Some(watch.finish(game));

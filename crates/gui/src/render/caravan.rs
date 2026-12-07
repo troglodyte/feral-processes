@@ -17,7 +17,7 @@ use super::*;
 ///
 /// Assembled in `render::draw` rather than here, because every figure on it
 /// comes out of `App` — `App::caravan_ceiling` takes `&self`, so it cannot
-/// run once the draw holds `&mut app.game`. A struct rather than the tuple it
+/// run once the draw holds `app.game_mut()`. A struct rather than the tuple it
 /// started as: three unlabelled numbers at a call site is how a `purse` ends
 /// up drawn where a ceiling belongs.
 pub(super) struct CaravanBasket {

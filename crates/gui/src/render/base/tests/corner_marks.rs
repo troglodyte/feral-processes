@@ -218,11 +218,11 @@ fn the_map_draws_around_the_tile_it_is_handed() {
     let mut app = playing_app();
     let pane = Rect::new(0.0, 0.0, 800.0, 500.0);
     let (tile_px, glyph_px) = map_cell(app.zoom);
-    let home = app.game.as_ref().unwrap().player_status().position;
+    let home = app.game().unwrap().player_status().position;
 
     let mut at = |center: (i32, i32)| {
         let mut fx = Fx::new();
-        let game = app.game.as_mut().unwrap();
+        let game = app.game_mut().unwrap();
         let status = game.player_status();
         let (_, shapes) = with_painter(|p| {
             // Twice, because the camera eases toward its target: the
@@ -270,7 +270,7 @@ fn the_frame_says_who_is_being_watched_instead_of_the_ground() {
     let mut app = playing_app();
     let m = ui_metrics(900.0);
     let ground = ground_label(&mut app);
-    let row = app.game.as_mut().unwrap().terrain_row();
+    let row = app.game_mut().unwrap().terrain_row();
     let threat = hud::map_frame::Threat {
         hostiles: 0,
         shielded: false,

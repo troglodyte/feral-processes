@@ -8,6 +8,7 @@
 //! however it likes.
 
 mod app;
+mod run;
 mod text_field;
 
 /// The one separator between key chips on every hint line, here so the
@@ -129,6 +130,7 @@ pub enum TransferSource {
 
 use app::arena::{ArenaPickKind, ArenaSession};
 use app::travel::Walk;
+pub use run::Run;
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -2868,7 +2870,9 @@ pub fn base_popup_parent(mode: Mode) -> Option<Mode> {
 
 pub struct App {
     pub mode: Mode,
-    pub game: Option<Game>,
+    /// The live run, if there is one. `leave_run` sets it to `None` and
+    /// `install_game` replaces it, so nothing in it outlives its run.
+    pub run: Option<Run>,
     pub status_line: Option<String>,
     history_written: bool,
     assets_dir: PathBuf,

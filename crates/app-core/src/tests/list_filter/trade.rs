@@ -25,12 +25,11 @@ fn trade_app(seed: u32) -> App {
 fn vis(app: &mut App) -> TradeVisible {
     let structure = app.pending_trade_structure.unwrap();
     let filter = app.filter_text().to_owned();
-    trade_visible(app.game.as_mut().unwrap(), structure, &filter)
+    trade_visible(app.game_mut().unwrap(), structure, &filter)
 }
 
 fn held(app: &App, item: &str) -> u32 {
-    app.game
-        .as_ref()
+    app.game()
         .unwrap()
         .player_status()
         .inventory

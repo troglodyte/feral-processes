@@ -39,7 +39,7 @@ fn app_with_a_trader(seed: u32, ready: fn(&mut Game) -> bool) -> Option<App> {
     let assets_dir = test_assets_dir();
     let mut app = test_app(seed);
     let path = scratch_path("caravan", seed);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
 
     let mut data = save::load_from_file(&path).unwrap();
     data.player.inventory = vec![
@@ -70,7 +70,7 @@ fn app_with_a_trader(seed: u32, ready: fn(&mut Game) -> bool) -> Option<App> {
         study_yield: None,
     });
     save::save_to_file(&path, &data).unwrap();
-    app.game = Game::load(&path, &assets_dir).ok();
+    app.set_game_for_test(Game::load(&path, &assets_dir).ok());
     let _ = std::fs::remove_file(&path);
     app.mode = Mode::Playing;
     // Founded, then stood on the pocket's floor, since a caravan is met there.
@@ -81,10 +81,10 @@ fn app_with_a_trader(seed: u32, ready: fn(&mut Game) -> bool) -> Option<App> {
     // in each — a run that finds none in that many ticks has found a broken
     // schedule rather than an unlucky seed.
     for _ in 0..3000 {
-        if app.game.as_mut().is_some_and(ready) {
+        if app.game_mut().is_some_and(ready) {
             return Some(app);
         }
-        app.game.as_mut().unwrap().wait();
+        app.game_mut().unwrap().wait();
     }
     None
 }
@@ -104,7 +104,7 @@ fn the_trader_tab_with_no_wagon_stays_open_and_says_why() {
     found_the_base(&mut app);
     stand_in_base(&mut app);
     open_hub_screen(&mut app, Mode::Caravan);
-    let before = app.game.as_ref().unwrap().current_tick();
+    let before = app.game().unwrap().current_tick();
     app.handle_key(GameKey::Down);
     assert_eq!(
         app.status_line, None,
@@ -120,7 +120,7 @@ fn the_trader_tab_with_no_wagon_stays_open_and_says_why() {
             "{key:?}"
         );
     }
-    assert_eq!(app.game.as_ref().unwrap().current_tick(), before);
+    assert_eq!(app.game().unwrap().current_tick(), before);
 }
 
 /// A wagon still walking in is not waiting for anyone, wherever the party
@@ -166,7 +166,7 @@ fn the_trader_tab_away_from_the_base_says_to_walk_back() {
     let mut app = a_caravan();
     walk_far_from_the_base(&mut app);
     assert!(
-        app.game.as_mut().unwrap().caravan_view().is_none(),
+        app.game_mut().unwrap().caravan_view().is_none(),
         "precondition"
     );
     open_hub_screen(&mut app, Mode::Caravan);
@@ -185,14 +185,7 @@ fn the_trader_tab_keeps_its_arrows_and_esc_goes_to_the_rail() {
     open_hub_screen(&mut app, Mode::Caravan);
 
     // Walked to with the arrows: the sell rows sit below the whole shelf.
-    let offers = app
-        .game
-        .as_mut()
-        .unwrap()
-        .caravan_view()
-        .unwrap()
-        .offers
-        .len();
+    let offers = app.game_mut().unwrap().caravan_view().unwrap().offers.len();
     for _ in 0..offers {
         app.handle_key(GameKey::Down);
     }
@@ -215,7 +208,7 @@ fn the_trader_tab_keeps_its_arrows_and_esc_goes_to_the_rail() {
 fn a_cursor_past_the_end_still_resolves_to_a_row() {
     let mut app = a_caravan();
     open_command(&mut app, "Caravan");
-    let before = app.game.as_mut().unwrap().caravan_view().unwrap();
+    let before = app.game_mut().unwrap().caravan_view().unwrap();
     assert!(
         before.offers.len() >= 2 && !before.sells.is_empty(),
         "the fixture needs both sections to have rows for this to mean anything"
@@ -226,7 +219,7 @@ fn a_cursor_past_the_end_still_resolves_to_a_row() {
     app.handle_key(GameKey::Right);
     app.handle_key(GameKey::Enter);
     assert_eq!(app.mode, Mode::Caravan, "one purchase should not close it");
-    let after = app.game.as_mut().unwrap().caravan_view().unwrap();
+    let after = app.game_mut().unwrap().caravan_view().unwrap();
     assert_eq!(
         after.offers.len(),
         before.offers.len() - 1,
@@ -256,9 +249,9 @@ fn a_trader_that_rolls_away_leaves_the_tab_empty() {
     // Wait out the whole stay. The trader packs up and there is nothing to
     // draw.
     for _ in 0..(feral_processes_engine::tuning::CARAVAN_STAY_TICKS + 50) {
-        app.game.as_mut().unwrap().wait();
+        app.game_mut().unwrap().wait();
     }
-    assert!(app.game.as_mut().unwrap().caravan_view().is_none());
+    assert!(app.game_mut().unwrap().caravan_view().is_none());
     assert_eq!(app.mode, Mode::Caravan, "the tab stays up");
     // Long enough for the base to be swept at least once, which fires the
     // raid tutorial over whatever the screen had settled on, so each Esc
@@ -323,7 +316,7 @@ fn fill_a_sell_row(app: &mut App) {
 
 /// Sets the cursor on the first sell row and returns its index.
 fn first_sell_row(app: &mut App) -> usize {
-    let view = app.game.as_mut().unwrap().caravan_view().unwrap();
+    let view = app.game_mut().unwrap().caravan_view().unwrap();
     assert!(!view.sells.is_empty(), "the fixture needs cargo to sell");
     view.offers.len()
 }
@@ -338,7 +331,7 @@ fn a_sell_rows_ceiling_is_static() {
     let mut app = a_caravan();
     open_command(&mut app, "Caravan");
     let row = first_sell_row(&mut app);
-    let view = app.game.as_mut().unwrap().caravan_view().unwrap();
+    let view = app.game_mut().unwrap().caravan_view().unwrap();
     let before = app.caravan_sell_available(&view, row);
     assert!(before > 0, "the fixture needs cargo the wagon will take");
 
@@ -352,7 +345,7 @@ fn a_sell_rows_ceiling_is_static() {
         "the row filled to its stack"
     );
 
-    let view = app.game.as_mut().unwrap().caravan_view().unwrap();
+    let view = app.game_mut().unwrap().caravan_view().unwrap();
     assert_eq!(
         app.caravan_sell_available(&view, row),
         before,
@@ -372,7 +365,7 @@ fn a_sell_rows_ceiling_is_static() {
 fn a_pending_buy_lowers_the_other_rows_budget_but_not_its_own() {
     let mut app = a_caravan();
     open_command(&mut app, "Caravan");
-    let view = app.game.as_mut().unwrap().caravan_view().unwrap();
+    let view = app.game_mut().unwrap().caravan_view().unwrap();
     assert!(view.offers.len() >= 2, "the fixture needs two offers");
     let budget_before = app.caravan_budget(&view, 1);
 
@@ -380,7 +373,7 @@ fn a_pending_buy_lowers_the_other_rows_budget_but_not_its_own() {
     app.handle_key(GameKey::ShiftRight);
     assert_eq!(app.caravan_amounts[0], 1, "an offer row is all or nothing");
 
-    let view = app.game.as_mut().unwrap().caravan_view().unwrap();
+    let view = app.game_mut().unwrap().caravan_view().unwrap();
     let price = view.offers[0].unit_cost * view.offers[0].qty;
     assert_eq!(
         app.caravan_budget(&view, 1),
@@ -407,7 +400,7 @@ fn a_pending_buy_lowers_the_other_rows_budget_but_not_its_own() {
 fn enter_commits_the_basket_and_stays_on_the_wagon() {
     let mut app = a_caravan();
     open_command(&mut app, "Caravan");
-    let before = app.game.as_mut().unwrap().caravan_view().unwrap();
+    let before = app.game_mut().unwrap().caravan_view().unwrap();
 
     app.menu_selected = 0;
     app.handle_key(GameKey::ShiftRight);
@@ -419,13 +412,7 @@ fn enter_commits_the_basket_and_stays_on_the_wagon() {
         "a committed basket must not still be holding what it spent"
     );
     assert_eq!(
-        app.game
-            .as_mut()
-            .unwrap()
-            .caravan_view()
-            .unwrap()
-            .offers
-            .len(),
+        app.game_mut().unwrap().caravan_view().unwrap().offers.len(),
         before.offers.len() - 1,
         "the row was bought"
     );
@@ -463,7 +450,7 @@ fn shift_left_empties_a_sell_row_in_one_press() {
 fn a_fills_the_sell_rows_and_leaves_the_offers_alone() {
     let mut app = a_caravan();
     open_command(&mut app, "Caravan");
-    let view = app.game.as_mut().unwrap().caravan_view().unwrap();
+    let view = app.game_mut().unwrap().caravan_view().unwrap();
     let offers = view.offers.len();
 
     app.handle_key(GameKey::Char('A'));

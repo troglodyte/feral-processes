@@ -20,25 +20,24 @@ fn app_holding_honeypots(seed: u32, qty: u32) -> App {
     let assets_dir = test_assets_dir();
     let mut app = test_app(seed);
     let path = scratch_path("honeypots", seed);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
 
     let mut data = save::load_from_file(&path).unwrap();
     data.player.inventory.push((honeypot(), qty));
     save::save_to_file(&path, &data).unwrap();
 
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
     app.mode = Mode::Playing;
     app
 }
 
 fn traps_standing(app: &mut App) -> usize {
-    app.game.as_mut().unwrap().trap_count()
+    app.game_mut().unwrap().trap_count()
 }
 
 fn held(app: &App, item: &ItemId) -> u32 {
-    app.game
-        .as_ref()
+    app.game()
         .unwrap()
         .player_status()
         .inventory
@@ -58,7 +57,7 @@ fn aim_a_honeypot(app: &mut App) {
 #[test]
 fn a_honeypot_row_offers_place_and_ordinary_cargo_does_not() {
     let mut app = app_holding_honeypots(950, 1);
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
 
     let trap_actions = inventory_item_actions(game, &honeypot());
     assert!(
@@ -135,7 +134,7 @@ fn a_refused_placement_says_so_and_places_nothing() {
 fn d_on_the_surface_opens_the_direction_prompt() {
     let mut app = test_app(955);
     assert!(
-        !app.game.as_ref().unwrap().on_base_floor(),
+        !app.game().unwrap().on_base_floor(),
         "the fixture stands on bare ground"
     );
 

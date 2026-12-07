@@ -1,6 +1,7 @@
 //! The map screen — movement, and the keys that open every other mode.
 
 use crate::DEV_CONSOLE_KEY;
+use crate::run::{game_of, game_of_mut};
 use crate::*;
 
 /// The shared "did the world actually move" rule behind `stepped` and
@@ -110,7 +111,7 @@ impl App {
         if self.mode != Mode::Playing {
             return;
         }
-        if self.game.as_ref().is_some_and(|g| g.is_underground()) {
+        if game_of(&self.run).is_some_and(|g| g.is_underground()) {
             self.stack_zoom = (self.stack_zoom + 1).min(STACK_MAP_MAX_ZOOM);
         } else {
             self.zoom = (self.zoom + 1).min(MAX_ZOOM);
@@ -122,7 +123,7 @@ impl App {
         if self.mode != Mode::Playing {
             return;
         }
-        if self.game.as_ref().is_some_and(|g| g.is_underground()) {
+        if game_of(&self.run).is_some_and(|g| g.is_underground()) {
             self.stack_zoom = self.stack_zoom.saturating_sub(1).max(STACK_MAP_MIN_ZOOM);
         } else {
             self.zoom = self.zoom.saturating_sub(1).max(MIN_ZOOM);
@@ -218,7 +219,7 @@ impl App {
             }
             // The Excavation plan: its cursor opens over the player's tile.
             GameKey::Char('m') => {
-                match self.game.as_ref().and_then(|g| g.field_pos()) {
+                match game_of(&self.run).and_then(|g| g.field_pos()) {
                     Some(party) => {
                         self.excavate_cursor = Some(party);
                         self.excavate_anchor = None;
@@ -232,7 +233,7 @@ impl App {
             }
             // Stockpile zones share the plan's cursor and box.
             GameKey::Char('z') => {
-                match self.game.as_ref().and_then(|g| g.field_pos()) {
+                match game_of(&self.run).and_then(|g| g.field_pos()) {
                     Some(party) => {
                         self.excavate_cursor = Some(party);
                         self.excavate_anchor = None;
@@ -244,12 +245,12 @@ impl App {
             }
             GameKey::Char('t') => {
                 // Underground the same key opens whoever is selling *here*.
-                if self.game.as_ref().is_some_and(|g| g.market_underfoot()) {
+                if game_of(&self.run).is_some_and(|g| g.market_underfoot()) {
                     self.menu_selected = 0;
                     self.mode = Mode::StackMarket;
                     return;
                 }
-                if self.game.as_ref().is_some_and(|g| g.is_underground()) {
+                if game_of(&self.run).is_some_and(|g| g.is_underground()) {
                     self.refuse("There's nobody selling anything here.");
                     return;
                 }
@@ -264,7 +265,7 @@ impl App {
             // rather than a fallthrough for `f`'s reason: picking a tool up
             // is not an action and must not cost a turn.
             GameKey::Char('n') => {
-                match self.game.as_mut() {
+                match game_of_mut(&mut self.run) {
                     Some(game) if !game.is_underground() => {
                         game.toggle_mining();
                     }
@@ -399,7 +400,7 @@ impl App {
         // forward, back, and turn in place. Deliberately the same keys rather
         // than a separate set — walking is walking, and the view makes which
         // one you're doing obvious.
-        if self.game.as_ref().is_some_and(|g| g.is_underground()) {
+        if game_of(&self.run).is_some_and(|g| g.is_underground()) {
             self.handle_stack_key(key, is_move_key);
             return;
         }
@@ -446,7 +447,9 @@ impl App {
         // keep answering `bool`.
         let mut ground_bite = 0;
         let acted = {
-            let Some(game) = &mut self.game else { return };
+            let Some(game) = game_of_mut(&mut self.run) else {
+                return;
+            };
             match key {
                 _ if let Some((dx, dy)) = step_delta(key) => {
                     stepped(game, dx, dy, &mut ground_bite)
@@ -558,7 +561,9 @@ impl App {
         // returns before it can clear the line that explains why.
         let mut refusal = None;
         let acted = {
-            let Some(game) = &mut self.game else { return };
+            let Some(game) = game_of_mut(&mut self.run) else {
+                return;
+            };
             match key {
                 GameKey::Up | GameKey::Char('k') => {
                     game.step_forward();
@@ -673,9 +678,7 @@ impl App {
     /// does not forgive the debt a step already incurred — the same rule
     /// `spend_walk_tick`'s own tail holds for it.
     pub(crate) fn enter_battle_if_started(&mut self) -> bool {
-        let entered_battle = self
-            .game
-            .as_ref()
+        let entered_battle = game_of(&self.run)
             .map(|g| g.has_active_battle())
             .unwrap_or(false);
         if entered_battle {
@@ -726,7 +729,7 @@ impl App {
         // `Mode::Settlement` on some later, unrelated action once the fight
         // is over, so this always calls `take_visit` and only
         // assigns the mode when no battle started.
-        if let Some(visit) = self.game.as_mut().and_then(|g| g.take_visit())
+        if let Some(visit) = game_of_mut(&mut self.run).and_then(|g| g.take_visit())
             && !entered_battle
         {
             match visit {
@@ -761,7 +764,7 @@ impl App {
 
     /// `update_realtime`'s loop body: spends one clock tick on the pending
     /// walk, or idles when there is none. Split out of that loop so the
-    /// `&mut self.game` borrow a step needs can end before `after_world_action`
+    /// `game_of_mut(&mut self.run)` borrow a step needs can end before `after_world_action`
     /// and `refuse` — each `&mut self` whole — are called; that borrow-scoping
     /// is the only reason this isn't written inline there.
     ///
@@ -785,13 +788,13 @@ impl App {
     pub(crate) fn spend_walk_tick(&mut self) {
         if self.drag_ticks_owed > 0 {
             self.drag_ticks_owed -= 1;
-            if let Some(game) = &mut self.game {
+            if let Some(game) = game_of_mut(&mut self.run) {
                 game.idle_tick();
             }
             return;
         }
         let Some(walk) = self.walk else {
-            if let Some(game) = &mut self.game {
+            if let Some(game) = game_of_mut(&mut self.run) {
                 game.idle_tick();
             }
             return;
@@ -800,7 +803,9 @@ impl App {
         let mut no_route = false;
         let mut drag_owed = 0;
         let acted = {
-            let Some(game) = &mut self.game else { return };
+            let Some(game) = game_of_mut(&mut self.run) else {
+                return;
+            };
             let before = game.current_tick();
             let acted = match walk {
                 Walk::Step(dx, dy) => {

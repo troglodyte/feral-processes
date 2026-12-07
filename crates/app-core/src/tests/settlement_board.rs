@@ -89,7 +89,7 @@ fn the_held_section_lists_this_towns_jobs_and_nothing_else() {
     let (held, _) = app.settlement_board_sections();
     // A new run is already holding its first onboarding mission, which is
     // the Broker's — so this is a real filter and not a vacuous one.
-    let all = app.game.as_mut().unwrap().active_contracts();
+    let all = app.game_mut().unwrap().active_contracts();
     assert!(
         all.iter().any(|row| row.issuer.is_none()),
         "the run has to be holding a non-town job, or this proves nothing"

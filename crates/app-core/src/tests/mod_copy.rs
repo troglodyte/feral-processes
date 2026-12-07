@@ -15,7 +15,7 @@ fn open_item_menu(app: &mut App) {
 #[test]
 fn modify_is_offered_for_weapons_and_armor_only() {
     let mut app = app_at_a_mod_bench(9300, 10);
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     let keys = |game: &mut Game, item: &str| -> Vec<char> {
         inventory_item_actions(game, &ItemId::from(item))
             .into_iter()

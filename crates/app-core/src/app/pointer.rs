@@ -249,8 +249,7 @@ impl App {
     /// Whether `cell` is one of the board's own — the pane can name cells
     /// past the edge, and a tile target does not know where the edge is.
     fn on_board(&mut self, cell: (i32, i32)) -> bool {
-        self.game
-            .as_mut()
+        self.game_mut()
             .and_then(|g| g.tactical_view())
             .is_some_and(|v| {
                 (0..v.board.side).contains(&cell.0) && (0..v.board.side).contains(&cell.1)
@@ -320,7 +319,7 @@ impl App {
     /// The hostile body standing on `cell`, with the mark a click on it
     /// would leave — the acting body's turn, read off the live view.
     fn hostile_at(&mut self, cell: (i32, i32)) -> Option<(crate::Entity, TargetMark)> {
-        let game = self.game.as_mut()?;
+        let game = self.game_mut()?;
         let view = game.tactical_view()?;
         let hostile = game
             .tactical_occupant(cell)
@@ -347,8 +346,7 @@ impl App {
             return;
         }
         let landed = self
-            .game
-            .as_mut()
+            .game_mut()
             .is_some_and(|game| game.tactical_attack(hostile));
         if landed {
             self.tactical_target = None;
@@ -366,8 +364,7 @@ impl App {
     pub fn tactical_target_cell(&mut self) -> Option<(i32, i32)> {
         let mark = self.tactical_target?;
         let cell = self
-            .game
-            .as_mut()
+            .game_mut()
             .and_then(|g| g.tactical_view())
             .filter(|v| {
                 v.round == mark.round && v.active.map(|i| v.order[i].entity) == Some(mark.actor)
@@ -391,7 +388,7 @@ impl App {
         let Some(cell) = self.hovered_tile() else {
             return Vec::new();
         };
-        let Some(game) = &mut self.game else {
+        let Some(game) = self.game_mut() else {
             return Vec::new();
         };
         if game.tactical_walking() {

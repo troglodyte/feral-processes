@@ -48,7 +48,7 @@ fn starting_a_new_game_creates_a_listed_save_that_can_be_loaded_and_deleted() {
     );
 
     // Back to the main menu, then load that save from the list.
-    app.game = None;
+    app.set_game_for_test(None);
     app.mode = Mode::MainMenu;
     app.handle_key(GameKey::Char('l'));
     assert!(
@@ -65,10 +65,10 @@ fn starting_a_new_game_creates_a_listed_save_that_can_be_loaded_and_deleted() {
         app.mode == Mode::Playing,
         "loading should return to Playing"
     );
-    assert!(app.game.is_some(), "loading should populate the game");
+    assert!(app.game().is_some(), "loading should populate the game");
 
     // Delete it.
-    app.game = None;
+    app.set_game_for_test(None);
     app.mode = Mode::MainMenu;
     app.handle_key(GameKey::Char('l'));
     pick_row(&mut app, 0);
@@ -108,7 +108,7 @@ fn a_flatlined_permadeath_run_cannot_be_reloaded_from_the_load_list() {
     );
 
     app.start_new_game(DifficultyMode::Permadeath, &CharacterChoice::default());
-    while app.game.as_mut().unwrap().take_notification().is_some() {}
+    while app.game_mut().unwrap().take_notification().is_some() {}
     let path = app
         .current_save_path
         .clone()
@@ -142,7 +142,7 @@ fn a_flatlined_permadeath_run_cannot_be_reloaded_from_the_load_list() {
     app.handle_key(GameKey::Char('l'));
     assert_ne!(app.mode, Mode::Playing, "a dead run does not reopen");
     assert!(
-        app.game.is_none(),
+        app.game().is_none(),
         "and nothing is loaded behind the screen"
     );
     assert!(

@@ -14,7 +14,7 @@ impl App {
     pub fn breeding_bay(&self) -> Option<Entity> {
         self.pending_breed_bay.or_else(|| {
             self.hub_for(Mode::Breed)
-                .and(self.game.as_ref())
+                .and(self.game())
                 .and_then(|g| g.base_breeding_bay())
         })
     }
@@ -33,19 +33,14 @@ impl App {
         // the first pick rather than after both parents and the confirm.
         if key == GameKey::Enter
             && let Some(bay) = self.breeding_bay()
-            && !self.game.as_ref().is_some_and(|g| bay_has_room(g, bay))
+            && !self.game().is_some_and(|g| bay_has_room(g, bay))
         {
             self.refuse(BreedRefusal::NoFreeSlot.reason());
             return;
         }
         // Likewise a breed with no seed to spend: `Game::breed` would refuse
         // it only on the confirm page.
-        if key == GameKey::Enter
-            && self
-                .game
-                .as_ref()
-                .is_some_and(|g| g.breeding_seeds_held() == 0)
-        {
+        if key == GameKey::Enter && self.game().is_some_and(|g| g.breeding_seeds_held() == 0) {
             self.refuse(BreedRefusal::NoSeed.reason());
             return;
         }
@@ -90,7 +85,7 @@ impl App {
                 self.mode = Mode::BreedSecond;
             }
             GameKey::Enter => {
-                let Some(game) = &mut self.game else { return };
+                let Some(game) = self.game_mut() else { return };
                 match game.breed(first, second, bay) {
                     Ok(_) => {
                         self.status_line = None;
@@ -106,7 +101,7 @@ impl App {
     /// The roster row `key` picks, minus `exclude`, or `None` — after
     /// saying why when that program cannot be a parent right now.
     fn pick_parent(&mut self, key: GameKey, exclude: Option<Entity>) -> Option<Entity> {
-        let game = self.game.as_mut()?;
+        let game = self.game_mut()?;
         let candidates: Vec<Entity> = game
             .owned_pets()
             .into_iter()
@@ -115,7 +110,7 @@ impl App {
             .collect();
         let idx = self.selected_index(key, candidates.len())?;
         let parent = candidates[idx];
-        match self.game.as_ref()?.breed_refusal(parent) {
+        match self.game()?.breed_refusal(parent) {
             Some(refusal) => {
                 self.refuse(refusal.reason());
                 None

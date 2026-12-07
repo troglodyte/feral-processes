@@ -2,6 +2,7 @@
 //! as a preview while the player picks where to deploy, and the next tier's
 //! circle while a Shield's or Patch Node's Info tab is the page shown.
 
+use crate::run::{game_of, game_of_mut};
 use crate::*;
 
 /// How a circle is drawn: the solid hover look, or a faint preview edge.
@@ -41,7 +42,7 @@ impl App {
         match self.mode {
             Mode::Playing => self.hover_circle(hover, (0, 0)),
             Mode::TacticalBattle => {
-                let Some(view) = self.game.as_mut().and_then(|g| g.tactical_view()) else {
+                let Some(view) = game_of_mut(&mut self.run).and_then(|g| g.tactical_view()) else {
                     return Vec::new();
                 };
                 if !view.siege {
@@ -58,7 +59,7 @@ impl App {
     /// The hover circle for the Shield or Patch Node standing on `hover`, shifted by
     /// `origin` (the siege board's offset onto the field) in and back out.
     fn hover_circle(&mut self, hover: Option<(i32, i32)>, origin: (i32, i32)) -> Vec<ReachCircle> {
-        let (Some(cell), Some(game)) = (hover, self.game.as_mut()) else {
+        let (Some(cell), Some(game)) = (hover, game_of_mut(&mut self.run)) else {
             return Vec::new();
         };
         if game.is_underground() {
@@ -86,7 +87,7 @@ impl App {
     }
 
     fn deploy_previews(&mut self) -> Vec<ReachCircle> {
-        let (Some(kind), Some(game)) = (self.pending_structure.as_deref(), self.game.as_ref())
+        let (Some(kind), Some(game)) = (self.pending_structure.as_deref(), game_of(&self.run))
         else {
             return Vec::new();
         };
@@ -118,7 +119,7 @@ impl App {
     /// player sees what it buys. Nothing for another structure, nor for the
     /// examine sheet, which holds no entry.
     fn info_tab_circles(&mut self) -> Vec<ReachCircle> {
-        let (Some(entity), Some(game)) = (self.held_structure(), self.game.as_mut()) else {
+        let (Some(entity), Some(game)) = (self.held_structure(), game_of_mut(&mut self.run)) else {
             return Vec::new();
         };
         if self.hub_place.is_none() || game.is_underground() {

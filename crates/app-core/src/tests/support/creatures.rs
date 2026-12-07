@@ -14,7 +14,7 @@ pub(super) fn distant_programs(seed: u32, pick: impl FnOnce(&Game) -> Vec<String
     let assets_dir = test_assets_dir();
     let mut app = test_app(seed);
     let path = scratch_path("distant", seed);
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     let species = pick(game);
     game.save(&path).unwrap();
 
@@ -102,7 +102,7 @@ pub(super) fn distant_programs(seed: u32, pick: impl FnOnce(&Game) -> Vec<String
     }
     save::save_to_file(&path, &data).unwrap();
 
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
     app
 }
@@ -203,7 +203,7 @@ pub(super) fn wild_creature_save(species: String, position: (i32, i32)) -> Creat
 pub(crate) fn place_wild_program_east(app: &mut App, east: i32) -> Entity {
     let assets_dir = test_assets_dir();
     let path = scratch_path("wild_east", east as u32);
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     let species = game
         .species_defs()
         .into_iter()
@@ -298,10 +298,10 @@ pub(crate) fn place_wild_program_east(app: &mut App, east: i32) -> Entity {
     });
     save::save_to_file(&path, &data).unwrap();
 
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
 
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     game.view_entities(MENU_SCAN_RADIUS, MENU_SCAN_RADIUS)
         .into_iter()
         .find(|e| e.pos == (px + east, py) && e.is_hostile)
@@ -327,7 +327,7 @@ pub(crate) fn place_wild_program_east(app: &mut App, east: i32) -> Entity {
 pub(crate) fn place_pursuing_guardian_adjacent(app: &mut App, dx: i32, dy: i32) {
     let assets_dir = test_assets_dir();
     let path = scratch_path("pursuing_guardian", 0);
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     let species = game
         .species_defs()
         .into_iter()
@@ -353,7 +353,7 @@ pub(crate) fn place_pursuing_guardian_adjacent(app: &mut App, dx: i32, dy: i32) 
     });
     save::save_to_file(&path, &data).unwrap();
 
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
 }
 
@@ -365,7 +365,7 @@ pub(crate) fn place_outpost_with_staff_programs_east_of_player(
 ) -> (i32, i32) {
     let assets_dir = test_assets_dir();
     let path = scratch_path("outpost_staff", 0);
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     let species = game
         .species_defs()
         .into_iter()
@@ -474,7 +474,7 @@ pub(crate) fn place_outpost_with_staff_programs_east_of_player(
 
     save::save_to_file(&path, &data).unwrap();
 
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
     target
 }
@@ -491,7 +491,7 @@ pub(crate) fn place_outpost_with_crew_and_stock(
 ) -> (i32, i32) {
     let assets_dir = test_assets_dir();
     let path = scratch_path("outpost_crew_stock", 0);
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     let species = game
         .species_defs()
         .into_iter()
@@ -602,7 +602,7 @@ pub(crate) fn place_outpost_with_crew_and_stock(
     }
     save::save_to_file(&path, &data).unwrap();
 
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
     target
 }
@@ -633,7 +633,7 @@ pub(crate) fn place_settlement_and_a_pursuing_guardian(
 ) {
     let assets_dir = test_assets_dir();
     let path = scratch_path("settlement_battle", 0);
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     game.save(&path).unwrap();
 
     let mut data = save::load_from_file(&path).unwrap();
@@ -741,7 +741,7 @@ pub(crate) fn place_settlement_and_a_pursuing_guardian(
     });
     save::save_to_file(&path, &data).unwrap();
 
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
     (key, target)
 }
@@ -760,7 +760,7 @@ pub(crate) fn app_owning_a_program_and_an_extractor_deep(
     let mut app = test_app(seed);
     let path = scratch_path("extract", seed);
     found_the_base(&mut app);
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     let species = game
         .species_defs()
         .into_iter()
@@ -930,7 +930,7 @@ pub(crate) fn app_owning_a_program_and_an_extractor_deep(
         };
     }
     save::save_to_file(&path, &data).unwrap();
-    app.game = Game::load(&path, &assets_dir).ok();
+    app.set_game_for_test(Game::load(&path, &assets_dir).ok());
     let _ = std::fs::remove_file(&path);
     app.mode = Mode::Playing;
     app
@@ -944,7 +944,7 @@ pub(crate) fn app_owning_a_program_and_a_station_of(label: &str, kind: &str, see
     let mut app = test_app(seed);
     let path = scratch_path(label, seed);
     found_the_base(&mut app);
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     let species = game
         .species_defs()
         .into_iter()
@@ -1064,7 +1064,7 @@ pub(crate) fn app_owning_a_program_and_a_station_of(label: &str, kind: &str, see
         study_yield: None,
     });
     save::save_to_file(&path, &data).unwrap();
-    app.game = Game::load(&path, &assets_dir).ok();
+    app.set_game_for_test(Game::load(&path, &assets_dir).ok());
     let _ = std::fs::remove_file(&path);
     app.mode = Mode::Playing;
     app
@@ -1100,7 +1100,7 @@ pub(crate) fn app_owning_one_deep_program_and_an_extractor(
     let mut app = test_app(seed);
     let path = scratch_path("deep_extractor", seed);
     found_the_base(&mut app);
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     game.warp_to_zone(breach_zone).unwrap();
     let species = game
         .species_defs()
@@ -1215,7 +1215,7 @@ pub(crate) fn app_owning_one_deep_program_and_an_extractor(
         study_yield: None,
     });
     save::save_to_file(&path, &data).unwrap();
-    app.game = Game::load(&path, &assets_dir).ok();
+    app.set_game_for_test(Game::load(&path, &assets_dir).ok());
     let _ = std::fs::remove_file(&path);
     app.mode = Mode::Playing;
     app
@@ -1227,7 +1227,7 @@ pub(crate) fn app_at_trading_posts(seed: u32, inventory: &[(&str, u32)], posts: 
     let assets_dir = test_assets_dir();
     let mut app = test_app(seed);
     let path = scratch_path("market", seed);
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     let species = game
         .species_defs()
         .into_iter()
@@ -1353,7 +1353,7 @@ pub(crate) fn app_at_trading_posts(seed: u32, inventory: &[(&str, u32)], posts: 
     stand_save_on_field(&mut data, 0, 0);
     save::save_to_file(&path, &data).unwrap();
 
-    app.game = Game::load(&path, &assets_dir).ok();
+    app.set_game_for_test(Game::load(&path, &assets_dir).ok());
     let _ = std::fs::remove_file(&path);
     app.mode = Mode::Playing;
     app
@@ -1368,7 +1368,7 @@ pub(crate) fn app_with_owned_and_wild_neighbors(seed: u32, routines: &[&str]) ->
     let assets_dir = test_assets_dir();
     let mut app = test_app(seed);
     let path = scratch_path("field_own", seed);
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     let species = game
         .species_defs()
         .into_iter()
@@ -1463,7 +1463,7 @@ pub(crate) fn app_with_owned_and_wild_neighbors(seed: u32, routines: &[&str]) ->
     }
     save::save_to_file(&path, &data).unwrap();
 
-    app.game = Game::load(&path, &assets_dir).ok();
+    app.set_game_for_test(Game::load(&path, &assets_dir).ok());
     let _ = std::fs::remove_file(&path);
     app.mode = Mode::Playing;
     app
@@ -1479,7 +1479,7 @@ pub(crate) fn app_with_companions_and_cargo(
     let assets_dir = test_assets_dir();
     let mut app = test_app(seed);
     let path = scratch_path("party", seed);
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     let species = game
         .species_defs()
         .into_iter()
@@ -1578,7 +1578,7 @@ pub(crate) fn app_with_companions_and_cargo(
         });
     }
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
     app.mode = Mode::Playing;
     app
@@ -1597,7 +1597,7 @@ pub(crate) fn app_inside_a_small_base_with_programs(
     let mut app = test_app(seed);
     let path = scratch_path("small_base", seed);
     found_the_base(&mut app);
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     let species = game
         .species_defs()
         .into_iter()
@@ -1729,7 +1729,7 @@ pub(crate) fn app_inside_a_small_base_with_programs(
     };
     data.locale = locale;
     save::save_to_file(&path, &data).unwrap();
-    app.game = Game::load(&path, &assets_dir).ok();
+    app.set_game_for_test(Game::load(&path, &assets_dir).ok());
     let _ = std::fs::remove_file(&path);
     app.mode = Mode::Playing;
     app
@@ -1741,7 +1741,7 @@ pub(crate) fn app_inside_a_small_base_with_programs(
 pub(crate) fn app_inside_a_small_base_with_two_extractors(seed: u32) -> App {
     let mut app = app_inside_a_small_base_with_programs(seed, false, 1);
     let path = scratch_path("two_extractors", seed);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let mut data = save::load_from_file(&path).unwrap();
     // `StructureSave` is not `Clone`; a second read of the same file is.
     let mut second = save::load_from_file(&path)
@@ -1753,7 +1753,7 @@ pub(crate) fn app_inside_a_small_base_with_two_extractors(seed: u32) -> App {
     second.position = (1, 1);
     data.structures.push(second);
     save::save_to_file(&path, &data).unwrap();
-    app.game = Game::load(&path, &test_assets_dir()).ok();
+    app.set_game_for_test(Game::load(&path, &test_assets_dir()).ok());
     let _ = std::fs::remove_file(&path);
     app
 }
@@ -1769,7 +1769,7 @@ pub(crate) fn tame_program_at_zone_with_build_rolls(
 ) {
     let assets_dir = test_assets_dir();
     let path = scratch_path("tame_at_zone", zone);
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     let species = game
         .species_defs()
         .into_iter()
@@ -1859,6 +1859,6 @@ pub(crate) fn tame_program_at_zone_with_build_rolls(
         breed_ready_at: 0,
     });
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
 }

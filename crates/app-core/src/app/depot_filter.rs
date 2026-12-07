@@ -34,7 +34,7 @@ impl App {
     /// Re-reads one Depot into the screen, reporting whether it is still
     /// there. `false` leaves the screen empty; the hub's refresh closes it.
     fn show_depot_filter(&mut self, depot: Entity) -> bool {
-        let Some(view) = self.game.as_ref().and_then(|g| g.depot_filter_view(depot)) else {
+        let Some(view) = self.game().and_then(|g| g.depot_filter_view(depot)) else {
             self.depot_filter = None;
             return false;
         };
@@ -69,7 +69,7 @@ impl App {
             .as_ref()
             .and_then(|s| s.view.rows.get(self.menu_selected))
             .map(|row| row.items.clone());
-        let (Some(items), Some(game)) = (items, &mut self.game) else {
+        let (Some(items), Some(game)) = (items, self.game_mut()) else {
             return;
         };
         game.set_depot_filter(depot, &items, allowed);
@@ -77,7 +77,7 @@ impl App {
     }
 
     fn set_whole_depot_filter(&mut self, depot: Entity, allowed: bool) {
-        if let Some(game) = &mut self.game {
+        if let Some(game) = self.game_mut() {
             game.set_all_depot_filters(depot, allowed);
         }
         self.refresh_depot_filter();

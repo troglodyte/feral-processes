@@ -13,7 +13,7 @@ fn app_in_the_base(seed: u32) -> App {
 }
 
 fn floor_count(app: &App) -> usize {
-    app.game.as_ref().unwrap().floor_items().len()
+    app.game().unwrap().floor_items().len()
 }
 
 #[test]
@@ -45,14 +45,14 @@ fn esc_leaves_the_picker_without_putting_anything_down() {
 /// public way to be emptied that would not also fill the floor.
 fn empty_the_pack(app: &mut App) {
     let path = scratch_path("floor_hands_empty_pack", 0);
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     game.save(&path).unwrap();
     let mut data = save::load_from_file(&path).unwrap();
     data.player.inventory.clear();
     data.player.gear_copies.clear();
     data.player.downed_programs.clear();
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &test_assets_dir()).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &test_assets_dir()).unwrap()));
     let _ = std::fs::remove_file(&path);
 }
 

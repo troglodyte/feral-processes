@@ -2,6 +2,7 @@
 
 use crate::app::basket::halve;
 use crate::app::list_filter::filter_matches;
+use crate::run::{game_of, game_of_mut};
 use crate::*;
 use feral_processes_engine::CraftRecipe;
 
@@ -61,7 +62,9 @@ impl App {
             return;
         }
         let at_bench = self.craft_at_bench();
-        let Some(game) = &self.game else { return };
+        let Some(game) = game_of(&self.run) else {
+            return;
+        };
         let recipes = craft_list(at_bench, game);
         let visible = craft_visible(at_bench, game, self.filter_text());
         if let Some(pos) = self.selected_index(key, visible.len()) {
@@ -139,7 +142,7 @@ impl App {
                     return;
                 };
                 self.craft_quantity_input.clear();
-                let Some(game) = &self.game else {
+                let Some(game) = game_of(&self.run) else {
                     self.mode = self.compile_exit_mode();
                     return;
                 };
@@ -168,7 +171,7 @@ impl App {
     fn order_missing(&mut self) {
         let quantity = self.craft_quantity();
         let careful = self.careful_craft;
-        let (Some(game), Some(result)) = (&mut self.game, &self.pending_craft) else {
+        let (Some(game), Some(result)) = (game_of_mut(&mut self.run), &self.pending_craft) else {
             return;
         };
         let outcome = match game.order_craft_shortfall(result, quantity, careful) {
@@ -195,7 +198,7 @@ impl App {
     /// right-hand modifiers head for, so the number an arrow reaches and the
     /// number the page prints are one call rather than two.
     fn craft_ceiling(&self) -> u32 {
-        match (&self.game, &self.pending_craft) {
+        match (game_of(&self.run), &self.pending_craft) {
             (Some(game), Some(result)) => game.max_craftable(result, self.careful_craft),
             _ => 0,
         }
@@ -231,7 +234,7 @@ impl App {
             self.mode = self.compile_exit_mode();
             return;
         }
-        let Some(game) = &mut self.game else {
+        let Some(game) = game_of_mut(&mut self.run) else {
             self.mode = self.compile_exit_mode();
             return;
         };
@@ -260,7 +263,7 @@ impl App {
     /// Disarms the batch and its screen state, refunding the unit in flight.
     /// Shared by the abort key and by a hub that changes under the batch.
     pub(crate) fn abort_compile(&mut self) {
-        if let Some(game) = &mut self.game {
+        if let Some(game) = game_of_mut(&mut self.run) {
             game.abort_hand_craft();
         }
         self.compile_progress = None;

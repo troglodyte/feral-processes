@@ -243,11 +243,10 @@ fn game_over_rows(summary: &str, card: Option<&ScoreCard>) -> Vec<Row> {
 
 pub(super) fn draw_game_over(app: &mut App, refusal: Option<&str>, painter: &Painter, m: &Metrics) {
     let summary = app
-        .game
-        .as_mut()
+        .game_mut()
         .and_then(|g| g.history_summary())
         .unwrap_or_else(|| "Connection lost.".to_string());
-    let card = app.game.as_mut().map(|g| g.score_card());
+    let card = app.game_mut().map(|g| g.score_card());
     let rows = game_over_rows(&summary, card.as_ref());
     draw_popup(
         "Session terminated",
@@ -263,7 +262,7 @@ pub(super) fn draw_game_over(app: &mut App, refusal: Option<&str>, painter: &Pai
 /// like the ending, since the run goes on.
 pub(super) fn draw_escaped(app: &mut App, refusal: Option<&str>, painter: &Painter, m: &Metrics) {
     let mut rows = vec![Row::TextColored("ESCAPED".to_string(), GREEN), text_row("")];
-    if let Some(game) = app.game.as_mut() {
+    if let Some(game) = app.game_mut() {
         rows.extend(score::popup_rows(&game.score_card()));
         rows.push(text_row(""));
     }

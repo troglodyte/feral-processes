@@ -153,7 +153,7 @@ pub struct SoakReport {
 /// remaining key: a run sealed `game_over` is refused by `Game::load` for
 /// good, so continuing would report a full budget spent on nothing.
 pub fn walk(app: &mut App, save: &Path, keys: &[GameKey]) -> SoakReport {
-    let tick = |app: &App| app.game.as_ref().map_or(0, |g| g.current_tick());
+    let tick = |app: &App| app.game().map_or(0, |g| g.current_tick());
 
     // Banked per segment rather than measured end to end, because a reload
     // rewinds the clock to the template's own tick — an end-to-end

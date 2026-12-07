@@ -8,7 +8,7 @@ impl App {
     /// The view the screen draws, at the pan centre and the shared radius.
     pub fn world_map(&mut self) -> Option<WorldMapView> {
         let center = self.world_map_center;
-        self.game.as_mut()?.world_map(center, WORLD_MAP_VIEW_RADIUS)
+        self.game_mut()?.world_map(center, WORLD_MAP_VIEW_RADIUS)
     }
 
     /// The side list: `WorldMapView::marks`, which the engine already hands
@@ -20,8 +20,7 @@ impl App {
 
     pub(crate) fn open_world_map(&mut self) {
         let Some(party) = self
-            .game
-            .as_mut()
+            .game_mut()
             .and_then(|g| g.world_map((0, 0), 0))
             .map(|v| v.party)
         else {
@@ -38,7 +37,7 @@ impl App {
             GameKey::Esc => self.close_screen(),
             GameKey::Tab => self.world_map_list_focused = !self.world_map_list_focused,
             GameKey::Char('P') => {
-                if let Some(v) = self.game.as_mut().and_then(|g| g.world_map((0, 0), 0)) {
+                if let Some(v) = self.game_mut().and_then(|g| g.world_map((0, 0), 0)) {
                     self.world_map_center = v.party;
                 }
             }
@@ -103,7 +102,7 @@ impl App {
             self.refuse("a nest is not a destination");
             return;
         };
-        if let Some(game) = self.game.as_mut() {
+        if let Some(game) = self.game_mut() {
             game.set_compass_bearing(Some(target));
         }
         self.status_line = None;

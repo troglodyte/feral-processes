@@ -100,7 +100,7 @@ fn inspect_on_an_empty_slot_says_so() {
 #[test]
 fn inspect_from_a_programs_slots_measures_it_for_that_program() {
     let mut app = app_with_companions_and_cargo(944, 1, &[("crash_handler", 1)]);
-    let program = app.game.as_mut().unwrap().owned_pets()[0].entity;
+    let program = app.game_mut().unwrap().owned_pets()[0].entity;
     app.pending_equip_program = Some(program);
     app.mode = Mode::CompanionEquip;
     app.menu_selected = 0;
@@ -181,7 +181,7 @@ fn describe_and_inspect_are_the_same_page() {
 #[test]
 fn inspect_on_a_programs_slot_row_reads_what_that_program_wears() {
     let mut app = app_with_companions_and_cargo(948, 1, &[("crash_handler", 1)]);
-    let program = app.game.as_mut().unwrap().owned_pets()[0].entity;
+    let program = app.game_mut().unwrap().owned_pets()[0].entity;
     app.pending_equip_program = Some(program);
     app.mode = Mode::CompanionEquip;
     app.menu_selected = 0;
@@ -213,7 +213,7 @@ fn inspect_on_a_programs_slot_row_reads_what_that_program_wears() {
 #[test]
 fn the_inspect_view_carries_the_copys_absolute_rating() {
     let mut app = app_with_companions_and_cargo(945, 1, &[("shim_blade", 1)]);
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     let copy = feral_processes_engine::items::GearCopy::plain("shim_blade".into());
     let program = game.owned_pets()[0].entity;
 

@@ -767,7 +767,7 @@ pub fn draw(app: &mut App, fx: &mut Fx, painter: &Painter, reveal: bool, shortcu
         // Full-pane rather than a popup over the corridor: the whole point
         // is seeing the frame's shape at once, and a map you have to peer
         // around the first-person view to read is not that.
-        Mode::FrameMap => match app.game.as_ref().and_then(|g| g.frame_map()) {
+        Mode::FrameMap => match app.game().and_then(|g| g.frame_map()) {
             Some(view) => {
                 draw_frame_map(&view, painter, painter.screen_w(), painter.screen_h(), &m)
             }
@@ -788,8 +788,7 @@ pub fn draw(app: &mut App, fx: &mut Fx, painter: &Painter, reveal: bool, shortcu
         Mode::WorldMap => {
             let view = app.world_map();
             let pointing = app
-                .game
-                .as_mut()
+                .game_mut()
                 .and_then(|g| g.compass_bearing())
                 .map(|r| r.target);
             match view {
@@ -811,10 +810,7 @@ pub fn draw(app: &mut App, fx: &mut Fx, painter: &Painter, reveal: bool, shortcu
         // picking a cell you have never walked to means seeing the whole
         // frame at once.
         Mode::FieldRoutineCell => {
-            match (
-                app.game.as_ref().and_then(|g| g.frame_map()),
-                app.field_cursor,
-            ) {
+            match (app.game().and_then(|g| g.frame_map()), app.field_cursor) {
                 (Some(view), Some(cursor)) => draw_frame_map_cursor(
                     &view,
                     cursor,
@@ -1056,12 +1052,12 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         perk_previews: &perk_previews,
     };
     // The row's two holdings and the amount the basket is asking for, taken
-    // here because `game` below borrows `&mut app.game` and these read the
+    // here because `game` below borrows `app.game_mut()` and these read the
     // rest of the `App`. The screen projects the holdings against the amount
     // rather than drawing the two ceilings: `App::put_available` is what the
     // *keys* clamp against and never something the player reads.
     // Cloned out for `transfer_entries`' reason: the screen reads `App`,
-    // and `game` below borrows `&mut app.game`. It is one Depot's rows, so
+    // and `game` below borrows `app.game_mut()`. It is one Depot's rows, so
     // the clone is the item catalogue once per frame rather than per row.
     let depot_filter = match app.mode {
         Mode::DepotFilter => app.depot_filter.clone(),
@@ -1104,7 +1100,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
             .enumerate()
             .filter_map(|(row, entry)| {
                 let amount = app.basket_amounts.get(row).copied().unwrap_or(0);
-                let game = app.game.as_ref()?;
+                let game = app.game()?;
                 Some(match entry {
                     TransferEntry::Item(r) => (
                         game.item_name(&r.item).to_string(),
@@ -1128,7 +1124,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
     };
     // The wagon's view, and each row's basket cell beside it. Taken here for
     // `transfer_entries`' reason — `App::caravan_ceiling` takes `&self`, so
-    // it cannot run once `game` below holds `&mut app.game` — and computed
+    // it cannot run once `game` below holds `app.game_mut()` — and computed
     // through app-core rather than here, so the figure the screen draws is
     // the figure the keys clamp against.
     let trader_absence = match app.mode {
@@ -1136,22 +1132,18 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         _ => None,
     };
     let caravan = match app.mode {
-        Mode::Caravan => app
-            .game
-            .as_mut()
-            .and_then(|g| g.caravan_view())
-            .map(|view| {
-                let cells = (0..view.offers.len() + view.sells.len())
-                    .map(|row| {
-                        (
-                            app.caravan_amounts.get(row).copied().unwrap_or(0),
-                            app.caravan_ceiling(&view, row),
-                        )
-                    })
-                    .collect();
-                let purse = app.caravan_purse_after(&view);
-                CaravanBasket { view, cells, purse }
-            }),
+        Mode::Caravan => app.game_mut().and_then(|g| g.caravan_view()).map(|view| {
+            let cells = (0..view.offers.len() + view.sells.len())
+                .map(|row| {
+                    (
+                        app.caravan_amounts.get(row).copied().unwrap_or(0),
+                        app.caravan_ceiling(&view, row),
+                    )
+                })
+                .collect();
+            let purse = app.caravan_purse_after(&view);
+            CaravanBasket { view, cells, purse }
+        }),
         _ => None,
     };
     // The settlement's own shelf, and each row's basket cell beside it —
@@ -1160,8 +1152,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
     // app.game`.
     let settlement_market = match app.mode {
         Mode::SettlementMarket => app.pending_settlement.and_then(|key| {
-            app.game
-                .as_mut()
+            app.game_mut()
                 .and_then(|g| g.settlement_view(key))
                 .map(|view| {
                     let cells = (0..view.offers.len() + view.sells.len())
@@ -1180,7 +1171,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
     };
     // The hub's sortie list, `settlement_market`'s reason one rung up:
     // `App::dispatch_sites`/`dispatch_trip_reports` take `&mut self`,
-    // so they have to run before `game` below takes `&mut app.game`.
+    // so they have to run before `game` below takes `app.game_mut()`.
     let dispatch_sections = match app.mode {
         Mode::Dispatch => app.dispatch_sites(),
         _ => None,
@@ -1207,7 +1198,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
     };
     // What the program picker is about to spend a program on. An upgrade's
     // structure is named off `App::upgradeable_structures`, which takes
-    // `&mut self` and so cannot run once `game` below holds `&mut app.game`.
+    // `&mut self` and so cannot run once `game` below holds `app.game_mut()`.
     let build_commit = match app.mode {
         Mode::BuildProgram => build_commit(app),
         _ => None,
@@ -1217,7 +1208,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
     // be split at the call.
     let craft_quantity = app.craft_quantity();
     // `App::outpost_post_candidates` takes `&self`, `sortie_squad_candidates`'s
-    // own reason for running before `game` below takes `&mut app.game`.
+    // own reason for running before `game` below takes `app.game_mut()`.
     let outpost_post_candidates = match app.mode {
         Mode::OutpostPost => app.outpost_post_candidates(),
         _ => Vec::new(),
@@ -1247,7 +1238,9 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
             .collect(),
         _ => Vec::new(),
     };
-    let Some(game) = &mut app.game else { return };
+    let Some(game) = app.run.as_mut().map(|run| &mut run.game) else {
+        return;
+    };
     // The Workbench's build pages: the parts on the left, what they make
     // on the right.
     let split_rows = hub_frame.as_ref().and_then(|_| match app.mode {

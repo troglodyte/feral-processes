@@ -16,7 +16,7 @@ impl App {
             self.close_screen();
             return;
         }
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         // Underground the four keys are read in view space and describe a
         // cell, because `Position` is pinned to the surface entrance tile
         // down there and a scan of it would report the base as lying that
@@ -130,8 +130,7 @@ impl App {
         if key == GameKey::Char('B')
             && let Some(bay) = self.pending_structure_manifest
             && self
-                .game
-                .as_ref()
+                .game()
                 .is_some_and(|g| super::breeding::bay_has_room(g, bay))
         {
             self.pending_structure_manifest = None;
@@ -162,7 +161,7 @@ impl App {
         let Some(entity) = self.held_structure() else {
             return;
         };
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         // The entry's entity, not a re-look by direction: that lookup matches
         // only a structure's anchor tile, so a wide one touched elsewhere is
         // "nothing there".
@@ -225,15 +224,14 @@ impl App {
             // board and trading at it are two questions.
             GameKey::Char('M') => {
                 let reachable = self.pending_settlement.is_some_and(|key| {
-                    self.game
-                        .as_mut()
+                    self.game_mut()
                         .is_some_and(|game| game.settlement_view(key).is_some())
                 });
                 if !reachable {
                     self.refuse(WALK_TO_TRADE);
                     return;
                 }
-                if let (Some(key), Some(game)) = (self.pending_settlement, self.game.as_mut()) {
+                if let (Some(key), Some(game)) = (self.pending_settlement, self.game_mut()) {
                     game.record_shelf_seen(key);
                 }
                 self.settlement_amounts.clear();
@@ -244,8 +242,7 @@ impl App {
             // which the screen would draw as a board with nothing on it.
             GameKey::Char('J') => {
                 let reachable = self.pending_settlement.is_some_and(|key| {
-                    self.game
-                        .as_mut()
+                    self.game_mut()
                         .is_some_and(|game| game.settlement_board(key).is_some())
                 });
                 if !reachable {
@@ -264,7 +261,7 @@ impl App {
                 let Some(key) = self.pending_settlement else {
                     return;
                 };
-                let outcome = match &mut self.game {
+                let outcome = match self.game_mut() {
                     Some(game) => game.request_program_gift(key),
                     None => return,
                 };
@@ -277,7 +274,7 @@ impl App {
                 let Some(key) = self.pending_settlement else {
                     return;
                 };
-                let outcome = match &mut self.game {
+                let outcome = match self.game_mut() {
                     Some(game) => game.travel_to_anchor(key),
                     None => return,
                 };
@@ -305,8 +302,7 @@ impl App {
     /// in here: it is not yours to page to, and paging away from it would be
     /// a one-way trip.
     pub fn manifest_subjects(&mut self) -> Vec<Entity> {
-        self.game
-            .as_mut()
+        self.game_mut()
             .map(|game| game.manifest_subjects())
             .unwrap_or_default()
     }
@@ -415,7 +411,7 @@ impl App {
     fn fit_manifest_tab(&mut self) {
         let owned = self
             .pending_manifest
-            .is_some_and(|e| self.game.as_ref().is_some_and(|g| g.is_owned_program(e)));
+            .is_some_and(|e| self.game().is_some_and(|g| g.is_owned_program(e)));
         let has_face = match self.manifest_tab {
             ManifestTab::Stats => true,
             ManifestTab::Social | ManifestTab::Talk => owned,
@@ -428,8 +424,7 @@ impl App {
 
     /// Whether the sheet is the player's own, the one face `L` answers on.
     pub fn manifest_is_own(&self) -> bool {
-        self.game
-            .as_ref()
+        self.game()
             .is_some_and(|g| self.pending_manifest == Some(g.player_entity()))
     }
 
@@ -448,7 +443,7 @@ impl App {
     fn manifest_faces(&self) -> Vec<ManifestTab> {
         let owned = self
             .pending_manifest
-            .is_some_and(|e| self.game.as_ref().is_some_and(|g| g.is_owned_program(e)));
+            .is_some_and(|e| self.game().is_some_and(|g| g.is_owned_program(e)));
         if owned {
             vec![ManifestTab::Stats, ManifestTab::Social, ManifestTab::Talk]
         } else if self.manifest_is_own() {
@@ -476,7 +471,7 @@ impl App {
     /// seated program. `H` and `S` are not bound on anyone else.
     fn pointed_program(&self) -> Option<(Entity, ProgramPoints)> {
         let entity = self.pending_manifest?;
-        match self.game.as_ref()?.manifest(entity)?.subject {
+        match self.game()?.manifest(entity)?.subject {
             ManifestSubject::Program(p) => p.points.map(|points| (entity, points)),
             ManifestSubject::Player(_) => None,
         }
@@ -488,7 +483,7 @@ impl App {
         let Some((program, points)) = self.pointed_program() else {
             return;
         };
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         match game.set_hold_points(program, !points.holding) {
             Ok(()) => self.status_line = None,
             Err(why) => self.refuse(format!("Cannot change that: {why:?}.")),
@@ -512,8 +507,7 @@ impl App {
     /// Esc comes back here, so the sheet stays `pending_manifest`'s.
     fn open_manifest_memories(&mut self) {
         let subject = self.pending_manifest.filter(|&e| {
-            self.game
-                .as_ref()
+            self.game()
                 .and_then(|g| g.manifest(e))
                 .is_some_and(|v| v.remembers())
         });
@@ -557,7 +551,7 @@ impl App {
     fn start_watching(&mut self) {
         let watchable = self
             .pending_manifest
-            .zip(self.game.as_ref())
+            .zip(self.game())
             .is_some_and(|(e, g)| g.watch_position(e).is_some());
         if !watchable {
             self.refuse(
@@ -584,7 +578,7 @@ impl App {
     /// of them; nothing here restates any.
     pub fn watch_center(&mut self) -> Option<(i32, i32)> {
         let entity = self.watching?;
-        let at = self.game.as_ref()?.watch_position(entity);
+        let at = self.game()?.watch_position(entity);
         if at.is_none() {
             self.watching = None;
         }
@@ -626,8 +620,7 @@ impl App {
     /// so their indices agree only by luck.
     fn roster_row_of(&mut self, entity: Option<Entity>) -> Option<usize> {
         let entity = entity?;
-        self.game
-            .as_mut()?
+        self.game_mut()?
             .owned_pets()
             .iter()
             .position(|p| p.entity == entity)

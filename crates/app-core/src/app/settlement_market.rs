@@ -98,8 +98,7 @@ impl App {
             return;
         };
         let Some(view) = self
-            .game
-            .as_mut()
+            .game_mut()
             .and_then(|g| g.settlement_view(settlement_key))
         else {
             // The party stepped off the settlement's tile, or it never
@@ -188,7 +187,7 @@ impl App {
                 None => {}
             }
         }
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let outcome = game.commit_settlement_basket(key, sells, buys);
         let committed = outcome.is_ok();
         match outcome {
@@ -213,8 +212,7 @@ impl App {
             return;
         }
         if self
-            .game
-            .as_mut()
+            .game_mut()
             .is_some_and(|g| g.settlement_view(key).is_none())
         {
             self.settlement_amounts.clear();

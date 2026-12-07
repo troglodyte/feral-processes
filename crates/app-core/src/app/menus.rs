@@ -3,6 +3,7 @@
 //! module, `app/creation.rs`.
 
 use crate::app::building::{OUT_OF_BASE, Roster};
+use crate::run::{game_of, game_of_mut};
 use crate::*;
 
 impl App {
@@ -237,8 +238,7 @@ impl App {
         // position, so counting anything the renderer doesn't draw would let
         // it run off the end of the list.
         let rows = self
-            .game
-            .as_ref()
+            .game()
             .map(|g| g.message_history(MESSAGE_LOG_CAP).len())
             .unwrap_or(0);
         self.scroll(key, rows);
@@ -250,7 +250,7 @@ impl App {
     /// Everything else goes through `selected_index` like an ordinary menu.
     pub(crate) fn handle_alerts_key(&mut self, key: GameKey) {
         if matches!(key, GameKey::Char('x') | GameKey::Char('d')) {
-            let Some(game) = self.game.as_mut() else {
+            let Some(game) = game_of_mut(&mut self.run) else {
                 return;
             };
             let len = game.alerts().len();
@@ -264,7 +264,7 @@ impl App {
             self.menu_selected = self.menu_selected.min(len.saturating_sub(2));
             return;
         }
-        let rows = self.game.as_ref().map(|g| g.alerts().len()).unwrap_or(0);
+        let rows = game_of(&self.run).map(|g| g.alerts().len()).unwrap_or(0);
         let _ = self.selected_index(key, rows);
     }
 
@@ -283,12 +283,11 @@ impl App {
             return;
         }
         let rows = self
-            .game
-            .as_mut()
+            .game_mut()
             .map(|g| g.compass_targets())
             .unwrap_or_default();
         if key == GameKey::Char('X') {
-            if let Some(game) = self.game.as_mut() {
+            if let Some(game) = game_of_mut(&mut self.run) {
                 game.set_compass_bearing(None);
             }
             return;
@@ -299,7 +298,7 @@ impl App {
         let Some(target) = rows.get(idx).map(|r| r.target.clone()) else {
             return;
         };
-        if let Some(game) = self.game.as_mut() {
+        if let Some(game) = game_of_mut(&mut self.run) {
             game.set_compass_bearing(Some(target));
         }
     }
@@ -309,7 +308,7 @@ impl App {
     /// acts where the other two read-only views don't. Every row takes a
     /// worker (`roster_rows`), so the only refusal is the locale.
     pub(crate) fn handle_structures_key(&mut self, key: GameKey) {
-        let Some(roster) = self.game.as_mut().map(Roster::of) else {
+        let Some(roster) = game_of_mut(&mut self.run).map(Roster::of) else {
             return;
         };
         let Some(idx) = self.selected_index(key, roster.rows.len()) else {
@@ -319,7 +318,7 @@ impl App {
         // refused at the keypress underground rather than opening on rows
         // that are mostly dead ends — the roster itself still reads fine from
         // anywhere.
-        if self.game.as_ref().is_some_and(|g| g.is_underground()) {
+        if game_of(&self.run).is_some_and(|g| g.is_underground()) {
             self.refuse(OUT_OF_BASE);
             return;
         }

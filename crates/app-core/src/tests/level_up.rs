@@ -18,14 +18,14 @@ use crate::*;
 fn weaken_every_wild(app: &mut App, hp: i32) {
     let assets_dir = test_assets_dir();
     let path = scratch_path("level_up_weaken", 0);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let mut data = save::load_from_file(&path).unwrap();
     for creature in data.creatures.iter_mut().filter(|c| !c.tamed) {
         creature.hp = hp;
         creature.max_hp = hp;
     }
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
 }
 
@@ -43,11 +43,11 @@ fn weaken_every_wild(app: &mut App, hp: i32) {
 fn about_to_level(app: &mut App) {
     let assets_dir = test_assets_dir();
     let path = scratch_path("level_up_xp", 0);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let mut data = save::load_from_file(&path).unwrap();
     data.player.xp = xp_for_level(data.player.level).saturating_sub(1);
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
 }
 
@@ -60,7 +60,7 @@ fn app_about_to_level(seed: u32) -> App {
         let mut app = test_app(probe);
         weaken_every_wild(&mut app, 1);
         about_to_level(&mut app);
-        let game = app.game.as_mut().unwrap();
+        let game = app.game_mut().unwrap();
         let player = game.player_status().position;
         let target = game
             .view_entities(12, 12)
@@ -97,10 +97,7 @@ fn win_it_and_leave_results(app: &mut App) {
 
 fn queue(app: &mut App, kind: NotificationKind) {
     assert!(
-        app.game
-            .as_mut()
-            .expect("a fixture with a game")
-            .notify(kind),
+        app.game_mut().expect("a fixture with a game").notify(kind),
         "an Always notification queues every time"
     );
 }
@@ -110,7 +107,7 @@ fn queue(app: &mut App, kind: NotificationKind) {
 #[test]
 fn levelling_in_a_fight_then_leaving_results_opens_the_page() {
     let mut app = app_about_to_level(9501);
-    let starting_level = app.game.as_ref().unwrap().player_status().level;
+    let starting_level = app.game().unwrap().player_status().level;
 
     win_it_and_leave_results(&mut app);
 
@@ -199,7 +196,7 @@ fn an_arena_session_never_opens_the_page() {
     save::save_to_file(&path, &data).unwrap();
 
     let mut app = test_app(9505);
-    app.game = None;
+    app.set_game_for_test(None);
     app.mode = Mode::MainMenu;
     app.arena_enabled = true;
     app.handle_key(GameKey::Char('r'));
@@ -245,7 +242,7 @@ fn an_arena_session_never_opens_the_page() {
     );
     assert!(app.pending_level_up.is_none());
     assert!(
-        app.game.as_mut().unwrap().take_level_up_report().is_none(),
+        app.game_mut().unwrap().take_level_up_report().is_none(),
         "a staged fight must not level the player"
     );
 
@@ -261,11 +258,11 @@ fn allocation_row(app: &App, id: &str) -> usize {
 }
 
 fn stat_points(app: &App) -> u32 {
-    app.game.as_ref().unwrap().player_status().stat_points
+    app.game().unwrap().player_status().stat_points
 }
 
 fn attribute(app: &App, id: &str) -> i32 {
-    let game = app.game.as_ref().unwrap();
+    let game = app.game().unwrap();
     game.attributes_of(game.player_entity())
         .get(&id.into())
         .unwrap()
@@ -393,7 +390,7 @@ fn the_preview_equals_what_the_commit_delivers() {
         .expect("Parity feeds Max HP");
 
     app.handle_key(GameKey::Enter);
-    let max_hp = app.game.as_ref().unwrap().player_status().max_hp;
+    let max_hp = app.game().unwrap().player_status().max_hp;
     assert_eq!(after, max_hp as f32);
 }
 
@@ -405,12 +402,12 @@ fn the_preview_carries_what_perks_and_gear_add() {
     let assets_dir = test_assets_dir();
     let mut app = test_app(9511);
     let path = scratch_path("points_preview_bonus", 9511);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let mut data = save::load_from_file(&path).unwrap();
     data.player.bought_stats.atk = 7;
     data.player.stat_points = STAT_POINTS_PER_LEVEL;
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
 
     open_via_menu(&mut app, 'p', "Perks");
@@ -426,7 +423,7 @@ fn the_preview_carries_what_perks_and_gear_add() {
         .into_iter()
         .find(|(stat, _, _)| *stat == feral_processes_engine::attributes::DerivedStat::Atk)
         .expect("Amplitude feeds Atk");
-    let hud = |app: &App| app.game.as_ref().unwrap().player_status().atk as f32;
+    let hud = |app: &App| app.game().unwrap().player_status().atk as f32;
     assert_eq!(before, hud(&app));
 
     app.handle_key(GameKey::Enter);
@@ -440,12 +437,12 @@ fn the_preview_carries_what_perks_and_gear_add() {
 fn the_preview_carries_held_phase_keys() {
     let mut app = test_app(9512);
     let path = scratch_path("points_preview_keys", 9512);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let mut data = save::load_from_file(&path).unwrap();
     data.player.phase_keys.held = 0b10_0000_0001;
     data.player.stat_points = STAT_POINTS_PER_LEVEL;
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &test_assets_dir()).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &test_assets_dir()).unwrap()));
     let _ = std::fs::remove_file(&path);
 
     open_via_menu(&mut app, 'p', "Perks");
@@ -461,7 +458,7 @@ fn the_preview_carries_held_phase_keys() {
         .into_iter()
         .find(|(stat, _, _)| *stat == feral_processes_engine::attributes::DerivedStat::MaxHp)
         .expect("Parity feeds Max HP");
-    let max_hp = |app: &App| app.game.as_ref().unwrap().player_status().max_hp as f32;
+    let max_hp = |app: &App| app.game().unwrap().player_status().max_hp as f32;
     assert_eq!(before, max_hp(&app));
 
     app.handle_key(GameKey::Enter);
@@ -474,7 +471,7 @@ fn open_own_manifest(app: &mut App) {
     app.mode = Mode::Playing;
     open_via_menu(app, 'p', "Read a manifest");
     assert_eq!(app.mode, Mode::Manifest, "{:?}", app.status_line);
-    let player = app.game.as_ref().unwrap().player_entity();
+    let player = app.game().unwrap().player_entity();
     assert_eq!(app.pending_manifest, Some(player));
 }
 
@@ -484,12 +481,12 @@ fn open_own_manifest(app: &mut App) {
 fn set_banked_points(app: &mut App, stat: u32, perk: u32) {
     let assets_dir = test_assets_dir();
     let path = scratch_path("level_up_spent", 0);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let mut data = save::load_from_file(&path).unwrap();
     data.player.stat_points = stat;
     data.player.perk_points = perk;
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
 }
 
@@ -607,7 +604,7 @@ fn l_on_a_programs_sheet_does_nothing() {
     assert!(app.level_up_reopenable());
 
     app.handle_key(GameKey::Right);
-    let player = app.game.as_ref().unwrap().player_entity();
+    let player = app.game().unwrap().player_entity();
     assert_ne!(app.pending_manifest, Some(player));
     app.handle_key(GameKey::Char('L'));
 

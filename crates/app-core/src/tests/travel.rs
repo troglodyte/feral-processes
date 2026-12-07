@@ -14,7 +14,7 @@ fn ticks_of(app: &mut App, n: u32) {
 }
 
 fn player_pos(app: &App) -> (i32, i32) {
-    app.game.as_ref().unwrap().player_status().position
+    app.game().unwrap().player_status().position
 }
 
 /// A click on open ground sets a `Tile` goal and spends nothing yet — the
@@ -24,7 +24,7 @@ fn travel_to_a_tile_queues_a_travel_and_moves_nothing_yet() {
     let mut app = test_app(2701);
     clear_the_area_around_player(&mut app);
     let start = player_pos(&app);
-    let start_tick = app.game.as_ref().unwrap().current_tick();
+    let start_tick = app.game().unwrap().current_tick();
 
     app.travel_to(start.0 + 3, start.1);
 
@@ -36,7 +36,7 @@ fn travel_to_a_tile_queues_a_travel_and_moves_nothing_yet() {
     );
     assert_eq!(player_pos(&app), start, "travel_to moved the player itself");
     assert_eq!(
-        app.game.as_ref().unwrap().current_tick(),
+        app.game().unwrap().current_tick(),
         start_tick,
         "travel_to spent a tick itself"
     );
@@ -139,7 +139,7 @@ fn a_travel_toward_a_hostile_ends_in_a_fight() {
     ticks_of(&mut app, 10);
 
     assert!(
-        app.game.as_ref().unwrap().has_active_battle(),
+        app.game().unwrap().has_active_battle(),
         "walking up to a hostile must fight it, the way bumping it does"
     );
     assert_eq!(
@@ -221,7 +221,7 @@ fn a_travel_set_while_paused_waits_for_the_clock() {
     clear_the_area_around_player(&mut app);
     app.paused = true;
     let start = player_pos(&app);
-    let start_tick = app.game.as_ref().unwrap().current_tick();
+    let start_tick = app.game().unwrap().current_tick();
 
     app.travel_to(start.0 + 3, start.1);
     assert!(app.walk.is_some(), "test premise: a travel is pending");
@@ -233,7 +233,7 @@ fn a_travel_set_while_paused_waits_for_the_clock() {
         "a paused travel must not move the party"
     );
     assert_eq!(
-        app.game.as_ref().unwrap().current_tick(),
+        app.game().unwrap().current_tick(),
         start_tick,
         "a paused travel must not spend a tick"
     );
@@ -259,7 +259,7 @@ fn a_travel_set_while_paused_waits_for_the_clock() {
 fn install_game_clears_a_pending_walk() {
     let mut source = test_app(2711);
     let path = scratch_path("install_clears_walk", 2711);
-    source.game.as_mut().unwrap().save(&path).unwrap();
+    source.game_mut().unwrap().save(&path).unwrap();
 
     let mut app = test_app(2711);
     clear_the_area_around_player(&mut app);
@@ -283,7 +283,7 @@ fn install_game_clears_a_pending_walk() {
 fn install_game_clears_owed_drag() {
     let mut app = test_app(2711);
     let path = scratch_path("install_clears_drag", 2711);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
 
     app.drag_ticks_owed = 3;
 
@@ -342,7 +342,7 @@ fn a_toward_step_that_makes_no_progress_clears_the_walk() {
     let mut app = test_app(2713);
     found_the_base(&mut app);
     let path = scratch_path("stalled_toward", 2713);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
 
     let mut data = save::load_from_file(&path).unwrap();
     stand_save_on_field(&mut data, -4, 0);
@@ -352,14 +352,14 @@ fn a_toward_step_that_makes_no_progress_clears_the_walk() {
     }
     data.structures.push(structure_save("portal", 2, 0));
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &test_assets_dir()).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &test_assets_dir()).unwrap()));
     let _ = std::fs::remove_file(&path);
 
     app.travel_to(4, 0);
     ticks_of(&mut app, 8);
 
     assert_eq!(
-        app.game.as_ref().unwrap().field_pos(),
+        app.game().unwrap().field_pos(),
         Some((1, 0)),
         "the party must have stalled one cell short of the portal, never having landed on it"
     );

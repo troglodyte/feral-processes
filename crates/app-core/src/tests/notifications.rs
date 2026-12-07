@@ -6,10 +6,7 @@ use crate::*;
 
 fn queue(app: &mut App, kind: feral_processes_engine::notifications::NotificationKind) {
     assert!(
-        app.game
-            .as_mut()
-            .expect("a fixture with a game")
-            .notify(kind),
+        app.game_mut().expect("a fixture with a game").notify(kind),
         "an Always notification queues every time"
     );
 }
@@ -135,8 +132,7 @@ fn only_the_map_gives_up_the_screen() {
 #[test]
 fn founding_the_base_opens_the_tutorial() {
     let mut app = test_app(9104);
-    app.game
-        .as_mut()
+    app.game_mut()
         .unwrap()
         .place_structure("home", 0, 0, None)
         .unwrap();
@@ -176,7 +172,7 @@ mod ftue_keys {
     /// A guidance popup on screen, over a fresh profile file.
     fn on_a_guidance_popup(seed: u32) -> App {
         let mut app = test_app(seed);
-        let game = app.game.as_mut().expect("a fixture with a game");
+        let game = app.game_mut().expect("a fixture with a game");
         assert!(game.ftue(FtueTrigger::Event(FtueEvent::FirstRaid)));
         app.handle_key(GameKey::Char('.'));
         assert_eq!(app.mode, Mode::Notification);
@@ -189,8 +185,7 @@ mod ftue_keys {
         app.handle_key(GameKey::Char('d'));
         assert_eq!(app.mode, Mode::Playing);
         assert!(
-            app.game
-                .as_ref()
+            app.game()
                 .unwrap()
                 .profile()
                 .ftue
@@ -207,14 +202,11 @@ mod ftue_keys {
         let mut app = on_a_guidance_popup(9112);
         app.handle_key(GameKey::Char('T'));
         assert_eq!(app.mode, Mode::Playing);
-        assert!(!app.game.as_ref().unwrap().guidance_enabled());
+        assert!(!app.game().unwrap().guidance_enabled());
         let (disk, _) = Profile::load(&app.profile_path);
         assert!(!disk.ftue.enabled);
         // A later earn flushes the engine's copy over the app's.
-        app.game
-            .as_mut()
-            .unwrap()
-            .ftue_never("event:first_town_raid");
+        app.game_mut().unwrap().ftue_never("event:first_town_raid");
         app.after_tick();
         let (disk, _) = Profile::load(&app.profile_path);
         assert!(!disk.ftue.enabled);
@@ -234,7 +226,7 @@ mod ftue_keys {
         app.handle_key(GameKey::Char('d'));
         app.handle_key(GameKey::Char('t'));
         assert_eq!(app.mode, Mode::Notification);
-        assert!(app.game.as_ref().unwrap().guidance_enabled());
+        assert!(app.game().unwrap().guidance_enabled());
     }
 }
 
@@ -252,8 +244,8 @@ mod focused {
         for _ in 0..4 {
             app.handle_key(GameKey::Char('.'));
         }
-        let staff = app.game.as_ref().unwrap().base_staff()[0];
-        let game = app.game.as_mut().unwrap();
+        let staff = app.game().unwrap().base_staff()[0];
+        let game = app.game_mut().unwrap();
         assert!(game.notify_with(
             NotificationKind::ProgramDecompiled,
             NotifyArgs {
@@ -297,8 +289,7 @@ mod focused {
         let (disk, _) = feral_processes_engine::achievements::Profile::load(&app.profile_path);
         assert_eq!(disk.notifications_never, ["milestone_program_decompiled"]);
         assert!(
-            !app.game
-                .as_mut()
+            !app.game_mut()
                 .unwrap()
                 .notify(NotificationKind::ProgramDecompiled)
         );
@@ -308,19 +299,12 @@ mod focused {
     fn d_on_a_guidance_popup_still_goes_to_the_ftue_path() {
         // Covered in full by `ftue_keys`; this pins that it files no kind.
         let mut app = test_app(9204);
-        let game = app.game.as_mut().unwrap();
+        let game = app.game_mut().unwrap();
         assert!(game.ftue(feral_processes_engine::ftue::FtueTrigger::Event(
             feral_processes_engine::ftue::FtueEvent::FirstRaid
         )));
         app.handle_key(GameKey::Char('.'));
         app.handle_key(GameKey::Char('d'));
-        assert!(
-            app.game
-                .as_ref()
-                .unwrap()
-                .profile()
-                .notifications_never
-                .is_empty()
-        );
+        assert!(app.game().unwrap().profile().notifications_never.is_empty());
     }
 }

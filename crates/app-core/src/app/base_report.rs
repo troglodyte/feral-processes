@@ -99,7 +99,7 @@ impl HubKind for BaseReport {
     /// while the `[c]` hub is open, whose own Breed page is the same mode:
     /// a mode names one hub, so only one may offer it at a time.
     fn pages(&self, app: &App) -> Vec<HubPage> {
-        let flags = app.game.as_ref().map(|g| g.base_report_flags());
+        let flags = app.game().map(|g| g.base_report_flags());
         let mut pages: Vec<HubPage> = BASE_REPORT_PAGES
             .iter()
             .enumerate()
@@ -110,10 +110,7 @@ impl HubKind for BaseReport {
                 ..fixed.page()
             })
             .collect();
-        let bay_stands = app
-            .game
-            .as_ref()
-            .is_some_and(|g| g.base_breeding_bay().is_some());
+        let bay_stands = app.game().is_some_and(|g| g.base_breeding_bay().is_some());
         if bay_stands {
             let alerts = pages
                 .iter()
@@ -124,7 +121,7 @@ impl HubKind for BaseReport {
         pages[0].section = Some(BASE_SECTION);
         // `broker_reach` and not `contract_board`: this runs every frame,
         // and the board rolls every template before it can answer.
-        let jobs = app.game.as_ref().is_some_and(|g| {
+        let jobs = app.game().is_some_and(|g| {
             g.broker_reach() != BrokerReach::NoBroker || !g.active_contracts().is_empty()
         });
         if jobs {
@@ -194,7 +191,7 @@ impl App {
     /// is the scroll position. The row counts are the engine reports the
     /// renderer draws, so the cursor cannot run past what is shown.
     pub(crate) fn handle_staff_key(&mut self, key: GameKey) {
-        let Some(game) = self.game.as_ref() else {
+        let Some(game) = self.game() else {
             return;
         };
         let rows = match self.mode {
@@ -212,7 +209,7 @@ impl App {
     /// unselectable, so app-core owns a count it can derive without knowing
     /// the renderer's line shape.
     pub(crate) fn handle_base_list_key(&mut self, key: GameKey) {
-        let Some(game) = self.game.as_ref() else {
+        let Some(game) = self.game() else {
             return;
         };
         let rows = match self.mode {

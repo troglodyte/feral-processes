@@ -68,7 +68,7 @@ fn the_mine_label_says_when_mining_is_on() {
     let mut app = app_in_base(5102);
     assert_eq!(label(&app, "n").as_deref(), Some("mine"));
     app.handle_key(GameKey::Char('n'));
-    assert!(app.game.as_ref().unwrap().mining());
+    assert!(app.game().unwrap().mining());
     assert_eq!(label(&app, "n").as_deref(), Some("mine (on)"));
 }
 
@@ -101,7 +101,7 @@ fn watching_a_program_takes_over_the_bar() {
     for _ in 0..4 {
         app.handle_key(GameKey::Char('.'));
     }
-    let staff = app.game.as_ref().unwrap().base_staff()[0];
+    let staff = app.game().unwrap().base_staff()[0];
     app.watching = Some(staff);
     assert!(app.watch_center().is_some(), "fixture is not watching");
 
@@ -123,7 +123,7 @@ fn a_popup_over_a_watched_map_does_not_offer_to_stop_watching() {
     for _ in 0..4 {
         app.handle_key(GameKey::Char('.'));
     }
-    let staff = app.game.as_ref().unwrap().base_staff()[0];
+    let staff = app.game().unwrap().base_staff()[0];
     app.watching = Some(staff);
     assert!(app.watch_center().is_some(), "fixture is not watching");
 
@@ -140,7 +140,7 @@ fn a_popup_over_a_watched_map_does_not_offer_to_stop_watching() {
 fn a_walk_in_progress_takes_over_the_bar() {
     let mut app = test_app(5106);
     clear_the_area_around_player(&mut app);
-    let (x, y) = app.game.as_ref().unwrap().player_status().position;
+    let (x, y) = app.game().unwrap().player_status().position;
     app.paused = true;
     app.travel_to(x + 3, y);
 

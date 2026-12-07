@@ -5,8 +5,7 @@ use super::support::*;
 use crate::*;
 
 fn facing(app: &App) -> String {
-    app.game
-        .as_ref()
+    app.game()
         .unwrap()
         .stack_view()
         .unwrap()
@@ -16,13 +15,13 @@ fn facing(app: &App) -> String {
 }
 
 fn cell(app: &App) -> (i32, i32) {
-    app.game.as_ref().unwrap().stack_view().unwrap().position
+    app.game().unwrap().stack_view().unwrap().position
 }
 
 #[test]
 fn the_fixture_actually_puts_the_party_underground() {
     let app = app_underground(303);
-    let game = app.game.as_ref().unwrap();
+    let game = app.game().unwrap();
     assert!(game.is_underground());
     assert!(game.stack_view().is_some());
 }
@@ -186,7 +185,7 @@ fn g_opens_the_map_underground_and_any_key_closes_it() {
     app.handle_key(GameKey::Char('g'));
     assert_eq!(app.mode, Mode::FrameMap);
     assert!(
-        app.game.as_ref().unwrap().frame_map().is_some(),
+        app.game().unwrap().frame_map().is_some(),
         "the map screen must have a map to draw"
     );
 
@@ -200,12 +199,12 @@ fn g_opens_the_map_underground_and_any_key_closes_it() {
 #[test]
 fn opening_the_map_costs_no_time() {
     let mut app = app_underground(808);
-    let before = app.game.as_ref().unwrap().player_status().position;
-    let ticks = app.game.as_ref().unwrap().message_log(200).len();
+    let before = app.game().unwrap().player_status().position;
+    let ticks = app.game().unwrap().message_log(200).len();
 
     app.handle_key(GameKey::Char('g'));
 
-    let game = app.game.as_ref().unwrap();
+    let game = app.game().unwrap();
     assert_eq!(game.player_status().position, before);
     assert_eq!(
         game.message_log(200).len(),
@@ -220,12 +219,12 @@ fn opening_the_map_costs_no_time() {
 #[test]
 fn g_opens_the_world_map_on_the_surface() {
     let mut app = test_app(909);
-    let ticks = app.game.as_ref().unwrap().message_log(200).len();
+    let ticks = app.game().unwrap().message_log(200).len();
 
     app.handle_key(GameKey::Char('g'));
 
     assert_eq!(app.mode, Mode::WorldMap);
-    assert_eq!(app.game.as_ref().unwrap().message_log(200).len(), ticks);
+    assert_eq!(app.game().unwrap().message_log(200).len(), ticks);
 }
 
 #[test]
@@ -233,7 +232,7 @@ fn taking_the_link_up_from_depth_one_surfaces() {
     let mut app = app_underground(505);
     // The fixture lands the party on the entry cell, which is the way out.
     app.handle_key(GameKey::Char('<'));
-    let game = app.game.as_ref().unwrap();
+    let game = app.game().unwrap();
     assert!(!game.is_underground());
     assert!(game.stack_view().is_none());
 }
@@ -242,7 +241,7 @@ fn taking_the_link_up_from_depth_one_surfaces() {
 fn surfacing_hands_movement_back_to_the_zone_map() {
     let mut app = app_underground(506);
     app.handle_key(GameKey::Char('<'));
-    let before = app.game.as_ref().unwrap().player_status().position;
+    let before = app.game().unwrap().player_status().position;
 
     // A step *or* a bump into a wild program: both are the zone map
     // answering, and which one the party gets is decided by whether the
@@ -254,8 +253,7 @@ fn surfacing_hands_movement_back_to_the_zone_map() {
     // `Position` pinned to the entrance and starting no surface battle.
     for key in [GameKey::Right, GameKey::Down, GameKey::Left, GameKey::Up] {
         walk(&mut app, key);
-        if app.game.as_ref().unwrap().player_status().position != before || app.mode == Mode::Battle
-        {
+        if app.game().unwrap().player_status().position != before || app.mode == Mode::Battle {
             return;
         }
     }
@@ -272,7 +270,7 @@ fn surfacing_hands_movement_back_to_the_zone_map() {
 fn descending_from_the_entry_cell_refuses_instead_of_surfacing() {
     let mut app = app_underground(505);
     app.handle_key(GameKey::Char('>'));
-    let game = app.game.as_ref().unwrap();
+    let game = app.game().unwrap();
     assert!(
         game.is_underground(),
         "'>' on a way *up* must not take it — that is what '<' is for"
@@ -288,7 +286,7 @@ fn descending_from_the_entry_cell_refuses_instead_of_surfacing() {
 #[test]
 fn the_view_names_the_key_that_takes_the_link() {
     let app = app_underground(505);
-    let view = app.game.as_ref().unwrap().stack_view().unwrap();
+    let view = app.game().unwrap().stack_view().unwrap();
     let standing = view.standing_on.expect("the entry cell is the way out");
     assert!(
         standing.contains("[<]"),
@@ -299,7 +297,7 @@ fn the_view_names_the_key_that_takes_the_link() {
 #[test]
 fn links_available_reports_only_what_the_cell_underfoot_offers() {
     let app = app_underground(505);
-    let (down, up) = app.game.as_ref().unwrap().links_available();
+    let (down, up) = app.game().unwrap().links_available();
     assert!(up, "the entry cell is a way up");
     assert!(!down, "and is not also a way down");
 }
@@ -314,11 +312,11 @@ fn an_encounter_underground_opens_the_battle_screen() {
     for i in 0..600 {
         if app.mode == Mode::Battle {
             assert!(
-                app.game.as_ref().unwrap().has_active_battle(),
+                app.game().unwrap().has_active_battle(),
                 "Mode::Battle without a battle behind it"
             );
             assert!(
-                app.game.as_ref().unwrap().is_underground(),
+                app.game().unwrap().is_underground(),
                 "the fight should happen where the party is standing"
             );
             return;
@@ -368,12 +366,12 @@ fn o_reaches_adopt_orphan_underground() {
 #[test]
 fn shift_z_listens_underground_and_costs_a_turn() {
     let mut app = app_underground(505);
-    let before = app.game.as_ref().unwrap().current_tick();
+    let before = app.game().unwrap().current_tick();
 
     app.handle_key(GameKey::Char('Z'));
 
     assert_eq!(app.mode, Mode::Playing, "'Z' must not open a screen");
-    let game = app.game.as_ref().unwrap();
+    let game = app.game().unwrap();
     assert!(
         game.current_tick() > before,
         "listening should have advanced the world"
@@ -391,13 +389,13 @@ fn shift_z_listens_underground_and_costs_a_turn() {
 #[test]
 fn shift_z_on_the_surface_does_nothing() {
     let mut app = test_app(505);
-    let before = app.game.as_ref().unwrap().current_tick();
+    let before = app.game().unwrap().current_tick();
 
     app.handle_key(GameKey::Char('Z'));
 
     assert_eq!(app.mode, Mode::Playing);
     assert_eq!(
-        app.game.as_ref().unwrap().current_tick(),
+        app.game().unwrap().current_tick(),
         before,
         "listening above ground spent a turn"
     );
@@ -435,8 +433,7 @@ fn x_underground_opens_a_cell_description() {
 
 /// The charge a rest is bought with, out of the player's pack.
 fn held(app: &App, item: &str) -> u32 {
-    app.game
-        .as_ref()
+    app.game()
         .unwrap()
         .player_status()
         .inventory
@@ -463,7 +460,7 @@ fn r_rests_underground_and_burns_an_outlet() {
 
     app.handle_key(GameKey::Char('r'));
 
-    let game = app.game.as_ref().unwrap();
+    let game = app.game().unwrap();
     assert_eq!(
         held(&app, feral_processes_engine::items::ids::OUTLET),
         before - 1,
@@ -491,11 +488,11 @@ fn r_underground_with_no_charge_is_refused_and_spends_nothing() {
     );
     let (x_before, y_before) = cell(&app);
     let facing_before = facing(&app);
-    let lines_before = app.game.as_ref().unwrap().message_log(50).len();
+    let lines_before = app.game().unwrap().message_log(50).len();
 
     app.handle_key(GameKey::Char('r'));
 
-    let game = app.game.as_ref().unwrap();
+    let game = app.game().unwrap();
     // The load-bearing assertion: a dead key that never reaches
     // `Game::rest` and a real refusal both leave the pack untouched and the
     // party where it stood, so those alone would pass whether `r` is bound
@@ -542,7 +539,7 @@ fn e_restores_power_underground_and_burns_a_power_cell() {
 
     app.handle_key(GameKey::Char('e'));
 
-    let game = app.game.as_ref().unwrap();
+    let game = app.game().unwrap();
     assert_eq!(
         held(&app, feral_processes_engine::items::ids::POWER_CELL),
         before - 1,

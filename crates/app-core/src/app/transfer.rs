@@ -2,6 +2,7 @@
 //! goes. Everything between them — the key table, the cursor, the two
 //! ceilings — is `app/basket.rs`.
 
+use crate::run::{game_of, game_of_mut};
 use crate::*;
 
 impl App {
@@ -40,7 +41,9 @@ impl App {
     /// programs alone. A structure that is not a rack carries no carrier
     /// rows: the pack's downed programs have nowhere to go there.
     pub(crate) fn open_transfer_for(&mut self, at: TransferAt) {
-        let Some(game) = &self.game else { return };
+        let Some(game) = game_of(&self.run) else {
+            return;
+        };
         let rack_room = match at {
             TransferAt::Structure(e) => game.rack_room_open(e),
             TransferAt::PackOnly => 0,
@@ -75,7 +78,7 @@ impl App {
     pub(crate) fn commit_transfer(&mut self) {
         let basket = self.basket_request();
         if !basket.is_empty()
-            && let Some(game) = &mut self.game
+            && let Some(game) = game_of_mut(&mut self.run)
         {
             match self.transfer_source {
                 TransferSource::Base(at) => {

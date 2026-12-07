@@ -3,6 +3,7 @@
 //! `after_world_action` drains (`playing.rs`'s `Visit::Outpost` arm), and
 //! every figure on the page comes from `Game::outpost_report`.
 
+use crate::run::{game_of, game_of_mut};
 use crate::*;
 use feral_processes_engine::tuning::OUTPOST_NAME_MAX;
 
@@ -21,14 +22,14 @@ impl App {
     /// tile's own record vanished, which nothing yet does to it).
     pub fn outpost_report(&mut self) -> Option<OutpostReport> {
         let tile = self.pending_outpost?;
-        self.game.as_mut()?.outpost_report(tile)
+        game_of_mut(&mut self.run)?.outpost_report(tile)
     }
 
     /// Every base-staff program `Mode::OutpostPost` offers — `Game::
     /// base_staff` already excludes outpost crew, so this list never
     /// includes a program already posted somewhere.
     pub fn outpost_post_candidates(&self) -> Vec<OutpostPostRow> {
-        let Some(game) = &self.game else {
+        let Some(game) = game_of(&self.run) else {
             return Vec::new();
         };
         game.base_staff()
@@ -56,7 +57,9 @@ impl App {
             // Opens the transfer picker, take side only — the outpost's
             // own door onto `Mode::Transfer` (design correction 11).
             GameKey::Char('C') => {
-                let Some(game) = &mut self.game else { return };
+                let Some(game) = game_of_mut(&mut self.run) else {
+                    return;
+                };
                 let rows = game.outpost_transfer_offer(tile);
                 if rows.is_empty() {
                     self.refuse("There's nothing standing at this outpost to take.");
@@ -77,7 +80,9 @@ impl App {
             }
             // `[U]` recalls the highlighted crew row.
             GameKey::Char('U') => {
-                let Some(game) = &mut self.game else { return };
+                let Some(game) = game_of_mut(&mut self.run) else {
+                    return;
+                };
                 let crew = game.outpost_crew(tile);
                 let Some(&entity) = crew.get(self.menu_selected) else {
                     self.refuse("Select a crew row to recall.");
@@ -89,7 +94,9 @@ impl App {
             GameKey::Char('N') => self.open_outpost_name(tile, false),
             // `[R]` repairs — design spec §8.
             GameKey::Char('R') => {
-                let Some(game) = &mut self.game else { return };
+                let Some(game) = game_of_mut(&mut self.run) else {
+                    return;
+                };
                 let outcome = game.repair_outpost(tile);
                 self.report(outcome);
             }
@@ -100,7 +107,9 @@ impl App {
     /// Opens the name field holding the outpost's current name. From the
     /// site page the tab is remembered so Enter and Esc come back to it.
     pub(crate) fn open_outpost_name(&mut self, tile: (i32, i32), from_hub: bool) {
-        let Some(game) = &self.game else { return };
+        let Some(game) = game_of(&self.run) else {
+            return;
+        };
         let name = game.outpost_destination_name(tile);
         self.outpost_name.set(name);
         self.pending_outpost = Some(tile);
@@ -123,7 +132,9 @@ impl App {
                 self.leave_site_screen(Mode::OutpostVisit);
             }
             GameKey::Enter => {
-                let Some(game) = &mut self.game else { return };
+                let Some(game) = game_of_mut(&mut self.run) else {
+                    return;
+                };
                 match game.rename_outpost(tile, self.outpost_name.as_str()) {
                     Ok(()) => {
                         self.status_line = None;
@@ -158,7 +169,9 @@ impl App {
                     return;
                 };
                 let entity = row.entity;
-                let Some(game) = &mut self.game else { return };
+                let Some(game) = game_of_mut(&mut self.run) else {
+                    return;
+                };
                 match game.post_to_outpost(tile, entity) {
                     Ok(()) => {
                         self.status_line = None;

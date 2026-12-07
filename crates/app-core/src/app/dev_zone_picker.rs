@@ -9,8 +9,7 @@ impl App {
     /// Every row: the zone number. The popup windows itself around
     /// `menu_selected`.
     pub fn dev_zone_rows(&self) -> Vec<u32> {
-        self.game
-            .as_ref()
+        self.game()
             .map(|g| g.dev_warp_targets())
             .unwrap_or_default()
     }
@@ -20,13 +19,13 @@ impl App {
             self.close_dev_picker();
             return;
         }
-        let Some(zones) = self.game.as_ref().map(|g| g.dev_warp_targets()) else {
+        let Some(zones) = self.game().map(|g| g.dev_warp_targets()) else {
             return;
         };
         let Some(idx) = self.selected_index(key, zones.len()) else {
             return;
         };
-        let Some(game) = self.game.as_mut() else {
+        let Some(game) = self.game_mut() else {
             return;
         };
         match game.dev_warp_to_zone(zones[idx]) {

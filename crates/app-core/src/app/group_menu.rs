@@ -43,8 +43,7 @@ const PROGRAM_ROWS: &[GroupEntry] = &[
         // — the research alone, no structure and no locality change, so this
         // is a second term on the same closure rather than a new row.
         available: |app| {
-            app.game
-                .as_mut()
+            app.game_mut()
                 .is_some_and(|g| g.owned_pets().len() >= 2 && g.fusion_unlocked())
         },
     },
@@ -56,8 +55,7 @@ const PROGRAM_ROWS: &[GroupEntry] = &[
         label: "Refactor a program",
         target: Mode::Refactor,
         available: |app| {
-            app.game
-                .as_mut()
+            app.game_mut()
                 .is_some_and(|g| !g.owned_pets().is_empty() && !g.companion_upgrades().is_empty())
         },
     },
@@ -68,11 +66,7 @@ const PROGRAM_ROWS: &[GroupEntry] = &[
         // spend. Not `base_only`, like the refactor row above it.
         label: "Develop a program",
         target: Mode::Develop,
-        available: |app| {
-            app.game
-                .as_mut()
-                .is_some_and(|g| !g.owned_pets().is_empty())
-        },
+        available: |app| app.game_mut().is_some_and(|g| !g.owned_pets().is_empty()),
     },
 ];
 
@@ -81,19 +75,14 @@ const ROUTINE_ROWS: &[GroupEntry] = &[
         label: "Install a routine",
         target: Mode::RoutineTarget,
         available: |app| {
-            app.game
-                .as_mut()
+            app.game_mut()
                 .is_some_and(|g| !g.routine_holders().is_empty())
         },
     },
     GroupEntry {
         label: "Extract a routine",
         target: Mode::Extract,
-        available: |app| {
-            app.game
-                .as_mut()
-                .is_some_and(|g| !g.owned_pets().is_empty())
-        },
+        available: |app| app.game_mut().is_some_and(|g| !g.owned_pets().is_empty()),
     },
 ];
 

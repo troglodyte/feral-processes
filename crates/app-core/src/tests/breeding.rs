@@ -5,7 +5,7 @@ use crate::*;
 
 fn seeds(app: &mut App) -> u32 {
     let path = scratch_path("breeding_seeds", 0);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let data = feral_processes_engine::save::load_from_file(&path).unwrap();
     let _ = std::fs::remove_file(&path);
     data.player
@@ -36,8 +36,7 @@ fn a_lowercase_b_does_not_open_it() {
 fn b_on_a_sheet_that_is_not_a_bay_just_closes_it() {
     let mut app = app_inside_a_small_base_with_programs(8103, false, 0);
     let node = app
-        .game
-        .as_mut()
+        .game_mut()
         .unwrap()
         .structure_report()
         .into_iter()
@@ -57,8 +56,7 @@ fn a_resting_program_is_refused_with_the_engines_reason() {
     open_the_bay_sheet(&mut app);
     app.handle_key(GameKey::Char('B'));
     let resting = app
-        .game
-        .as_mut()
+        .game_mut()
         .unwrap()
         .owned_pets()
         .iter()
@@ -71,7 +69,7 @@ fn a_resting_program_is_refused_with_the_engines_reason() {
 }
 
 fn app_first_resting(app: &mut App) -> Entity {
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     game.owned_pets()
         .into_iter()
         .map(|p| p.entity)
@@ -119,7 +117,7 @@ fn confirming_breeds_and_consumes_the_seed() {
         "back on the base report's Breed page"
     );
     assert_eq!(seeds(&mut app), 0);
-    let slots = app.game.as_mut().unwrap().incubations(bay);
+    let slots = app.game_mut().unwrap().incubations(bay);
     let child = slots[0].child.as_ref().expect("the slot is reserved");
     assert_eq!(
         child.when(),
@@ -179,7 +177,7 @@ fn breeding_from_the_base_report_stays_on_its_page() {
     assert_eq!(app.mode, Mode::Breed);
     assert!(matches!(app.hub_at(), Some((Hub::Base, ..))));
     assert_eq!(seeds(&mut app), 0);
-    let slots = app.game.as_mut().unwrap().incubations(bay);
+    let slots = app.game_mut().unwrap().incubations(bay);
     assert!(slots[0].child.is_some());
 }
 

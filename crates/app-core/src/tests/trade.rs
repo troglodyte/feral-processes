@@ -14,8 +14,7 @@ fn open_the_trading_post(app: &mut App) {
 }
 
 fn held(app: &App, item: &str) -> u32 {
-    app.game
-        .as_ref()
+    app.game()
         .unwrap()
         .player_status()
         .inventory
@@ -31,7 +30,7 @@ fn held(app: &App, item: &str) -> u32 {
 fn sell_is_offered_from_the_inventory_only_with_a_trading_post_in_range() {
     let keys = |app: &mut App| -> Vec<char> {
         let item = ItemId::from(ids::CORE_FRAGMENT);
-        let game = app.game.as_mut().unwrap();
+        let game = app.game_mut().unwrap();
         inventory_item_actions(game, &item)
             .into_iter()
             .map(|(k, _)| k)
@@ -138,7 +137,7 @@ fn selling_a_program_lands_back_on_the_traders_list() {
     let mut app = app_at_a_trading_post(923, &[(ids::CREDITS, 4)]);
     open_the_trading_post(&mut app);
     let structure = app.pending_trade_structure.unwrap();
-    let programs = app.game.as_mut().unwrap().program_sale_options(structure);
+    let programs = app.game_mut().unwrap().program_sale_options(structure);
     assert_eq!(programs.len(), 1, "the fixture owns exactly one program");
 
     app.pending_trade_program = Some(programs[0].clone());
@@ -276,8 +275,7 @@ fn capital_b_buys_one_unit_from_the_highlighted_row() {
     open_the_trading_post(&mut app);
     let structure = app.pending_trade_structure.unwrap();
     let buy = app
-        .game
-        .as_mut()
+        .game_mut()
         .unwrap()
         .trade_options(structure)
         .unwrap()
@@ -326,7 +324,7 @@ fn capital_s_on_a_program_row_still_asks_for_confirmation() {
     let mut app = app_at_a_trading_post(942, &[]);
     open_the_trading_post(&mut app);
     let structure = app.pending_trade_structure.unwrap();
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     // Programs are the last rows; with an empty pack and an untouched
     // shelf, everything before them is the trader's own buy list.
     let first_program_row = game.trade_options(structure).unwrap().buy.len();
@@ -342,8 +340,7 @@ fn capital_s_on_a_program_row_still_asks_for_confirmation() {
     );
     let structure = app.pending_trade_structure.unwrap();
     assert_eq!(
-        app.game
-            .as_mut()
+        app.game_mut()
             .unwrap()
             .program_sale_options(structure)
             .len(),
@@ -393,7 +390,7 @@ fn capital_s_in_the_inventory_needs_a_trader_in_range() {
 fn capital_s_on_the_currency_is_refused_by_the_engine() {
     let mut app = app_at_a_trading_post(947, &[(ids::CREDITS, 4), (ids::CORE_FRAGMENT, 5)]);
     open_hub_screen(&mut app, Mode::Inventory);
-    let inventory = app.game.as_ref().unwrap().player_status().inventory;
+    let inventory = app.game().unwrap().player_status().inventory;
     let row = inventory
         .iter()
         .position(|r| r.copy.item.as_str() == ids::CREDITS)

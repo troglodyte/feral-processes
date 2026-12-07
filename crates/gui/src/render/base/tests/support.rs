@@ -87,10 +87,10 @@ pub(crate) fn playing_app() -> feral_processes_app_core::App {
         root.join("dev-arenas"),
         tmp.join("telemetry.jsonl"),
     );
-    app.game = Some(
+    app.set_game_for_test(Some(
         Game::new(7, DifficultyMode::Forgiving, &test_assets())
             .expect("the shipped assets must load"),
-    );
+    ));
     app
 }
 
@@ -101,8 +101,7 @@ pub(crate) fn playing_app() -> feral_processes_app_core::App {
 /// `draw_playing_base` runs, since `terrain_row` needs `&mut Game`.
 pub(super) fn ground_label(app: &mut feral_processes_app_core::App) -> String {
     let row = app
-        .game
-        .as_mut()
+        .game_mut()
         .and_then(|g| g.terrain_row())
         .expect("a fresh surface game has ground for the border to read");
     hud::map_frame::ground_pieces(&row)[0].0.clone()

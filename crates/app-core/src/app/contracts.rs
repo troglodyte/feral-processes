@@ -36,7 +36,7 @@ impl App {
     /// with the handler and row 2 would act on a different contract from the
     /// one under the highlight.
     pub fn contract_sections(&mut self) -> (Vec<ContractRow>, Vec<ContractRow>) {
-        let Some(game) = &mut self.game else {
+        let Some(game) = self.game_mut() else {
             return (Vec::new(), Vec::new());
         };
         let offers = game.contract_board().unwrap_or_default();
@@ -52,8 +52,7 @@ impl App {
     /// exactly the two things `Game::broker_reach` exists to keep from
     /// drifting apart.
     pub fn broker_reach(&mut self) -> BrokerReach {
-        self.game
-            .as_mut()
+        self.game_mut()
             .map(|game| game.broker_reach())
             .unwrap_or(BrokerReach::NoBroker)
     }
@@ -71,7 +70,7 @@ impl App {
             self.refuse(TUTORIAL_REFUSAL);
             return;
         }
-        if let Some(game) = &mut self.game {
+        if let Some(game) = self.game_mut() {
             game.abandon_contract(&contract.id);
         }
         self.status_line = None;
@@ -100,7 +99,7 @@ impl App {
         let Some(row) = self.selected_index(key, rows) else {
             return;
         };
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let outcome = if held {
             // Picking one you hold hands over a delivery. Nothing else on
             // this tab is an action a held contract needs: the other

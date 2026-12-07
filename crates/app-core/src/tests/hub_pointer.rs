@@ -349,10 +349,10 @@ fn a_click_on_a_tree_node_selects_it_and_a_second_click_works_it() {
     click(&mut app, PointerHit::Row(1));
     assert!(!app.hub_on_rail);
     assert_eq!(app.menu_selected, 1);
-    let before = app.game.as_ref().unwrap().active_research_progress();
+    let before = app.game().unwrap().active_research_progress();
     click(&mut app, PointerHit::Row(1));
     assert_eq!(app.menu_selected, 1);
-    let after = app.game.as_ref().unwrap().active_research_progress();
+    let after = app.game().unwrap().active_research_progress();
     assert!(
         before != after || app.status_line.is_some() || app.mode != Mode::Research,
         "the second click worked the node (Enter), whatever it answered"

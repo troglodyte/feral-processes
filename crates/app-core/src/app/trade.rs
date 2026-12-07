@@ -123,7 +123,7 @@ impl App {
             self.mode = self.abandoned_trade_mode_from_picker();
             return;
         }
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let structures: Vec<_> = game
             .view_entities(MENU_SCAN_RADIUS, MENU_SCAN_RADIUS)
             .into_iter()
@@ -160,7 +160,7 @@ impl App {
             return;
         };
         let filter = self.filter_text().to_owned();
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let Some(trade) = game.trade_options(structure) else {
             self.mode = Mode::Playing;
             return;
@@ -267,7 +267,7 @@ impl App {
     /// rules itself would be a second copy of them, and the copy that
     /// drifts is the one nobody runs.
     pub(crate) fn execute_trade(&mut self, structure: Entity, choice: TradeChoice, qty: u32) {
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let result = match choice {
             TradeChoice::Sell(copy) => game.sell_item(structure, copy, qty),
             TradeChoice::Buy(item) => game.buy_item(structure, item, qty),
@@ -301,7 +301,7 @@ impl App {
             self.mode = Mode::Playing;
             return;
         };
-        if let Some(game) = &mut self.game {
+        if let Some(game) = self.game_mut() {
             let outcome = game.sell_companion(structure, option.entity);
             self.report(outcome);
         }

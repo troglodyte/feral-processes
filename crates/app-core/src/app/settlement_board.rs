@@ -22,7 +22,7 @@ impl App {
         let Some(key) = self.pending_settlement else {
             return (Vec::new(), Vec::new());
         };
-        let Some(game) = &mut self.game else {
+        let Some(game) = self.game_mut() else {
             return (Vec::new(), Vec::new());
         };
         let offers = game.settlement_board(key).unwrap_or_default();
@@ -63,13 +63,13 @@ impl App {
         match contract_row(idx, active.len(), offers.len()) {
             Some(ContractScreenRow::Offer(row)) => {
                 let id = offers[row].id.clone();
-                let Some(game) = &mut self.game else { return };
+                let Some(game) = self.game_mut() else { return };
                 let outcome = game.accept_contract(&id, Some(town)).map_err(refusal_line);
                 self.report(outcome);
             }
             Some(ContractScreenRow::Active(row)) => {
                 let id = active[row].id.clone();
-                let Some(game) = &mut self.game else { return };
+                let Some(game) = self.game_mut() else { return };
                 let outcome = game
                     .deliver_to_contract(&id, Some(town))
                     .map(|_| ())

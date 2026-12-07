@@ -16,7 +16,7 @@ use crate::*;
 /// test in flight. `App::new` stays the only reader of the variable.
 fn app_with_arena(seed: u32) -> App {
     let mut app = test_app(seed);
-    app.game = None;
+    app.set_game_for_test(None);
     app.mode = Mode::MainMenu;
     app.arena_enabled = true;
     app
@@ -138,7 +138,7 @@ fn the_arena_needs_no_running_game() {
     // The screen hangs off the main menu, where `App::game` is `None` — so
     // anything it reads has to come from somewhere other than a `Game`.
     let mut app = app_with_arena(5);
-    assert!(app.game.is_none());
+    assert!(app.game().is_none());
 
     app.handle_key(GameKey::Char('r'));
 
@@ -150,7 +150,7 @@ fn an_arena_fight_opens_the_battle_screen() {
     let app = app_fighting(10, scenario(6, 1, &[("glitch", 1)], 1));
 
     assert_eq!(app.mode, Mode::Battle, "{:?}", app.status_line);
-    assert!(app.game.as_ref().unwrap().has_active_battle());
+    assert!(app.game().unwrap().has_active_battle());
     assert_eq!(rounds_seen(&app), 0, "nobody has acted yet");
 }
 
@@ -640,7 +640,7 @@ fn the_picker_lists_species_without_a_running_game() {
     // The whole reason the catalogue exists: the screen hangs off the main
     // menu, where there is no `Game` to ask for `species_defs()`.
     let mut app = app_building(40, scenario(1, 1, &[("glitch", 1)], 0));
-    assert!(app.game.is_none());
+    assert!(app.game().is_none());
 
     open_pick(&mut app, ArenaRowKind::AddOpponent);
 

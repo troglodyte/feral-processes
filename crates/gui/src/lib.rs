@@ -459,7 +459,7 @@ fn sync_drawn_icon(
     mut images: ResMut<Assets<Image>>,
     mut textures: ResMut<EguiUserTextures>,
 ) {
-    let icon = match &frontend.app.game {
+    let icon = match frontend.app.game() {
         Some(game) => game.player_icon(),
         None => frontend.app.creation_choice().icon.as_ref(),
     };
@@ -672,8 +672,8 @@ fn frame(
     // Effects are drained every frame whether or not they'll be drawn,
     // so a disabled `Fx` can't leave the engine's queue at its cap.
     let in_battle = fx_in_fight(&fe.app);
-    let at_home = fe.app.game.as_ref().is_some_and(|g| g.on_base_floor());
-    let (cues, last_log) = match &mut fe.app.game {
+    let at_home = fe.app.game().is_some_and(|g| g.on_base_floor());
+    let (cues, last_log) = match fe.app.game_mut() {
         Some(game) => (FrameCues::take(game), game.message_log(1).pop()),
         None => (FrameCues::default(), None),
     };
@@ -690,7 +690,7 @@ fn frame(
     }
     fe.fx.begin_frame(now, cues, in_battle);
     fe.fx.observe_log(last_log.as_ref());
-    let round = fe.app.game.as_ref().and_then(|g| g.tactical_round());
+    let round = fe.app.game().and_then(|g| g.tactical_round());
     if fe.fx.observe_round(round) {
         sounds.play(&mut commands, SoundEvent::RoundEnd, volume);
     }
@@ -753,7 +753,7 @@ fn frame(
 /// indexes — and that board is exactly the one `in_tactical_battle` says is
 /// still open.
 fn fx_in_fight(app: &App) -> bool {
-    app.mode.is_battle() || app.game.as_ref().is_some_and(|g| g.in_tactical_battle())
+    app.mode.is_battle() || app.game().is_some_and(|g| g.in_tactical_battle())
 }
 
 /// Which cues this frame plays: what `App` queued for the key the player
@@ -1119,7 +1119,7 @@ mod tests {
             };
             game.move_player(target.pos.0 - at.0, target.pos.1 - at.1);
             if game.in_tactical_battle() {
-                app.game = Some(game);
+                app.set_game_for_test(Some(game));
                 app.mode = Mode::TacticalBattle;
                 return app;
             }
@@ -1181,11 +1181,11 @@ mod tests {
             tmp.join(format!("feral_processes_gui_{seed_tag}_arenas")),
             tmp.join(format!("feral_processes_gui_{seed_tag}_telemetry.jsonl")),
         );
-        app.game = Game::new(seed, DifficultyMode::Forgiving, &assets).ok();
+        app.set_game_for_test(Game::new(seed, DifficultyMode::Forgiving, &assets).ok());
         app.mode = Mode::Playing;
 
         let path = tmp.join(format!("feral_processes_gui_{seed_tag}.sav"));
-        app.game.as_mut().unwrap().save(&path).unwrap();
+        app.game_mut().unwrap().save(&path).unwrap();
         let mut data = save::load_from_file(&path).unwrap();
         let spec = FrameSpec {
             world_seed: data.seed,
@@ -1203,7 +1203,7 @@ mod tests {
             entrance: spec.entrance,
         };
         save::save_to_file(&path, &data).unwrap();
-        app.game = Some(Game::load(&path, &assets).unwrap());
+        app.set_game_for_test(Some(Game::load(&path, &assets).unwrap()));
         let _ = std::fs::remove_file(&path);
         (app, spec)
     }
@@ -1249,11 +1249,11 @@ mod tests {
             tmp.join(format!("feral_processes_gui_{seed_tag}_arenas")),
             tmp.join(format!("feral_processes_gui_{seed_tag}_telemetry.jsonl")),
         );
-        app.game = Game::new(seed, DifficultyMode::Forgiving, &assets).ok();
+        app.set_game_for_test(Game::new(seed, DifficultyMode::Forgiving, &assets).ok());
         app.mode = Mode::Playing;
 
         let path = tmp.join(format!("feral_processes_gui_{seed_tag}.sav"));
-        app.game.as_mut().unwrap().save(&path).unwrap();
+        app.game_mut().unwrap().save(&path).unwrap();
         let mut data = save::load_from_file(&path).unwrap();
         data.player
             .inventory
@@ -1264,7 +1264,7 @@ mod tests {
 
         game.place_structure("home", 0, 0, None)
             .expect("the fixture stocked the Home's cost");
-        app.game = Some(game);
+        app.set_game_for_test(Some(game));
         app
     }
 
@@ -1305,7 +1305,7 @@ mod tests {
     /// does, then draw whatever mode the app is now in.
     fn draw_a_frame(app: &mut App, fx: &mut Fx, now: f64) {
         let in_battle = fx_in_fight(app);
-        let (cues, last_log) = match &mut app.game {
+        let (cues, last_log) = match app.game_mut() {
             Some(game) => (FrameCues::take(game), game.message_log(1).pop()),
             None => (FrameCues::default(), None),
         };
@@ -1318,12 +1318,7 @@ mod tests {
     #[test]
     fn a_raid_flash_draws_on_the_base() {
         let mut app = app_in_base(4242);
-        let home = app
-            .game
-            .as_ref()
-            .unwrap()
-            .field_pos()
-            .expect("on the field");
+        let home = app.game().unwrap().field_pos().expect("on the field");
 
         let mut fx = Fx::new();
         fx.begin_frame(
@@ -1436,7 +1431,7 @@ mod tests {
         );
 
         assert!(
-            app.game.as_mut().unwrap().toggle_mining(),
+            app.game_mut().unwrap().toggle_mining(),
             "the fixture starts with the tools away"
         );
         let (_, out) = paint::with_painter(|p| render::draw(&mut app, &mut fx, p, false, false));
@@ -1462,19 +1457,13 @@ mod tests {
         let mut fx = Fx::new();
         draw_a_frame(&mut app, &mut fx, 0.0);
 
-        let before = app
-            .game
-            .as_ref()
-            .unwrap()
-            .frame_map()
-            .expect("a map on frame 1");
+        let before = app.game().unwrap().frame_map().expect("a map on frame 1");
         assert_eq!(before.depth, 1);
 
         app.handle_key(GameKey::Up);
 
         let after = app
-            .game
-            .as_ref()
+            .game()
             .unwrap()
             .frame_map()
             .expect("a map on the frame fallen into");
@@ -1500,18 +1489,12 @@ mod tests {
 
         let mut fx = Fx::new();
         draw_a_frame(&mut app, &mut fx, 0.0);
-        let before = app
-            .game
-            .as_ref()
-            .unwrap()
-            .frame_map()
-            .expect("a map on frame 1");
+        let before = app.game().unwrap().frame_map().expect("a map on frame 1");
 
         app.handle_key(GameKey::Char('>'));
 
         let after = app
-            .game
-            .as_ref()
+            .game()
             .unwrap()
             .frame_map()
             .expect("a map on the frame descended into");

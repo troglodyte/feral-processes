@@ -22,7 +22,7 @@ fn pack_count(app: &App, item: &str) -> u32 {
 }
 
 fn view(app: &App) -> feral_processes_engine::ImplantView {
-    app.game.as_ref().unwrap().implant_view()
+    app.game().unwrap().implant_view()
 }
 
 #[test]

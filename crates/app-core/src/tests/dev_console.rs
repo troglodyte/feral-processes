@@ -103,7 +103,7 @@ fn no_two_console_rows_fire_the_same_action() {
 #[test]
 fn the_tick_trigger_advances_the_world() {
     let mut app = console_app(5);
-    let before = app.game.as_ref().unwrap().player_status().power;
+    let before = app.game().unwrap().player_status().power;
     app.handle_key(GameKey::Char(DEV_CONSOLE_KEY));
     let row = App::dev_console_rows()
         .iter()
@@ -113,7 +113,7 @@ fn the_tick_trigger_advances_the_world() {
 
     app.handle_key(GameKey::Enter);
 
-    let after = app.game.as_ref().unwrap().player_status().power;
+    let after = app.game().unwrap().player_status().power;
     assert!(
         after < before,
         "burning {DEV_CONSOLE_TICKS} cycles should have moved Power: {before} -> {after}"
@@ -126,7 +126,7 @@ fn the_tick_trigger_advances_the_world() {
 fn the_strength_trigger_climbs_the_ladder_and_reports_it() {
     let mut app = console_app(6);
     assert_eq!(
-        app.game.as_ref().unwrap().enemy_strength(),
+        app.game().unwrap().enemy_strength(),
         EnemyStrength::Standard,
         "a run starts on the floor"
     );
@@ -139,7 +139,7 @@ fn the_strength_trigger_climbs_the_ladder_and_reports_it() {
     app.handle_key(GameKey::Enter);
 
     assert_eq!(
-        app.game.as_ref().unwrap().enemy_strength(),
+        app.game().unwrap().enemy_strength(),
         EnemyStrength::Elevated
     );
     let line = app.status_line.clone().expect("a press has to report back");
@@ -165,7 +165,7 @@ fn cycling_past_the_top_returns_to_the_floor() {
     }
 
     assert_eq!(
-        app.game.as_ref().unwrap().enemy_strength(),
+        app.game().unwrap().enemy_strength(),
         EnemyStrength::Standard,
         "a full lap must come back to the floor"
     );
@@ -262,13 +262,13 @@ fn the_free_build_row_toggles_and_its_label_shows_the_state() {
 
     fire_row(&mut app, DevAction::ToggleFreeBuild);
 
-    assert!(app.game.as_ref().unwrap().dev_free_build());
+    assert!(app.game().unwrap().dev_free_build());
     assert!(app.dev_row_label(row).ends_with("(on)"));
     assert_eq!(app.mode, Mode::DevConsole);
     assert!(app.status_line.is_some(), "a toggle has to say what it did");
 
     fire_row_again(&mut app);
-    assert!(!app.game.as_ref().unwrap().dev_free_build());
+    assert!(!app.game().unwrap().dev_free_build());
 }
 
 /// Enter on the row the cursor is already on.
@@ -290,12 +290,12 @@ fn the_other_rows_keep_their_static_label() {
 #[test]
 fn the_companion_row_adopts_one_or_says_why_not() {
     let mut app = console_app(10);
-    let before = app.game.as_mut().unwrap().manifest_roster().len();
+    let before = app.game_mut().unwrap().manifest_roster().len();
 
     fire_row(&mut app, DevAction::SpawnCompanion);
 
     let line = app.status_line.clone().expect("a press has to report back");
-    let after = app.game.as_mut().unwrap().manifest_roster().len();
+    let after = app.game_mut().unwrap().manifest_roster().len();
     if line.ends_with("is yours") {
         assert_eq!(after, before + 1);
     } else {
@@ -326,15 +326,14 @@ mod pickers {
     #[test]
     fn picking_an_item_gives_ten_and_stays_open() {
         let mut app = console_app(12);
-        let (id, _, held) = app.game.as_ref().unwrap().dev_plain_items()[0].clone();
+        let (id, _, held) = app.game().unwrap().dev_plain_items()[0].clone();
         open_item_picker(&mut app);
 
         app.handle_key(GameKey::Enter);
 
         assert_eq!(app.mode, Mode::DevItemPicker);
         let now = app
-            .game
-            .as_ref()
+            .game()
             .unwrap()
             .dev_plain_items()
             .into_iter()
@@ -348,8 +347,7 @@ mod pickers {
     }
 
     fn held_of(app: &App, id: &ItemId) -> u32 {
-        app.game
-            .as_ref()
+        app.game()
             .unwrap()
             .dev_plain_items()
             .into_iter()
@@ -361,7 +359,7 @@ mod pickers {
     #[test]
     fn give_item_enter_gives_the_highlighted_item() {
         let mut app = console_app(13);
-        let items = app.game.as_ref().unwrap().dev_plain_items();
+        let items = app.game().unwrap().dev_plain_items();
         assert!(items.len() > 30, "needs a deep list");
         let (id, _, held) = items[30].clone();
         open_item_picker(&mut app);
@@ -377,7 +375,7 @@ mod pickers {
     #[test]
     fn give_item_up_from_the_top_wraps_to_the_last_item() {
         let mut app = console_app(17);
-        let items = app.game.as_ref().unwrap().dev_plain_items();
+        let items = app.game().unwrap().dev_plain_items();
         let (id, _, held) = items.last().unwrap().clone();
         open_item_picker(&mut app);
         assert_eq!(app.menu_selected, 0);
@@ -391,7 +389,7 @@ mod pickers {
     #[test]
     fn highlight_reaches_the_last_item() {
         let mut app = console_app(18);
-        let total = app.game.as_ref().unwrap().dev_plain_items().len();
+        let total = app.game().unwrap().dev_plain_items().len();
         open_item_picker(&mut app);
         assert_eq!(app.dev_item_rows().len(), total, "every row is offered");
 
@@ -406,21 +404,21 @@ mod pickers {
     #[test]
     fn digits_and_letters_give_nothing_in_the_item_picker() {
         let mut app = console_app(19);
-        let before = app.game.as_ref().unwrap().dev_plain_items();
+        let before = app.game().unwrap().dev_plain_items();
         open_item_picker(&mut app);
 
         for c in ['1', '9', 'a', 'z'] {
             app.handle_key(GameKey::Char(c));
         }
 
-        assert_eq!(app.game.as_ref().unwrap().dev_plain_items(), before);
+        assert_eq!(app.game().unwrap().dev_plain_items(), before);
         assert_eq!(app.menu_selected, 0);
     }
 
     #[test]
     fn the_zone_picker_lists_zones_ahead_and_a_pick_warps_and_closes() {
         let mut app = console_app(14);
-        let targets = app.game.as_ref().unwrap().dev_warp_targets();
+        let targets = app.game().unwrap().dev_warp_targets();
         fire_row(&mut app, DevAction::WarpZone);
         assert_eq!(app.mode, Mode::DevZonePicker);
         assert_eq!(app.dev_zone_rows()[0], targets[0]);
@@ -429,7 +427,7 @@ mod pickers {
 
         assert_ne!(app.mode, Mode::DevZonePicker, "a pick closes the picker");
         assert_eq!(
-            app.game.as_ref().unwrap().dev_warp_targets()[0],
+            app.game().unwrap().dev_warp_targets()[0],
             targets[0] + 1,
             "the breach ran forward one zone"
         );

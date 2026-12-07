@@ -188,11 +188,11 @@ fn the_hot_keys_stayed_on_the_map() {
 #[test]
 fn u_opens_the_compass_and_never_a_way_home() {
     let mut app = test_app(4015);
-    let before = app.game.as_ref().unwrap().current_tick();
+    let before = app.game().unwrap().current_tick();
     app.handle_key(GameKey::Char('u'));
     assert_eq!(app.mode, Mode::Compass);
     assert_eq!(
-        app.game.as_ref().unwrap().current_tick(),
+        app.game().unwrap().current_tick(),
         before,
         "the compass reads; symlink lives in the field-routine list and costs"
     );
@@ -277,11 +277,11 @@ fn esc_clamps_the_parked_row_when_the_page_shrank_under_it() {
     // Every program leaves the party, so the page keeps only "Read a
     // manifest" (the player is still a subject).
     let path = scratch_path("parked_row_shrinks", 4010);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let mut data = feral_processes_engine::save::load_from_file(&path).unwrap();
     data.creatures.retain(|c| !c.tamed);
     feral_processes_engine::save::save_to_file(&path, &data).unwrap();
-    app.game = Game::load(&path, &test_assets_dir()).ok();
+    app.set_game_for_test(Game::load(&path, &test_assets_dir()).ok());
     let _ = std::fs::remove_file(&path);
     let after = app.command_rows(Mode::PartyPrograms).unwrap().len();
     assert!(

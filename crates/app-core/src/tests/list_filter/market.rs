@@ -15,7 +15,7 @@ fn open(credits: u32) -> App {
 }
 
 fn view(app: &mut App) -> StackMarketView {
-    app.game.as_mut().unwrap().stack_market().unwrap()
+    app.game_mut().unwrap().stack_market().unwrap()
 }
 
 /// The leading run of a row name that the filter can be typed from (the

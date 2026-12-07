@@ -200,8 +200,7 @@ impl App {
     fn opening_row(&self) -> usize {
         match self.mode {
             Mode::History => self
-                .game
-                .as_ref()
+                .game()
                 .map(|g| g.message_history(MESSAGE_LOG_CAP).len().saturating_sub(1))
                 .unwrap_or(0),
             // A confirm for something that cannot be taken back opens on its
@@ -482,7 +481,7 @@ impl App {
         // status bar's badge never stay lit over the page they point at.
         if self.mode != mode_before
             && self.mode == Mode::Alerts
-            && let Some(game) = self.game.as_mut()
+            && let Some(game) = self.game_mut()
         {
             game.mark_alerts_read();
         }
@@ -565,7 +564,7 @@ impl App {
     /// wall-clock dependence, and an injected `dt` is what makes the pacing
     /// testable without a sleep.
     pub fn advance_reveal(&mut self, dt: f32) {
-        let Some(game) = &self.game else { return };
+        let Some(game) = self.game() else { return };
         let generation = game.battle_log_generation();
         let lines = game.battle_log();
         let total = lines.len();
@@ -619,7 +618,7 @@ impl App {
     /// of refusals and not of everything the banner has ever said.
     pub(crate) fn refuse(&mut self, msg: impl Into<String>) {
         let msg = msg.into();
-        if let Some(game) = &mut self.game {
+        if let Some(game) = self.game_mut() {
             game.note_refusal(msg.clone());
         }
         self.status_line = Some(msg);
@@ -691,13 +690,13 @@ impl App {
         if self.mode != Mode::Compiling {
             return;
         }
-        if self.game.is_none() {
+        if self.game().is_none() {
             return;
         }
         self.compile_ticks_carry += dt * self.world_speed.ticks_per_second();
         let mut spent_a_tick = false;
         while self.compile_ticks_carry >= 1.0 {
-            let Some(game) = &mut self.game else { break };
+            let Some(game) = self.game_mut() else { break };
             let Some(progress) = game.advance_hand_craft() else {
                 // Nothing in flight — an abort or an interruption elsewhere
                 // (a battle, a game over) already closed the loop and this
@@ -750,7 +749,7 @@ impl App {
     /// the finished round flashes up whole before the new one starts
     /// scrolling.
     fn revealed_count(&self) -> usize {
-        let Some(game) = &self.game else { return 0 };
+        let Some(game) = self.game() else { return 0 };
         if self.reveal.generation != game.battle_log_generation() {
             return 0;
         }
@@ -773,7 +772,7 @@ impl App {
     /// `Mode::BattleResult` outlives `BattleState` and is exactly when the
     /// results are scrolling in.
     fn unrevealed(&self) -> usize {
-        let Some(game) = &self.game else { return 0 };
+        let Some(game) = self.game() else { return 0 };
         if !self.mode.is_battle() {
             return 0;
         }
@@ -807,7 +806,7 @@ impl App {
     /// the player off to a summary page. Gated on the mode rather than on
     /// "no live battle" so a stale roster can never surface on the map.
     pub fn battle_view(&self) -> Option<BattleView> {
-        let game = self.game.as_ref()?;
+        let game = self.game()?;
         if self.mode == Mode::BattleResult {
             return game.battle_result_view();
         }
@@ -819,7 +818,7 @@ impl App {
     /// pane draws the tail of this once it overflows, which is what makes
     /// lines scroll up as new ones arrive.
     pub fn revealed_battle_log(&self) -> Vec<LogEntry> {
-        let Some(game) = &self.game else {
+        let Some(game) = self.game() else {
             return Vec::new();
         };
         battle_rows(&game.battle_log(), self.revealed_count())
@@ -879,7 +878,7 @@ impl App {
     /// reason the history screen's fold does: app-core owns what a read-only
     /// screen's rows *are*, and gui draws them.
     pub fn visible_log(&self, capacity: usize) -> Vec<LogEntry> {
-        let Some(game) = &self.game else {
+        let Some(game) = self.game() else {
             return Vec::new();
         };
         let hidden = self.hidden_log_lines();
@@ -895,7 +894,7 @@ impl App {
     /// header. Counted over the whole log rather than the pane's window: the
     /// point is to say that a channel you stopped watching has traffic in it.
     pub fn filtered_out_log_lines(&self) -> usize {
-        let Some(game) = &self.game else { return 0 };
+        let Some(game) = self.game() else { return 0 };
         filtered_out_count(&game.message_log(MESSAGE_LOG_CAP), self.log_filter)
     }
 
@@ -922,11 +921,10 @@ impl App {
         // `advance_reveal` notices the new generation.
         let start = self.revealed_count();
         let cue = self
-            .game
-            .as_ref()
+            .game()
             .and_then(|game| game.battle_log().get(start..).and_then(loudest_cue));
         if self.mode.is_battle()
-            && let Some(game) = &self.game
+            && let Some(game) = self.game()
             && let Some(skipped) = game.battle_log().get(start..)
         {
             self.pending_impacts
@@ -941,7 +939,7 @@ impl App {
     /// Releases every remaining line at once, silently — see `skip_reveal`
     /// for the half of the skip that makes a sound.
     pub(crate) fn finish_reveal(&mut self) {
-        let Some(game) = &self.game else { return };
+        let Some(game) = self.game() else { return };
         self.reveal = BattleReveal {
             revealed: game.battle_log().len(),
             accumulated: 0.0,
@@ -953,7 +951,7 @@ impl App {
 
     /// Starts this battle's narration over from nothing.
     pub(crate) fn restart_reveal(&mut self) {
-        let generation = self.game.as_ref().map_or(0, |g| g.battle_log_generation());
+        let generation = self.game().map_or(0, |g| g.battle_log_generation());
         self.reveal = BattleReveal {
             generation,
             ..BattleReveal::default()
@@ -975,7 +973,7 @@ impl App {
     ///
     /// Ends in `after_tick` once per call, for `advance_compile`'s reason.
     pub fn update_realtime(&mut self, dt: f32) {
-        if self.mode != Mode::Playing || self.game.is_none() {
+        if self.mode != Mode::Playing || self.game().is_none() {
             self.realtime_ticks_carry = 0.0;
             // A mode left `Playing` since the last call — a fight, a
             // settlement visit, any popup — so whatever the player was
@@ -1021,7 +1019,7 @@ impl App {
             if self.mode == Mode::Playing {
                 self.enter_battle_if_started();
             }
-            let Some(game) = &self.game else { break };
+            let Some(game) = self.game() else { break };
             if game.has_active_battle() || game.is_game_over().is_some() {
                 self.realtime_ticks_carry = 0.0;
             }

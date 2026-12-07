@@ -14,6 +14,7 @@ use crate::app::inventory::{INVENTORY_SLOT_ROWS, inventory_visible};
 use crate::app::stack_market::market_visible;
 use crate::app::tactical::tactical_items_visible;
 use crate::app::trade::trade_visible;
+use crate::run::{game_of, game_of_mut};
 use crate::{App, GameKey, Mode};
 
 /// One screen's filter. `row` is the highlight to restore when the player
@@ -145,7 +146,7 @@ impl App {
 
     /// Where the highlight lands when the filter changes.
     fn first_match_row(&self) -> usize {
-        match (self.mode, &self.game) {
+        match (self.mode, game_of(&self.run)) {
             // The three slot rows are pinned above the items.
             (Mode::Inventory, Some(game)) => {
                 if inventory_visible(game, self.filter_text()).is_empty() {
@@ -164,7 +165,7 @@ impl App {
         let filter = self.filter_text().to_owned();
         let structure = self.pending_trade_structure;
         let at_bench = self.craft_at_bench();
-        let game = self.game.as_mut()?;
+        let game = game_of_mut(&mut self.run)?;
         match self.mode {
             Mode::TradeAction => Some(trade_visible(game, structure?, &filter).total()),
             Mode::StackMarket => {

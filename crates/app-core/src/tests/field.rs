@@ -24,7 +24,7 @@ fn a_whole_party_routine_casts_immediately_and_returns_to_playing() {
     );
     assert_eq!(app.mode, Mode::Playing);
 
-    let buffs = app.game.as_mut().unwrap().active_buffs();
+    let buffs = app.game_mut().unwrap().active_buffs();
     assert!(
         buffs.iter().any(|b| b.name == "field_regen+group"),
         "the buff should now be running"
@@ -53,7 +53,7 @@ fn a_one_ally_routine_opens_the_ally_picker_then_casts_on_the_pick() {
     assert_eq!(app.mode, Mode::Playing);
     assert_eq!(app.pending_field_routine, None);
 
-    let buffs = app.game.as_mut().unwrap().active_buffs();
+    let buffs = app.game_mut().unwrap().active_buffs();
     assert!(
         buffs.iter().any(|b| b.name == "field_mitigation"),
         "the buff should now be running on the player"
@@ -68,7 +68,7 @@ fn escape_backs_out_of_field_routine_without_casting_anything() {
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode, Mode::Playing);
 
-    let buffs = app.game.as_mut().unwrap().active_buffs();
+    let buffs = app.game_mut().unwrap().active_buffs();
     assert!(buffs.is_empty(), "escaping must not have run anything");
 }
 
@@ -87,7 +87,7 @@ fn escape_backs_out_of_the_ally_picker_to_field_routine_without_casting_anything
     );
     assert_eq!(app.pending_field_routine, None);
 
-    let buffs = app.game.as_mut().unwrap().active_buffs();
+    let buffs = app.game_mut().unwrap().active_buffs();
     assert!(buffs.is_empty(), "escaping must not have run anything");
 
     app.handle_key(GameKey::Esc);
@@ -109,7 +109,7 @@ fn an_unaffordable_routine_is_refused_and_does_not_change_mode() {
     );
     assert!(app.status_line.is_some(), "the refusal should be reported");
 
-    let buffs = app.game.as_mut().unwrap().active_buffs();
+    let buffs = app.game_mut().unwrap().active_buffs();
     assert!(buffs.is_empty(), "nothing should have been armed");
 }
 
@@ -139,8 +139,7 @@ fn the_ally_picker_offers_only_the_player_and_the_active_party() {
     // stands in base space, and its `Position` on the open grid is the tile
     // it was beaten on (see `Game::stands_inside_the_base`).
     let owned = app
-        .game
-        .as_mut()
+        .game_mut()
         .unwrap()
         .owned_program_views()
         .into_iter()
@@ -152,8 +151,7 @@ fn the_ally_picker_offers_only_the_player_and_the_active_party() {
     );
 
     let wild = app
-        .game
-        .as_mut()
+        .game_mut()
         .unwrap()
         .view_entities(50, 50)
         .into_iter()
@@ -179,7 +177,7 @@ fn the_ally_picker_offers_only_the_player_and_the_active_party() {
     );
     assert_eq!(app.mode, Mode::Playing);
 
-    let buffs = app.game.as_mut().unwrap().active_buffs();
+    let buffs = app.game_mut().unwrap().active_buffs();
     assert!(
         buffs.iter().any(|b| b.name == "field_mitigation"),
         "the buff should now be running on the player"
@@ -198,7 +196,7 @@ fn only_a_cell_routine_opens_the_cell_picker() {
     assert_eq!(app.pending_field_routine, Some(0));
     assert_eq!(
         app.field_cursor,
-        app.game.as_ref().unwrap().stack_pos_xy(),
+        app.game().unwrap().stack_pos_xy(),
         "the cursor opens on the party's own cell"
     );
 
@@ -216,7 +214,7 @@ fn only_a_cell_routine_opens_the_cell_picker() {
 #[test]
 fn the_cursor_clamps_to_the_frame_bounds() {
     let mut app = app_underground_with_routines(92, &["built:jump"]);
-    let (w, h) = app.game.as_ref().unwrap().frame_bounds().unwrap();
+    let (w, h) = app.game().unwrap().frame_bounds().unwrap();
     app.handle_key(GameKey::Char('a'));
     pick_row(&mut app, 0);
 
@@ -237,7 +235,7 @@ fn the_cursor_clamps_to_the_frame_bounds() {
 #[test]
 fn esc_backs_out_of_the_cell_picker_spending_nothing() {
     let mut app = app_underground_with_routines(93, &["built:jump"]);
-    let before = app.game.as_ref().unwrap().stack_pos_xy();
+    let before = app.game().unwrap().stack_pos_xy();
     app.handle_key(GameKey::Char('a'));
     pick_row(&mut app, 0);
     app.handle_key(GameKey::Right);
@@ -247,7 +245,7 @@ fn esc_backs_out_of_the_cell_picker_spending_nothing() {
     assert_eq!(app.pending_field_routine, None);
     assert_eq!(app.field_cursor, None);
     assert_eq!(
-        app.game.as_ref().unwrap().stack_pos_xy(),
+        app.game().unwrap().stack_pos_xy(),
         before,
         "backing out of the picker moved the party"
     );
@@ -301,7 +299,7 @@ fn capital_a_toggles_auto_recast_on_the_highlighted_row_and_stays() {
         app.status_line.as_deref(),
         Some("Auto-recast on for field_regen+group.")
     );
-    let rows = app.game.as_mut().unwrap().field_routines();
+    let rows = app.game_mut().unwrap().field_routines();
     assert_eq!(rows[0].auto_recast, Some(true));
 
     app.handle_key(GameKey::Char('A'));
@@ -310,7 +308,7 @@ fn capital_a_toggles_auto_recast_on_the_highlighted_row_and_stays() {
         app.status_line.as_deref(),
         Some("Auto-recast off for field_regen+group.")
     );
-    let rows = app.game.as_mut().unwrap().field_routines();
+    let rows = app.game_mut().unwrap().field_routines();
     assert_eq!(rows[0].auto_recast, Some(false));
 }
 

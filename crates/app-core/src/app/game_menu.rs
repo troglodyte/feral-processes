@@ -5,6 +5,7 @@
 //! Every setting lives in `App::profile` and is written to `profile.ron` the
 //! moment it changes; the renderer only reads it.
 
+use crate::run::game_of_mut;
 use crate::*;
 
 /// Percentage points one Left/Right press moves the volume.
@@ -225,7 +226,7 @@ impl App {
         in_run: impl FnOnce(&mut Game),
         out_of_run: impl FnOnce(&mut feral_processes_engine::ftue::FtueGuidance),
     ) {
-        match &mut self.game {
+        match game_of_mut(&mut self.run) {
             Some(game) if self.game_menu_in_run => {
                 in_run(game);
                 self.flush_profile_writes();
@@ -252,7 +253,7 @@ impl App {
     /// that does not work. A failed write costs the setting's persistence
     /// and nothing else.
     fn commit_settings(&mut self) {
-        if let Some(game) = &mut self.game {
+        if let Some(game) = game_of_mut(&mut self.run) {
             game.set_tactical_battles(self.profile.tactical_battles);
         }
         if let Err(e) = self.profile.save(&self.profile_path) {

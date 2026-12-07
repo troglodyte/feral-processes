@@ -12,7 +12,7 @@ fn app_at_the_frontier(seed: u32) -> App {
 }
 
 fn tick(app: &App) -> u64 {
-    app.game.as_ref().unwrap().current_tick()
+    app.game().unwrap().current_tick()
 }
 
 /// `m`, `P`, then a one-cell box on the cell west of the party.
@@ -31,13 +31,13 @@ fn plot_label(app: &App) -> Option<String> {
 }
 
 fn tiles(app: &App) -> Vec<feral_processes_engine::views::FarmTileView> {
-    app.game.as_ref().unwrap().farm_tiles()
+    app.game().unwrap().farm_tiles()
 }
 
 #[test]
 fn p_toggles_the_plot_tool_and_a_box_marks_a_plot() {
     let mut app = app_at_the_frontier(6001);
-    let marks_before = app.game.as_ref().unwrap().marked_cells();
+    let marks_before = app.game().unwrap().marked_cells();
     app.handle_key(GameKey::Char('m'));
     app.handle_key(GameKey::Char('P'));
     assert_eq!(plot_label(&app).as_deref(), Some("plot (on)"));
@@ -45,7 +45,7 @@ fn p_toggles_the_plot_tool_and_a_box_marks_a_plot() {
         app.handle_key(GameKey::Char(k));
     }
     assert!(!tiles(&app).is_empty());
-    assert_eq!(app.game.as_ref().unwrap().marked_cells(), marks_before);
+    assert_eq!(app.game().unwrap().marked_cells(), marks_before);
     app.handle_key(GameKey::Char('P'));
     assert_eq!(plot_label(&app).as_deref(), Some("plot"));
 }
@@ -111,8 +111,8 @@ fn the_picker_opens_on_the_current_recipe() {
 #[test]
 fn c_aims_at_a_plot_from_any_side_holding_one_of_its_tiles() {
     let mut app = app_at_the_frontier(6006);
-    let (px, py) = app.game.as_ref().unwrap().field_pos().unwrap();
-    let game = app.game.as_mut().unwrap();
+    let (px, py) = app.game().unwrap().field_pos().unwrap();
+    let game = app.game_mut().unwrap();
     // One box over the party's own cell, the cell west and the cell north,
     // so the plot sits on two sides; a second plot south makes `[c]` ask.
     game.toggle_plot_box((px - 1, py - 1), (px, py));
@@ -181,5 +181,5 @@ fn the_stockpile_box_never_marks_a_plot_and_its_p_and_f_are_inert() {
         app.handle_key(GameKey::Char(k));
     }
     assert!(tiles(&app).is_empty(), "a zone box marks no plot");
-    assert!(!app.game.as_ref().unwrap().stockpile_cells().is_empty());
+    assert!(!app.game().unwrap().stockpile_cells().is_empty());
 }

@@ -162,7 +162,7 @@ fn attention_question_marks(recipe: Option<&str>) -> usize {
         std::process::id(),
         recipe.unwrap_or("unset")
     ));
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let mut data = save::load_from_file(&path).unwrap();
     data.structures.push(save::StructureSave {
         recipe: recipe.map(ItemId::from),
@@ -188,7 +188,7 @@ fn attention_question_marks(recipe: Option<&str>) -> usize {
         study_yield: None,
     });
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &test_assets()).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &test_assets()).unwrap()));
     let _ = std::fs::remove_file(&path);
 
     let mut fx = Fx::new();
@@ -621,7 +621,7 @@ fn attention_drives_all_three_markers() {
 
     let mut calm = playing_app();
     assert!(
-        calm.game.as_mut().unwrap().attention().is_empty(),
+        calm.game_mut().unwrap().attention().is_empty(),
         "the calm fixture has something to say"
     );
     let (_, shapes) = with_painter(|p| {
@@ -638,17 +638,16 @@ fn attention_drives_all_three_markers() {
         "fp_gui_attention_census_{}.sav",
         std::process::id()
     ));
-    calm.game.as_mut().unwrap().save(&path).unwrap();
+    calm.game_mut().unwrap().save(&path).unwrap();
     let mut data = feral_processes_engine::save::load_from_file(&path).unwrap();
     data.player.perk_points = 4;
     feral_processes_engine::save::save_to_file(&path, &data).unwrap();
     let mut nagged = playing_app();
-    nagged.game = Some(Game::load(&path, &test_assets()).unwrap());
+    nagged.set_game_for_test(Some(Game::load(&path, &test_assets()).unwrap()));
     let _ = std::fs::remove_file(&path);
 
     let row = nagged
-        .game
-        .as_mut()
+        .game_mut()
         .unwrap()
         .attention()
         .into_iter()

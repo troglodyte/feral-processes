@@ -5,11 +5,11 @@ use super::support::*;
 use crate::*;
 
 fn player_pos(app: &App) -> (i32, i32) {
-    app.game.as_ref().unwrap().player_status().position
+    app.game().unwrap().player_status().position
 }
 
 fn biome_at(app: &mut App, tile: (i32, i32)) -> String {
-    let tiles = app.game.as_mut().unwrap().view_tiles_at(tile, 0, 0);
+    let tiles = app.game_mut().unwrap().view_tiles_at(tile, 0, 0);
     tiles[0][0].biome.name().to_string()
 }
 
@@ -18,8 +18,7 @@ fn a_hostiles_tile_names_the_hostile_then_the_ground() {
     let mut app = test_app(2801);
     place_wild_program_east(&mut app, 4);
     let species = app
-        .game
-        .as_ref()
+        .game()
         .unwrap()
         .species_defs()
         .into_iter()
@@ -90,7 +89,7 @@ fn hover_underground_says_nothing() {
 fn a_renamed_staff_member_names_its_species_too() {
     let mut app = app_inside_a_small_base_with_programs(2805, false, 1);
     let start = player_pos(&app);
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     let staff = game
         .view_entities_at(start, 0, 0)
         .into_iter()
@@ -124,8 +123,7 @@ fn a_staff_member_on_its_handle_names_its_species_too() {
     let mut app = app_inside_a_small_base_with_programs(2806, false, 1);
     let start = player_pos(&app);
     let species = app
-        .game
-        .as_ref()
+        .game()
         .unwrap()
         .species_defs()
         .into_iter()

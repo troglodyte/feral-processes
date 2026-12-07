@@ -115,13 +115,13 @@ fn c_opens_the_transfer_window_with_an_empty_basket() {
 #[test]
 fn opening_the_transfer_window_spends_no_turn() {
     let mut app = app_beside_stocked_machines(971, &[(ITEM, 6)]);
-    let before = app.game.as_ref().unwrap().current_tick();
+    let before = app.game().unwrap().current_tick();
     app.status_line = Some("still explaining something".to_string());
 
     open_structure_page(&mut app);
 
     assert_eq!(app.mode, Mode::Transfer);
-    assert_eq!(app.game.as_ref().unwrap().current_tick(), before);
+    assert_eq!(app.game().unwrap().current_tick(), before);
     assert_eq!(
         app.status_line.as_deref(),
         Some("still explaining something")
@@ -384,7 +384,7 @@ fn enter_moves_both_halves_and_spends_one_turn() {
     let mut app = depot_picker(986, SHELF, &[("power_cell", 5)]);
     let shelf = row_of(&app, ITEM);
     let pack = row_of(&app, "power_cell");
-    let before = app.game.as_ref().unwrap().current_tick();
+    let before = app.game().unwrap().current_tick();
     let at = TransferAt::Structure(app.held_structure().unwrap());
 
     app.menu_selected = shelf;
@@ -394,7 +394,7 @@ fn enter_moves_both_halves_and_spends_one_turn() {
     app.handle_key(GameKey::Enter);
 
     assert_eq!(app.mode, Mode::Playing);
-    let game = app.game.as_ref().unwrap();
+    let game = app.game().unwrap();
     assert_eq!(game.current_tick(), before + 1, "one commit, one turn");
     let offer = game.transfer_offer_at(at);
     let shelf_now = offer.iter().find(|r| r.item == item(ITEM)).unwrap();
@@ -414,24 +414,24 @@ fn enter_moves_both_halves_and_spends_one_turn() {
 #[test]
 fn enter_on_an_empty_basket_moves_nothing() {
     let mut app = picker(987);
-    let before = app.game.as_ref().unwrap().current_tick();
+    let before = app.game().unwrap().current_tick();
     let at = TransferAt::Structure(app.held_structure().unwrap());
-    let offer = app.game.as_ref().unwrap().transfer_offer_at(at);
+    let offer = app.game().unwrap().transfer_offer_at(at);
 
     app.handle_key(GameKey::Enter);
 
     assert_eq!(app.mode, Mode::Playing);
-    assert_eq!(app.game.as_ref().unwrap().current_tick(), before);
-    assert_eq!(app.game.as_ref().unwrap().transfer_offer_at(at), offer);
+    assert_eq!(app.game().unwrap().current_tick(), before);
+    assert_eq!(app.game().unwrap().transfer_offer_at(at), offer);
 }
 
 /// Abandoning the screen moves nothing and costs no turn.
 #[test]
 fn esc_moves_nothing_and_spends_no_turn() {
     let mut app = picker(988);
-    let before = app.game.as_ref().unwrap().current_tick();
+    let before = app.game().unwrap().current_tick();
     let at = TransferAt::Structure(app.held_structure().unwrap());
-    let offer = app.game.as_ref().unwrap().transfer_offer_at(at);
+    let offer = app.game().unwrap().transfer_offer_at(at);
 
     app.handle_key(GameKey::Char('9'));
     app.handle_key(GameKey::Esc);
@@ -443,8 +443,8 @@ fn esc_moves_nothing_and_spends_no_turn() {
     app.handle_key(GameKey::Esc);
 
     assert_eq!(app.mode, Mode::Playing);
-    assert_eq!(app.game.as_ref().unwrap().current_tick(), before);
-    assert_eq!(app.game.as_ref().unwrap().transfer_offer_at(at), offer);
+    assert_eq!(app.game().unwrap().current_tick(), before);
+    assert_eq!(app.game().unwrap().transfer_offer_at(at), offer);
 }
 
 /// Every exit clears all three fields, so a reopened screen can never show a
@@ -608,7 +608,7 @@ fn the_basket_names_carriers_by_their_offer_index() {
 #[test]
 fn c_opens_the_transfer_for_a_downed_program_with_no_shelf_beside() {
     let mut app = app_in_base_holding_a_downed_program(973);
-    let game = app.game.as_ref().unwrap();
+    let game = app.game().unwrap();
     assert!(game.adjacent_structures().is_empty(), "no shelf beside");
     assert_eq!(
         game.rack_offer_at(TransferAt::PackOnly).len(),

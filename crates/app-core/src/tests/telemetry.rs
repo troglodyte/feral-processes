@@ -33,7 +33,7 @@ fn lines(path: &Path) -> Vec<String> {
 /// every other test in flight. `App::new` stays the only reader.
 fn app_logging_to(seed: u32, path: PathBuf) -> App {
     let mut app = test_app(seed);
-    app.game = None;
+    app.set_game_for_test(None);
     app.mode = Mode::MainMenu;
     app.arena_enabled = true;
     app.telemetry_enabled = true;

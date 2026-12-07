@@ -15,12 +15,12 @@ fn group() -> Subroutine {
 }
 
 fn know(app: &mut App, part: &Subroutine) {
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     let _ = game.dev_unlock_research(&part_node_id(part));
 }
 
 fn hold(app: &mut App, part: &Subroutine, n: u32) {
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     game.dev_give_item(&feral_processes_engine::items::ItemId::part(part), n)
         .unwrap();
 }
@@ -68,8 +68,7 @@ fn building_a_routine_through_the_screen_compiles_and_installs_it() {
     pick_row(&mut app, 0);
     assert_eq!(app.mode, Mode::RoutineBuildPick);
     let options = app
-        .game
-        .as_ref()
+        .game()
         .unwrap()
         .build_part_options("Core", &app.routine_draft.parts);
     let at = options.iter().position(|o| o.part == heal()).unwrap();
@@ -80,8 +79,7 @@ fn building_a_routine_through_the_screen_compiles_and_installs_it() {
     // Area row -> Group.
     pick_row(&mut app, 2);
     let options = app
-        .game
-        .as_ref()
+        .game()
         .unwrap()
         .build_part_options("Area", &app.routine_draft.parts);
     let at = options.iter().position(|o| o.part == group()).unwrap();
@@ -106,7 +104,7 @@ fn building_a_routine_through_the_screen_compiles_and_installs_it() {
 
     pick_row(&mut app, COMPILE_ROW);
     assert!(app.routine_draft.parts.is_empty(), "the draft resets");
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     let built = game.built_routine_rows();
     assert_eq!(built.len(), 1);
     assert_eq!(built[0].name, "Mend All");
@@ -171,7 +169,7 @@ fn compile_crafts_a_missing_part_from_disks_and_materials() {
     let disk = feral_processes_engine::items::ItemId::from(
         feral_processes_engine::items::ids::ROUTINE_DISK,
     );
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     game.dev_give_item(&disk, 1).unwrap();
     let (mat, n) = feral_processes_engine::routine_craft::material(&heal());
     game.dev_give_item(&mat, n).unwrap();
@@ -182,7 +180,7 @@ fn compile_crafts_a_missing_part_from_disks_and_materials() {
 
     pick_row(&mut app, COMPILE_ROW);
 
-    let game = app.game.as_ref().unwrap();
+    let game = app.game().unwrap();
     let built = game.built_routine_rows();
     assert_eq!(built.len(), 1, "{:?}", app.status_line);
     assert_eq!(built[0].name, "Mender");
@@ -195,14 +193,14 @@ fn the_install_list_offers_built_routines_and_installs_one() {
     let mut app = app_at_a_workbench(80_008);
     know(&mut app, &heal());
     hold(&mut app, &heal(), 1);
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     // Free a slot: the starter Patch is in slot 2, so pop it out first.
     let id = game.build_routine("Spare", &[heal()]).unwrap();
     app.handle_key(GameKey::Esc);
     app.mode = Mode::Playing;
     open_via_menu(&mut app, 'p', "Install a routine");
     pick_row(&mut app, 0); // You
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     let player = game.routine_holders()[0].entity;
     let filled = game
         .routine_view(player)
@@ -211,7 +209,7 @@ fn the_install_list_offers_built_routines_and_installs_one() {
     if let Some(slot) = filled {
         pick_row(&mut app, slot); // pop out
     }
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     let free = game
         .routine_view(player)
         .iter()
@@ -221,7 +219,7 @@ fn the_install_list_offers_built_routines_and_installs_one() {
     assert_eq!(app.mode, Mode::RoutineInstall);
     pick_row(&mut app, 0);
     assert_eq!(app.mode, Mode::Routines);
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     assert!(
         game.routine_view(player)
             .iter()
@@ -260,8 +258,7 @@ fn choose(app: &mut App, row: usize, part: Subroutine) {
     pick_row(app, row);
     assert_eq!(app.mode, Mode::RoutineBuildPick);
     let options = app
-        .game
-        .as_ref()
+        .game()
         .unwrap()
         .build_part_options(part.slot(), &app.routine_draft.parts);
     let at = options.iter().position(|o| o.part == part).unwrap();
@@ -305,8 +302,7 @@ fn the_name_follows_the_core_until_the_player_types_one() {
     );
     pick_row(&mut app, 0);
     let clear = app
-        .game
-        .as_ref()
+        .game()
         .unwrap()
         .build_part_options("Core", &app.routine_draft.parts)
         .len();

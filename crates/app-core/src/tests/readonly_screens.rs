@@ -44,12 +44,7 @@ fn up_and_down_scroll_the_history_without_leaving_it() {
     // `repeated_lines_are_one_scrollable_row`.
     app.handle_key(GameKey::Char('r'));
     app.handle_key(GameKey::Char('e'));
-    let lines = app
-        .game
-        .as_ref()
-        .unwrap()
-        .message_history(MESSAGE_LOG_CAP)
-        .len();
+    let lines = app.game().unwrap().message_history(MESSAGE_LOG_CAP).len();
     assert!(lines >= 2, "the test needs two rows to scroll between");
     app.handle_key(GameKey::Char('L'));
     // Lines run oldest-first, matching the map's pane, so the newest is the
@@ -80,7 +75,7 @@ fn repeated_lines_are_one_scrollable_row() {
     // battle gate instead of repeating the first line.
     app.handle_key(GameKey::Char('e'));
     app.handle_key(GameKey::Char('e'));
-    let game = app.game.as_ref().unwrap();
+    let game = app.game().unwrap();
     let raw = game.message_log(MESSAGE_LOG_CAP).len();
     let rows = game.message_history(MESSAGE_LOG_CAP).len();
     assert!(
@@ -125,7 +120,7 @@ fn up_and_down_scroll_the_roster_without_leaving_it() {
 #[test]
 fn scrolling_a_list_does_not_advance_the_game() {
     let mut app = app_owning_a_program_and_an_extractor(94, &[]);
-    let before = app.game.as_ref().unwrap().current_tick();
+    let before = app.game().unwrap().current_tick();
     open_hub_screen(&mut app, Mode::Structures);
     for key in [
         GameKey::Down,
@@ -138,7 +133,7 @@ fn scrolling_a_list_does_not_advance_the_game() {
     }
     assert_eq!(app.mode, Mode::Playing);
     assert_eq!(
-        app.game.as_ref().unwrap().current_tick(),
+        app.game().unwrap().current_tick(),
         before,
         "reading a list must not pass game time"
     );
@@ -182,7 +177,7 @@ fn esc_on_the_recipes_page_goes_to_the_rail() {
 #[test]
 fn up_and_down_scroll_the_recipes_by_entry() {
     let mut app = test_app(99);
-    let entries = app.game.as_ref().unwrap().recipe_chains().len();
+    let entries = app.game().unwrap().recipe_chains().len();
     assert!(entries >= 2, "the shipped assets have several entries");
     open_hub_screen(&mut app, Mode::Recipes);
     assert_eq!(app.menu_selected, 0, "the list opens at its first entry");
@@ -199,7 +194,7 @@ fn up_and_down_scroll_the_recipes_by_entry() {
 #[test]
 fn the_recipes_screen_does_not_advance_the_game() {
     let mut app = test_app(100);
-    let before = app.game.as_ref().unwrap().current_tick();
+    let before = app.game().unwrap().current_tick();
     open_hub_screen(&mut app, Mode::Recipes);
     for key in [
         GameKey::Down,
@@ -213,7 +208,7 @@ fn the_recipes_screen_does_not_advance_the_game() {
     app.handle_key(GameKey::Esc);
     app.handle_key(GameKey::Esc);
     assert_eq!(
-        app.game.as_ref().unwrap().current_tick(),
+        app.game().unwrap().current_tick(),
         before,
         "reading a list must not pass game time"
     );
@@ -229,7 +224,7 @@ fn app_with_base_output(seed: u32) -> App {
     let assets_dir = test_assets_dir();
     let mut app = test_app(seed);
     let path = scratch_path("base_output", seed);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
 
     let mut data = save::load_from_file(&path).unwrap();
     data.base_ledger.fold(
@@ -244,7 +239,7 @@ fn app_with_base_output(seed: u32) -> App {
     );
     save::save_to_file(&path, &data).unwrap();
 
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
     app
 }
@@ -267,7 +262,7 @@ fn the_hub_opens_the_output_page_and_esc_leaves_to_the_map() {
 #[test]
 fn the_output_page_costs_no_time_and_binds_nothing_but_esc() {
     let mut app = app_with_base_output(103);
-    let before = app.game.as_ref().unwrap().current_tick();
+    let before = app.game().unwrap().current_tick();
     open_hub_screen(&mut app, Mode::BaseOutput);
     for key in [
         GameKey::Down,
@@ -280,7 +275,7 @@ fn the_output_page_costs_no_time_and_binds_nothing_but_esc() {
     }
     app.handle_key(GameKey::Esc);
     assert_eq!(
-        app.game.as_ref().unwrap().current_tick(),
+        app.game().unwrap().current_tick(),
         before,
         "reading a page must not pass game time"
     );
@@ -313,22 +308,12 @@ fn scrolling_the_compass_never_leaves_it() {
 fn enter_points_the_compass_at_the_highlighted_row() {
     let mut app = test_app(122);
     app.handle_key(GameKey::Char('u'));
-    let first = app
-        .game
-        .as_mut()
-        .unwrap()
-        .compass_targets()
-        .remove(0)
-        .target;
+    let first = app.game_mut().unwrap().compass_targets().remove(0).target;
 
     app.handle_key(GameKey::Enter);
 
     assert_eq!(
-        app.game
-            .as_mut()
-            .unwrap()
-            .compass_bearing()
-            .map(|r| r.target),
+        app.game_mut().unwrap().compass_bearing().map(|r| r.target),
         Some(first),
         "the selection is the highlighted row, and it is the engine's to hold"
     );
@@ -340,22 +325,13 @@ fn uppercase_x_clears_the_selection_back_to_home() {
     app.handle_key(GameKey::Char('u'));
     app.handle_key(GameKey::Down);
     app.handle_key(GameKey::Enter);
-    let picked = app
-        .game
-        .as_mut()
-        .unwrap()
-        .compass_bearing()
-        .map(|r| r.target);
+    let picked = app.game_mut().unwrap().compass_bearing().map(|r| r.target);
     assert!(picked.is_some_and(|t| t != CompassTarget::Home));
 
     app.handle_key(GameKey::Char('X'));
 
     assert_eq!(
-        app.game
-            .as_mut()
-            .unwrap()
-            .compass_bearing()
-            .map(|r| r.target),
+        app.game_mut().unwrap().compass_bearing().map(|r| r.target),
         Some(CompassTarget::Home),
         "uppercase, because lowercase letters are row selectors"
     );
@@ -367,23 +343,14 @@ fn the_selection_survives_closing_and_reopening_the_screen() {
     let mut app = test_app(124);
     app.handle_key(GameKey::Char('u'));
     app.handle_key(GameKey::Enter);
-    let chosen = app
-        .game
-        .as_mut()
-        .unwrap()
-        .compass_bearing()
-        .map(|r| r.target);
+    let chosen = app.game_mut().unwrap().compass_bearing().map(|r| r.target);
     assert!(chosen.is_some());
 
     app.handle_key(GameKey::Esc);
     app.handle_key(GameKey::Char('u'));
 
     assert_eq!(
-        app.game
-            .as_mut()
-            .unwrap()
-            .compass_bearing()
-            .map(|r| r.target),
+        app.game_mut().unwrap().compass_bearing().map(|r| r.target),
         chosen,
         "the selection is saved state, not a property of the screen being open"
     );
@@ -393,7 +360,7 @@ fn the_selection_survives_closing_and_reopening_the_screen() {
 #[test]
 fn opening_the_compass_costs_no_game_time() {
     let mut app = test_app(125);
-    let before = app.game.as_ref().unwrap().current_tick();
+    let before = app.game().unwrap().current_tick();
     app.handle_key(GameKey::Char('u'));
-    assert_eq!(app.game.as_ref().unwrap().current_tick(), before);
+    assert_eq!(app.game().unwrap().current_tick(), before);
 }

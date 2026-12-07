@@ -4,7 +4,7 @@ use super::support::*;
 use crate::*;
 
 fn recipe_of(app: &App) -> Option<ItemId> {
-    let game = app.game.as_ref().unwrap();
+    let game = app.game().unwrap();
     let machine = game
         .adjacent_structures()
         .into_iter()
@@ -154,11 +154,7 @@ fn the_screen_closes_when_the_machine_is_demolished() {
     let mut app = app_beside_a_machine(9407, "factory", None);
     open_recipe(&mut app);
     let machine = app.machine_recipe.as_ref().unwrap().machine;
-    app.game
-        .as_mut()
-        .unwrap()
-        .remove_structure(machine)
-        .unwrap();
+    app.game_mut().unwrap().remove_structure(machine).unwrap();
 
     pick_row(&mut app, 0);
 

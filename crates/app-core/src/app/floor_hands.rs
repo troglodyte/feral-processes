@@ -15,8 +15,7 @@ impl App {
     /// leaves, so a row's position is the row the player sees.
     pub fn put_down_rows(&self) -> Vec<PutDownOption> {
         let options = self
-            .game
-            .as_ref()
+            .game()
             .map(|g| g.put_down_options())
             .unwrap_or_default();
         let visible = put_down_visible(&options, self.filter_text());
@@ -30,7 +29,7 @@ impl App {
     /// Refused here, with app-core's own sentences, where the engine has no
     /// refusal to hand over: an empty picker is not an action it can fail.
     pub(crate) fn open_put_down(&mut self) {
-        let Some(game) = &self.game else { return };
+        let Some(game) = self.game() else { return };
         if game.put_down_options().is_empty() {
             self.refuse("You're carrying nothing to put down.");
             return;
@@ -52,7 +51,7 @@ impl App {
             return;
         };
         let choice = rows.swap_remove(idx).choice;
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         match game.put_down(&choice) {
             Ok(()) => {
                 self.mode = Mode::Playing;

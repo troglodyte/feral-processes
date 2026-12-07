@@ -36,7 +36,7 @@ fn the_programs_page_opens_the_develop_picker_and_esc_backs_all_the_way_out() {
 fn the_develop_row_is_hidden_with_no_programs_to_develop() {
     let mut none = test_app(4080);
     assert!(
-        none.game.as_mut().unwrap().owned_pets().is_empty(),
+        none.game_mut().unwrap().owned_pets().is_empty(),
         "test premise: a fresh run owns no programs yet"
     );
     let rows: Vec<_> = party_rows(&mut none)
@@ -68,7 +68,7 @@ fn opening_a_ring_from_the_screen_spends_the_rings_and_holds_the_page() {
     app.handle_key(GameKey::Char('r'));
 
     assert_eq!(app.mode, Mode::DevelopProgram, "the page holds");
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     assert_eq!(
         game.owned_pets()
             .iter()
@@ -104,8 +104,7 @@ fn app_ready_to_spend(seed: u32) -> App {
 }
 
 fn takeable(app: &mut App, target: Entity) -> Vec<String> {
-    app.game
-        .as_mut()
+    app.game_mut()
         .unwrap()
         .talent_options(target)
         .into_iter()
@@ -123,7 +122,7 @@ fn picking_a_takeable_node_buys_it() {
 
     pick_row(&mut app, 0);
 
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     assert_eq!(
         game.talent_options(target)
             .into_iter()
@@ -168,11 +167,11 @@ fn the_ring_and_the_ladder_are_reachable_from_the_same_page() {
 
     app.handle_key(GameKey::Char('r'));
     assert_eq!(app.mode, Mode::DevelopProgram);
-    assert_eq!(app.game.as_mut().unwrap().owned_pets()[0].ring, 2);
+    assert_eq!(app.game_mut().unwrap().owned_pets()[0].ring, 2);
 
     pick_row(&mut app, 0);
     assert_eq!(app.mode, Mode::DevelopProgram);
-    assert_eq!(app.game.as_mut().unwrap().owned_pets()[0].talents, 1);
+    assert_eq!(app.game_mut().unwrap().owned_pets()[0].talents, 1);
     assert!(
         !takeable(&mut app, target).is_empty(),
         "one point left, so tier 2 is on offer without leaving the page"

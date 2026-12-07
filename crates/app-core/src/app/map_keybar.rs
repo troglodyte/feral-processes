@@ -139,7 +139,7 @@ impl App {
             clock(&mut rows);
             return vec![rows];
         }
-        let Some(game) = &self.game else {
+        let Some(game) = self.game() else {
             return Vec::new();
         };
         let locale = if game.is_underground() {

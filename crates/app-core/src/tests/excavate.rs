@@ -76,8 +76,8 @@ fn app_without_floors(seed: u32) -> (App, NoFloorsAssets) {
             "feral_processes_appcore_no_floors_{seed}_{unique}_telemetry.jsonl"
         )),
     );
-    app.game = Game::new(seed, DifficultyMode::Forgiving, &dir).ok();
-    if let Some(game) = &mut app.game {
+    app.set_game_for_test(Game::new(seed, DifficultyMode::Forgiving, &dir).ok());
+    if let Some(game) = app.game_mut() {
         while game.take_notification().is_some() {}
     }
     app.mode = Mode::Playing;
@@ -88,18 +88,17 @@ fn app_without_floors(seed: u32) -> (App, NoFloorsAssets) {
     // point is that they are absent, so the save/reload has to go through
     // the same scratch directory by hand.
     let path = dir.join("stand.sav");
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let mut data = save::load_from_file(&path).unwrap();
     stand_save_on_field(&mut data, TEST_POCKET_HALF_WIDTH, 0);
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &dir).unwrap()));
 
     (app, guard)
 }
 
 fn marks(app: &mut App) -> Vec<(i32, i32)> {
-    app.game
-        .as_mut()
+    app.game_mut()
         .expect("a fixture with a game")
         .marked_cells()
         .into_iter()
@@ -108,10 +107,7 @@ fn marks(app: &mut App) -> Vec<(i32, i32)> {
 }
 
 fn tick(app: &App) -> u64 {
-    app.game
-        .as_ref()
-        .expect("a fixture with a game")
-        .current_tick()
+    app.game().expect("a fixture with a game").current_tick()
 }
 
 #[test]
@@ -140,7 +136,7 @@ fn m_opens_excavation_plan_on_the_field_and_does_nothing_underground() {
 #[test]
 fn the_cursor_starts_on_the_party_and_moves_with_the_direction_keys() {
     let mut app = app_at_the_frontier(4302);
-    let party = app.game.as_ref().unwrap().field_pos().unwrap();
+    let party = app.game().unwrap().field_pos().unwrap();
 
     app.handle_key(GameKey::Char('m'));
     assert_eq!(
@@ -161,7 +157,7 @@ fn the_cursor_starts_on_the_party_and_moves_with_the_direction_keys() {
 #[test]
 fn committing_a_box_reaches_toggle_mark_box() {
     let mut app = app_at_the_frontier(4303);
-    let (px, py) = app.game.as_ref().unwrap().field_pos().unwrap();
+    let (px, py) = app.game().unwrap().field_pos().unwrap();
 
     app.handle_key(GameKey::Char('m'));
     // Out onto solid rock, so the box is drawn over cells that can take a
@@ -270,7 +266,7 @@ fn f_opens_the_brush_picker_listing_plain_every_finish_then_strip() {
     assert_eq!(finishes, sorted, "finishes are listed in id order");
     assert_eq!(
         finishes.len(),
-        app.game.as_ref().unwrap().floor_defs().len(),
+        app.game().unwrap().floor_defs().len(),
         "every loaded finish is offered"
     );
     assert!(
@@ -419,7 +415,7 @@ fn opening_the_mode_resets_the_brush_to_plain() {
 #[test]
 fn committing_with_a_finish_brush_marks_the_already_laid_floor_under_it() {
     let mut app = app_at_the_frontier(4309);
-    let party = app.game.as_ref().unwrap().field_pos().unwrap();
+    let party = app.game().unwrap().field_pos().unwrap();
 
     app.handle_key(GameKey::Char('m'));
     pick_brush(

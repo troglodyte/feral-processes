@@ -29,8 +29,7 @@ fn open_items_in_page(app: &mut App) {
 fn highlight_pack_row(app: &mut App, item: &str) {
     open_items_in_page(app);
     let row = app
-        .game
-        .as_ref()
+        .game()
         .unwrap()
         .player_status()
         .inventory
@@ -316,7 +315,7 @@ fn phase_keys_is_a_read_only_page_whose_highlight_walks_ten_rows() {
     assert_eq!(app.mode, Mode::PhaseKeys);
     app.handle_key(GameKey::Up);
     assert_eq!(app.menu_selected, 9);
-    let before = app.game.as_ref().unwrap().player_status().inventory.clone();
+    let before = app.game().unwrap().player_status().inventory.clone();
     for key in [
         GameKey::Char('S'),
         GameKey::Char('U'),
@@ -328,7 +327,7 @@ fn phase_keys_is_a_read_only_page_whose_highlight_walks_ten_rows() {
         app.handle_key(key);
         assert_eq!(app.mode, Mode::PhaseKeys, "{key:?} left the keys page");
     }
-    assert_eq!(app.game.as_ref().unwrap().player_status().inventory, before);
+    assert_eq!(app.game().unwrap().player_status().inventory, before);
 }
 
 #[test]

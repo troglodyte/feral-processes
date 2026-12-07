@@ -253,7 +253,7 @@ impl App {
     /// Opens `Mode::AllocateStats` on `owner`'s banked points, or says why
     /// not. The one writer of `stat_allocation`.
     pub(crate) fn open_stat_allocation(&mut self, owner: StatOwner, origin: AllocationOrigin) {
-        let Some(game) = &self.game else { return };
+        let Some(game) = self.game() else { return };
         let banked = game.stat_points_of(owner);
         if banked == 0 {
             self.refuse("No stat points to spend.");
@@ -299,10 +299,7 @@ impl App {
             .iter()
             .map(|(id, points)| (id.clone(), *points))
             .collect();
-        self.allocation_duel = self
-            .game
-            .as_mut()
-            .and_then(|g| g.preview_stat_spend(&spend));
+        self.allocation_duel = self.game_mut().and_then(|g| g.preview_stat_spend(&spend));
     }
 
     /// The Points screen's rows, for the renderer.
@@ -361,7 +358,7 @@ impl App {
         else {
             return;
         };
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         match game.spend_stat_points(owner, &spend) {
             Ok(()) => self.leave_allocation(true),
             Err(why) => self.refuse(format!("Cannot spend those points: {why:?}.")),
@@ -376,10 +373,7 @@ impl App {
         self.allocation_spent.clear();
         self.status_line = None;
         self.menu_selected = 0;
-        let perk_points = self
-            .game
-            .as_ref()
-            .map_or(0, |g| g.player_status().perk_points);
+        let perk_points = self.game().map_or(0, |g| g.player_status().perk_points);
         self.refresh_allocation_duel();
         match (self.allocation_origin, committed) {
             (AllocationOrigin::Manifest { parked }, _) => {

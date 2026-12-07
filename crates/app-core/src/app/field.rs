@@ -1,5 +1,6 @@
 //! Running a field routine outside battle — see `Game::field_routines`.
 
+use crate::run::{game_of, game_of_mut};
 use crate::*;
 
 impl App {
@@ -15,8 +16,7 @@ impl App {
     /// `routine` is the pending `field_routines` index, which is what lets a
     /// row say the invocation would displace a buff already running on that target.
     pub(crate) fn field_ally_options(&mut self, routine: usize) -> Vec<FieldRoutineTargetView> {
-        self.game
-            .as_mut()
+        game_of_mut(&mut self.run)
             .map(|g| g.field_routine_targets(routine))
             .unwrap_or_default()
     }
@@ -31,7 +31,9 @@ impl App {
             self.close_screen();
             return;
         }
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = game_of_mut(&mut self.run) else {
+            return;
+        };
         let routines = game.field_routines();
         // Uppercase for the reason `toggle_party_member` is: a stray
         // lowercase letter must not flip a flag. Acts on the highlight and
@@ -63,13 +65,15 @@ impl App {
                 self.pending_field_routine = Some(idx);
                 // The cursor opens on the party's own cell, which is the one
                 // coordinate a player already knows the meaning of.
-                self.field_cursor = self.game.as_ref().and_then(|g| g.stack_pos_xy());
+                self.field_cursor = game_of(&self.run).and_then(|g| g.stack_pos_xy());
                 self.mode = Mode::FieldRoutineCell;
                 return;
             }
             FieldRoutinePick::None => {}
         }
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = game_of_mut(&mut self.run) else {
+            return;
+        };
         let outcome = game.run_field_routine(idx, FieldRoutineTarget::None);
         self.report(outcome);
         self.mode = Mode::Playing;
@@ -77,7 +81,9 @@ impl App {
 
     /// Flips auto-recast on the highlighted routine row; the list stays put.
     fn toggle_auto_recast(&mut self) {
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = game_of_mut(&mut self.run) else {
+            return;
+        };
         let routines = game.field_routines();
         let Some(last) = routines.len().checked_sub(1) else {
             return;
@@ -109,7 +115,9 @@ impl App {
             self.mode = Mode::FieldRoutine;
             return;
         }
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = game_of_mut(&mut self.run) else {
+            return;
+        };
         let Some((w, h)) = game.frame_bounds() else {
             self.mode = Mode::Playing;
             return;
@@ -158,7 +166,9 @@ impl App {
         };
         let target = targets[idx].entity;
         self.pending_field_routine = None;
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = game_of_mut(&mut self.run) else {
+            return;
+        };
         let outcome = game.run_field_routine(index, FieldRoutineTarget::Ally(target));
         self.report(outcome);
         self.mode = Mode::Playing;

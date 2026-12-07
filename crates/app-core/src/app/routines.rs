@@ -9,7 +9,7 @@ impl App {
             self.close_screen();
             return;
         }
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let holders = game.routine_holders();
         if let Some(idx) = self.selected_index(key, holders.len()) {
             self.pending_routine_holder = Some(holders[idx].entity);
@@ -29,13 +29,13 @@ impl App {
         };
         // Collecting through `as_ref().map` ends the borrow here —
         // `selected_index` needs `&mut self` (see `handle_research_key`).
-        let Some(slots) = self.game.as_ref().map(|g| g.routine_view(entity)) else {
+        let Some(slots) = self.game().map(|g| g.routine_view(entity)) else {
             return;
         };
         let Some(idx) = self.selected_index(key, slots.len()) else {
             return;
         };
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         if slots[idx].ability.is_some() {
             let outcome = game.uninstall_routine(entity, idx);
             self.report(outcome);
@@ -56,12 +56,12 @@ impl App {
             self.mode = Mode::RoutineTarget;
             return;
         };
-        let Some(built) = self.game.as_ref().map(|g| g.built_routine_rows()) else {
+        let Some(built) = self.game().map(|g| g.built_routine_rows()) else {
             return;
         };
         if let Some(idx) = self.selected_index(key, built.len()) {
             let id = built[idx].id.clone();
-            let Some(game) = &mut self.game else { return };
+            let Some(game) = self.game_mut() else { return };
             let outcome = game.install_built(entity, &id);
             self.report(outcome);
             self.mode = Mode::Routines;
@@ -73,7 +73,7 @@ impl App {
             self.close_screen();
             return;
         }
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let programs = game.owned_pets();
         if let Some(idx) = self.selected_index(key, programs.len()) {
             self.pending_extract_program = Some(programs[idx].entity);
@@ -91,7 +91,7 @@ impl App {
             self.mode = Mode::Extract;
             return;
         };
-        let Some(game) = &self.game else { return };
+        let Some(game) = self.game() else { return };
         let offered = game.extractable_routines(program);
         if let Some(idx) = self.selected_index(key, offered.len()) {
             self.pending_extract_index = Some(idx);
@@ -125,7 +125,7 @@ impl App {
         self.pending_extract_program = None;
         self.pending_extract_index = None;
         self.mode = Mode::Playing;
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let outcome = game.extract_routine(program, index);
         self.report(outcome);
     }

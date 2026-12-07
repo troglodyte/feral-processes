@@ -27,7 +27,7 @@ impl App {
         }
         match self.pending_downed_program_index {
             None => {
-                let Some(len) = self.game.as_ref().map(|g| g.downed_program_rows().len()) else {
+                let Some(len) = self.game().map(|g| g.downed_program_rows().len()) else {
                     return;
                 };
                 if let Some(idx) = self.selected_index(key, len) {
@@ -36,11 +36,7 @@ impl App {
                 }
             }
             Some(program_index) => {
-                let Some(options) = self
-                    .game
-                    .as_ref()
-                    .map(|g| g.extraction_options(program_index))
-                else {
+                let Some(options) = self.game().map(|g| g.extraction_options(program_index)) else {
                     return;
                 };
                 if options.is_empty() {
@@ -57,8 +53,7 @@ impl App {
                 // no way for the two to disagree about which tool a
                 // highlighted row means.
                 let outcome = self
-                    .game
-                    .as_mut()
+                    .game_mut()
                     .unwrap()
                     .extract_program(program_index, &tool_id);
                 self.report(outcome);

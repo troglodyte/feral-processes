@@ -27,7 +27,7 @@ pub(crate) fn app_at_a_market(credits: u32) -> App {
         let path = std::env::temp_dir().join(format!(
             "feral_processes_appcore_market_{seed}_{unique}.sav"
         ));
-        app.game.as_mut().unwrap().save(&path).unwrap();
+        app.game_mut().unwrap().save(&path).unwrap();
         let mut data = save::load_from_file(&path).unwrap();
 
         let spec = FrameSpec {
@@ -64,7 +64,7 @@ pub(crate) fn app_at_a_market(credits: u32) -> App {
             entrance: spec.entrance,
         };
         save::save_to_file(&path, &data).unwrap();
-        app.game = Game::load(&path, &assets_dir).ok();
+        app.set_game_for_test(Game::load(&path, &assets_dir).ok());
         let _ = std::fs::remove_file(&path);
         app.mode = Mode::Playing;
         return app;
@@ -73,7 +73,7 @@ pub(crate) fn app_at_a_market(credits: u32) -> App {
 }
 
 fn shelf(app: &mut App) -> Vec<MarketOffer> {
-    app.game.as_mut().unwrap().stack_market().unwrap().offers
+    app.game_mut().unwrap().stack_market().unwrap().offers
 }
 
 /// The row number the drawn list gives an offer of `scope`.
@@ -161,12 +161,12 @@ fn buying_a_rung_banks_the_parts_and_returns_to_the_shelf() {
         MarketOfferKind::Part { part, .. } => *part,
         other => panic!("row {row} is {other:?}, not a part"),
     };
-    let held = app.game.as_ref().unwrap().parts_held(&part);
+    let held = app.game().unwrap().parts_held(&part);
 
     pick_row(&mut app, row);
 
     assert_eq!(app.mode, Mode::StackMarket);
-    let game = app.game.as_ref().unwrap();
+    let game = app.game().unwrap();
     assert_eq!(
         game.parts_held(&part),
         held + RoutineScope::One.parts(),
@@ -196,8 +196,7 @@ fn a_market_screen_with_no_stall_under_it_drops_back_to_the_map() {
 #[test]
 fn a_cargo_row_sells_one_on_a_pick_and_the_stack_on_shift() {
     let held = |app: &mut App| -> u32 {
-        app.game
-            .as_mut()
+        app.game_mut()
             .unwrap()
             .stack_market()
             .map(|view| {
@@ -217,8 +216,7 @@ fn a_cargo_row_sells_one_on_a_pick_and_the_stack_on_shift() {
     assert!(stock > 1, "the player starts with salvage to sell");
 
     let row = app
-        .game
-        .as_mut()
+        .game_mut()
         .unwrap()
         .stack_market()
         .unwrap()

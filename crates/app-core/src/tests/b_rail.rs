@@ -145,7 +145,7 @@ fn the_b_rail_has_its_five_sections_in_order() {
 fn contracts_is_on_the_rail_only_with_a_broker_or_a_held_contract() {
     let mut app = test_app(46005);
     skip_tutorial(&mut app);
-    let game = app.game.as_ref().unwrap();
+    let game = app.game().unwrap();
     assert!(game.active_contracts().is_empty(), "precondition");
     assert!(!b_rail(&app).iter().any(|e| e.1 == "Contracts"));
 
@@ -245,7 +245,7 @@ fn the_structure_launcher_verbs_act_on_the_entry_they_are_pressed_on() {
     app.handle_key(GameKey::Char('W'));
     assert_eq!(app.mode, Mode::Playing);
     assert_eq!(app.status_line, None, "the work order was taken");
-    let log = app.game.as_ref().unwrap().message_log(32);
+    let log = app.game().unwrap().message_log(32);
     assert!(
         log.iter().any(|l| l.text.contains("You set to work")),
         "W started work at the Extractor"
@@ -262,10 +262,10 @@ fn the_structure_launcher_verbs_act_on_the_entry_they_are_pressed_on() {
 
     let mut app = app_inside_a_small_base_with_programs(46018, false, 2);
     let node = on_the_info_tab_of(&mut app, "Extractor");
-    let before = app.game.as_ref().unwrap().adjacent_structures().len();
+    let before = app.game().unwrap().adjacent_structures().len();
     app.handle_key(GameKey::Char('X'));
     assert!(!is_beside(&app, node), "X demolished the Extractor");
-    let after = app.game.as_ref().unwrap().adjacent_structures().len();
+    let after = app.game().unwrap().adjacent_structures().len();
     assert_eq!(after, before - 1, "and only it");
 }
 
@@ -284,11 +284,7 @@ fn the_verbs_reach_the_info_only_structures() {
         app.handle_key(GameKey::Char('U'));
         assert_ne!(app.mode, Mode::BuildProgram, "{kind} needs no program");
         assert!(
-            app.game
-                .as_mut()
-                .unwrap()
-                .adjacent_build_site(1, 0)
-                .is_some(),
+            app.game_mut().unwrap().adjacent_build_site(1, 0).is_some(),
             "U filed an upgrade of the {kind}"
         );
     }
@@ -303,7 +299,7 @@ fn the_verbs_reach_the_info_only_structures() {
     on_the_info_tab_of(&mut app, "Research Station");
     app.handle_key(GameKey::Char('W'));
     assert_eq!(app.status_line, None, "the work order was taken");
-    let log = app.game.as_ref().unwrap().message_log(32);
+    let log = app.game().unwrap().message_log(32);
     assert!(
         log.iter().any(|l| l.text.contains("You set to work")),
         "W started work at the Research Station"
@@ -344,7 +340,7 @@ fn the_structure_launcher_doors_refuse_in_their_own_sentences() {
     assert_eq!(app.mode, Mode::StructureManifest, "back on Info");
     // The child is only in the bay once its parents' visit is over.
     let path = scratch_path("launcher_x_refusal", 46022);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let mut data = feral_processes_engine::save::load_from_file(&path).unwrap();
     for slot in data
         .structures
@@ -357,7 +353,7 @@ fn the_structure_launcher_doors_refuse_in_their_own_sentences() {
         slot.due = u64::MAX / 2;
     }
     feral_processes_engine::save::save_to_file(&path, &data).unwrap();
-    app.game = Game::load(&path, &test_assets_dir()).ok();
+    app.set_game_for_test(Game::load(&path, &test_assets_dir()).ok());
     let _ = std::fs::remove_file(&path);
     app.mode = Mode::Playing;
     let bay = on_the_info_tab_of(&mut app, "Breeding Bay");
@@ -399,7 +395,7 @@ fn app_holding_one_town_job(seed: u32) -> (App, feral_processes_engine::contract
     let mut app = crate::tests::sites_hub::app_beside_birch(seed);
     skip_tutorial(&mut app);
     let town = crate::tests::sites_hub::TOWN_B;
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     let rows = game.settlement_board(town).expect("beside the counter");
     let id = rows.iter().find(|r| !r.tutorial).expect("a job").id.clone();
     assert!(game.accept_contract(&id, Some(town)).is_ok());
@@ -420,7 +416,7 @@ fn a_contract_leaving_hand_while_held_is_open_moves_to_the_first_page() {
     );
     app.handle_key(GameKey::Right);
     // Settled elsewhere: the engine drops it between two keys.
-    app.game.as_mut().unwrap().abandon_contract(&id);
+    app.game_mut().unwrap().abandon_contract(&id);
     app.handle_key(GameKey::Down);
     assert_eq!(held(&app), Some(HubPageKey::Named("Overview")));
     assert_eq!(app.mode, Mode::BaseOverview);
@@ -434,7 +430,7 @@ fn giving_back_the_last_contract_on_held_moves_to_the_first_page() {
     reach_in_b(&mut app, "Contracts", "Held");
     app.handle_key(GameKey::Right);
     app.handle_key(GameKey::Char('A'));
-    assert!(app.game.as_ref().unwrap().active_contracts().is_empty());
+    assert!(app.game().unwrap().active_contracts().is_empty());
     app.handle_key(GameKey::Down);
     assert_eq!(held(&app), Some(HubPageKey::Named("Overview")));
     assert!(!app.hub_on_rail);

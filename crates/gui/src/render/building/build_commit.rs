@@ -222,7 +222,7 @@ impl BuildCommit {
 /// `App::upgradeable_structures` is the list an upgrade's row was picked
 /// off, so naming the structure from it means the screen cannot describe a
 /// different structure from the one `handle_upgrade_key` recorded. It has to
-/// run before `render::draw` takes `&mut app.game`, which is why the caller
+/// run before `render::draw` takes `app.game_mut()`, which is why the caller
 /// hoists it up ahead of the draw.
 ///
 /// A name that will not resolve falls back to a plain noun instead of
@@ -232,8 +232,7 @@ pub(crate) fn build_commit(app: &mut App) -> Option<BuildCommit> {
     let pending = app.pending_build.clone()?;
     let (label, to_tier, cost) = match pending.clone() {
         PendingBuild::Deploy { structure, .. } => (
-            app.game
-                .as_ref()
+            app.game()
                 .and_then(|game| {
                     game.buildable_structure_defs()
                         .into_iter()
@@ -244,7 +243,7 @@ pub(crate) fn build_commit(app: &mut App) -> Option<BuildCommit> {
             Vec::new(),
         ),
         PendingBuild::Rebuild { site } => (
-            app.game.as_ref().and_then(|game| {
+            app.game().and_then(|game| {
                 let kind = game
                     .awaiting_program_sites()
                     .into_iter()

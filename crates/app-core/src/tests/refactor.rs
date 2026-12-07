@@ -52,8 +52,7 @@ fn spending_the_highlighted_upgrade_does_not_leave_the_highlight_on_another_one(
     app.handle_key(GameKey::Enter);
 
     let held = |app: &mut App, item: &str| {
-        app.game
-            .as_mut()
+        app.game_mut()
             .unwrap()
             .player_status()
             .inventory
@@ -123,8 +122,7 @@ fn a_refused_refactor_reports_why_and_spends_nothing() {
         "a refusal holds the page so the player can pick something else"
     );
     let kernels = app
-        .game
-        .as_mut()
+        .game_mut()
         .unwrap()
         .player_status()
         .inventory

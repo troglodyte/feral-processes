@@ -82,7 +82,9 @@ impl App {
     /// shown, and stat or Perk Points are still banked. The footer greys
     /// the key on the same answer.
     pub fn level_up_reopenable(&self) -> bool {
-        let Some(game) = &self.game else { return false };
+        let Some(game) = self.game() else {
+            return false;
+        };
         let status = game.player_status();
         self.last_level_up.is_some() && (status.stat_points > 0 || status.perk_points > 0)
     }
@@ -94,7 +96,7 @@ impl App {
         if !self.level_up_reopenable() {
             return;
         }
-        let (Some(game), Some(mut report)) = (&self.game, self.last_level_up.clone()) else {
+        let (Some(game), Some(mut report)) = (self.game(), self.last_level_up.clone()) else {
             return;
         };
         let status = game.player_status();

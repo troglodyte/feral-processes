@@ -23,11 +23,15 @@ fn fighting_app(tactical: bool) -> App {
         let mut app = test_app(seed);
         if tactical {
             app.profile.tactical_battles = true;
-            let mut game = app.game.take().expect("the fixture has a game");
+            let mut game = app
+                .run
+                .take()
+                .map(|run| run.game)
+                .expect("the fixture has a game");
             game.install_profile(app.profile.clone());
-            app.game = Some(game);
+            app.set_game_for_test(Some(game));
         }
-        let game = app.game.as_mut().expect("the fixture has a game");
+        let game = app.game_mut().expect("the fixture has a game");
         let player = game.player_status().position;
         let target = game
             .view_entities(12, 12)
@@ -70,12 +74,15 @@ fn emulating_tactical_app() -> App {
     for seed in 0..200u32 {
         let mut app = test_app(seed);
         app.profile.tactical_battles = true;
-        let mut game = app.game.take().expect("the fixture has a game");
+        let mut game = app
+            .run
+            .take()
+            .map(|run| run.game)
+            .expect("the fixture has a game");
         game.install_profile(app.profile.clone());
-        app.game = Some(game);
+        app.set_game_for_test(Some(game));
         let species = app
-            .game
-            .as_ref()
+            .game()
             .unwrap()
             .species_defs()
             .into_iter()
@@ -89,11 +96,15 @@ fn emulating_tactical_app() -> App {
         // itself does, never inside `Game::load` — so the tactical-battles
         // toggle set above would otherwise be lost and every fight here
         // would open the group model instead.
-        let mut game = app.game.take().expect("the fixture has a game");
+        let mut game = app
+            .run
+            .take()
+            .map(|run| run.game)
+            .expect("the fixture has a game");
         game.install_profile(app.profile.clone());
-        app.game = Some(game);
+        app.set_game_for_test(Some(game));
 
-        let game = app.game.as_mut().unwrap();
+        let game = app.game_mut().unwrap();
         let player = game.player_status().position;
         let target = game
             .view_entities(12, 12)
@@ -133,13 +144,13 @@ fn charging_app_in(tactical: bool) -> App {
         app.profile.tactical_battles = tactical;
         let mut game = Game::new(seed, DifficultyMode::Forgiving, &assets).unwrap();
         while game.take_notification().is_some() {}
-        app.game = Some(game);
+        app.set_game_for_test(Some(game));
         install_player_routines(&mut app, &["haymaker"]);
-        let mut game = app.game.take().unwrap();
+        let mut game = app.run.take().map(|run| run.game).unwrap();
         game.install_profile(app.profile.clone());
-        app.game = Some(game);
+        app.set_game_for_test(Some(game));
 
-        let game = app.game.as_mut().unwrap();
+        let game = app.game_mut().unwrap();
         let player = game.player_status().position;
         let Some(target) = game
             .view_entities(12, 12)
@@ -162,7 +173,7 @@ fn charging_app_in(tactical: bool) -> App {
             if app.mode != Mode::Battle {
                 continue;
             }
-            let game = app.game.as_mut().unwrap();
+            let game = app.game_mut().unwrap();
             let special = game.battle_special_options(0)[0].index;
             let action = feral_processes_engine::battle::BattleAction::Special {
                 ability: special,
@@ -177,7 +188,7 @@ fn charging_app_in(tactical: bool) -> App {
         }
         wait_for_the_player(&mut app);
         // The lone party body is the player; the other body is the hostile.
-        let view = app.game.as_mut().unwrap().tactical_view().unwrap();
+        let view = app.game_mut().unwrap().tactical_view().unwrap();
         let acting = view.order[view.active.unwrap()].entity;
         // Haymaker reaches one cell and a fight rarely opens with a hostile
         // that close, so the wind-up is aimed at the winder's own cell: the
@@ -190,7 +201,7 @@ fn charging_app_in(tactical: bool) -> App {
         else {
             continue;
         };
-        if !app.game.as_mut().unwrap().tactical_use_routine(0, cell) {
+        if !app.game_mut().unwrap().tactical_use_routine(0, cell) {
             continue;
         }
         wait_for_the_player(&mut app);
@@ -200,7 +211,7 @@ fn charging_app_in(tactical: bool) -> App {
 }
 
 fn acting_body_charge(app: &mut App) -> Option<(u32, u32)> {
-    let view = app.game.as_mut()?.tactical_view()?;
+    let view = app.game_mut()?.tactical_view()?;
     let acting = view.order[view.active?].entity;
     view.bodies.iter().find(|b| b.entity == acting)?.charge
 }
@@ -208,7 +219,7 @@ fn acting_body_charge(app: &mut App) -> Option<(u32, u32)> {
 #[test]
 fn a_charging_slot_in_the_group_model_offers_only_hold_and_release() {
     let mut app = charging_app_in(false);
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     let keys: Vec<char> = game
         .battle_action_options(0)
         .iter()
@@ -276,8 +287,7 @@ fn walking_into_a_pack_with_the_toggle_on_opens_the_battle_map() {
     let app = fighting(9101);
     assert_eq!(app.mode, Mode::TacticalBattle);
     assert!(
-        app.game
-            .as_ref()
+        app.game()
             .expect("the fixture has a game")
             .in_tactical_battle()
     );
@@ -288,8 +298,7 @@ fn the_toggle_off_still_opens_the_abstract_screen() {
     let app = fighting_app(false);
     assert_eq!(app.mode, Mode::Battle);
     assert!(
-        !app.game
-            .as_ref()
+        !app.game()
             .expect("the fixture has a game")
             .in_tactical_battle()
     );
@@ -334,8 +343,7 @@ fn escape_takes_the_cursor_back_without_spending_the_action() {
     assert_eq!(app.tactical_cursor, None);
     assert_eq!(app.pending_tactical, None);
     assert!(
-        !app.game
-            .as_mut()
+        !app.game_mut()
             .expect("the fixture has a game")
             .tactical_view()
             .expect("the fight is open")
@@ -352,8 +360,7 @@ fn the_cursor_stays_on_the_board() {
     wait_for_the_player(&mut app);
     app.handle_key(GameKey::Char('a'));
     let side = app
-        .game
-        .as_mut()
+        .game_mut()
         .expect("the fixture has a game")
         .tactical_view()
         .expect("the fight is open")
@@ -503,8 +510,7 @@ fn a_walking_body_steps_at_the_step_rate_and_not_the_turn_rate() {
     let mut walking = false;
     for _ in 0..600 {
         walking = app
-            .game
-            .as_ref()
+            .game()
             .expect("the fixture has a game")
             .tactical_walking();
         if walking || app.tactical_player_turn() {
@@ -566,8 +572,7 @@ pub(super) fn wait_for_the_player(app: &mut App) {
             return;
         }
         let ran = app
-            .game
-            .as_mut()
+            .game_mut()
             .expect("the fixture has a game")
             .tactical_ai_turn();
         assert!(ran, "nobody is acting and it is not the player");
@@ -576,14 +581,13 @@ pub(super) fn wait_for_the_player(app: &mut App) {
 }
 
 fn acting_entity(app: &mut App) -> Option<feral_processes_engine::Entity> {
-    let view = app.game.as_mut()?.tactical_view()?;
+    let view = app.game_mut()?.tactical_view()?;
     Some(view.order[view.active?].entity)
 }
 
 fn acting_cell(app: &mut App) -> (i32, i32) {
     let view = app
-        .game
-        .as_mut()
+        .game_mut()
         .expect("the fixture has a game")
         .tactical_view()
         .expect("the fight is open");
@@ -606,8 +610,7 @@ fn a_diagonal_the_engine_calls_reachable_is_reachable_by_a_key() {
     wait_for_the_player(&mut app);
     let from = acting_cell(&mut app);
     let reachable = app
-        .game
-        .as_mut()
+        .game_mut()
         .expect("the fixture has a game")
         .tactical_view()
         .expect("the fight is open")
@@ -714,31 +717,19 @@ fn esc_from_the_tactical_image_picker_returns_to_the_routine_list_spending_nothi
         .expect("the fixture installed Emulate");
     app.mode = Mode::TacticalEmulate;
     app.pending_tactical_emulate = Some(options[idx].index);
-    let allowance_before = app
-        .game
-        .as_mut()
-        .unwrap()
-        .tactical_view()
-        .unwrap()
-        .allowance;
+    let allowance_before = app.game_mut().unwrap().tactical_view().unwrap().allowance;
 
     app.handle_key(GameKey::Esc);
 
     assert_eq!(app.mode, Mode::TacticalRoutine);
     assert_eq!(app.pending_tactical_emulate, None);
     assert_eq!(
-        app.game
-            .as_mut()
-            .unwrap()
-            .tactical_view()
-            .unwrap()
-            .allowance,
+        app.game_mut().unwrap().tactical_view().unwrap().allowance,
         allowance_before,
         "cancelling the picker must spend no movement or action"
     );
     assert!(
-        !app.game
-            .as_mut()
+        !app.game_mut()
             .unwrap()
             .tactical_view()
             .unwrap()
@@ -770,8 +761,7 @@ fn a_row_in_the_tactical_image_picker_invokes_it() {
     assert_eq!(app.mode, Mode::TacticalBattle);
     assert_eq!(app.pending_tactical_emulate, None);
     assert!(
-        app.game
-            .as_mut()
+        app.game_mut()
             .unwrap()
             .tactical_view()
             .unwrap()
@@ -789,24 +779,13 @@ fn a_row_in_the_tactical_image_picker_invokes_it() {
 fn v_is_a_no_op_while_not_emulating() {
     let mut app = fighting(9134);
     wait_for_the_player(&mut app);
-    let allowance_before = app
-        .game
-        .as_mut()
-        .unwrap()
-        .tactical_view()
-        .unwrap()
-        .allowance;
+    let allowance_before = app.game_mut().unwrap().tactical_view().unwrap().allowance;
 
     app.handle_key(GameKey::Char('V'));
 
     assert_eq!(app.mode, Mode::TacticalBattle);
     assert_eq!(
-        app.game
-            .as_mut()
-            .unwrap()
-            .tactical_view()
-            .unwrap()
-            .allowance,
+        app.game_mut().unwrap().tactical_view().unwrap().allowance,
         allowance_before,
         "a refused revert must spend nothing"
     );
@@ -839,8 +818,7 @@ fn v_drops_the_image() {
     app.handle_key(GameKey::Char('V'));
 
     assert!(
-        !app.game
-            .as_mut()
+        !app.game_mut()
             .unwrap()
             .tactical_view()
             .unwrap()
@@ -871,7 +849,7 @@ fn pressing_r_plays_at_most_one_swing_cue() {
         swings <= 1,
         "an auto-resolved tactical fight dumped more than one swing cue into a single frame: {sounds:?}"
     );
-    let game = app.game.as_mut().expect("the fixture has a game");
+    let game = app.game_mut().expect("the fixture has a game");
     assert!(
         game.take_bolts().is_empty(),
         "auto-resolve must drain the bolt queue itself, not leave it for the next frame"
@@ -896,7 +874,7 @@ fn r_while_auto_attack_runs_only_stops_it() {
     assert!(!app.tactical_auto, "[R] did not stop auto-attack");
     assert_eq!(app.mode, Mode::TacticalBattle);
     assert!(
-        app.game.as_ref().unwrap().has_active_battle(),
+        app.game().unwrap().has_active_battle(),
         "the fight must still be open — [R] only stopped auto-attack"
     );
 }
@@ -922,8 +900,7 @@ fn the_aim_cursor_moves_diagonally_too() {
 
 /// Whether anything in the log says so.
 fn log_has(app: &App, needle: &str) -> bool {
-    app.game
-        .as_ref()
+    app.game()
         .expect("the fixture has a game")
         .message_log(64)
         .into_iter()
@@ -979,14 +956,13 @@ fn d_does_nothing_on_a_wild_bodys_turn() {
 
 /// The round a fight is in, or `None` once it has closed.
 fn tactical_round(app: &mut App) -> Option<u32> {
-    Some(app.game.as_mut()?.tactical_view()?.round)
+    Some(app.game_mut()?.tactical_view()?.round)
 }
 
 /// What the acting body has left to spend, for a test asserting that a key
 /// spent nothing.
 fn tactical_allowance(app: &mut App) -> u32 {
-    app.game
-        .as_mut()
+    app.game_mut()
         .expect("the fixture has a game")
         .tactical_view()
         .expect("the fight is open")
@@ -1149,7 +1125,7 @@ fn a_finished_tactical_fight_opens_its_results_over_the_board() {
     finish_by_auto(&mut app);
 
     assert_eq!(app.mode, Mode::TacticalResult);
-    let game = app.game.as_ref().expect("the run is still live");
+    let game = app.game().expect("the run is still live");
     assert!(
         game.tactical_result_view().is_some(),
         "the results have no board to be drawn over"
@@ -1193,8 +1169,7 @@ fn any_key_leaves_the_tactical_results_and_drops_the_blows() {
 }
 
 fn log_kinds(app: &App) -> Vec<MessageKind> {
-    app.game
-        .as_ref()
+    app.game()
         .expect("the run is still live")
         .message_log(MESSAGE_LOG_CAP)
         .iter()
@@ -1213,11 +1188,15 @@ fn taken_over_ready_app(start_seed: u32) -> App {
         // `fighting_app`'s own toggle, applied last so neither save round
         // trip above undoes it.
         app.profile.tactical_battles = true;
-        let mut game = app.game.take().expect("the fixture has a game");
+        let mut game = app
+            .run
+            .take()
+            .map(|run| run.game)
+            .expect("the fixture has a game");
         game.install_profile(app.profile.clone());
-        app.game = Some(game);
+        app.set_game_for_test(Some(game));
 
-        let game = app.game.as_mut().expect("the fixture has a game");
+        let game = app.game_mut().expect("the fixture has a game");
         let player = game.player_status().position;
         let target = game
             .view_entities(12, 12)
@@ -1255,8 +1234,7 @@ fn a_taken_over_companion_plays_without_a_key() {
     wait_for_the_player(&mut app);
     let player = {
         let view = app
-            .game
-            .as_mut()
+            .game_mut()
             .expect("the fixture has a game")
             .tactical_view()
             .expect("the fight is open");
@@ -1273,7 +1251,7 @@ fn a_taken_over_companion_plays_without_a_key() {
         if acting_entity(&mut app) == Some(player) {
             break;
         }
-        let game = app.game.as_mut().expect("the fixture has a game");
+        let game = app.game_mut().expect("the fixture has a game");
         if !game.tactical_ai_turn() {
             game.tactical_end_turn();
         }
@@ -1285,8 +1263,7 @@ fn a_taken_over_companion_plays_without_a_key() {
     );
     let companion = {
         let view = app
-            .game
-            .as_mut()
+            .game_mut()
             .expect("the fixture has a game")
             .tactical_view()
             .expect("the fight is open");
@@ -1299,8 +1276,7 @@ fn a_taken_over_companion_plays_without_a_key() {
 
     // The player's Inject, aimed at the companion beside them.
     let companion_cell = app
-        .game
-        .as_mut()
+        .game_mut()
         .expect("the fixture has a game")
         .tactical_view()
         .expect("the fight is open")
@@ -1310,8 +1286,7 @@ fn a_taken_over_companion_plays_without_a_key() {
         .expect("the companion is seated")
         .cell;
     assert!(
-        app.game
-            .as_mut()
+        app.game_mut()
             .expect("the fixture has a game")
             .tactical_use_routine(0, companion_cell),
         "Inject aimed at the companion must land"
@@ -1322,13 +1297,11 @@ fn a_taken_over_companion_plays_without_a_key() {
             Some(actor) if actor == companion => break,
             Some(_) => {
                 if !app
-                    .game
-                    .as_mut()
+                    .game_mut()
                     .expect("the fixture has a game")
                     .tactical_ai_turn()
                 {
-                    app.game
-                        .as_mut()
+                    app.game_mut()
                         .expect("the fixture has a game")
                         .tactical_end_turn();
                 }
@@ -1358,8 +1331,7 @@ fn a_taken_over_companion_plays_without_a_key() {
 /// How many of `item` the player is carrying, for a test asserting a pack
 /// count before and after a spend.
 fn held(app: &App, item: &feral_processes_engine::items::ItemId) -> u32 {
-    app.game
-        .as_ref()
+    app.game()
         .expect("the fixture has a game")
         .player_status()
         .inventory
@@ -1376,7 +1348,7 @@ fn held(app: &App, item: &feral_processes_engine::items::ItemId) -> u32 {
 fn u_then_a_row_spends_one_action_and_one_cell() {
     let mut app = fighting(9140);
     wait_for_the_player(&mut app);
-    let target = app.game.as_ref().unwrap().battle_usable_items()[0].clone();
+    let target = app.game().unwrap().battle_usable_items()[0].clone();
     let before = held(&app, &target);
     assert!(before > 0, "fixture: the starting kit should hold one");
     let acting = acting_entity(&mut app);
@@ -1399,7 +1371,7 @@ fn u_then_a_row_spends_one_action_and_one_cell() {
 fn escaping_the_item_picker_spends_nothing() {
     let mut app = fighting(9141);
     wait_for_the_player(&mut app);
-    let target = app.game.as_ref().unwrap().battle_usable_items()[0].clone();
+    let target = app.game().unwrap().battle_usable_items()[0].clone();
     let before = held(&app, &target);
     let acting = acting_entity(&mut app);
 
@@ -1430,9 +1402,9 @@ fn a_refused_item_spends_nothing_and_leaves_the_mode_sane() {
     wait_for_the_player(&mut app);
     app.handle_key(GameKey::Char('U'));
     assert_eq!(app.mode, Mode::TacticalItem);
-    let target = app.game.as_ref().unwrap().battle_usable_items()[0].clone();
+    let target = app.game().unwrap().battle_usable_items()[0].clone();
     let before = held(&app, &target);
-    assert!(app.game.as_mut().unwrap().tactical_defend());
+    assert!(app.game_mut().unwrap().tactical_defend());
     assert!(
         !app.tactical_player_turn(),
         "fixture: defending should have handed the turn to the wild side"
@@ -1475,11 +1447,15 @@ mod teleport {
             // `Game::load` never calls `install_profile`, so the toggle has
             // to be re-applied after the round trip or the bump below opens
             // the group model — `emulating_tactical_app`'s own note.
-            let mut game = app.game.take().expect("the fixture has a game");
+            let mut game = app
+                .run
+                .take()
+                .map(|run| run.game)
+                .expect("the fixture has a game");
             game.install_profile(app.profile.clone());
-            app.game = Some(game);
+            app.set_game_for_test(Some(game));
 
-            let game = app.game.as_mut().unwrap();
+            let game = app.game_mut().unwrap();
             let player = game.player_status().position;
             let target = game
                 .view_entities(12, 12)
@@ -1531,8 +1507,7 @@ mod teleport {
     fn the_first_cell_names_the_subject_and_spends_nothing() {
         let mut app = relocating_app();
         let before = app
-            .game
-            .as_ref()
+            .game()
             .unwrap()
             .tactical_actor()
             .expect("somebody is acting");
@@ -1553,7 +1528,7 @@ mod teleport {
             "the first cell did not become the subject"
         );
         assert_eq!(
-            app.game.as_ref().unwrap().tactical_actor(),
+            app.game().unwrap().tactical_actor(),
             Some(before),
             "naming a subject spent the turn"
         );
@@ -1565,8 +1540,7 @@ mod teleport {
     fn the_second_cell_relocates_the_subject_and_ends_the_turn() {
         let mut app = relocating_app();
         let player = app
-            .game
-            .as_ref()
+            .game()
             .unwrap()
             .tactical_actor()
             .expect("somebody is acting");
@@ -1578,8 +1552,7 @@ mod teleport {
         // One step off the subject's own cell, which the outline offers at
         // every reach — the floor is 1.
         let to = app
-            .game
-            .as_ref()
+            .game()
             .unwrap()
             .teleport_destinations(from)
             .into_iter()
@@ -1589,7 +1562,7 @@ mod teleport {
         app.handle_key(GameKey::Enter);
 
         assert_eq!(app.mode, Mode::TacticalBattle, "the cursor stayed up");
-        let game = app.game.as_ref().unwrap();
+        let game = app.game().unwrap();
         assert_ne!(
             game.tactical_actor(),
             Some(player),
@@ -1608,8 +1581,7 @@ mod teleport {
     fn escaping_the_second_cursor_spends_nothing() {
         let mut app = relocating_app();
         let player = app
-            .game
-            .as_ref()
+            .game()
             .unwrap()
             .tactical_actor()
             .expect("somebody is acting");
@@ -1621,7 +1593,7 @@ mod teleport {
 
         assert_eq!(app.mode, Mode::TacticalBattle);
         assert_eq!(app.pending_tactical, None, "the intent outlived the cursor");
-        let game = app.game.as_ref().unwrap();
+        let game = app.game().unwrap();
         assert_eq!(
             game.tactical_actor(),
             Some(player),
@@ -1668,8 +1640,7 @@ fn a_swing_aimed_at_an_empty_cell_is_refused_and_spends_nothing() {
     let mut app = fighting(9130);
     wait_for_the_player(&mut app);
     let view = app
-        .game
-        .as_mut()
+        .game_mut()
         .expect("the fixture has a game")
         .tactical_view()
         .expect("the fight is open");
@@ -1686,7 +1657,7 @@ fn a_swing_aimed_at_an_empty_cell_is_refused_and_spends_nothing() {
 
     assert!(app.status_line.is_some(), "a refused swing says so");
     assert!(
-        !app.game.as_mut().unwrap().tactical_view().unwrap().acted,
+        !app.game_mut().unwrap().tactical_view().unwrap().acted,
         "a swing at nothing spent the action"
     );
 }
@@ -1696,8 +1667,7 @@ fn a_swing_aimed_at_an_empty_cell_is_refused_and_spends_nothing() {
 fn reachable_cell_two_away(app: &mut App) -> (i32, i32) {
     let from = acting_cell(app);
     let mut reachable = app
-        .game
-        .as_mut()
+        .game_mut()
         .expect("the fixture has a game")
         .tactical_view()
         .expect("the fight is open")
@@ -1710,8 +1680,7 @@ fn reachable_cell_two_away(app: &mut App) -> (i32, i32) {
 }
 
 fn acted(app: &mut App) -> bool {
-    app.game
-        .as_mut()
+    app.game_mut()
         .expect("the fixture has a game")
         .tactical_view()
         .expect("the fight is open")
@@ -1719,8 +1688,7 @@ fn acted(app: &mut App) -> bool {
 }
 
 fn walking(app: &App) -> bool {
-    app.game
-        .as_ref()
+    app.game()
         .expect("the fixture has a game")
         .tactical_walking()
 }
@@ -1731,7 +1699,7 @@ fn walking_to_a_cell_moves_one_step_a_beat_and_spends_no_action() {
     wait_for_the_player(&mut app);
     let from = acting_cell(&mut app);
     let to = reachable_cell_two_away(&mut app);
-    let path_len = app.game.as_ref().unwrap().tactical_path_to(to).len();
+    let path_len = app.game().unwrap().tactical_path_to(to).len();
 
     app.tactical_walk_to(to);
     assert!(walking(&app), "the click committed no walk");
@@ -1798,8 +1766,7 @@ fn a_key_during_the_walk_stops_it_and_is_swallowed() {
 /// The first hostile on the board and where it stands.
 fn hostile_body(app: &mut App) -> (feral_processes_engine::Entity, (i32, i32)) {
     let view = app
-        .game
-        .as_mut()
+        .game_mut()
         .expect("the fixture has a game")
         .tactical_view()
         .expect("the fight is open");
@@ -2091,14 +2058,7 @@ fn in_aim_mode_an_off_board_hover_leaves_the_cursor_where_it_was() {
     let mut app = fighting(9153);
     wait_for_the_player(&mut app);
     let from = acting_cell(&mut app);
-    let side = app
-        .game
-        .as_mut()
-        .unwrap()
-        .tactical_view()
-        .unwrap()
-        .board
-        .side;
+    let side = app.game_mut().unwrap().tactical_view().unwrap().board.side;
     app.handle_key(GameKey::Char('a'));
     assert_eq!(app.tactical_cursor, Some(from));
 

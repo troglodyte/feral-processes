@@ -93,8 +93,7 @@ pub(crate) fn draw_playing_base(
     let tactical_cursor = app.tactical_cursor;
     let tactical_preview: Vec<(i32, i32)> = match (app.tactical_cursor, app.pending_tactical) {
         (Some(aim), Some(feral_processes_app_core::TacticalIntent::Routine(index))) => app
-            .game
-            .as_mut()
+            .game_mut()
             .map(|g| g.tactical_shape_cells(index, aim))
             .unwrap_or_default(),
         _ => Vec::new(),
@@ -105,8 +104,7 @@ pub(crate) fn draw_playing_base(
     // it is a call, not a second "is this a splash" test.
     let tactical_placeable: Vec<(i32, i32)> = match (app.tactical_cursor, app.pending_tactical) {
         (Some(_), Some(feral_processes_app_core::TacticalIntent::Routine(index))) => app
-            .game
-            .as_mut()
+            .game_mut()
             .map(|g| g.tactical_placeable_cells(index))
             .unwrap_or_default(),
         // A relocation's two cursors outline the two sets its own door
@@ -114,13 +112,11 @@ pub(crate) fn draw_playing_base(
         // body may be sent to. Calls, not a second derivation: the outline
         // and the commit must not disagree about one cell.
         (Some(_), Some(feral_processes_app_core::TacticalIntent::TeleportSubject(_))) => app
-            .game
-            .as_ref()
+            .game()
             .map(|g| g.teleport_subjects())
             .unwrap_or_default(),
         (Some(_), Some(feral_processes_app_core::TacticalIntent::TeleportTo { subject, .. })) => {
-            app.game
-                .as_ref()
+            app.game()
                 .map(|g| g.teleport_destinations(subject))
                 .unwrap_or_default()
         }
@@ -144,21 +140,20 @@ pub(crate) fn draw_playing_base(
     // screen the board is the copy the engine kept, and it counts as a
     // fight for everything the map pane gates on one.
     let finished_fight = mode == Mode::TacticalResult;
-    let in_tactical = finished_fight || app.game.as_ref().is_some_and(|g| g.in_tactical_battle());
+    let in_tactical = finished_fight || app.game().is_some_and(|g| g.in_tactical_battle());
     // The keybar's content for as long as a fight is open, built before the
     // `game` borrow like every other read on this list. None on the results
     // screen: the popup says how to leave, and the frozen board's actor-less
     // view would read as the wild side still moving.
     let tactical_auto = app.tactical_auto;
     let tactical_actions: Option<Vec<(String, String)>> = app
-        .game
-        .as_mut()
+        .game_mut()
         .filter(|_| !finished_fight)
         .and_then(|g| g.tactical_view())
         .map(|v| tactical::keybar_rows(mode, &v, tactical_auto, tactical_cursor));
     // A fight's bar replaces the map's whole, as one group.
     let keybar = tactical_actions.map_or(map_keybar, |actions| vec![actions]);
-    let game = app.game.as_mut()?;
+    let game = app.game_mut()?;
 
     let stock_rows = game.base_stock();
     let research = game.research_readout();

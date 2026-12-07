@@ -17,7 +17,7 @@ impl App {
             self.mode = Mode::Inventory;
             return;
         };
-        let Some(rows) = self.game.as_ref().map(|g| mod_slot_rows(g, &copy)) else {
+        let Some(rows) = self.game().map(|g| mod_slot_rows(g, &copy)) else {
             return;
         };
         // Enter is the one key `selected_index` resolves to a row, and here
@@ -31,7 +31,7 @@ impl App {
         let row = rows.get(self.menu_selected).cloned().flatten();
         match (key, row) {
             (GameKey::Char('R'), Some(affix)) => {
-                let Some(game) = &mut self.game else { return };
+                let Some(game) = self.game_mut() else { return };
                 let outcome = game.remove_affix(&copy, &affix);
                 // An over-cap copy loses a row when stripped, so the
                 // highlight may now sit past the end of the list.
@@ -62,7 +62,7 @@ impl App {
             self.mode = Mode::Inventory;
             return;
         };
-        let Some(affixes) = self.game.as_ref().map(|g| g.appliable_affixes(&copy)) else {
+        let Some(affixes) = self.game().map(|g| g.appliable_affixes(&copy)) else {
             return;
         };
         let Some(affix) = self
@@ -71,7 +71,7 @@ impl App {
         else {
             return;
         };
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let outcome = game.apply_affix(&copy, &affix);
         self.finish_mod(outcome, Mode::ModPickAffix);
     }

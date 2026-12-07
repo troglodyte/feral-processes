@@ -33,8 +33,7 @@ fn the_page_is_off_the_rail_with_no_broker_and_nothing_in_hand() {
 fn the_page_is_on_the_rail_from_the_first_tick_by_the_onboarding_mission() {
     let app = test_app(3122);
     assert!(
-        app.game
-            .as_ref()
+        app.game()
             .unwrap()
             .active_contracts()
             .iter()
@@ -48,7 +47,7 @@ fn the_page_is_on_the_rail_from_the_first_tick_by_the_onboarding_mission() {
 fn a_contract_in_hand_keeps_the_page_underground() {
     let mut app = app_at_a_contract_broker(3104, true);
     assert!(
-        app.game.as_mut().unwrap().contract_board().is_some(),
+        app.game_mut().unwrap().contract_board().is_some(),
         "the board is the sector's bulletin, and four frames down the party \
          is still in the sector"
     );
@@ -93,7 +92,7 @@ fn taking_an_offer_away_from_the_base_says_where_to_go() {
     );
 
     pick_row(&mut app, 0);
-    assert!(app.game.as_ref().unwrap().active_contracts().is_empty());
+    assert!(app.game().unwrap().active_contracts().is_empty());
     let said = app.status_line.clone().expect("a refusal is reported");
     assert!(
         said.contains("base"),
@@ -119,7 +118,7 @@ fn esc_on_either_tab_goes_to_the_rail_then_closes_the_hub() {
 fn picking_an_offer_accepts_it_and_the_tab_stays_open() {
     let mut app = app_at_a_contract_broker(3106, false);
     open_hub_screen(&mut app, Mode::Contracts);
-    let offered = app.game.as_mut().unwrap().contract_board().unwrap();
+    let offered = app.game_mut().unwrap().contract_board().unwrap();
     assert!(!offered.is_empty());
 
     pick_row(&mut app, 0);
@@ -128,12 +127,11 @@ fn picking_an_offer_accepts_it_and_the_tab_stays_open() {
         Mode::Contracts,
         "the tab stays open so several can be taken in one visit"
     );
-    let held = app.game.as_ref().unwrap().active_contracts();
+    let held = app.game().unwrap().active_contracts();
     assert_eq!(held.len(), 1);
     assert_eq!(held[0].id, offered[0].id);
     assert!(
-        !app.game
-            .as_mut()
+        !app.game_mut()
             .unwrap()
             .contract_board()
             .unwrap()
@@ -154,7 +152,7 @@ fn giving_back_an_onboarding_mission_is_refused_with_a_sentence() {
     // from tick 0.
     let mut app = test_app(3123);
     open_hub_screen(&mut app, Mode::ContractsHeld);
-    let held = app.game.as_ref().unwrap().active_contracts();
+    let held = app.game().unwrap().active_contracts();
     assert_eq!(held.len(), 1, "one onboarding mission in hand");
     assert!(held[0].tutorial);
 
@@ -169,8 +167,7 @@ fn giving_back_an_onboarding_mission_is_refused_with_a_sentence() {
     // Both surfaces: `App::refuse` writes the log too, and asserting only on
     // `status_line` would pass against a bare `self.status_line = ...`.
     assert!(
-        app.game
-            .as_ref()
+        app.game()
             .unwrap()
             .message_history(50)
             .iter()
@@ -180,8 +177,7 @@ fn giving_back_an_onboarding_mission_is_refused_with_a_sentence() {
          line would answer this on its own"
     );
     assert_eq!(
-        app.game
-            .as_ref()
+        app.game()
             .unwrap()
             .active_contracts()
             .iter()
@@ -197,13 +193,13 @@ fn abandoning_the_highlighted_held_contract_drops_it() {
     let mut app = app_at_a_contract_broker(3107, false);
     open_hub_screen(&mut app, Mode::Contracts);
     pick_row(&mut app, 0);
-    assert_eq!(app.game.as_ref().unwrap().active_contracts().len(), 1);
+    assert_eq!(app.game().unwrap().active_contracts().len(), 1);
 
     app.handle_key(GameKey::ShiftTab);
     assert_eq!(app.mode, Mode::ContractsHeld);
     app.handle_key(GameKey::Char('A'));
     assert!(
-        app.game.as_ref().unwrap().active_contracts().is_empty(),
+        app.game().unwrap().active_contracts().is_empty(),
         "status: {:?}",
         app.status_line
     );
@@ -218,7 +214,7 @@ fn a_on_the_board_gives_nothing_back() {
     open_hub_screen(&mut app, Mode::Contracts);
     pick_row(&mut app, 0);
     app.handle_key(GameKey::Char('A'));
-    assert_eq!(app.game.as_ref().unwrap().active_contracts().len(), 1);
+    assert_eq!(app.game().unwrap().active_contracts().len(), 1);
 }
 
 #[test]
@@ -227,14 +223,14 @@ fn a_refusal_reports_why_and_leaves_the_tab_open() {
     open_hub_screen(&mut app, Mode::Contracts);
     // Take everything the board offers, then try for one more.
     for _ in 0..MAX_ACTIVE_CONTRACTS + 1 {
-        let offers = app.game.as_mut().unwrap().contract_board().unwrap().len();
+        let offers = app.game_mut().unwrap().contract_board().unwrap().len();
         if offers == 0 {
             break;
         }
         pick_row(&mut app, 0);
     }
     assert_eq!(
-        app.game.as_ref().unwrap().active_contracts().len(),
+        app.game().unwrap().active_contracts().len(),
         MAX_ACTIVE_CONTRACTS.min(3),
         "status: {:?}",
         app.status_line
@@ -250,7 +246,7 @@ fn a_town_job_is_one_contract_on_held_and_on_the_towns_jobs_tab() {
     for from_jobs in [false, true] {
         let mut app = crate::tests::sites_hub::app_beside_birch(3110);
         let town = crate::tests::sites_hub::TOWN_B;
-        let game = app.game.as_mut().unwrap();
+        let game = app.game_mut().unwrap();
         let rows = game.settlement_board(town).expect("beside the counter");
         let row = rows.iter().find(|r| !r.tutorial).expect("a giveable job");
         let id = row.id.clone();
@@ -261,7 +257,7 @@ fn a_town_job_is_one_contract_on_held_and_on_the_towns_jobs_tab() {
         let held = app.contract_sections().0;
         let on_held = held.iter().position(|r| r.id == id).expect("on Held");
         assert_eq!(held[on_held].issuer, Some(town));
-        let jobs = app.game.as_ref().unwrap().town_contracts(town);
+        let jobs = app.game().unwrap().town_contracts(town);
         assert_eq!(jobs.iter().map(|r| &r.id).collect::<Vec<_>>(), [&id]);
 
         if from_jobs {
@@ -272,7 +268,7 @@ fn a_town_job_is_one_contract_on_held_and_on_the_towns_jobs_tab() {
         }
         app.handle_key(GameKey::Char('A'));
         assert_eq!(app.status_line, None);
-        let game = app.game.as_ref().unwrap();
+        let game = app.game().unwrap();
         assert!(!game.active_contracts().iter().any(|r| r.id == id));
         assert!(game.town_contracts(town).is_empty());
     }
@@ -289,8 +285,7 @@ fn a_new_run_opens_on_the_first_missions_briefing() {
     let mut app = test_app(3124);
     app.start_new_game(DifficultyMode::Forgiving, &CharacterChoice::default());
     let mission = app
-        .game
-        .as_ref()
+        .game()
         .unwrap()
         .active_contracts()
         .into_iter()

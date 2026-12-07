@@ -154,7 +154,7 @@ impl App {
     /// Why the Trader tab has no wagon to deal with, `None` when it has
     /// one. The tab's empty line and its keys' refusal are this sentence.
     pub fn trader_absence(&mut self) -> Option<&'static str> {
-        let game = self.game.as_mut()?;
+        let game = self.game_mut()?;
         match game.caravan_reach() {
             CaravanReach::AtCaravan => None,
             CaravanReach::NoCaravan => Some(NO_TRADER),
@@ -169,7 +169,7 @@ impl App {
             self.close_screen();
             return;
         }
-        let Some(view) = self.game.as_mut().and_then(|g| g.caravan_view()) else {
+        let Some(view) = self.game_mut().and_then(|g| g.caravan_view()) else {
             // No wagon to deal with: the Trader tab says why and has no rows
             // to act on, so a key that would act says it again.
             self.caravan_amounts.clear();
@@ -266,7 +266,7 @@ impl App {
                 None => {}
             }
         }
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let outcome = game.commit_caravan_basket(sells, buys);
         let committed = outcome.is_ok();
         match outcome {
@@ -296,11 +296,7 @@ impl App {
         if self.mode == Mode::GameOver {
             return;
         }
-        if self
-            .game
-            .as_mut()
-            .is_some_and(|g| g.caravan_view().is_none())
-        {
+        if self.game_mut().is_some_and(|g| g.caravan_view().is_none()) {
             self.caravan_amounts.clear();
         }
     }

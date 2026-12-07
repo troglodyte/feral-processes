@@ -2,6 +2,7 @@
 //! it, from a key press to a committed `BattleAction`.
 
 use crate::app::input::shortcut_row;
+use crate::run::{game_of, game_of_mut};
 use crate::*;
 
 impl App {
@@ -63,7 +64,7 @@ impl App {
         // anything. The refusal is unreachable — this handler only runs in
         // `Mode::Battle` — so there is nothing to put on the status line.
         if raw == 'T' {
-            if let Some(game) = &mut self.game {
+            if let Some(game) = game_of_mut(&mut self.run) {
                 let _ = game.taunt();
             }
             return;
@@ -75,8 +76,7 @@ impl App {
         // `a`/`d` can't match it, so they fall through to the per-slot menu
         // below.
         let party = self
-            .game
-            .as_ref()
+            .game()
             .map(|g| g.battle_party_commands())
             .unwrap_or_default();
         if let Some(command) = party
@@ -93,7 +93,9 @@ impl App {
         // cost the player a round.
         let c = raw.to_ascii_lowercase();
 
-        let Some(game) = &self.game else { return };
+        let Some(game) = game_of(&self.run) else {
+            return;
+        };
         let Some(slot) = game.battle_active_slot() else {
             return;
         };
@@ -142,7 +144,9 @@ impl App {
                 // Bound inside the arm, not before the match: the other two
                 // arms call `&mut self` methods, and a `game` borrow held
                 // across the match would collide with them.
-                let Some(game) = &mut self.game else { return };
+                let Some(game) = game_of_mut(&mut self.run) else {
+                    return;
+                };
                 let escaped = game.battle_flee();
                 let still_active = game.has_active_battle();
                 // Unconditionally: a *refused* flee still resolves a round
@@ -181,7 +185,9 @@ impl App {
     /// resolve-and-transition tail matches `commit_battle_action`'s, since a
     /// full party is a full party however it got there.
     fn plan_every_slot(&mut self, action: BattleAction) {
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = game_of_mut(&mut self.run) else {
+            return;
+        };
         if let Err(reason) = game.battle_plan_remaining(action) {
             self.refuse(reason);
             return;
@@ -213,8 +219,8 @@ impl App {
     /// not recorded a second time.
     pub(crate) fn auto_resolve(&mut self) {
         let tactical = self.mode == Mode::TacticalBattle;
-        let App { game, arena, .. } = self;
-        let Some(game) = game.as_mut() else { return };
+        let App { run, arena, .. } = self;
+        let Some(game) = game_of_mut(run) else { return };
         let outcome = game.auto_resolve_battle_with(|g| {
             if let Some(watch) = arena.as_mut().and_then(|s| s.watch.as_mut()) {
                 watch.observe(g);
@@ -270,7 +276,9 @@ impl App {
     /// there is nothing left on screen for even one of them to land on by
     /// the time the results popup opens.
     fn drain_tactical_auto_resolve_cues(&mut self) {
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = game_of_mut(&mut self.run) else {
+            return;
+        };
         let cues = game.take_swing_cues();
         game.take_bolts();
         game.take_routine_cues();
@@ -300,7 +308,9 @@ impl App {
             self.mode = Mode::Battle;
             return;
         }
-        let Some(game) = &self.game else { return };
+        let Some(game) = game_of(&self.run) else {
+            return;
+        };
         let Some(view) = game.battle_view() else {
             return;
         };
@@ -348,7 +358,7 @@ impl App {
     /// option lists rather than authoring one.
     pub fn battle_target_title(&self) -> String {
         let plain = || "Pick a target".to_string();
-        let (Some(game), Some(kind)) = (&self.game, self.pending_battle_action) else {
+        let (Some(game), Some(kind)) = (game_of(&self.run), self.pending_battle_action) else {
             return plain();
         };
         let Some(slot) = game.battle_active_slot() else {
@@ -384,7 +394,9 @@ impl App {
             self.mode = Mode::Battle;
             return;
         }
-        let Some(game) = &self.game else { return };
+        let Some(game) = game_of(&self.run) else {
+            return;
+        };
         let Some(slot) = game.battle_active_slot() else {
             return;
         };
@@ -456,7 +468,9 @@ impl App {
             self.mode = Mode::BattleSpecial;
             return;
         }
-        let Some(game) = &self.game else { return };
+        let Some(game) = game_of(&self.run) else {
+            return;
+        };
         let Some(slot) = game.battle_active_slot() else {
             return;
         };
@@ -497,7 +511,9 @@ impl App {
             self.mode = Mode::BattleSpecial;
             return;
         }
-        let Some(game) = &self.game else { return };
+        let Some(game) = game_of(&self.run) else {
+            return;
+        };
         let Some(slot) = game.battle_active_slot() else {
             return;
         };
@@ -525,7 +541,9 @@ impl App {
             self.mode = Mode::Battle;
             return;
         }
-        let Some(game) = &self.game else { return };
+        let Some(game) = game_of(&self.run) else {
+            return;
+        };
         let Some(slot) = game.battle_active_slot() else {
             return;
         };
@@ -543,7 +561,7 @@ impl App {
             let thrown = thrown.cloned();
             self.pending_battle_action = None;
             self.mode = Mode::Battle;
-            if let (Some(item), Some(game)) = (thrown, self.game.as_mut())
+            if let (Some(item), Some(game)) = (thrown, game_of_mut(&mut self.run))
                 && let Err(reason) = game.throw_item(&item)
             {
                 self.refuse(reason);
@@ -573,7 +591,9 @@ impl App {
     /// Records `action` for `slot`, and resolves the round once every slot
     /// has one.
     pub(crate) fn commit_battle_action(&mut self, slot: usize, action: BattleAction) {
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = game_of_mut(&mut self.run) else {
+            return;
+        };
         if let Err(reason) = game.battle_set_action(slot, action) {
             self.refuse(reason);
             // Back to the roster even on failure. Whichever picker led here
@@ -656,7 +676,7 @@ impl App {
     /// owes the map, so all of them call this rather than the engine
     /// directly.
     pub(crate) fn leave_battle_result(&mut self) {
-        if let Some(game) = &mut self.game {
+        if let Some(game) = game_of_mut(&mut self.run) {
             game.prune_battle_narration();
         }
     }
@@ -665,7 +685,9 @@ impl App {
     /// Clearing a slot also clears every slot after it — the player chose
     /// those in light of the choice they're now taking back.
     fn battle_back_up(&mut self) {
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = game_of_mut(&mut self.run) else {
+            return;
+        };
         let Some(slot) = game.battle_active_slot() else {
             return;
         };

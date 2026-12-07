@@ -22,8 +22,7 @@ fn picker_app(seed: u32) -> App {
 
 /// Source rows (id, name, held) whose name contains `FILTER`.
 fn expected(app: &App) -> Vec<(feral_processes_engine::items::ItemId, String, u32)> {
-    app.game
-        .as_ref()
+    app.game()
         .unwrap()
         .dev_plain_items()
         .into_iter()
@@ -32,8 +31,7 @@ fn expected(app: &App) -> Vec<(feral_processes_engine::items::ItemId, String, u3
 }
 
 fn held(app: &App, id: &feral_processes_engine::items::ItemId) -> u32 {
-    app.game
-        .as_ref()
+    app.game()
         .unwrap()
         .dev_plain_items()
         .into_iter()
@@ -99,9 +97,9 @@ fn no_match_gives_nothing() {
     let mut app = picker_app(45);
     type_text(&mut app, "qqqqq");
     assert!(app.dev_item_rows().is_empty());
-    let before = app.game.as_ref().unwrap().dev_plain_items();
+    let before = app.game().unwrap().dev_plain_items();
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.game.as_ref().unwrap().dev_plain_items(), before);
+    assert_eq!(app.game().unwrap().dev_plain_items(), before);
     assert_eq!(app.mode, Mode::DevItemPicker);
 }
 

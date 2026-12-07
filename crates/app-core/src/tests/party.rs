@@ -4,8 +4,7 @@ use super::support::*;
 use crate::*;
 
 fn roster(app: &mut App) -> Vec<feral_processes_engine::Entity> {
-    app.game
-        .as_mut()
+    app.game_mut()
         .unwrap()
         .owned_pets()
         .iter()
@@ -66,8 +65,7 @@ fn the_lead_member_cannot_be_pushed_off_the_front_of_the_line() {
 /// The wielded row, if any — `PetInfo::wielded` is what the `(WEP)` tag is
 /// drawn from, so app-core can assert the state without a renderer.
 fn wielded_row(app: &mut App) -> Option<feral_processes_engine::Entity> {
-    app.game
-        .as_mut()
+    app.game_mut()
         .unwrap()
         .owned_pets()
         .into_iter()
@@ -108,8 +106,7 @@ fn the_hidden_key_unwields_when_pressed_on_the_program_already_in_hand() {
     // Wielding stands the program down from the party, so `owned_pets`
     // reorders — find the row it moved to rather than assuming it stayed.
     let row = app
-        .game
-        .as_mut()
+        .game_mut()
         .unwrap()
         .owned_pets()
         .iter()
@@ -138,7 +135,7 @@ fn the_hidden_key_is_ignored_on_an_empty_roster() {
 
 /// The display name of the highlighted roster row.
 fn name_of(app: &mut App, row: usize) -> String {
-    app.game.as_mut().unwrap().owned_pets()[row].name.clone()
+    app.game_mut().unwrap().owned_pets()[row].name.clone()
 }
 
 fn type_name(app: &mut App, text: &str) {
@@ -220,8 +217,7 @@ fn an_empty_rename_puts_the_species_name_back() {
 
 /// Whether `entity` is standing in the active party right now.
 fn in_party(app: &mut App, entity: feral_processes_engine::Entity) -> bool {
-    app.game
-        .as_mut()
+    app.game_mut()
         .unwrap()
         .owned_pets()
         .into_iter()
@@ -265,8 +261,7 @@ fn p_stands_the_highlighted_member_down_and_puts_it_back() {
     // Standing down reorders `owned_pets` — the party leads it — so find the
     // row it moved to rather than assuming the highlight still names it.
     let row = app
-        .game
-        .as_mut()
+        .game_mut()
         .unwrap()
         .owned_pets()
         .iter()
@@ -339,7 +334,7 @@ fn open_roster(app: &mut App) {
 }
 
 fn companion_atk(app: &mut App) -> i32 {
-    app.game.as_mut().unwrap().owned_pets()[0].atk
+    app.game_mut().unwrap().owned_pets()[0].atk
 }
 
 #[test]
@@ -393,7 +388,7 @@ fn picking_a_slot_opens_the_picker_for_the_program_and_esc_returns_to_its_slots(
 #[test]
 fn choosing_a_row_equips_the_program_and_not_the_player() {
     let mut app = app_with_companions_and_cargo(772, 1, &[("overclock_core", 1)]);
-    let player_atk_before = app.game.as_ref().unwrap().player_status().atk;
+    let player_atk_before = app.game().unwrap().player_status().atk;
     let companion_atk_before = companion_atk(&mut app);
     open_roster(&mut app);
     app.handle_key(GameKey::Char('E'));
@@ -407,7 +402,7 @@ fn choosing_a_row_equips_the_program_and_not_the_player() {
         "the weapon goes on the program"
     );
     assert_eq!(
-        app.game.as_ref().unwrap().player_status().atk,
+        app.game().unwrap().player_status().atk,
         player_atk_before,
         "and not on the player"
     );
@@ -427,7 +422,7 @@ fn the_pickers_rows_are_measured_against_the_programs_own_worn_copy() {
     let mut app = app_with_companions_and_cargo(773, 1, &[("overclock_core", 3)]);
     let program = roster(&mut app)[0];
     let (game, player) = {
-        let game = app.game.as_mut().unwrap();
+        let game = app.game_mut().unwrap();
         let player = game.player_entity();
         (game, player)
     };
@@ -435,12 +430,12 @@ fn the_pickers_rows_are_measured_against_the_programs_own_worn_copy() {
         .unwrap();
 
     let program_rows: Vec<String> =
-        equip_swap_rows(app.game.as_ref().unwrap(), program, EquipmentSlot::Weapon)
+        equip_swap_rows(app.game().unwrap(), program, EquipmentSlot::Weapon)
             .into_iter()
             .map(|r| r.label)
             .collect();
     let player_rows: Vec<String> =
-        equip_swap_rows(app.game.as_ref().unwrap(), player, EquipmentSlot::Weapon)
+        equip_swap_rows(app.game().unwrap(), player, EquipmentSlot::Weapon)
             .into_iter()
             .map(|r| r.label)
             .collect();
@@ -559,7 +554,7 @@ fn paging_onto_the_player_leaves_the_rosters_highlight_alone() {
     app.handle_key(GameKey::Down);
     app.handle_key(GameKey::Char('M'));
 
-    let player = app.game.as_mut().unwrap().manifest_subjects()[0];
+    let player = app.game_mut().unwrap().manifest_subjects()[0];
     while app.pending_manifest != Some(player) {
         app.handle_key(GameKey::Right);
     }
@@ -621,7 +616,7 @@ fn the_memories_page_scrolls_without_losing_the_rosters_row() {
     assert_eq!(app.menu_selected, 0, "the page starts at the top");
 
     let rows = {
-        let game = app.game.as_ref().unwrap();
+        let game = app.game().unwrap();
         game.memory_report(app.pending_memory_program.unwrap())
             .len()
     };
@@ -713,7 +708,7 @@ fn r_on_a_manifest_opens_its_memories_and_esc_returns_to_the_sheet() {
 #[test]
 fn r_on_the_players_manifest_is_refused() {
     let mut app = app_with_companions_in_the_party(785, 1);
-    app.pending_manifest = Some(app.game.as_ref().unwrap().player_entity());
+    app.pending_manifest = Some(app.game().unwrap().player_entity());
     app.manifest_origin = ManifestOrigin::Map;
     app.mode = Mode::Manifest;
 
@@ -741,7 +736,7 @@ fn u_takes_every_piece_of_gear_off_the_highlighted_program() {
     );
     let program = roster(&mut app)[0];
     {
-        let game = app.game.as_mut().unwrap();
+        let game = app.game_mut().unwrap();
         for item in worn {
             game.equip(program, &gear(&ItemId::from(item), 0)).unwrap();
         }
@@ -751,7 +746,7 @@ fn u_takes_every_piece_of_gear_off_the_highlighted_program() {
 
     app.handle_key(GameKey::Char('U'));
 
-    let game = app.game.as_ref().unwrap();
+    let game = app.game().unwrap();
     for slot in EquipmentSlot::ALL {
         assert!(
             game.worn(program, slot).is_none(),
@@ -779,7 +774,7 @@ fn u_leaves_the_programs_it_is_not_highlighting_dressed() {
     let mut app = app_with_companions_and_cargo(781, 2, &[("overclock_core", 2)]);
     let programs = roster(&mut app);
     {
-        let game = app.game.as_mut().unwrap();
+        let game = app.game_mut().unwrap();
         for program in &programs {
             game.equip(*program, &gear(&ItemId::from("overclock_core"), 0))
                 .unwrap();
@@ -791,7 +786,7 @@ fn u_leaves_the_programs_it_is_not_highlighting_dressed() {
 
     app.handle_key(GameKey::Char('U'));
 
-    let game = app.game.as_ref().unwrap();
+    let game = app.game().unwrap();
     assert!(
         game.worn(programs[1], EquipmentSlot::Weapon).is_none(),
         "the highlighted program is stripped"
@@ -849,7 +844,7 @@ fn standing_a_member_down_underground_refuses_onto_the_status_line() {
 #[test]
 fn capital_a_on_a_programs_slots_autofits_that_program() {
     let mut app = app_with_companions_and_cargo(773, 1, &[("overclock_core", 1)]);
-    let player_atk_before = app.game.as_ref().unwrap().player_status().atk;
+    let player_atk_before = app.game().unwrap().player_status().atk;
     let companion_atk_before = companion_atk(&mut app);
     open_roster(&mut app);
     app.handle_key(GameKey::Char('E'));
@@ -858,7 +853,7 @@ fn capital_a_on_a_programs_slots_autofits_that_program() {
 
     assert_eq!(companion_atk(&mut app), companion_atk_before + 3);
     assert_eq!(
-        app.game.as_ref().unwrap().player_status().atk,
+        app.game().unwrap().player_status().atk,
         player_atk_before,
         "the program is fitted, not the player"
     );

@@ -20,7 +20,7 @@ fn open_item_menu(app: &mut App) {
 #[test]
 fn refit_is_offered_for_gear_only() {
     let mut app = app_at_a_refit_bench(9400, WEAR, Vec::new());
-    let game = app.game.as_mut().unwrap();
+    let game = app.game_mut().unwrap();
     let keys = |game: &mut Game, item: &str| -> Vec<char> {
         inventory_item_actions(game, &ItemId::from(item))
             .into_iter()
@@ -56,7 +56,7 @@ fn the_view_opens_from_the_item_menu_mends_nothing_and_backs_out() {
 fn a_worn_weapons_status_opens_from_its_slot_screen() {
     let item = "kinetic_edge";
     let mut app = app_at_a_refit_bench_wearing(9410, item, 3, WEAR, Vec::new());
-    let game = app.game.as_ref().unwrap();
+    let game = app.game().unwrap();
     let worn = game
         .worn(game.player_entity(), EquipmentSlot::Weapon)
         .unwrap();

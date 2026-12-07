@@ -535,10 +535,9 @@ impl App {
             // The Trader tab's arrows are the basket's: Left lowers the
             // highlighted row, so the rail is Esc away. With no wagon there
             // is no basket, and Left is the rail's again.
-            GameKey::Left if self.mode == Mode::Caravan => self
-                .game
-                .as_mut()
-                .is_some_and(|g| g.caravan_view().is_some()),
+            GameKey::Left if self.mode == Mode::Caravan => {
+                self.game_mut().is_some_and(|g| g.caravan_view().is_some())
+            }
             // The duty table spends Left on its column cursor, so it only
             // leaves off its first column.
             GameKey::Left => self.mode == Mode::BaseStaff && self.work_column > 0,

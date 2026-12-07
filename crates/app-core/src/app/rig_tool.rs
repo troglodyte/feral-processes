@@ -35,7 +35,7 @@ impl App {
     /// Re-reads one rig into the screen, reporting whether it is still
     /// there. `false` leaves the screen empty; the hub's refresh closes it.
     fn show_rig_tool(&mut self, rig: Entity) -> bool {
-        let Some(view) = self.game.as_ref().and_then(|g| g.rig_tool_view(rig)) else {
+        let Some(view) = self.game().and_then(|g| g.rig_tool_view(rig)) else {
             self.rig_tool = None;
             return false;
         };
@@ -60,7 +60,7 @@ impl App {
             }
             GameKey::Enter => self.fit_selected_rig_tool(rig),
             GameKey::Char('R') => {
-                let outcome = self.game.as_mut().map(|g| g.remove_rig_tool(rig));
+                let outcome = self.game_mut().map(|g| g.remove_rig_tool(rig));
                 if let Some(outcome) = outcome {
                     self.report(outcome);
                 }
@@ -81,7 +81,7 @@ impl App {
             .as_ref()
             .and_then(|s| s.view.candidates.get(self.menu_selected))
             .map(|row| row.id.clone());
-        let (Some(tool), Some(game)) = (tool, &mut self.game) else {
+        let (Some(tool), Some(game)) = (tool, self.game_mut()) else {
             return;
         };
         let outcome = game.install_rig_tool(rig, &tool);

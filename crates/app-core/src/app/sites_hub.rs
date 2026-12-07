@@ -56,7 +56,7 @@ fn section_title(section: SiteSection) -> &'static str {
 /// `b`'s rail after JOBS: every known site under its section, then
 /// TRAFFIC, which is there in every run.
 pub(crate) fn site_pages(app: &App) -> Vec<HubPage> {
-    let Some(game) = app.game.as_ref() else {
+    let Some(game) = app.game() else {
         return Vec::new();
     };
     let mut pages = Vec::new();
@@ -132,7 +132,7 @@ impl App {
     /// TOWNS entry, else on the Overview — never `b`'s remembered page,
     /// which would make `w` a second `b` key.
     pub(crate) fn open_sites_hub(&mut self) {
-        let Some(game) = self.game.as_ref() else {
+        let Some(game) = self.game() else {
             return;
         };
         let beside = game.site_reach().beside;
@@ -162,8 +162,7 @@ impl App {
     /// the stock lines, then the routes, then "New outpost route…", and the
     /// renderer calls this for the same split.
     pub fn outpost_stock_split(&self) -> (usize, usize) {
-        let (Some(RouteDestinationId::Outpost(tile)), Some(game)) =
-            (self.held_site(), self.game.as_ref())
+        let (Some(RouteDestinationId::Outpost(tile)), Some(game)) = (self.held_site(), self.game())
         else {
             return (0, 0);
         };
@@ -178,7 +177,7 @@ impl App {
         let site = self.held_site();
         match (self.mode, site) {
             (Mode::SiteGoods, Some(RouteDestinationId::Settlement(key))) => {
-                let Some(game) = self.game.as_mut() else {
+                let Some(game) = self.game_mut() else {
                     return 0;
                 };
                 match game.town_goods(key) {
@@ -187,16 +186,14 @@ impl App {
                 }
             }
             (Mode::SiteRoutes, Some(site)) => {
-                self.game.as_ref().map_or(0, |g| g.site_routes(site).len()) + 1
+                self.game().map_or(0, |g| g.site_routes(site).len()) + 1
             }
-            (Mode::SiteJobs, Some(RouteDestinationId::Settlement(key))) => self
-                .game
-                .as_ref()
-                .map_or(0, |g| g.town_contracts(key).len()),
-            (Mode::SiteLog, Some(site)) => self.game.as_ref().map_or(0, |g| g.site_log(site).len()),
+            (Mode::SiteJobs, Some(RouteDestinationId::Settlement(key))) => {
+                self.game().map_or(0, |g| g.town_contracts(key).len())
+            }
+            (Mode::SiteLog, Some(site)) => self.game().map_or(0, |g| g.site_log(site).len()),
             (Mode::OutpostCrew, Some(RouteDestinationId::Outpost(tile))) => {
-                self.game
-                    .as_mut()
+                self.game_mut()
                     .and_then(|g| g.outpost_report(tile))
                     .map_or(0, |r| r.crew.len())
                     + 1
@@ -205,9 +202,7 @@ impl App {
                 let (stock, routes) = self.outpost_stock_split();
                 stock + routes + 1
             }
-            (Mode::RoutesInFlight, _) => {
-                self.game.as_ref().map_or(0, |g| g.routes_in_flight().len())
-            }
+            (Mode::RoutesInFlight, _) => self.game().map_or(0, |g| g.routes_in_flight().len()),
             _ => 0,
         }
     }
@@ -249,7 +244,7 @@ impl App {
 
     /// Whether the party stands beside the held site.
     fn beside_held_site(&self) -> bool {
-        let (Some(site), Some(game)) = (self.held_site(), self.game.as_ref()) else {
+        let (Some(site), Some(game)) = (self.held_site(), self.game()) else {
             return false;
         };
         game.beside_site(site)
@@ -257,8 +252,7 @@ impl App {
 
     /// At base, or beside `site` itself.
     fn reaches_site(&self, site: RouteDestinationId) -> bool {
-        self.game
-            .as_ref()
+        self.game()
             .is_some_and(|g| g.site_reach().on_base || g.beside_site(site))
     }
 
@@ -298,7 +292,7 @@ impl App {
                 self.travel_from_hub(k, Game::travel_to_anchor)
             }
             (Mode::SiteStatus, Some(RouteDestinationId::Settlement(k)), GameKey::Char('G')) => {
-                let outcome = self.game.as_mut().map(|g| g.request_program_gift(k));
+                let outcome = self.game_mut().map(|g| g.request_program_gift(k));
                 if let Some(outcome) = outcome {
                     self.report(outcome);
                 }
@@ -309,7 +303,7 @@ impl App {
                     return;
                 }
                 self.pending_settlement = Some(k);
-                if let Some(game) = &mut self.game {
+                if let Some(game) = self.game_mut() {
                     game.record_shelf_seen(k);
                 }
                 self.settlement_amounts.clear();
@@ -325,8 +319,7 @@ impl App {
             }
             (Mode::SiteJobs, Some(RouteDestinationId::Settlement(k)), GameKey::Char('A')) => {
                 let contract = self
-                    .game
-                    .as_mut()
+                    .game_mut()
                     .and_then(|g| g.town_contracts(k).into_iter().nth(row));
                 match contract {
                     Some(contract) => self.give_back(&contract),
@@ -346,7 +339,7 @@ impl App {
     ) {
         match (self.mode, site, key) {
             (Mode::OutpostStatus, Some(RouteDestinationId::Outpost(t)), GameKey::Char('R')) => {
-                let outcome = self.game.as_mut().map(|g| g.repair_outpost(t));
+                let outcome = self.game_mut().map(|g| g.repair_outpost(t));
                 if let Some(outcome) = outcome {
                     self.report(outcome);
                 }
@@ -359,7 +352,7 @@ impl App {
                     self.refuse(RECALL_REACH_REFUSAL);
                     return;
                 }
-                let Some(game) = &mut self.game else { return };
+                let Some(game) = self.game_mut() else { return };
                 let Some(&entity) = game.outpost_crew(t).get(row) else {
                     self.refuse("Select a crew row to recall.");
                     return;
@@ -386,7 +379,7 @@ impl App {
                     self.refuse(TAKE_REACH_REFUSAL);
                     return;
                 }
-                let Some(game) = &mut self.game else { return };
+                let Some(game) = self.game_mut() else { return };
                 let offer = game.outpost_transfer_offer(t);
                 if offer.is_empty() {
                     self.refuse("There's nothing standing at this outpost to take.");
@@ -401,8 +394,7 @@ impl App {
             }
             (Mode::RoutesInFlight, _, GameKey::Char('S')) => {
                 let line = self
-                    .game
-                    .as_ref()
+                    .game()
                     .and_then(|g| g.routes_in_flight().into_iter().nth(row));
                 match line {
                     Some(line) => self.sever_from_hub(line.site),
@@ -410,7 +402,7 @@ impl App {
                 }
             }
             (Mode::SiteRoutes, Some(s), GameKey::Enter) => {
-                let routes = self.game.as_ref().map_or(0, |g| g.site_routes(s).len());
+                let routes = self.game().map_or(0, |g| g.site_routes(s).len());
                 if row >= routes {
                     self.new_route_from_hub(s);
                 }
@@ -433,7 +425,7 @@ impl App {
         key: SettlementKey,
         door: fn(&mut Game, SettlementKey) -> Result<(), String>,
     ) {
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let outcome = door(game, key);
         let went = outcome.is_ok();
         self.report(outcome);
@@ -449,7 +441,7 @@ impl App {
             self.refuse(SEVER_REACH_REFUSAL);
             return;
         }
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         if game.sever_route(site) {
             self.status_line = None;
         } else {
@@ -458,7 +450,7 @@ impl App {
     }
 
     fn new_route_from_hub(&mut self, site: RouteDestinationId) {
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         if game.dispatch_reach() != DispatchReach::AtRelay {
             let line = crate::app::dispatch::route_refusal_line(game, RouteRefusal::NotAtRelay);
             self.refuse(line);

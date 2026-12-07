@@ -14,12 +14,12 @@ fn app_holding_points(seed: u32, stat_points: u32, perk_points: u32) -> App {
     let assets_dir = test_assets_dir();
     let mut app = test_app(seed);
     let path = scratch_path("spend_preview_points", seed);
-    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.game_mut().unwrap().save(&path).unwrap();
     let mut data = save::load_from_file(&path).unwrap();
     data.player.stat_points = stat_points;
     data.player.perk_points = perk_points;
     save::save_to_file(&path, &data).unwrap();
-    app.game = Some(Game::load(&path, &assets_dir).unwrap());
+    app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
     app
 }
@@ -33,7 +33,7 @@ fn amplitude_row(app: &App) -> usize {
 }
 
 fn perk_count(app: &App) -> usize {
-    app.game.as_ref().unwrap().perk_defs().len()
+    app.game().unwrap().perk_defs().len()
 }
 
 fn assert_previews_filled(app: &App, route: &str) {

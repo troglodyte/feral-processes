@@ -8,7 +8,7 @@ use crate::*;
 /// — `tests/watch.rs`'s `open_manifest`, inlined because this module needs
 /// it twice and wants the player rather than a staff program.
 fn open_player_manifest(app: &mut App) -> Option<Entity> {
-    let player = app.game.as_ref().unwrap().player_entity();
+    let player = app.game().unwrap().player_entity();
     app.pending_manifest = Some(player);
     app.manifest_origin = ManifestOrigin::Map;
     app.mode = Mode::Manifest;

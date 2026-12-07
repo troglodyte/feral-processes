@@ -11,11 +11,11 @@ fn app_in_the_base(seed: u32) -> App {
 }
 
 fn tick(app: &App) -> u64 {
-    app.game.as_ref().unwrap().current_tick()
+    app.game().unwrap().current_tick()
 }
 
 fn zoned(app: &App) -> Vec<(i32, i32)> {
-    app.game.as_ref().unwrap().stockpile_cells()
+    app.game().unwrap().stockpile_cells()
 }
 
 #[test]

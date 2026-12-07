@@ -28,7 +28,7 @@ impl App {
         let Some(siphon) = self.siphon else {
             return;
         };
-        let Some(game) = &self.game else { return };
+        let Some(game) = self.game() else { return };
         let holder = game.siphon_holder(siphon);
         let staff = if holder.is_none() {
             game.base_staff()
@@ -39,7 +39,7 @@ impl App {
         let Some(idx) = self.selected_index(key, rows) else {
             return;
         };
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game_mut() else { return };
         let outcome = match holder {
             Some(program) => game.release_siphoned(program),
             None => game.siphon_program(staff[idx], siphon),

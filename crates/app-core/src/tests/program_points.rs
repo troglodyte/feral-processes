@@ -15,14 +15,13 @@ fn open_stats_tab(app: &mut App, program: Entity) {
 }
 
 fn banked(app: &App, program: Entity) -> u32 {
-    app.game
-        .as_ref()
+    app.game()
         .unwrap()
         .stat_points_of(StatOwner::Program(program))
 }
 
 fn holding(app: &mut App, program: Entity) -> bool {
-    let view = app.game.as_ref().unwrap().manifest(program).unwrap();
+    let view = app.game().unwrap().manifest(program).unwrap();
     match view.subject {
         ManifestSubject::Program(p) => p.points.expect("seated").holding,
         ManifestSubject::Player(_) => unreachable!(),
@@ -94,11 +93,10 @@ fn esc_keeps_the_points_and_returns_to_the_same_sheet() {
 #[test]
 fn committing_spends_on_the_program_and_not_the_player() {
     let (mut app, program) = app_owning_a_program_with_points(7406, 3, true);
-    let player_points = app.game.as_ref().unwrap().player_status().stat_points;
+    let player_points = app.game().unwrap().player_status().stat_points;
     let analysis = AttributeId::from("analysis");
     let before = app
-        .game
-        .as_ref()
+        .game()
         .unwrap()
         .attributes_of(program)
         .get(&analysis)
@@ -119,15 +117,14 @@ fn committing_spends_on_the_program_and_not_the_player() {
     assert_eq!(app.pending_manifest, Some(program));
     assert_eq!(banked(&app, program), 0);
     let after = app
-        .game
-        .as_ref()
+        .game()
         .unwrap()
         .attributes_of(program)
         .get(&analysis)
         .unwrap();
     assert_eq!(after, before + 3);
     assert_eq!(
-        app.game.as_ref().unwrap().player_status().stat_points,
+        app.game().unwrap().player_status().stat_points,
         player_points
     );
 }
@@ -137,7 +134,7 @@ fn the_preview_starts_from_the_programs_own_base() {
     let (mut app, program) = app_owning_a_program_with_points(7407, 3, true);
     open_stats_tab(&mut app, program);
     app.handle_key(GameKey::Char('S'));
-    let game = app.game.as_ref().unwrap();
+    let game = app.game().unwrap();
     // The manifest quotes effective attack and the preview starts from the
     // base; they agree only because nothing here buffs the program, which is
     // the case the preview's before-figure has to match.

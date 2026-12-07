@@ -309,6 +309,9 @@ impl App {
             return;
         };
         let shown = screen(self.mode()).popup_parent.unwrap_or(self.mode());
+        let on_structure_page = STRUCTURE_PAGES
+            .iter()
+            .any(|&p| structure_page(p).tabs[0].mode == shown);
         let Some(game) = self.game() else { return };
         let here = game
             .adjacent_structures()
@@ -324,16 +327,16 @@ impl App {
             self.settle_hub();
             // A page that holds data is left by opening another screen, and
             // `settle_hub` found none to move to: close rather than keep
-            // drawing the gone structure's last read.
-            if self.held_structure() == Some(held) {
+            // drawing the gone structure's last read. Only a structure's
+            // page: in a fight or an ended run every structure reads as
+            // gone, and that screen stays.
+            if on_structure_page && self.held_structure() == Some(held) {
                 self.go(Mode::Playing);
                 self.settle_hub();
             }
             return;
         };
-        let stranded = STRUCTURE_PAGES
-            .iter()
-            .any(|&p| structure_page(p).tabs[0].mode == shown)
+        let stranded = on_structure_page
             && !here
                 .pages
                 .iter()

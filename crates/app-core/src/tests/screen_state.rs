@@ -342,6 +342,25 @@ fn a_held_page_the_hub_cannot_move_off_closes_when_its_structure_goes() {
     assert_eq!(app.mode(), Mode::Playing);
 }
 
+/// A compile at a bench can start a fight or end the run. The engine then
+/// lists no structures beside the party, so the bench the hub still holds
+/// reads as gone; closing it must not close the fight.
+#[test]
+fn a_held_structure_reading_as_gone_leaves_a_fight_or_an_ended_run_on_screen() {
+    for mode in [Mode::Battle, Mode::TacticalBattle, Mode::GameOver] {
+        let mut app = app_at_a_workbench(7121);
+        open_structure_page(&mut app);
+        assert!(app.held_structure().is_some(), "the bench should be held");
+        app.go(mode);
+
+        stand_in_base_at(&mut app, 40, 40);
+        app.set_mode_for_test(mode);
+        app.refresh_beside();
+
+        assert_eq!(app.mode(), mode);
+    }
+}
+
 #[test]
 fn a_screen_that_holds_data_has_a_sample_and_the_rest_have_none() {
     let mut app = app_in_base_with_programs(7113, 2);

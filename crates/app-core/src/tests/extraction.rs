@@ -30,11 +30,7 @@ fn pressing_uppercase_d_opens_the_downed_programs_screen_from_the_pack() {
 
     assert_eq!(app.mode(), Mode::DownedPrograms);
     assert!(
-        app.run
-            .as_mut()
-            .unwrap()
-            .pending_downed_program_index
-            .is_none(),
+        app.downed().map(|s| s.program).is_none(),
         "opening the screen lands on the list, not a program's tool page"
     );
 }
@@ -79,11 +75,7 @@ fn pressing_uppercase_d_on_the_map_opens_the_downed_programs_screen() {
 
     assert_eq!(app.mode(), Mode::DownedPrograms);
     assert!(
-        app.run
-            .as_mut()
-            .unwrap()
-            .pending_downed_program_index
-            .is_none(),
+        app.downed().map(|s| s.program).is_none(),
         "opening the screen lands on the list, not a program's tool page"
     );
 }
@@ -152,11 +144,7 @@ fn an_out_of_range_row_is_ignored_on_an_empty_store() {
 
     assert_eq!(app.mode(), Mode::DownedPrograms, "the list page holds");
     assert!(
-        app.run
-            .as_mut()
-            .unwrap()
-            .pending_downed_program_index
-            .is_none(),
+        app.downed().map(|s| s.program).is_none(),
         "there was no row 1 to pick"
     );
 }
@@ -172,7 +160,7 @@ fn picking_a_row_opens_the_tool_page_and_esc_backs_out_to_the_list() {
     pick_row(&mut app, 0);
 
     assert_eq!(
-        app.run.as_mut().unwrap().pending_downed_program_index,
+        app.downed().map(|s| s.program),
         Some(0),
         "the first row names index 0 in Game::downed_program_rows"
     );
@@ -186,11 +174,7 @@ fn picking_a_row_opens_the_tool_page_and_esc_backs_out_to_the_list() {
         "Esc backs out one page, not out of the screen"
     );
     assert!(
-        app.run
-            .as_mut()
-            .unwrap()
-            .pending_downed_program_index
-            .is_none(),
+        app.downed().map(|s| s.program).is_none(),
         "and forgets which program was picked, or the next visit reopens its tool page"
     );
 }
@@ -202,10 +186,7 @@ fn picking_a_tool_extracts_the_program_and_returns_to_the_list() {
     open_hub_screen(&mut app, Mode::Inventory);
     app.handle_key(GameKey::Char('D'));
     pick_row(&mut app, 0);
-    assert_eq!(
-        app.run.as_mut().unwrap().pending_downed_program_index,
-        Some(0)
-    );
+    assert_eq!(app.downed().map(|s| s.program), Some(0));
     let game = app.game().unwrap();
     assert_eq!(
         game.installed_tools()
@@ -224,11 +205,7 @@ fn picking_a_tool_extracts_the_program_and_returns_to_the_list() {
         "extracting returns to the list, not out of the screen"
     );
     assert!(
-        app.run
-            .as_mut()
-            .unwrap()
-            .pending_downed_program_index
-            .is_none(),
+        app.downed().map(|s| s.program).is_none(),
         "the tool page for a now-extracted program is gone"
     );
     assert!(
@@ -269,22 +246,15 @@ fn the_screen_is_the_players_own_hands_and_a_row_pays_the_pack() {
 
     app.handle_key(GameKey::Char('Q'));
     assert!(
-        app.run
-            .as_mut()
-            .unwrap()
-            .pending_downed_program_index
-            .is_none(),
+        app.downed().map(|s| s.program).is_none(),
         "`Q` is unbound on the list page, and must not pick a row there"
     );
 
     pick_row(&mut app, 0);
-    assert_eq!(
-        app.run.as_mut().unwrap().pending_downed_program_index,
-        Some(0)
-    );
+    assert_eq!(app.downed().map(|s| s.program), Some(0));
     app.handle_key(GameKey::Char('L'));
     assert_eq!(
-        app.run.as_mut().unwrap().pending_downed_program_index,
+        app.downed().map(|s| s.program),
         Some(0),
         "`L` is unbound on the tool page, and must not pick a tool row there"
     );

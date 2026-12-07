@@ -61,7 +61,7 @@ const HELD: &[Mode] = &[
 ];
 
 /// Modes that open on a bare `go` and may also be handed state.
-const MAY_HOLD: &[Mode] = &[Mode::Breed];
+const MAY_HOLD: &[Mode] = &[Mode::Breed, Mode::DownedPrograms];
 
 #[test]
 fn the_table_marks_exactly_the_screens_that_hold_state() {
@@ -91,6 +91,7 @@ fn a_state_names_a_mode_whose_row_holds_state() {
         a_sample(Mode::FuseSecond),
         a_sample(Mode::FuseName),
         a_sample(Mode::Breed),
+        a_sample(Mode::DownedPrograms),
         a_sample(Mode::BreedSecond),
         a_sample(Mode::BreedConfirm),
         a_sample(Mode::RenamePet),

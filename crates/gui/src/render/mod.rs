@@ -1114,10 +1114,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
     let manifest_is_own = app.manifest_is_own();
     let level_up_reopenable = app.level_up_reopenable();
     let field_routine = app.field_routine().map(|s| s.index);
-    let pending_downed_program = app
-        .run
-        .as_ref()
-        .and_then(|run| run.pending_downed_program_index);
+    let pending_downed_program = app.downed().map(|s| s.program);
     let pending_structure = app
         .run
         .as_ref()

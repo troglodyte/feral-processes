@@ -3,9 +3,9 @@
 //! variant is named in one place.
 
 use crate::{
-    App, BreedScreen, DepotFilterScreen, DevelopScreen, Entity, ExtractScreen, FieldRoutineScreen,
-    FuseScreen, Game, MachineRecipeScreen, Mode, RefactorScreen, RenameScreen, RigToolScreen,
-    RoutinesScreen, ScreenState, SiphonScreen, SpliceRigScreen, screen,
+    App, BreedScreen, DepotFilterScreen, DevelopScreen, DownedScreen, Entity, ExtractScreen,
+    FieldRoutineScreen, FuseScreen, Game, MachineRecipeScreen, Mode, RefactorScreen, RenameScreen,
+    RigToolScreen, RoutinesScreen, ScreenState, SiphonScreen, SpliceRigScreen, screen,
 };
 use feral_processes_engine::items::ItemId;
 use feral_processes_engine::views::{DepotFilterView, MachineRecipeView, RigToolView};
@@ -112,6 +112,7 @@ pub fn sample_state(mode: Mode, game: &mut Game) -> Option<ScreenState> {
                 cursor: (mode == Mode::FieldRoutineCell).then_some((0, 0)),
             })
         }
+        Mode::DownedPrograms => ScreenState::Downed(DownedScreen { program: 0 }),
         _ => return None,
     })
 }

@@ -459,15 +459,6 @@ impl App {
         {
             game.mark_alerts_read();
         }
-        // A pick belongs to the drill-down it was made in; kept past a page
-        // turn it would reopen as the extraction popup over a store that may
-        // have changed meanwhile.
-        if self.mode() != mode_before
-            && self.mode() != Mode::DownedPrograms
-            && let Some(run) = &mut self.run
-        {
-            run.pending_downed_program_index = None;
-        }
         // The Perks page is reached by a rail turn, `p`, and the return from
         // every sub-screen, none of which can be left to remember the
         // refresh: the one writer of `perk_previews` is here.

@@ -7,9 +7,9 @@
 //! until it has a row; most share one with their kin.
 
 use crate::{
-    App, BreedScreen, DepotFilterScreen, DevelopScreen, ExtractScreen, FieldRoutineScreen,
-    FuseScreen, MachineRecipeScreen, Mode, RefactorScreen, RenameScreen, RigToolScreen,
-    RoutinesScreen, SiphonScreen, SpliceRigScreen,
+    App, BreedScreen, DepotFilterScreen, DevelopScreen, DownedScreen, ExtractScreen,
+    FieldRoutineScreen, FuseScreen, MachineRecipeScreen, Mode, RefactorScreen, RenameScreen,
+    RigToolScreen, RoutinesScreen, SiphonScreen, SpliceRigScreen,
 };
 
 /// The data a screen holds while it is open. A mode that holds nothing is
@@ -33,6 +33,7 @@ pub enum ScreenState {
     Develop(DevelopScreen),
     Extract(ExtractScreen),
     FieldRoutine(FieldRoutineScreen),
+    Downed(DownedScreen),
 }
 
 impl ScreenState {
@@ -53,6 +54,7 @@ impl ScreenState {
             ScreenState::Develop(s) => Some(s.mode()),
             ScreenState::Extract(s) => Some(s.mode()),
             ScreenState::FieldRoutine(s) => Some(s.mode()),
+            ScreenState::Downed(_) => Some(Mode::DownedPrograms),
         }
     }
 }
@@ -192,6 +194,7 @@ held! {
     Develop(DevelopScreen): develop;
     Extract(ExtractScreen): extract;
     FieldRoutine(FieldRoutineScreen): field_routine;
+    Downed(DownedScreen): downed;
 }
 
 held_mut! {
@@ -482,7 +485,7 @@ pub fn screen(mode: Mode) -> Screen {
             holds_state: true,
             ..MAP
         },
-        Mode::Breed => Screen {
+        Mode::Breed | Mode::DownedPrograms => Screen {
             may_hold_state: true,
             ..MAP
         },
@@ -523,7 +526,6 @@ pub fn screen(mode: Mode) -> Screen {
         | Mode::ModPickAffix
         | Mode::ItemDescribe
         | Mode::EraseQuantity
-        | Mode::DownedPrograms
         | Mode::Tools
         | Mode::Companion
         | Mode::CompanionEquip

@@ -150,7 +150,6 @@ fn dirty_the_screens(run: &mut Run) {
     run.memories_return_row = 4;
     run.pending_erase = Some(copy);
     run.erase_quantity_input = "12".into();
-    run.pending_downed_program_index = Some(1);
     run.pending_battle_action = Some(ActionKind::Special);
     run.pending_party_attack = true;
     run.pending_special_ability = Some(1);
@@ -237,7 +236,6 @@ fn assert_screens_start_clean(run: &Run) {
     assert_eq!(run.memories_return_row, 0);
     assert_eq!(run.pending_erase, None);
     assert!(run.erase_quantity_input.is_empty());
-    assert_eq!(run.pending_downed_program_index, None);
     assert_eq!(run.pending_battle_action, None);
     assert!(!run.pending_party_attack);
     assert_eq!(run.pending_special_ability, None);

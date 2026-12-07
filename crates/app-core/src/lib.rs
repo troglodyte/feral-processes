@@ -32,6 +32,7 @@ pub use app::dev_console::{DEV_CONSOLE_KEY, DEV_CONSOLE_TICKS, DevAction, DevCon
 pub use app::dev_item_picker::dev_item_visible;
 pub use app::dispatch::{RouteCargoBasket, SortieSquadRow};
 pub use app::excavate::{BrushRow, CropRow};
+pub use app::extraction::DownedScreen;
 pub use app::field::FieldRoutineScreen;
 pub use app::floor_hands::put_down_visible;
 pub use app::fuse::FuseScreen;
@@ -1984,7 +1985,7 @@ modes! {
     /// `D` from the map and from `Mode::Inventory` —
     /// see `docs/superpowers/specs/2026-09-04-program-extraction-design.md`,
     /// section 6. One row per program held (`Game::downed_program_rows`)
-    /// until `Run::pending_downed_program_index` names one; then the page
+    /// until the held `DownedScreen` names one; then the page
     /// swaps to that program's installed tools and what each would give
     /// (`Game::extraction_options`), and picking one calls
     /// `Game::extract_program`. One `Mode` rather than `Mode::Develop`'s

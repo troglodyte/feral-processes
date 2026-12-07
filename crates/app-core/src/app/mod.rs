@@ -21,7 +21,7 @@ mod dev_zone_picker;
 pub(crate) mod dispatch;
 mod ending;
 pub(crate) mod excavate;
-mod extraction;
+pub mod extraction;
 pub mod field;
 pub(crate) mod floor_hands;
 pub mod fuse;

@@ -289,13 +289,6 @@ pub struct Run {
     pub pending_erase: Option<GearCopy>,
     /// Digits typed so far on the erase-quantity page.
     pub erase_quantity_input: String,
-    /// Which held program's tool page `Mode::DownedPrograms` is showing —
-    /// an index into `Game::downed_program_rows`, not an `Entity`, since a
-    /// `DownedProgram` is a plain value in a `Vec` rather than a spawned
-    /// body. `None` is the list page; `Some` is the tool-and-yield page for
-    /// that row. Session state, not save state — cleared on Esc or on an
-    /// extraction attempt of either outcome, never carried past the mode.
-    pub pending_downed_program_index: Option<usize>,
     /// The settlement `Mode::Settlement` is showing, set from either of the
     /// two doors onto it: `Game::take_visit`, drained in
     /// `after_world_action` the tick a bump lands on the tile, or
@@ -549,7 +542,6 @@ impl Run {
             memories_return_row: 0,
             pending_erase: None,
             erase_quantity_input: String::new(),
-            pending_downed_program_index: None,
             pending_settlement: None,
             pending_outpost: None,
             outpost_name: TextField::default(),

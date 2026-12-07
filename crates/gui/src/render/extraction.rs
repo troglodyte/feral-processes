@@ -3,7 +3,7 @@
 //! `docs/superpowers/specs/2026-09-04-program-extraction-design.md`, section
 //! 6.
 //!
-//! Two pages under one `Mode` — `Run::pending_downed_program_index` decides
+//! Two pages under one `Mode` — the held `DownedScreen` decides
 //! which. The list is a hub screen; the picker for one program stays a popup.
 
 use super::popup::*;

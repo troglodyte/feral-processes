@@ -2,59 +2,17 @@
 //! data, and leaves with it.
 
 use super::support::*;
+use crate::app::screen::landing;
 use crate::*;
-use feral_processes_engine::items::ItemId;
-use feral_processes_engine::views::{DepotFilterView, MachineRecipeView, RigToolView};
 
-fn a_rig_screen() -> ScreenState {
-    ScreenState::RigTool(RigToolScreen {
-        rig: Entity::PLACEHOLDER,
-        view: RigToolView {
-            tile: (1, 1),
-            name: "rig".into(),
-            installed: None,
-            candidates: Vec::new(),
-            built_in: false,
-        },
-    })
-}
-
-fn a_filter_screen() -> ScreenState {
-    ScreenState::DepotFilter(DepotFilterScreen {
-        depot: Entity::PLACEHOLDER,
-        view: DepotFilterView {
-            tile: (1, 1),
-            room: 3,
-            rows: Vec::new(),
-        },
-    })
-}
-
-fn a_recipe_screen(pending: Option<ItemId>) -> ScreenState {
-    ScreenState::MachineRecipe(MachineRecipeScreen {
-        machine: Entity::PLACEHOLDER,
-        view: MachineRecipeView {
-            tile: (1, 1),
-            name: "machine".into(),
-            current: None,
-            held: 0,
-            rows: Vec::new(),
-        },
-        pending,
-    })
-}
-
-fn a_splice_screen(app: &App) -> ScreenState {
-    ScreenState::SpliceRig(SpliceRigScreen {
-        view: app.game().unwrap().implant_view(),
-        confirm: None,
-    })
+fn a_sample(mode: Mode) -> ScreenState {
+    sample_state(mode, test_app(7100).game().unwrap()).expect("a held mode has a sample")
 }
 
 #[test]
 fn enter_opens_the_mode_the_state_names() {
     let mut app = test_app(7101);
-    app.enter(a_rig_screen());
+    app.enter(a_sample(Mode::RigTool));
     assert_eq!(app.mode(), Mode::RigTool);
     assert!(app.rig_tool().is_some());
 }
@@ -62,7 +20,7 @@ fn enter_opens_the_mode_the_state_names() {
 #[test]
 fn go_drops_what_the_last_screen_held() {
     let mut app = test_app(7102);
-    app.enter(a_rig_screen());
+    app.enter(a_sample(Mode::RigTool));
     app.go(Mode::Playing);
     assert_eq!(app.mode(), Mode::Playing);
     assert!(app.rig_tool().is_none());
@@ -100,19 +58,13 @@ fn the_table_marks_exactly_the_screens_that_hold_state() {
 
 #[test]
 fn a_state_names_a_mode_whose_row_holds_state() {
-    let (asking, idle) = (
-        a_recipe_screen(Some(ItemId::from("core_fragment"))),
-        a_recipe_screen(None),
-    );
     let states = [
-        a_rig_screen(),
-        a_filter_screen(),
-        asking,
-        idle,
-        a_splice_screen(&test_app(7110)),
-        ScreenState::Siphon(SiphonScreen {
-            siphon: Entity::PLACEHOLDER,
-        }),
+        a_sample(Mode::RigTool),
+        a_sample(Mode::DepotFilter),
+        a_sample(Mode::MachineRecipeConfirm),
+        a_sample(Mode::MachineRecipe),
+        a_sample(Mode::SpliceRig),
+        a_sample(Mode::Siphon),
     ];
     for state in states {
         let mode = state.mode().expect("a held state names its screen");
@@ -165,9 +117,9 @@ fn the_filter_does_not_survive_a_turn_away_and_back() {
 #[test]
 fn a_recipe_screen_is_its_confirm_while_a_pick_is_pending() {
     let mut app = test_app(7107);
-    app.enter(a_recipe_screen(Some(ItemId::from("core_fragment"))));
+    app.enter(a_sample(Mode::MachineRecipeConfirm));
     assert_eq!(app.mode(), Mode::MachineRecipeConfirm);
-    app.enter(a_recipe_screen(None));
+    app.enter(a_sample(Mode::MachineRecipe));
     assert_eq!(app.mode(), Mode::MachineRecipe);
 }
 
@@ -236,4 +188,30 @@ fn a_held_page_the_hub_cannot_move_off_closes_when_its_structure_goes() {
 
     assert!(app.siphon().is_none());
     assert_eq!(app.mode(), Mode::Playing);
+}
+
+#[test]
+fn a_screen_that_holds_data_has_a_sample_and_the_rest_have_none() {
+    let app = test_app(7113);
+    let game = app.game().unwrap();
+    for &mode in Mode::ALL {
+        assert_eq!(
+            sample_state(mode, game).is_some(),
+            screen(mode).holds_state,
+            "{mode:?}"
+        );
+    }
+}
+
+#[test]
+#[should_panic(expected = "holds state")]
+fn set_mode_for_test_refuses_a_screen_that_holds_data() {
+    test_app(7114).set_mode_for_test(Mode::Siphon);
+}
+
+#[test]
+fn a_go_to_a_screen_that_holds_data_lands_somewhere_safe() {
+    assert_eq!(landing(Mode::Siphon, Mode::Playing), Mode::Playing);
+    assert_eq!(landing(Mode::Siphon, Mode::MainMenu), Mode::MainMenu);
+    assert_eq!(landing(Mode::Help, Mode::Playing), Mode::Help);
 }

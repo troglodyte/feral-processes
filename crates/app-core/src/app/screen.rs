@@ -66,12 +66,24 @@ impl Place {
 
     /// `App::go` on the field alone, for a handler that holds a borrow of
     /// `self.run` and so cannot call a `&mut self` method.
+    ///
+    /// A handler holding a `run` borrow has a run, so a missed door lands on
+    /// the map.
     pub(crate) fn go(&mut self, mode: Mode) {
+        self.go_or(mode, Mode::Playing);
+    }
+
+    /// `go`, landing on `fallback` if `mode` holds state. A debug build
+    /// panics there; a release build must not strand the player on a screen
+    /// with no data, whose handler returns early and takes Esc with it. This
+    /// is the one recovery path, so a handler carries no go-back branch of
+    /// its own for missing state.
+    pub(crate) fn go_or(&mut self, mode: Mode, fallback: Mode) {
         debug_assert!(
             !screen(mode).holds_state,
             "{mode:?} holds state: open it with `enter`"
         );
-        *self = Self::new(mode);
+        *self = Self::new(landing(mode, fallback));
     }
 
     /// `App::enter` on the field alone.
@@ -92,6 +104,16 @@ impl Place {
         if let Some(mode) = self.state.mode() {
             self.mode = mode;
         }
+    }
+}
+
+/// Where `go` to `mode` lands: `mode`, unless it holds data that `go` cannot
+/// supply.
+pub(crate) fn landing(mode: Mode, fallback: Mode) -> Mode {
+    if screen(mode).holds_state {
+        fallback
+    } else {
+        mode
     }
 }
 
@@ -161,7 +183,12 @@ impl App {
     /// Opens a screen that needs no data, and drops whatever the last one
     /// held.
     pub fn go(&mut self, mode: Mode) {
-        self.place.go(mode);
+        let fallback = if self.run.is_some() {
+            Mode::Playing
+        } else {
+            Mode::MainMenu
+        };
+        self.place.go_or(mode, fallback);
     }
 
     /// Opens a screen that holds data: the only way to one.
@@ -169,10 +196,16 @@ impl App {
         self.place.enter(state);
     }
 
-    /// The one way for a test or a gui fixture to put the app on a screen
-    /// without going through its door. Production code calls `go` or `enter`.
+    /// Puts the app on a screen that holds no data without going through its
+    /// door. A screen that does hold data needs `enter` with a state (see
+    /// `open_for_test`), or it would be open with none. Production code calls
+    /// `go` or `enter`.
     #[doc(hidden)]
     pub fn set_mode_for_test(&mut self, mode: Mode) {
+        assert!(
+            !screen(mode).holds_state,
+            "{mode:?} holds state: `enter` it with a sample (`open_for_test`)"
+        );
         self.place = Place::new(mode);
     }
 }

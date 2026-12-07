@@ -39,7 +39,7 @@ fn hub_cases() -> Vec<(App, Mode)> {
     let mut cases = Vec::new();
     for &mode in Mode::ALL {
         let mut app = census_app();
-        app.set_mode_for_test(mode);
+        app.open_for_test(mode);
         app.settle_hub();
         if base_report::HubFrame::of(&app, mode).is_some() {
             cases.push((app, mode));

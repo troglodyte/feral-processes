@@ -241,24 +241,10 @@ pub struct Run {
     /// The ability index picked in `Mode::BattleSpecial`, awaiting a group
     /// from `Mode::BattleTarget` before it becomes a `BattleAction::Special`.
     pub pending_special_ability: Option<usize>,
-    /// The equipment slot picked on `Mode::Inventory` or
-    /// `Mode::CompanionEquip`, awaiting a replacement (or an unequip) from
-    /// `Mode::EquipSwap`.
-    pub pending_swap_slot: Option<EquipmentSlot>,
-    /// Who the pending swap is *for*. `None` means the player, which is what
-    /// keeps the inventory screen's flow untouched; the roster sets it to the
-    /// program whose slot page opened the picker. Cleared on every exit from
-    /// `Mode::EquipSwap`, including the commit path — it says which picker is
-    /// open, not which program the slot page is about, and
-    /// `pending_equip_program` is the field that outlives it.
-    pub pending_swap_target: Option<Entity>,
-    /// The program `Mode::CompanionEquip` is showing the slots of, picked
-    /// with `E` on the roster.
-    pub pending_equip_program: Option<Entity>,
     /// The program `Mode::CompanionMemories` is showing the memories of,
     /// picked with `R` on the roster.
     ///
-    /// Its own field rather than `pending_equip_program` reused, for
+    /// Its own field rather than the gear page's program reused, for
     /// `GearInspect`'s reason: a page whose subject is inherited from
     /// another page's field is a distinct failure per axis, and the two are
     /// set by different keys and cleared at different times.
@@ -511,9 +497,6 @@ impl Run {
             pending_battle_action: None,
             pending_party_attack: false,
             pending_special_ability: None,
-            pending_swap_slot: None,
-            pending_swap_target: None,
-            pending_equip_program: None,
             pending_memory_program: None,
             memories_origin: Mode::Companion,
             memories_return_row: 0,

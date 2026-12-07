@@ -12,6 +12,12 @@ pub struct RenameScreen {
     pub input: String,
 }
 
+/// `Mode::CompanionEquip`: the program whose three slots are on show.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CompanionEquipScreen {
+    pub program: Entity,
+}
+
 /// `Mode::RefactorItem`: the program whose upgrade is being picked.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RefactorScreen {

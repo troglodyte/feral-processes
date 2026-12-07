@@ -455,7 +455,7 @@ fn worn_heading_lines(
 /// What the replacement picker is for: the slot, whose gear it is
 /// (`None` for the player's), and what was typed to filter it.
 pub(super) struct SwapPicker<'a> {
-    pub(super) slot: Option<EquipmentSlot>,
+    pub(super) slot: EquipmentSlot,
     pub(super) target: Option<Entity>,
     pub(super) filter: &'a str,
 }
@@ -479,17 +479,6 @@ pub(super) fn draw_equip_swap(
         target,
         filter,
     } = picker;
-    let Some(slot) = slot else {
-        draw_popup(
-            "Gear",
-            PopupSize::Small,
-            &[text_row("No slot selected.")],
-            refusal,
-            painter,
-            m,
-        );
-        return;
-    };
     let wearer = target.unwrap_or_else(|| game.player_entity());
     let worn = game.worn(wearer, slot);
     let wearing = worn.is_some();

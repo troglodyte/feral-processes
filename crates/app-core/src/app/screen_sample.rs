@@ -3,13 +3,13 @@
 //! variant is named in one place.
 
 use crate::{
-    App, BreedScreen, DepotFilterScreen, DevelopScreen, DownedScreen, Entity, EraseScreen,
-    ExtractScreen, FieldRoutineScreen, FuseScreen, Game, GearCopy, GearInspect, ItemActionScreen,
-    ItemDescribeScreen, MachineRecipeScreen, ModCopyScreen, Mode, QuantityInput, RefactorScreen,
-    RefitCopyScreen, RenameScreen, RigToolScreen, RoutinesScreen, ScreenState, SiphonScreen,
-    SpliceRigScreen, screen,
+    App, BreedScreen, CompanionEquipScreen, DepotFilterScreen, DevelopScreen, DownedScreen, Entity,
+    EquipSwapScreen, EraseScreen, ExtractScreen, FieldRoutineScreen, FuseScreen, Game, GearCopy,
+    GearInspect, ItemActionScreen, ItemDescribeScreen, MachineRecipeScreen, ModCopyScreen, Mode,
+    QuantityInput, RefactorScreen, RefitCopyScreen, RenameScreen, RigToolScreen, RoutinesScreen,
+    ScreenState, SiphonScreen, SpliceRigScreen, screen,
 };
-use feral_processes_engine::items::ItemId;
+use feral_processes_engine::items::{EquipmentSlot, ItemId};
 use feral_processes_engine::views::{DepotFilterView, MachineRecipeView, RigToolView};
 
 /// The state a screen that holds data opens with, drawn from `game`.
@@ -129,6 +129,13 @@ pub fn sample_state(mode: Mode, game: &mut Game) -> Option<ScreenState> {
         }
         Mode::RefitCopy => ScreenState::RefitCopy(RefitCopyScreen {
             copy: GearCopy::plain(ItemId::from("nullsteel_plate")),
+        }),
+        Mode::EquipSwap => ScreenState::EquipSwap(EquipSwapScreen {
+            slot: EquipmentSlot::Weapon,
+            target: None,
+        }),
+        Mode::CompanionEquip => ScreenState::CompanionEquip(CompanionEquipScreen {
+            program: *pets.first()?,
         }),
         Mode::ItemDescribe => ScreenState::ItemDescribe(ItemDescribeScreen {
             inspect: GearInspect {

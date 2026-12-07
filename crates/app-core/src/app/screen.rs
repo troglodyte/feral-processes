@@ -7,10 +7,10 @@
 //! until it has a row; most share one with their kin.
 
 use crate::{
-    App, BreedScreen, DepotFilterScreen, DevelopScreen, DownedScreen, EraseScreen, ExtractScreen,
-    FieldRoutineScreen, FuseScreen, ItemActionScreen, ItemDescribeScreen, MachineRecipeScreen,
-    ModCopyScreen, Mode, RefactorScreen, RefitCopyScreen, RenameScreen, RigToolScreen,
-    RoutinesScreen, SiphonScreen, SpliceRigScreen,
+    App, BreedScreen, CompanionEquipScreen, DepotFilterScreen, DevelopScreen, DownedScreen,
+    EquipSwapScreen, EraseScreen, ExtractScreen, FieldRoutineScreen, FuseScreen, ItemActionScreen,
+    ItemDescribeScreen, MachineRecipeScreen, ModCopyScreen, Mode, RefactorScreen, RefitCopyScreen,
+    RenameScreen, RigToolScreen, RoutinesScreen, SiphonScreen, SpliceRigScreen,
 };
 
 /// The data a screen holds while it is open. A mode that holds nothing is
@@ -40,6 +40,8 @@ pub enum ScreenState {
     Erase(EraseScreen),
     ModCopy(ModCopyScreen),
     RefitCopy(RefitCopyScreen),
+    EquipSwap(EquipSwapScreen),
+    CompanionEquip(CompanionEquipScreen),
 }
 
 impl ScreenState {
@@ -66,6 +68,8 @@ impl ScreenState {
             ScreenState::Erase(_) => Some(Mode::EraseQuantity),
             ScreenState::ModCopy(s) => Some(s.mode()),
             ScreenState::RefitCopy(_) => Some(Mode::RefitCopy),
+            ScreenState::EquipSwap(_) => Some(Mode::EquipSwap),
+            ScreenState::CompanionEquip(_) => Some(Mode::CompanionEquip),
         }
     }
 }
@@ -217,6 +221,8 @@ held! {
     Erase(EraseScreen): erase;
     ModCopy(ModCopyScreen): mod_copy;
     RefitCopy(RefitCopyScreen): refit_copy;
+    EquipSwap(EquipSwapScreen): equip_swap;
+    CompanionEquip(CompanionEquipScreen): companion_equip;
 }
 
 held_mut! {
@@ -424,7 +430,6 @@ pub fn screen(mode: Mode) -> Screen {
         },
         Mode::DevItemPicker
         | Mode::Inventory
-        | Mode::EquipSwap
         | Mode::TradeAction
         | Mode::StackMarket
         | Mode::Craft
@@ -493,7 +498,13 @@ pub fn screen(mode: Mode) -> Screen {
         | Mode::EraseQuantity
         | Mode::ModCopy
         | Mode::ModPickAffix
-        | Mode::RefitCopy => Screen {
+        | Mode::RefitCopy
+        | Mode::CompanionEquip => Screen {
+            holds_state: true,
+            ..MAP
+        },
+        Mode::EquipSwap => Screen {
+            filter_home: true,
             holds_state: true,
             ..MAP
         },
@@ -555,7 +566,6 @@ pub fn screen(mode: Mode) -> Screen {
         | Mode::PhaseKeys
         | Mode::Tools
         | Mode::Companion
-        | Mode::CompanionEquip
         | Mode::CompanionMemories
         | Mode::Fuse
         | Mode::RoutineTarget

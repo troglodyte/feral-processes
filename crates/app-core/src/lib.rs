@@ -44,7 +44,7 @@ pub use app::gear_craft::{
 pub use app::group_menu::GroupMenuRow;
 pub use app::hub::HubTab;
 pub use app::hub::{FixedPage, Hub, HubKind, HubPage, HubPageKey};
-pub use app::inventory::{EraseScreen, ItemActionScreen};
+pub use app::inventory::{EquipSwapScreen, EraseScreen, ItemActionScreen};
 pub use app::inventory::{equip_swap_visible, inventory_visible};
 pub use app::inventory_hub::{
     BESIDE_SECTION, INVENTORY_PAGES, MEMBER_TABS, PARTY_SECTION, PROGRAMS_SECTION, ROSTER_TABS,
@@ -59,7 +59,7 @@ pub use app::machine_recipe::MachineRecipeScreen;
 pub use app::map_keybar::{KeyGroup, MapLocale, locale_keybar};
 pub use app::mod_copy::ModCopyScreen;
 pub use app::outposts::OutpostPostRow;
-pub use app::party_screens::{DevelopScreen, RefactorScreen, RenameScreen};
+pub use app::party_screens::{CompanionEquipScreen, DevelopScreen, RefactorScreen, RenameScreen};
 pub use app::pointer::{Direction, PointerEvent, PointerHit, Region};
 pub use app::quantity::QuantityInput;
 pub use app::reach_circles::{ReachCircle, ReachCircleStyle, ReachKind};
@@ -474,9 +474,8 @@ pub struct HelpPageView {
 /// What the inspect page (`Mode::ItemDescribe`) is looking at.
 ///
 /// **One subject field for a page eight screens open**, so no screen can
-/// leave the page reading the item another one picked. `pending_swap_slot`
-/// and `pending_swap_target` follow the same rule for the swap picker, and
-/// for the same reason: the screen a page returns to is the one that opened
+/// leave the page reading the item another one picked. `EquipSwapScreen`
+/// follows the same rule for the swap picker, and for the same reason: the screen a page returns to is the one that opened
 /// it, and it has to get its own highlight back.
 ///
 /// Deliberately not `pending_inventory_item`, which stays what the *action
@@ -488,7 +487,7 @@ pub struct GearInspect {
     pub copy: GearCopy,
     /// Who the copy is measured *for* — the accuracy the page quotes and
     /// the level every granted magnitude is scaled at are the wearer's.
-    /// `None` means the player, matching `pending_swap_target`'s
+    /// `None` means the player, matching `EquipSwapScreen::target`'s
     /// convention rather than inventing a second one.
     pub wearer: Option<Entity>,
     /// The screen Esc goes back to, as `ItemDescribeScreen::origin` holds it.
@@ -2012,7 +2011,7 @@ modes! {
     /// `Mode::Companion`. The same three rows the inventory screen leads
     /// with, for the program under the highlight rather than for the player;
     /// picking one opens the *existing* `Mode::EquipSwap` with
-    /// `Run::pending_swap_target` set.
+    /// `EquipSwapScreen::target` set.
     CompanionEquip,
     /// What one program remembers, reached with `R` from `Mode::Companion`.
     /// The derived Mood figure at the head — the word from

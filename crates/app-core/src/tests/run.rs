@@ -133,9 +133,6 @@ fn dirty_the_screens(run: &mut Run) {
     run.pending_settlement = Some(SettlementKey { rx: 5, ry: 5 });
     run.pending_outpost = Some((3, 4));
     run.outpost_name.set("half a name");
-    run.pending_swap_slot = Some(EquipmentSlot::Weapon);
-    run.pending_swap_target = Some(Entity::PLACEHOLDER);
-    run.pending_equip_program = Some(Entity::PLACEHOLDER);
     run.pending_memory_program = Some(Entity::PLACEHOLDER);
     run.memories_origin = Mode::Manifest;
     run.memories_return_row = 4;
@@ -213,9 +210,6 @@ fn assert_screens_start_clean(run: &Run) {
     assert_eq!(run.pending_settlement, None);
     assert_eq!(run.pending_outpost, None);
     assert_eq!(run.outpost_name.as_str(), "");
-    assert_eq!(run.pending_swap_slot, None);
-    assert_eq!(run.pending_swap_target, None);
-    assert_eq!(run.pending_equip_program, None);
     assert_eq!(run.pending_memory_program, None);
     assert_eq!(run.memories_origin, Mode::Companion);
     assert_eq!(run.memories_return_row, 0);

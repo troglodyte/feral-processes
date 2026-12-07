@@ -36,6 +36,17 @@ pub struct ItemActionScreen {
     pub copy: GearCopy,
 }
 
+/// What the replacement picker holds: the slot it is filling and whose slot
+/// that is (`None` for the player's). The target decides both the wearer and
+/// where Esc goes — the screen a picker returns to is the one that opened it
+/// — so a later swap opened from the inventory cannot inherit a program from
+/// an earlier one: leaving the picker drops it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct EquipSwapScreen {
+    pub slot: EquipmentSlot,
+    pub target: Option<Entity>,
+}
+
 /// The erase-quantity page: the copy picked for destruction and the digits
 /// typed so far.
 #[derive(Clone, Debug, PartialEq)]
@@ -183,45 +194,34 @@ impl App {
             self.refuse(line);
             return;
         }
-        if let Some(run) = &mut self.run {
-            run.pending_swap_slot = Some(slot);
-        }
         // The inventory's highlight indexes a different list from this one,
         // and can sit well past its end.
         self.menu_selected = 0;
-        self.go(Mode::EquipSwap);
+        self.enter(ScreenState::EquipSwap(EquipSwapScreen {
+            slot,
+            target: None,
+        }));
     }
 
-    /// Picks a replacement for `pending_swap_slot`, or empties it.
+    /// Picks a replacement for the slot, or empties it.
     ///
     /// Both outcomes are one engine call that already handles the exchange:
     /// `Game::equip` returns the outgoing item to cargo itself, so a swap is
     /// never an unequip followed by an equip — which could strand the player
     /// bare-handed if the second half were refused.
-    ///
-    /// `pending_swap_target` decides both the wearer and where Esc goes: the
-    /// screen a picker returns to is the one that opened it. It is cleared on
-    /// *every* exit, the commit path included, so a later swap opened from
-    /// the inventory can never inherit a program from an earlier one.
     pub(crate) fn handle_equip_swap_key(&mut self, key: GameKey) {
-        let Some(slot) = self.run.as_ref().and_then(|run| run.pending_swap_slot) else {
-            self.go(Mode::Inventory);
+        let Some(&EquipSwapScreen { slot, target }) = self.place.equip_swap() else {
             return;
         };
         if self.take_filter_key(key) {
             return;
         }
-        let target = self.run.as_ref().and_then(|run| run.pending_swap_target);
         let done = |app: &mut Self| {
-            if let Some(run) = &mut app.run {
-                run.pending_swap_slot = None;
-            }
-            if let Some(run) = &mut app.run {
-                run.pending_swap_target = None;
-            }
             app.menu_selected = Self::slot_row(slot);
             match target {
-                Some(_) => app.go(Mode::CompanionEquip),
+                Some(program) => app.enter(ScreenState::CompanionEquip(CompanionEquipScreen {
+                    program,
+                })),
                 None => app.go(Mode::Inventory),
             }
         };
@@ -241,9 +241,6 @@ impl App {
                 (Some(_), _) => self.refuse("Only your own slots open the refit status."),
                 (None, None) => self.refuse("That slot is empty."),
                 (None, Some(copy)) => {
-                    if let Some(run) = &mut self.run {
-                        run.pending_swap_slot = None;
-                    }
                     // Esc from the bench returns to the inventory, so land
                     // on this slot's row as backing out of here would.
                     self.menu_selected = Self::slot_row(slot);

@@ -104,8 +104,9 @@ fn inspect_on_an_empty_slot_says_so() {
 fn inspect_from_a_programs_slots_measures_it_for_that_program() {
     let mut app = app_with_companions_and_cargo(944, 1, &[("crash_handler", 1)]);
     let program = app.game_mut().unwrap().owned_pets()[0].entity;
-    app.run.as_mut().unwrap().pending_equip_program = Some(program);
-    app.set_mode_for_test(Mode::CompanionEquip);
+    app.enter(ScreenState::CompanionEquip(CompanionEquipScreen {
+        program,
+    }));
     app.menu_selected = 0;
     app.handle_key(GameKey::Enter);
     assert_eq!(app.mode(), Mode::EquipSwap);
@@ -123,6 +124,11 @@ fn inspect_from_a_programs_slots_measures_it_for_that_program() {
     );
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode(), Mode::EquipSwap);
+    assert_eq!(
+        app.equip_swap().and_then(|s| s.target),
+        Some(program),
+        "the look brought the picker back for the same program"
+    );
 }
 
 /// The row that empties a slot names no item, so there is nothing to open
@@ -190,8 +196,9 @@ fn describe_and_inspect_are_the_same_page() {
 fn inspect_on_a_programs_slot_row_reads_what_that_program_wears() {
     let mut app = app_with_companions_and_cargo(948, 1, &[("crash_handler", 1)]);
     let program = app.game_mut().unwrap().owned_pets()[0].entity;
-    app.run.as_mut().unwrap().pending_equip_program = Some(program);
-    app.set_mode_for_test(Mode::CompanionEquip);
+    app.enter(ScreenState::CompanionEquip(CompanionEquipScreen {
+        program,
+    }));
     app.menu_selected = 0;
     // Put the weapon on the program, so the slot row has something in it.
     app.handle_key(GameKey::Enter);
@@ -210,6 +217,11 @@ fn inspect_on_a_programs_slot_row_reads_what_that_program_wears() {
     assert_eq!(inspect.wearer, Some(program), "priced for the program");
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode(), Mode::CompanionEquip);
+    assert_eq!(
+        app.companion_equip().map(|s| s.program),
+        Some(program),
+        "the slots page comes back about the same program"
+    );
 }
 
 /// The rating rides the **view**, not a second `Game::copy_power` call in

@@ -240,14 +240,13 @@ impl App {
         let Some(program) = game.owned_pets().get(row).map(|p| p.entity) else {
             return;
         };
-        if let Some(run) = &mut self.run {
-            run.pending_equip_program = Some(program);
-        }
         self.status_line = None;
         // The roster's highlight indexes a different list from the three
         // slots, and can sit well past their end.
         self.menu_selected = 0;
-        self.go(Mode::CompanionEquip);
+        self.enter(ScreenState::CompanionEquip(CompanionEquipScreen {
+            program,
+        }));
     }
 
     /// Opens the highlighted program's stat sheet — the same manifest the
@@ -323,22 +322,18 @@ impl App {
         self.scroll(key, rows);
     }
 
-    /// The slot page for `pending_equip_program`: three rows, each opening
-    /// the same `Mode::EquipSwap` picker the inventory uses, with the target
-    /// set so the swap lands on the program rather than the player.
+    /// The slot page for the held program: three rows, each opening the same
+    /// `Mode::EquipSwap` picker the inventory uses, with the target set so
+    /// the swap lands on the program rather than the player.
     pub(crate) fn handle_companion_equip_key(&mut self, key: GameKey) {
+        let Some(program) = self.place.companion_equip().map(|s| s.program) else {
+            return;
+        };
         if key == GameKey::Esc {
-            if let Some(run) = &mut self.run {
-                run.pending_equip_program = None;
-            }
             self.status_line = None;
             self.go(self.roster_mode());
             return;
         }
-        let Some(program) = self.run.as_ref().and_then(|run| run.pending_equip_program) else {
-            self.go(self.roster_mode());
-            return;
-        };
         // The same three rows the inventory leads with, so they answer `[I]`
         // the same way — about the program wearing them, not the player.
         if key == GameKey::Char('I') {
@@ -370,12 +365,11 @@ impl App {
             self.refuse(line);
             return;
         }
-        if let Some(run) = &mut self.run {
-            run.pending_swap_slot = Some(slot);
-            run.pending_swap_target = Some(program);
-        }
         self.menu_selected = 0;
-        self.go(Mode::EquipSwap);
+        self.enter(ScreenState::EquipSwap(EquipSwapScreen {
+            slot,
+            target: Some(program),
+        }));
     }
 
     fn begin_rename(&mut self) {

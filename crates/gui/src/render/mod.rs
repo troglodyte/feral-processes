@@ -1121,6 +1121,8 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         .and_then(|run| run.pending_structure.clone());
     let build_category = app.run.as_ref().and_then(|run| run.build_category);
     let item_action = app.item_action().cloned();
+    let companion_equip = app.companion_equip().cloned();
+    let equip_swap = app.equip_swap().copied();
     let erase = app.erase().cloned();
     let mod_copy = app.mod_copy().map(|s| s.copy.clone());
     let refit_copy = app.refit_copy().map(|s| s.copy.clone());
@@ -1742,14 +1744,11 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         Mode::OutpostPost => {
             draw_outpost_post(&outpost_post_candidates, selected, refusal, painter, m)
         }
-        Mode::CompanionEquip => draw_companion_equip(
-            game,
-            run.pending_equip_program,
-            selected,
-            refusal,
-            painter,
-            m,
-        ),
+        Mode::CompanionEquip => {
+            if let Some(gear) = &companion_equip {
+                draw_companion_equip(game, gear.program, selected, refusal, painter, m)
+            }
+        }
         Mode::CompanionMemories => draw_companion_memories(
             game,
             run.pending_memory_program,
@@ -1759,18 +1758,16 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
             m,
         ),
         Mode::Dossier => draw_dossier(game, run.pending_manifest, refusal, painter, m),
-        Mode::EquipSwap => draw_equip_swap(
-            game,
-            SwapPicker {
-                slot: run.pending_swap_slot,
-                target: run.pending_swap_target,
-                filter: &list_filter,
-            },
-            selected,
-            refusal,
-            painter,
-            m,
-        ),
+        Mode::EquipSwap => {
+            if let Some(swap) = &equip_swap {
+                let picker = SwapPicker {
+                    slot: swap.slot,
+                    target: swap.target,
+                    filter: &list_filter,
+                };
+                draw_equip_swap(game, picker, selected, refusal, painter, m)
+            }
+        }
         Mode::InventoryItemAction => {
             if let Some(item) = &item_action {
                 let zone = game.player_status().zone;

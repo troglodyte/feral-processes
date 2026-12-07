@@ -387,7 +387,7 @@ fn selecting_an_equipped_slot_opens_the_swap_list_instead_of_unequipping() {
 
     assert_eq!(app.mode(), Mode::EquipSwap);
     assert_eq!(
-        app.run.as_mut().unwrap().pending_swap_slot,
+        app.equip_swap().map(|s| s.slot),
         Some(EquipmentSlot::Weapon)
     );
     assert_eq!(
@@ -431,7 +431,7 @@ fn picking_a_swap_row_equips_it_and_returns_to_the_inventory() {
         "the weapon that came off must land back in cargo"
     );
     assert_eq!(app.mode(), Mode::Inventory);
-    assert_eq!(app.run.as_mut().unwrap().pending_swap_slot, None);
+    assert!(app.equip_swap().is_none());
 }
 
 #[test]
@@ -595,7 +595,7 @@ fn esc_returns_from_the_swap_list_to_the_inventory() {
     app.handle_key(GameKey::Esc);
 
     assert_eq!(app.mode(), Mode::Inventory);
-    assert_eq!(app.run.as_mut().unwrap().pending_swap_slot, None);
+    assert!(app.equip_swap().is_none());
     assert_eq!(
         app.menu_selected, 0,
         "Esc should leave the highlight back on the slot it came from"

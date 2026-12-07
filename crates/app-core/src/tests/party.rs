@@ -348,7 +348,7 @@ fn e_on_the_roster_opens_the_highlighted_programs_slots_and_esc_backs_out() {
 
     assert_eq!(app.mode(), Mode::CompanionEquip);
     assert_eq!(
-        app.run.as_mut().unwrap().pending_equip_program,
+        app.companion_equip().map(|s| s.program),
         Some(program),
         "the page is about the program under the highlight"
     );
@@ -368,11 +368,11 @@ fn picking_a_slot_opens_the_picker_for_the_program_and_esc_returns_to_its_slots(
 
     assert_eq!(app.mode(), Mode::EquipSwap);
     assert_eq!(
-        app.run.as_mut().unwrap().pending_swap_slot,
+        app.equip_swap().map(|s| s.slot),
         Some(EquipmentSlot::Weapon)
     );
     assert_eq!(
-        app.run.as_mut().unwrap().pending_swap_target,
+        app.equip_swap().and_then(|s| s.target),
         Some(program),
         "the picker has to know whose slot it is filling"
     );
@@ -383,10 +383,14 @@ fn picking_a_slot_opens_the_picker_for_the_program_and_esc_returns_to_its_slots(
         Mode::CompanionEquip,
         "Esc returns where the picker was opened from, not to the inventory"
     );
+    assert!(
+        app.equip_swap().is_none(),
+        "every exit from the picker drops its target"
+    );
     assert_eq!(
-        app.run.as_mut().unwrap().pending_swap_target,
-        None,
-        "every exit from the picker clears the target"
+        app.companion_equip().map(|s| s.program),
+        Some(program),
+        "and the slots page comes back about the same program"
     );
 }
 
@@ -416,7 +420,7 @@ fn choosing_a_row_equips_the_program_and_not_the_player() {
         Mode::CompanionEquip,
         "back to the program's slots"
     );
-    assert_eq!(app.run.as_mut().unwrap().pending_swap_target, None);
+    assert!(app.equip_swap().is_none());
 }
 
 #[test]
@@ -675,10 +679,7 @@ fn the_memories_page_and_the_gear_page_hold_separate_subjects() {
     open_roster(&mut app);
 
     app.handle_key(GameKey::Char('E'));
-    assert_eq!(
-        app.run.as_mut().unwrap().pending_equip_program,
-        Some(programs[0])
-    );
+    assert_eq!(app.companion_equip().map(|s| s.program), Some(programs[0]));
     assert_eq!(
         app.run.as_mut().unwrap().pending_memory_program,
         None,
@@ -692,9 +693,8 @@ fn the_memories_page_and_the_gear_page_hold_separate_subjects() {
         app.run.as_mut().unwrap().pending_memory_program,
         Some(programs[1])
     );
-    assert_eq!(
-        app.run.as_mut().unwrap().pending_equip_program,
-        None,
+    assert!(
+        app.companion_equip().is_none(),
         "and the gear page's subject was released by its own Esc"
     );
 }
@@ -903,8 +903,9 @@ fn an_autofit_refusal_reaches_the_status_line() {
     open_roster(&mut app);
     app.handle_key(GameKey::Char('E'));
     // A wearer the player does not own: `check_wearer` refuses it.
-    app.run.as_mut().unwrap().pending_equip_program =
-        Some(feral_processes_engine::Entity::PLACEHOLDER);
+    app.enter(ScreenState::CompanionEquip(CompanionEquipScreen {
+        program: feral_processes_engine::Entity::PLACEHOLDER,
+    }));
 
     app.handle_key(GameKey::Char('A'));
 

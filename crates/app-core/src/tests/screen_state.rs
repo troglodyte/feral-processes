@@ -64,6 +64,8 @@ const HELD: &[Mode] = &[
     Mode::ModCopy,
     Mode::ModPickAffix,
     Mode::RefitCopy,
+    Mode::EquipSwap,
+    Mode::CompanionEquip,
 ];
 
 /// Modes that open on a bare `go` and may also be handed state.
@@ -116,6 +118,8 @@ fn a_state_names_a_mode_whose_row_holds_state() {
         a_sample(Mode::ModCopy),
         a_sample(Mode::ModPickAffix),
         a_sample(Mode::RefitCopy),
+        a_sample(Mode::EquipSwap),
+        a_sample(Mode::CompanionEquip),
     ];
     for state in states {
         let mode = state.mode().expect("a held state names its screen");

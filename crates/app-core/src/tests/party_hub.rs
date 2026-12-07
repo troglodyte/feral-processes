@@ -424,10 +424,7 @@ fn a_member_page_acts_on_its_own_member_whatever_the_roster_row_was() {
     app.handle_key(GameKey::Down);
     app.handle_key(GameKey::Char('E'));
     assert_eq!(app.mode(), Mode::CompanionEquip);
-    assert_eq!(
-        app.run.as_mut().unwrap().pending_equip_program,
-        Some(members[1])
-    );
+    assert_eq!(app.companion_equip().map(|s| s.program), Some(members[1]));
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode(), Mode::PartyMember);
     assert_eq!(app.hub_page(), Some(&HubPageKey::Member(members[1])));

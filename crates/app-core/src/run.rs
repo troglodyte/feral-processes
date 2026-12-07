@@ -118,8 +118,7 @@ pub struct Run {
     /// `leave_manifest`; paging between programs keeps it.
     pub manifest_tab: ManifestTab,
     /// Which structure `Mode::StructureManifest` is showing — whatever the
-    /// inspector found in the direction you pointed. Not a structure kind:
-    /// that one is a structure *kind* awaiting placement in `Mode::Build`.
+    /// inspector found in the direction you pointed.
     pub pending_structure_manifest: Option<Entity>,
     /// What `Mode::CellDescribe` is showing. Held rather than re-derived per
     /// frame because the paragraph is a function of the party's *facing* at
@@ -174,34 +173,6 @@ pub struct Run {
     /// the screen opens; the allocation's methods take it as an argument.
     pub allocation_spent:
         std::collections::BTreeMap<feral_processes_engine::attributes::AttributeId, u32>,
-    /// Where the box cursor is aimed, in field coordinates, shared
-    /// by `Mode::Excavate`, `Mode::Stockpile` and `Mode::WallBox`. `None`
-    /// outside those and
-    /// the brush picker —
-    /// opening the mode puts it on the party's own cell and leaving clears
-    /// it.
-    ///
-    /// A different coordinate space from the field-routine cursor (`FieldRoutineScreen::cursor`), which is
-    /// in Stack frame coordinates. Nothing converts between them and nothing
-    /// should: the two modes are reachable from different locales.
-    pub excavate_cursor: Option<(i32, i32)>,
-    /// The far corner of the box being drawn in either box mode, once
-    /// `space` has dropped it.
-    /// `None` while the cursor is loose, which is what makes `space` a
-    /// two-press verb rather than a drag.
-    pub excavate_anchor: Option<(i32, i32)>,
-    /// The Excavation plan's brush — `None` is today's plain cut-or-tile
-    /// mark; `[F]` opens `Mode::ExcavateBrush` to pick a finish or strip
-    /// instead. Reset to `None` whenever the mode opens, the
-    /// same way `excavate_anchor` is: a brush left over from the last visit
-    /// would paint the first box drawn this time with a choice the player
-    /// never made this session.
-    pub excavate_brush: Option<FinishOrder>,
-    /// Whether the Excavation plan's boxes mark farm plots instead of
-    /// rock. Reset whenever the plan opens, the brush's reason.
-    pub excavate_plot: bool,
-    /// The plot `Mode::FarmRecipe` is choosing a recipe for.
-    pub pending_plot: Option<Entity>,
     /// The action kind picked in `Mode::Battle`, awaiting an enemy group
     /// from `Mode::BattleTarget` before it becomes a `BattleAction`.
     pub pending_battle_action: Option<ActionKind>,
@@ -355,11 +326,6 @@ impl Run {
             allocation_origin: AllocationOrigin::default(),
             manifest_origin: ManifestOrigin::default(),
             allocation_spent: Default::default(),
-            excavate_cursor: None,
-            excavate_anchor: None,
-            excavate_brush: None,
-            excavate_plot: false,
-            pending_plot: None,
             pending_battle_action: None,
             pending_party_attack: false,
             pending_special_ability: None,

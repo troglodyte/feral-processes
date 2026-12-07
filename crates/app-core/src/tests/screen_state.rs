@@ -78,6 +78,11 @@ const HELD: &[Mode] = &[
     Mode::BuildProgram,
     Mode::RemoveConfirm,
     Mode::StructureAssign,
+    Mode::Excavate,
+    Mode::ExcavateBrush,
+    Mode::Stockpile,
+    Mode::WallBox,
+    Mode::FarmRecipe,
 ];
 
 /// Modes that open on a bare `go` and may also be handed state.
@@ -141,6 +146,11 @@ fn a_state_names_a_mode_whose_row_holds_state() {
         a_sample(Mode::BuildProgram),
         a_sample(Mode::RemoveConfirm),
         a_sample(Mode::StructureAssign),
+        a_sample(Mode::Excavate),
+        a_sample(Mode::ExcavateBrush),
+        a_sample(Mode::Stockpile),
+        a_sample(Mode::WallBox),
+        a_sample(Mode::FarmRecipe),
     ];
     for state in states {
         let mode = state.mode().expect("a held state names its screen");

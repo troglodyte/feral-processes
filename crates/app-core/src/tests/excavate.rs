@@ -140,7 +140,7 @@ fn the_cursor_starts_on_the_party_and_moves_with_the_direction_keys() {
 
     app.handle_key(GameKey::Char('m'));
     assert_eq!(
-        app.run.as_mut().unwrap().excavate_cursor,
+        app.box_screen().map(|s| s.cursor),
         Some(party),
         "the cursor must open on the one cell the player already knows"
     );
@@ -148,7 +148,7 @@ fn the_cursor_starts_on_the_party_and_moves_with_the_direction_keys() {
     app.handle_key(GameKey::Char('l'));
     app.handle_key(GameKey::Down);
     assert_eq!(
-        app.run.as_mut().unwrap().excavate_cursor,
+        app.box_screen().map(|s| s.cursor),
         Some((party.0 + 1, party.1 + 1)),
         "the cursor did not walk with the keys the player walks with"
     );
@@ -173,7 +173,7 @@ fn committing_a_box_reaches_toggle_mark_box() {
         "the committed box did not reach the engine's marks"
     );
     assert_eq!(
-        app.run.as_mut().unwrap().excavate_anchor,
+        app.box_screen().and_then(|s| s.anchor),
         None,
         "a committed box leaves its anchor down"
     );
@@ -215,7 +215,7 @@ fn esc_with_an_anchor_down_drops_the_anchor_and_stays_in_the_mode() {
     app.handle_key(GameKey::Char('l'));
     app.handle_key(GameKey::Char(' '));
     assert!(
-        app.run.as_mut().unwrap().excavate_anchor.is_some(),
+        app.box_screen().and_then(|s| s.anchor).is_some(),
         "space must drop an anchor"
     );
 
@@ -227,7 +227,7 @@ fn esc_with_an_anchor_down_drops_the_anchor_and_stays_in_the_mode() {
         "Esc left the mode as well as the anchor"
     );
     assert_eq!(
-        app.run.as_mut().unwrap().excavate_anchor,
+        app.box_screen().and_then(|s| s.anchor),
         None,
         "Esc did not take the anchor back"
     );
@@ -239,7 +239,7 @@ fn esc_with_an_anchor_down_drops_the_anchor_and_stays_in_the_mode() {
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode(), Mode::Playing, "a second Esc leaves the mode");
     assert_eq!(
-        app.run.as_mut().unwrap().excavate_cursor,
+        app.box_screen().map(|s| s.cursor),
         None,
         "leaving must clear the cursor"
     );
@@ -256,7 +256,7 @@ fn f_opens_the_brush_picker_listing_plain_every_finish_then_strip() {
     let mut app = app_at_the_frontier(4306);
     app.handle_key(GameKey::Char('m'));
     assert_eq!(
-        app.run.as_mut().unwrap().excavate_brush,
+        app.box_screen().and_then(|s| s.brush.clone()),
         None,
         "the brush opens plain"
     );
@@ -298,8 +298,8 @@ fn picking_a_row_sets_the_brush_and_returns_to_the_plan() {
     app.handle_key(GameKey::Char('m'));
     app.handle_key(GameKey::Char(' '));
     let (cursor, anchor) = (
-        app.run.as_mut().unwrap().excavate_cursor,
-        app.run.as_mut().unwrap().excavate_anchor,
+        app.box_screen().map(|s| s.cursor),
+        app.box_screen().and_then(|s| s.anchor),
     );
     assert!(anchor.is_some());
 
@@ -316,12 +316,12 @@ fn picking_a_row_sets_the_brush_and_returns_to_the_plan() {
 
     assert_eq!(app.mode(), Mode::Excavate);
     assert_eq!(
-        app.run.as_mut().unwrap().excavate_brush,
+        app.box_screen().and_then(|s| s.brush.clone()),
         Some(FinishOrder::Apply(FloorId::from("moss_weave")))
     );
-    assert_eq!(app.run.as_mut().unwrap().excavate_cursor, cursor);
+    assert_eq!(app.box_screen().map(|s| s.cursor), cursor);
     assert_eq!(
-        app.run.as_mut().unwrap().excavate_anchor,
+        app.box_screen().and_then(|s| s.anchor),
         anchor,
         "the anchor survives the picker"
     );
@@ -338,7 +338,7 @@ fn the_picker_opens_highlighting_the_current_brush() {
     app.handle_key(GameKey::Up);
     app.handle_key(GameKey::Enter);
     assert_eq!(
-        app.run.as_mut().unwrap().excavate_brush,
+        app.box_screen().and_then(|s| s.brush.clone()),
         Some(FinishOrder::Strip)
     );
 
@@ -346,7 +346,7 @@ fn the_picker_opens_highlighting_the_current_brush() {
     assert_eq!(app.menu_selected, last, "strip is highlighted on reopening");
     app.handle_key(GameKey::Enter);
     assert_eq!(
-        app.run.as_mut().unwrap().excavate_brush,
+        app.box_screen().and_then(|s| s.brush.clone()),
         Some(FinishOrder::Strip)
     );
 }
@@ -361,7 +361,7 @@ fn esc_in_the_picker_returns_to_the_plan_unchanged() {
     app.handle_key(GameKey::Down);
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode(), Mode::Excavate);
-    assert_eq!(app.run.as_mut().unwrap().excavate_brush, None);
+    assert_eq!(app.box_screen().and_then(|s| s.brush.clone()), None);
 }
 
 /// With no finish content loaded at all, `[F]` has nothing to offer and
@@ -380,7 +380,7 @@ fn f_is_inert_with_no_floor_catalogue_loaded() {
         "no picker over an empty FloorDb"
     );
     assert_eq!(
-        app.run.as_mut().unwrap().excavate_brush,
+        app.box_screen().and_then(|s| s.brush.clone()),
         None,
         "an empty FloorDb must leave the brush untouched"
     );
@@ -401,7 +401,10 @@ fn the_highlight_picks_a_row_past_the_ninth() {
     let last = rows.len() - 1;
     pick_row(&mut app, last);
     assert_eq!(app.mode(), Mode::Excavate);
-    assert_eq!(app.run.as_mut().unwrap().excavate_brush, rows[last].brush);
+    assert_eq!(
+        app.box_screen().and_then(|s| s.brush.clone()),
+        rows[last].brush
+    );
 }
 
 /// Picks `brush` through the picker: `[F]`, then the highlight moved onto
@@ -431,7 +434,7 @@ fn opening_the_mode_resets_the_brush_to_plain() {
 
     app.handle_key(GameKey::Char('m'));
     assert_eq!(
-        app.run.as_mut().unwrap().excavate_brush,
+        app.box_screen().and_then(|s| s.brush.clone()),
         None,
         "a brush left over from the last visit must not carry over"
     );

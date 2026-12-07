@@ -34,6 +34,9 @@ const NEEDS_PENDING_STATE: [Mode; 21] = [
     // this app never commits a compile — so `draw_compiling` draws
     // nothing, same as every other pending-state screen here.
     Mode::Compiling,
+    // The box tools are drawn on the map with no popup and no banner, and
+    // nothing in them raises a refusal, so they draw none even with their
+    // state in hand.
     Mode::Excavate,
     Mode::Stockpile,
     Mode::WallBox,

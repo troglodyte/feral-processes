@@ -58,20 +58,10 @@ pub(crate) fn draw_playing_base(
     // `Mode::Excavate` and its brush picker, which is what keeps the cursor
     // off the map the rest of the time without the renderer having to know
     // the mode's rules.
-    let plan = app
-        .run
-        .as_ref()
-        .and_then(|run| run.excavate_cursor)
-        .filter(|_| {
-            matches!(
-                app.mode(),
-                Mode::Excavate | Mode::ExcavateBrush | Mode::Stockpile | Mode::WallBox
-            )
-        })
-        .map(|cursor| PlanCursor {
-            cursor,
-            anchor: app.run.as_ref().and_then(|run| run.excavate_anchor),
-        });
+    let plan = app.box_screen().map(|s| PlanCursor {
+        cursor: s.cursor,
+        anchor: s.anchor,
+    });
     // Before the `game` borrow, `plan`'s rule. No mode gate needed: a walk
     // is only ever set on `Mode::Playing`, and any key that leaves the map
     // ends it.

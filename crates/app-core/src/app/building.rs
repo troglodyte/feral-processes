@@ -347,11 +347,7 @@ impl App {
                     .and_then(|g| g.field_pos());
                 match painted_from {
                     Some(party) => {
-                        if let Some(run) = &mut self.run {
-                            run.excavate_cursor = Some(party);
-                            run.excavate_anchor = None;
-                        }
-                        self.go(Mode::WallBox);
+                        self.enter(ScreenState::Box(BoxScreen::new(BoxTool::WallBox, party)))
                     }
                     // Underground the direction prompt stays, so the
                     // engine's own refusal is what the player reads.

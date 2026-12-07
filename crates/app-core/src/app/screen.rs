@@ -7,12 +7,13 @@
 //! until it has a row; most share one with their kin.
 
 use crate::{
-    App, BreedScreen, BuildProgramScreen, CaravanScreen, CompanionEquipScreen, CompilingScreen,
-    CraftQuantityScreen, DepotFilterScreen, DevelopScreen, DirectionScreen, DownedScreen,
-    EquipSwapScreen, EraseScreen, ExtractScreen, FieldRoutineScreen, FuseScreen, ItemActionScreen,
-    ItemDescribeScreen, MachineRecipeScreen, ModCopyScreen, Mode, RefactorScreen, RefitCopyScreen,
-    RemoveConfirmScreen, RenameScreen, RigToolScreen, RoutinesScreen, SiphonScreen,
-    SpliceRigScreen, StaffScreen, TradeScreen, TransferScreen, WorkOrderScreen,
+    App, BoxScreen, BreedScreen, BuildProgramScreen, CaravanScreen, CompanionEquipScreen,
+    CompilingScreen, CraftQuantityScreen, DepotFilterScreen, DevelopScreen, DirectionScreen,
+    DownedScreen, EquipSwapScreen, EraseScreen, ExtractScreen, FarmRecipeScreen,
+    FieldRoutineScreen, FuseScreen, ItemActionScreen, ItemDescribeScreen, MachineRecipeScreen,
+    ModCopyScreen, Mode, RefactorScreen, RefitCopyScreen, RemoveConfirmScreen, RenameScreen,
+    RigToolScreen, RoutinesScreen, SiphonScreen, SpliceRigScreen, StaffScreen, TradeScreen,
+    TransferScreen, WorkOrderScreen,
 };
 
 /// The data a screen holds while it is open. A mode that holds nothing is
@@ -54,6 +55,8 @@ pub enum ScreenState {
     BuildProgram(BuildProgramScreen),
     RemoveConfirm(RemoveConfirmScreen),
     Staff(StaffScreen),
+    Box(BoxScreen),
+    FarmRecipe(FarmRecipeScreen),
 }
 
 impl ScreenState {
@@ -92,6 +95,8 @@ impl ScreenState {
             ScreenState::BuildProgram(_) => Some(Mode::BuildProgram),
             ScreenState::RemoveConfirm(_) => Some(Mode::RemoveConfirm),
             ScreenState::Staff(_) => Some(Mode::StructureAssign),
+            ScreenState::Box(s) => Some(s.mode()),
+            ScreenState::FarmRecipe(_) => Some(Mode::FarmRecipe),
         }
     }
 }
@@ -255,6 +260,8 @@ held! {
     BuildProgram(BuildProgramScreen): build_program;
     RemoveConfirm(RemoveConfirmScreen): remove_confirm;
     Staff(StaffScreen): staff;
+    Box(BoxScreen): box_screen;
+    FarmRecipe(FarmRecipeScreen): farm_recipe;
 }
 
 held_mut! {
@@ -277,6 +284,7 @@ held_mut! {
     WorkOrder(WorkOrderScreen): work_order_mut;
     Transfer(TransferScreen): transfer_mut;
     Caravan(CaravanScreen): caravan_mut;
+    Box(BoxScreen): box_screen_mut;
 }
 
 impl App {
@@ -548,7 +556,13 @@ pub fn screen(mode: Mode) -> Screen {
             holds_state: true,
             ..MAP
         },
-        Mode::Direction | Mode::BuildProgram => Screen {
+        Mode::Direction
+        | Mode::BuildProgram
+        | Mode::Excavate
+        | Mode::ExcavateBrush
+        | Mode::Stockpile
+        | Mode::WallBox
+        | Mode::FarmRecipe => Screen {
             holds_state: true,
             ..MAP
         },
@@ -641,11 +655,6 @@ pub fn screen(mode: Mode) -> Screen {
         | Mode::Fuse
         | Mode::RoutineTarget
         | Mode::FieldRoutine
-        | Mode::Excavate
-        | Mode::ExcavateBrush
-        | Mode::FarmRecipe
-        | Mode::Stockpile
-        | Mode::WallBox
         | Mode::Refactor
         | Mode::Develop
         | Mode::Extract

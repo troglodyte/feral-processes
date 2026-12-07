@@ -33,7 +33,7 @@ pub use app::dev_console::{DEV_CONSOLE_KEY, DEV_CONSOLE_TICKS, DevAction, DevCon
 pub use app::dev_item_picker::dev_item_visible;
 pub use app::direction::DirectionScreen;
 pub use app::dispatch::{RouteCargoBasket, SortieSquadRow};
-pub use app::excavate::{BrushRow, CropRow};
+pub use app::excavate::{BoxScreen, BoxTool, BrushRow, CropRow, FarmRecipeScreen};
 pub use app::extraction::DownedScreen;
 pub use app::field::FieldRoutineScreen;
 pub use app::floor_hands::put_down_visible;

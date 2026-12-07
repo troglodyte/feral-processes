@@ -98,11 +98,6 @@ fn dirty_the_screens(run: &mut Run) {
     run.pending_battle_action = Some(ActionKind::Special);
     run.pending_party_attack = true;
     run.pending_special_ability = Some(1);
-    run.excavate_cursor = Some((4, 5));
-    run.excavate_anchor = Some((1, 2));
-    run.excavate_brush = Some(FinishOrder::Strip);
-    run.excavate_plot = true;
-    run.pending_plot = Some(Entity::PLACEHOLDER);
 }
 
 fn assert_screens_start_clean(run: &Run) {
@@ -147,11 +142,6 @@ fn assert_screens_start_clean(run: &Run) {
     assert_eq!(run.pending_battle_action, None);
     assert!(!run.pending_party_attack);
     assert_eq!(run.pending_special_ability, None);
-    assert_eq!(run.excavate_cursor, None);
-    assert_eq!(run.excavate_anchor, None);
-    assert_eq!(run.excavate_brush, None);
-    assert!(!run.excavate_plot);
-    assert_eq!(run.pending_plot, None);
 }
 
 #[test]

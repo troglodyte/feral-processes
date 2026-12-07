@@ -74,7 +74,7 @@ fn c_beside_a_plot_opens_the_recipe_picker_and_a_row_sows_it() {
     let before = tick(&app);
     pick_row(&mut app, 0);
     assert_eq!(app.mode(), Mode::Playing);
-    assert!(app.run.as_mut().unwrap().pending_plot.is_none());
+    assert!(app.farm_recipe().is_none());
     assert_eq!(
         tick(&app),
         before,
@@ -90,7 +90,7 @@ fn esc_leaves_the_recipe_picker_without_sowing() {
     app.handle_key(GameKey::Esc);
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode(), Mode::Playing);
-    assert!(app.run.as_mut().unwrap().pending_plot.is_none());
+    assert!(app.farm_recipe().is_none());
     assert!(tiles(&app).iter().all(|t| t.crop.is_none()));
 }
 
@@ -132,7 +132,7 @@ fn c_aims_at_a_plot_from_any_side_holding_one_of_its_tiles() {
     }
 
     assert_eq!(app.mode(), Mode::FarmRecipe);
-    assert_eq!(app.run.as_mut().unwrap().pending_plot, Some(plot));
+    assert_eq!(app.farm_recipe().map(|s| s.plot), Some(plot));
 }
 
 #[test]
@@ -140,11 +140,26 @@ fn a_brush_pick_turns_the_plot_tool_off() {
     let mut app = app_at_the_frontier(6007);
     app.handle_key(GameKey::Char('m'));
     app.handle_key(GameKey::Char('P'));
-    assert!(app.run.as_mut().unwrap().excavate_plot);
+    assert!(app.box_screen().is_some_and(|s| s.plot));
     app.handle_key(GameKey::Char('F'));
     pick_row(&mut app, 0);
     assert_eq!(app.mode(), Mode::Excavate);
-    assert!(!app.run.as_mut().unwrap().excavate_plot);
+    assert!(!app.box_screen().is_some_and(|s| s.plot));
+}
+
+#[test]
+fn leaving_the_brush_picker_by_esc_keeps_the_plot_tool_and_the_box() {
+    let mut app = app_at_the_frontier(6011);
+    app.handle_key(GameKey::Char('m'));
+    app.handle_key(GameKey::Char('P'));
+    app.handle_key(GameKey::Char(' '));
+    let anchor = app.box_screen().and_then(|s| s.anchor);
+    app.handle_key(GameKey::Char('F'));
+    assert_eq!(app.mode(), Mode::ExcavateBrush);
+    app.handle_key(GameKey::Esc);
+    assert_eq!(app.mode(), Mode::Excavate);
+    assert!(app.box_screen().is_some_and(|s| s.plot));
+    assert_eq!(app.box_screen().and_then(|s| s.anchor), anchor);
 }
 
 #[test]
@@ -152,10 +167,10 @@ fn reopening_the_plan_starts_with_the_plot_tool_off() {
     let mut app = app_at_the_frontier(6008);
     app.handle_key(GameKey::Char('m'));
     app.handle_key(GameKey::Char('P'));
-    assert!(app.run.as_mut().unwrap().excavate_plot);
+    assert!(app.box_screen().is_some_and(|s| s.plot));
     app.handle_key(GameKey::Esc);
     app.handle_key(GameKey::Char('m'));
-    assert!(!app.run.as_mut().unwrap().excavate_plot);
+    assert!(!app.box_screen().is_some_and(|s| s.plot));
 }
 
 #[test]
@@ -170,7 +185,7 @@ fn the_stockpile_box_never_marks_a_plot_and_its_p_and_f_are_inert() {
     let mut app = app_at_the_frontier(6010);
     app.handle_key(GameKey::Char('m'));
     app.handle_key(GameKey::Char('P'));
-    assert!(app.run.as_mut().unwrap().excavate_plot);
+    assert!(app.box_screen().is_some_and(|s| s.plot));
     app.handle_key(GameKey::Esc);
     app.handle_key(GameKey::Char('z'));
     for k in ['P', 'F'] {

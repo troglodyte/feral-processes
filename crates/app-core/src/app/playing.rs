@@ -227,13 +227,7 @@ impl App {
             GameKey::Char('m') => {
                 match game_of(&self.run).and_then(|g| g.field_pos()) {
                     Some(party) => {
-                        if let Some(run) = &mut self.run {
-                            run.excavate_cursor = Some(party);
-                            run.excavate_anchor = None;
-                            run.excavate_brush = None;
-                            run.excavate_plot = false;
-                        }
-                        self.go(Mode::Excavate);
+                        self.enter(ScreenState::Box(BoxScreen::new(BoxTool::Excavate, party)))
                     }
                     None => self.refuse("Nothing to excavate down here."),
                 }
@@ -243,11 +237,7 @@ impl App {
             GameKey::Char('z') => {
                 match game_of(&self.run).and_then(|g| g.field_pos()) {
                     Some(party) => {
-                        if let Some(run) = &mut self.run {
-                            run.excavate_cursor = Some(party);
-                            run.excavate_anchor = None;
-                        }
-                        self.go(Mode::Stockpile);
+                        self.enter(ScreenState::Box(BoxScreen::new(BoxTool::Stockpile, party)))
                     }
                     None => self.refuse("Nowhere to mark a stockpile down here."),
                 }

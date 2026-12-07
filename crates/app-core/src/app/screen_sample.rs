@@ -3,14 +3,14 @@
 //! variant is named in one place.
 
 use crate::{
-    App, BreedScreen, BuildProgramScreen, CaravanScreen, CompanionEquipScreen, CompilingScreen,
-    CraftQuantityScreen, DepotFilterScreen, DevelopScreen, DirectionScreen, DownedScreen, Entity,
-    EquipSwapScreen, EraseScreen, ExtractScreen, FieldRoutineScreen, FuseScreen, Game, GearCopy,
-    GearInspect, ItemActionScreen, ItemDescribeScreen, MENU_SCAN_RADIUS, MachineRecipeScreen,
-    ModCopyScreen, Mode, PendingBuild, QuantityInput, RefactorScreen, RefitCopyScreen,
-    RemoveConfirmScreen, RenameScreen, RigToolScreen, RoutinesScreen, ScreenState, SiphonScreen,
-    SpliceRigScreen, StaffScreen, TradeChoice, TradeOrigin, TradeScreen, TransferScreen,
-    WorkOrderScreen, screen,
+    App, BoxScreen, BoxTool, BreedScreen, BuildProgramScreen, CaravanScreen, CompanionEquipScreen,
+    CompilingScreen, CraftQuantityScreen, DepotFilterScreen, DevelopScreen, DirectionScreen,
+    DownedScreen, Entity, EquipSwapScreen, EraseScreen, ExtractScreen, FarmRecipeScreen,
+    FieldRoutineScreen, FuseScreen, Game, GearCopy, GearInspect, ItemActionScreen,
+    ItemDescribeScreen, MENU_SCAN_RADIUS, MachineRecipeScreen, ModCopyScreen, Mode, PendingBuild,
+    QuantityInput, RefactorScreen, RefitCopyScreen, RemoveConfirmScreen, RenameScreen,
+    RigToolScreen, RoutinesScreen, ScreenState, SiphonScreen, SpliceRigScreen, StaffScreen,
+    TradeChoice, TradeOrigin, TradeScreen, TransferScreen, WorkOrderScreen, screen,
 };
 use feral_processes_engine::items::{EquipmentSlot, ItemId};
 use feral_processes_engine::views::{DepotFilterView, MachineRecipeView, RigToolView};
@@ -181,6 +181,19 @@ pub fn sample_state(mode: Mode, game: &mut Game) -> Option<ScreenState> {
             source: crate::TransferSource::Base(feral_processes_engine::TransferAt::PackOnly),
         }),
         Mode::Caravan => ScreenState::Caravan(CaravanScreen::default()),
+        Mode::Excavate | Mode::ExcavateBrush | Mode::Stockpile | Mode::WallBox => {
+            let tool = match mode {
+                Mode::Stockpile => BoxTool::Stockpile,
+                Mode::WallBox => BoxTool::WallBox,
+                _ => BoxTool::Excavate,
+            };
+            let mut state = BoxScreen::new(tool, game.field_pos().unwrap_or((0, 0)));
+            state.picking_brush = mode == Mode::ExcavateBrush;
+            ScreenState::Box(state)
+        }
+        Mode::FarmRecipe => ScreenState::FarmRecipe(FarmRecipeScreen {
+            plot: game.structure_report().into_iter().next()?.entity,
+        }),
         Mode::Direction => ScreenState::Direction(DirectionScreen::Build {
             structure: "extractor".into(),
         }),

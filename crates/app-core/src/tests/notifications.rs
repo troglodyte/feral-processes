@@ -131,7 +131,7 @@ fn only_the_map_gives_up_the_screen() {
             &mut app,
             feral_processes_engine::notifications::NotificationKind::Breach,
         );
-        app.set_mode_for_test(guarded);
+        app.open_for_test(guarded);
         app.show_next_notification();
         assert_eq!(app.mode(), guarded, "{guarded:?} was interrupted");
         assert!(app.run.as_ref().unwrap().pending_notification.is_none());

@@ -252,10 +252,7 @@ impl App {
             StructurePage::Siphon => self.open_siphon_for(entity),
             StructurePage::Splice => self.open_splice_rig(),
             StructurePage::Grow => {
-                if let Some(run) = &mut self.run {
-                    run.pending_plot = Some(entity);
-                }
-                self.go(Mode::FarmRecipe);
+                self.enter(ScreenState::FarmRecipe(FarmRecipeScreen { plot: entity }));
             }
             StructurePage::Rebuild => {
                 self.enter(ScreenState::BuildProgram(BuildProgramScreen {
@@ -352,7 +349,6 @@ impl App {
     /// shows the last structure's rows.
     pub(crate) fn drop_page_state(&mut self) {
         if let Some(run) = &mut self.run {
-            run.pending_plot = None;
             run.pending_structure_manifest = None;
         }
         self.drop_routine_craft_state();

@@ -434,11 +434,11 @@ impl App {
         }
     }
 
-    /// Drops the run and returns to the main menu. The one path out of
-    /// `Mode::Playing` that discards state, so it is only ever reached
-    /// through the game menu's Save & quit page.
+    /// Drops the run and returns to the main menu. Reached from the game
+    /// menu's Save & quit page and from the game-over screen.
     pub(crate) fn leave_run(&mut self) {
         self.game = None;
+        self.watching = None;
         self.status_line = None;
         self.mode = Mode::MainMenu;
     }
@@ -678,6 +678,8 @@ impl App {
         // tile ended up meaning in the new run.
         self.walk = None;
         self.drag_ticks_owed = 0;
+        // The replaced run's `Entity`, which names some other body here.
+        self.watching = None;
         // Forced: a fresh or just-loaded run has no prior side to compare
         // against, so it must open on the true tab rather than wait for a
         // crossing that, from this run's point of view, already happened

@@ -338,8 +338,6 @@ impl App {
     }
 
     pub(crate) fn handle_game_over_key(&mut self) {
-        self.game = None;
-        self.status_line = None;
-        self.mode = Mode::MainMenu;
+        self.leave_run();
     }
 }

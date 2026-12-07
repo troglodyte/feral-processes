@@ -10,8 +10,6 @@ None of these needs an ADR unless doing it would hit a trigger in the [README](R
 
 ## Bugs
 
-- [ ] Stale `watching`: `App::leave_run` and `App::install_game` (`app/lifecycle.rs`) never clear `watching`, so the camera can follow a recycled `Entity` in the next run. Write the failing reproducer first. The structural fix is [0013](0013-a-run-struct-on-app.md).
-
 - [ ] Roster `mitigation` is raw beside the now-effective `atk`: `PetInfo`, `CompanionInfo`, `EnemyGroupView`, a program's `ManifestView` and `FieldRoutineTargetView` read `stats.mitigation`; `Game::effective_mitigation` exists. [0012](0012-open-questions-from-the-review.md) decided atk only, so ask before doing it.
 
 ## Assets and tests
@@ -41,6 +39,7 @@ None of these needs an ADR unless doing it would hit a trigger in the [README](R
 
 ## Done
 
+- [x] ~~Stale `watching`: the camera could follow a recycled `Entity` in the next run~~ — fixed on the branch that agreed 0013; the structural fix is still [0013](0013-a-run-struct-on-app.md).
 - [x] ~~Hub files become directories~~ — `tuning`, `components` and `views` split by domain in 0.19.16. app-core `lib.rs` and gui `render/mod.rs` follow `CLAUDE.md`'s "split when you're in it" rule instead.
 - [x] ~~Dependencies build with `debug = "line-tables-only"`~~ — 0.19.29.
 - [x] ~~The launcher rule counts six bins~~ — 0.19.29.

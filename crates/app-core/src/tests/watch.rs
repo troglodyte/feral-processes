@@ -153,3 +153,30 @@ fn lowercase_w_no_longer_watches() {
     assert_eq!(app.watching, None);
     assert_eq!(app.mode, Mode::Manifest);
 }
+
+/// The watched program is an `Entity` of the run that started the watch. A
+/// loaded run hands the same ids to other bodies, so a watch that survived
+/// the swap would follow a stranger.
+#[test]
+fn loading_a_run_drops_the_watch() {
+    let mut app = test_app(2711);
+    let path = scratch_path("load_drops_watch", 2711);
+    app.game.as_mut().unwrap().save(&path).unwrap();
+    app.watching = Some(crate::Entity::PLACEHOLDER);
+
+    app.load_game(path.clone());
+    let _ = std::fs::remove_file(&path);
+
+    assert!(app.game.is_some(), "test premise: the load took");
+    assert_eq!(app.watching, None);
+}
+
+#[test]
+fn leaving_a_run_drops_the_watch() {
+    let mut app = test_app(2711);
+    app.watching = Some(crate::Entity::PLACEHOLDER);
+
+    app.leave_run();
+
+    assert_eq!(app.watching, None);
+}

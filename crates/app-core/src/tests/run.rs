@@ -131,10 +131,6 @@ fn dirty_the_screens(run: &mut Run) {
     run.pending_dispatch_destination = Some(RouteDestinationId::Outpost((1, 1)));
     run.route_cargo_amounts.push(2);
     run.route_standing = true;
-    run.splice_rig = Some(SpliceRigScreen {
-        view: run.game.implant_view(),
-        confirm: Some(ItemId::from("core_fragment")),
-    });
     run.siphon = Some(Entity::PLACEHOLDER);
     run.routine_draft.name.set("half a name");
     run.routine_draft.row = 3;
@@ -247,7 +243,6 @@ fn assert_screens_start_clean(run: &Run) {
     assert_eq!(run.pending_dispatch_destination, None);
     assert!(run.route_cargo_amounts.is_empty());
     assert!(!run.route_standing);
-    assert!(run.splice_rig.is_none());
     assert_eq!(run.siphon, None);
     assert_eq!(run.routine_draft, RoutineDraft::default());
     assert_eq!(run.design_draft, DesignDraft::default());

@@ -353,7 +353,6 @@ impl App {
         self.clear_basket();
         if let Some(run) = &mut self.run {
             run.siphon = None;
-            run.splice_rig = None;
             run.pending_plot = None;
             run.pending_breed_bay = None;
             run.pending_breed_first = None;

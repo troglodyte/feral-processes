@@ -523,10 +523,7 @@ impl App {
             // abandoned; an open Deploy category steps back to the list of
             // categories first.
             GameKey::Esc => {
-                self.run
-                    .as_ref()
-                    .and_then(|run| run.splice_rig.as_ref())
-                    .is_some_and(|s| s.confirm.is_some())
+                self.place.splice_rig().is_some_and(|s| s.confirm.is_some())
                     || self.quit_unsaved_pending
                     || (self.mode() == Mode::Build
                         && self

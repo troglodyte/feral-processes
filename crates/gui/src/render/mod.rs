@@ -1215,7 +1215,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         .map(|run| run.design_draft.clone())
         .unwrap_or_default();
     let splice_rig = match app.mode() {
-        Mode::SpliceRig => app.run.as_ref().and_then(|run| run.splice_rig.clone()),
+        Mode::SpliceRig => app.splice_rig().cloned(),
         _ => None,
     };
     let rig_tool = match app.mode() {

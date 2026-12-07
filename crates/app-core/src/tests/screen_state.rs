@@ -44,6 +44,13 @@ fn a_recipe_screen(pending: Option<ItemId>) -> ScreenState {
     })
 }
 
+fn a_splice_screen(app: &App) -> ScreenState {
+    ScreenState::SpliceRig(SpliceRigScreen {
+        view: app.game().unwrap().implant_view(),
+        confirm: None,
+    })
+}
+
 #[test]
 fn enter_opens_the_mode_the_state_names() {
     let mut app = test_app(7101);
@@ -76,6 +83,7 @@ const HELD: &[Mode] = &[
     Mode::DepotFilter,
     Mode::MachineRecipe,
     Mode::MachineRecipeConfirm,
+    Mode::SpliceRig,
 ];
 
 #[test]
@@ -95,7 +103,13 @@ fn a_state_names_a_mode_whose_row_holds_state() {
         a_recipe_screen(Some(ItemId::from("core_fragment"))),
         a_recipe_screen(None),
     );
-    let states = [a_rig_screen(), a_filter_screen(), asking, idle];
+    let states = [
+        a_rig_screen(),
+        a_filter_screen(),
+        asking,
+        idle,
+        a_splice_screen(&test_app(7110)),
+    ];
     for state in states {
         let mode = state.mode().expect("a held state names its screen");
         assert!(screen(mode).holds_state, "{mode:?}");
@@ -171,4 +185,18 @@ fn the_recipe_page_does_not_survive_a_turn_away_and_back() {
         app.machine_recipe().is_some(),
         "and the way back re-reads it"
     );
+}
+
+#[test]
+fn the_splice_page_does_not_survive_a_turn_away_and_back() {
+    let mut app = app_beside_a_splice_rig_carrying(7109, &[("core_fragment", 1)]);
+    open_structure_page(&mut app);
+    assert_eq!(app.mode(), Mode::SpliceRig);
+    assert!(app.splice_rig().is_some());
+    app.handle_key(GameKey::Tab);
+    assert_ne!(app.mode(), Mode::SpliceRig);
+    assert!(app.splice_rig().is_none(), "the page's data went with it");
+    app.handle_key(GameKey::ShiftTab);
+    assert_eq!(app.mode(), Mode::SpliceRig);
+    assert!(app.splice_rig().is_some(), "and the way back re-reads it");
 }

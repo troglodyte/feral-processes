@@ -403,9 +403,6 @@ pub struct Run {
     /// already legible from the rows — a pack-side carrier with nowhere to
     /// put it simply will not move.
     pub basket_rack_room: u32,
-    /// What `Mode::SpliceRig` last read of the player's implants, and the
-    /// install it is asking to confirm. Session state, the held screens' reason.
-    pub splice_rig: Option<SpliceRigScreen>,
     /// The Power Siphon `Mode::Siphon` is acting on. Re-validated against
     /// `Game::adjacent_structures` on every key, since the machine can be
     /// destroyed or walked away from while the screen is open.
@@ -628,7 +625,6 @@ impl Run {
             basket_room: None,
             transfer_source: TransferSource::Base(TransferAt::PackOnly),
             basket_rack_room: 0,
-            splice_rig: None,
             siphon: None,
             routine_draft: RoutineDraft::default(),
             design_draft: DesignDraft::default(),

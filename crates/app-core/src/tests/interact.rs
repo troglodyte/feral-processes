@@ -115,7 +115,11 @@ fn a_set_machine_holding_output_opens_on_its_shelf_with_the_recipe_a_page_on() {
     let mut app = app_beside_a_set_machine_holding_output(2408);
     open_structure_page(&mut app);
     assert_eq!(app.mode, Mode::Transfer);
-    assert_eq!(app.basket_rows.len(), 1, "the three blocks on its shelf");
+    assert_eq!(
+        app.run.as_mut().unwrap().basket_rows.len(),
+        1,
+        "the three blocks on its shelf"
+    );
 
     app.handle_key(GameKey::Tab);
     assert_eq!(app.mode, Mode::MachineRecipe);

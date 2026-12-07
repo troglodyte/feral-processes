@@ -1125,33 +1125,35 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
     // engine's own sentence, and the table is a table of *names* either way.
     let transfer_entries: Vec<(String, i64, u32, u32)> = match app.mode {
         Mode::Transfer => app
-            .basket_rows
+            .run
             .iter()
-            .enumerate()
-            .filter_map(|(row, entry)| {
-                let amount = app.basket_amounts.get(row).copied().unwrap_or(0);
-                let game = app.game()?;
-                Some(match entry {
-                    TransferEntry::Item(r) => (
-                        game.item_name(&r.item).to_string(),
-                        amount,
-                        r.carried,
-                        r.on_shelves,
-                    ),
-                    // A carrier's two columns are 1/0 or 0/1 — which side it
-                    // is standing on — and `projected` moves it across from
-                    // there exactly as it moves a unit of an item.
-                    TransferEntry::Carrier(c) => (
-                        c.label.clone(),
-                        amount,
-                        u32::from(!c.racked),
-                        u32::from(c.racked),
-                    ),
+            .flat_map(|run| {
+                run.basket_rows.iter().enumerate().map(move |(row, entry)| {
+                    let amount = run.basket_amounts.get(row).copied().unwrap_or(0);
+                    let game = &run.game;
+                    match entry {
+                        TransferEntry::Item(r) => (
+                            game.item_name(&r.item).to_string(),
+                            amount,
+                            r.carried,
+                            r.on_shelves,
+                        ),
+                        // A carrier's two columns are 1/0 or 0/1 — which side it
+                        // is standing on — and `projected` moves it across from
+                        // there exactly as it moves a unit of an item.
+                        TransferEntry::Carrier(c) => (
+                            c.label.clone(),
+                            amount,
+                            u32::from(!c.racked),
+                            u32::from(c.racked),
+                        ),
+                    }
                 })
             })
             .collect(),
         _ => Vec::new(),
     };
+    let basket_room = app.run.as_ref().and_then(|run| run.basket_room);
     // The wagon's view, and each row's basket cell beside it. Taken here for
     // `transfer_entries`' reason — `App::caravan_ceiling` takes `&self`, so
     // it cannot run once `game` below holds `app.game_mut()` — and computed
@@ -1323,7 +1325,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
     // further down.
     let page_rows = hub_frame.as_ref().and_then(|_| match app.mode {
         Mode::Transfer => Some((
-            transfer::body_rows(&transfer_entries, app.basket_room, selected),
+            transfer::body_rows(&transfer_entries, basket_room, selected),
             None,
         )),
         Mode::DepotFilter => Some((
@@ -1474,7 +1476,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         }
         Mode::Transfer => draw_transfer(
             &transfer_entries,
-            app.basket_room,
+            run.basket_room,
             selected,
             refusal,
             painter,

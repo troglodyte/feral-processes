@@ -139,11 +139,7 @@ impl App {
     fn leave_breeding(&mut self) {
         if let Some(run) = &mut self.run {
             run.pending_breed_bay = None;
-        }
-        if let Some(run) = &mut self.run {
             run.pending_breed_first = None;
-        }
-        if let Some(run) = &mut self.run {
             run.pending_breed_second = None;
         }
         if let Some(bay) = self.held_structure() {

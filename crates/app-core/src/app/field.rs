@@ -118,8 +118,6 @@ impl App {
         if key == GameKey::Esc {
             if let Some(run) = &mut self.run {
                 run.pending_field_routine = None;
-            }
-            if let Some(run) = &mut self.run {
                 run.field_cursor = None;
             }
             self.mode = Mode::FieldRoutine;

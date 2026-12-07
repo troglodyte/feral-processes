@@ -143,8 +143,6 @@ impl App {
         }
         if let Some(run) = &mut self.run {
             run.pending_extract_program = None;
-        }
-        if let Some(run) = &mut self.run {
             run.pending_extract_index = None;
         }
         self.mode = Mode::Playing;

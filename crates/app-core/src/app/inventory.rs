@@ -259,8 +259,6 @@ impl App {
                 (None, Some(copy)) => {
                     if let Some(run) = &mut self.run {
                         run.refit_copy = Some(copy);
-                    }
-                    if let Some(run) = &mut self.run {
                         run.pending_swap_slot = None;
                     }
                     // Esc from the bench returns to the inventory, so land
@@ -369,8 +367,6 @@ impl App {
         if idx.map(|i| actions[i]) == Some('x') {
             if let Some(run) = &mut self.run {
                 run.pending_erase = Some(copy);
-            }
-            if let Some(run) = &mut self.run {
                 run.erase_quantity_input.clear();
             }
             self.mode = Mode::EraseQuantity;
@@ -392,8 +388,6 @@ impl App {
         if idx.map(|i| actions[i]) == Some('m') {
             if let Some(run) = &mut self.run {
                 run.mod_copy = Some(copy);
-            }
-            if let Some(run) = &mut self.run {
                 run.pending_inventory_item = None;
             }
             self.status_line = None;
@@ -403,8 +397,6 @@ impl App {
         if idx.map(|i| actions[i]) == Some('r') {
             if let Some(run) = &mut self.run {
                 run.refit_copy = Some(copy);
-            }
-            if let Some(run) = &mut self.run {
                 run.pending_inventory_item = None;
             }
             self.status_line = None;
@@ -414,8 +406,6 @@ impl App {
         if idx.map(|i| actions[i]) == Some('p') {
             if let Some(run) = &mut self.run {
                 run.pending_trap = Some(copy.item.clone());
-            }
-            if let Some(run) = &mut self.run {
                 run.pending_inventory_item = None;
             }
             self.status_line = None;
@@ -530,8 +520,6 @@ impl App {
             GameKey::Esc => {
                 if let Some(run) = &mut self.run {
                     run.pending_erase = None;
-                }
-                if let Some(run) = &mut self.run {
                     run.erase_quantity_input.clear();
                 }
                 self.mode = Mode::Inventory;
@@ -567,8 +555,6 @@ impl App {
     fn commit_erase(&mut self, copy: GearCopy, quantity: u32) {
         if let Some(run) = &mut self.run {
             run.pending_erase = None;
-        }
-        if let Some(run) = &mut self.run {
             run.erase_quantity_input.clear();
         }
         self.mode = Mode::Inventory;

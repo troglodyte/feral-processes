@@ -358,17 +358,9 @@ impl App {
         self.splice_rig = None;
         if let Some(run) = &mut self.run {
             run.pending_plot = None;
-        }
-        if let Some(run) = &mut self.run {
             run.pending_breed_bay = None;
-        }
-        if let Some(run) = &mut self.run {
             run.pending_breed_first = None;
-        }
-        if let Some(run) = &mut self.run {
             run.pending_breed_second = None;
-        }
-        if let Some(run) = &mut self.run {
             run.pending_structure_manifest = None;
         }
         self.drop_routine_craft_state();

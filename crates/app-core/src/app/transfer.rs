@@ -2,7 +2,7 @@
 //! goes. Everything between them — the key table, the cursor, the two
 //! ceilings — is `app/basket.rs`.
 
-use crate::run::{game_of, game_of_mut};
+use crate::run::game_of;
 use crate::*;
 
 impl App {
@@ -28,11 +28,21 @@ impl App {
             .map(TransferEntry::Item)
             .chain(carriers.into_iter().map(TransferEntry::Carrier))
             .collect();
-        self.basket_amounts = vec![0; entries.len()];
-        self.basket_rows = entries;
-        self.basket_room = room;
-        self.basket_rack_room = rack_room;
-        self.transfer_source = source;
+        if let Some(run) = &mut self.run {
+            run.basket_amounts = vec![0; entries.len()];
+        }
+        if let Some(run) = &mut self.run {
+            run.basket_rows = entries;
+        }
+        if let Some(run) = &mut self.run {
+            run.basket_room = room;
+        }
+        if let Some(run) = &mut self.run {
+            run.basket_rack_room = rack_room;
+        }
+        if let Some(run) = &mut self.run {
+            run.transfer_source = source;
+        }
         self.menu_selected = 0;
         self.mode = Mode::Transfer;
     }
@@ -76,16 +86,16 @@ impl App {
     /// always empty there — `Game::take_from_outpost` only ever sees a
     /// take.
     pub(crate) fn commit_transfer(&mut self) {
-        let basket = self.basket_request();
-        if !basket.is_empty()
-            && let Some(game) = game_of_mut(&mut self.run)
-        {
-            match self.transfer_source {
-                TransferSource::Base(at) => {
-                    game.transfer_items_at(at, &basket);
-                }
-                TransferSource::Outpost(tile) => {
-                    self.status_line = game.take_from_outpost(tile, &basket).err();
+        if let Some(run) = &mut self.run {
+            let basket = run.basket_request();
+            if !basket.is_empty() {
+                match run.transfer_source {
+                    TransferSource::Base(at) => {
+                        run.game.transfer_items_at(at, &basket);
+                    }
+                    TransferSource::Outpost(tile) => {
+                        self.status_line = run.game.take_from_outpost(tile, &basket).err();
+                    }
                 }
             }
         }

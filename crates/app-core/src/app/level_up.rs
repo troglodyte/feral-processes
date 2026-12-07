@@ -121,8 +121,6 @@ impl App {
         report.perk_points_unspent = status.perk_points;
         if let Some(run) = &mut self.run {
             run.pending_level_up = Some(report);
-        }
-        if let Some(run) = &mut self.run {
             run.level_up_origin = LevelUpOrigin::Manifest;
         }
         self.status_line = None;

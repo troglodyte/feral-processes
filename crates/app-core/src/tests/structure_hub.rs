@@ -123,17 +123,27 @@ fn plus_and_minus_on_inventory_move_stock_and_left_is_the_rail() {
     app.handle_key(GameKey::Char('+'));
     app.handle_key(GameKey::Char('+'));
     assert!(
-        app.basket_amounts.contains(&-2),
+        app.run.as_mut().unwrap().basket_amounts.contains(&-2),
         "+ puts a unit into the depot"
     );
     app.handle_key(GameKey::Char('-'));
-    assert!(app.basket_amounts.contains(&-1), "- takes one back");
+    assert!(
+        app.run.as_mut().unwrap().basket_amounts.contains(&-1),
+        "- takes one back"
+    );
     app.handle_key(GameKey::Char('='));
-    assert!(app.basket_amounts.contains(&-2), "= is + without Shift");
-    let staged = app.basket_amounts.clone();
+    assert!(
+        app.run.as_mut().unwrap().basket_amounts.contains(&-2),
+        "= is + without Shift"
+    );
+    let staged = app.run.as_mut().unwrap().basket_amounts.clone();
     app.handle_key(GameKey::Left);
     assert!(app.hub_on_rail, "Left goes to the rail");
-    assert_eq!(app.basket_amounts, staged, "and moves no stock");
+    assert_eq!(
+        app.run.as_mut().unwrap().basket_amounts,
+        staged,
+        "and moves no stock"
+    );
 }
 
 #[test]
@@ -172,7 +182,7 @@ fn losing_the_current_structure_steps_to_the_next() {
     let depot = held_beside(&app).entity;
     assert!(
         matches!(
-            app.transfer_source,
+            app.run.as_mut().unwrap().transfer_source,
             TransferSource::Base(TransferAt::Structure(e)) if e == depot
         ),
         "the successor's page is open on the depot, not the lost machine"
@@ -247,12 +257,24 @@ fn a_basket_left_by_a_turn_is_discarded() {
     app.handle_key(GameKey::Char(']'));
     app.handle_key(GameKey::Char('+'));
     assert!(
-        app.basket_amounts.iter().any(|n| *n != 0),
+        app.run
+            .as_mut()
+            .unwrap()
+            .basket_amounts
+            .iter()
+            .any(|n| *n != 0),
         "something staged"
     );
     app.handle_key(GameKey::Char('['));
     app.handle_key(GameKey::Char(']'));
-    assert!(app.basket_amounts.iter().all(|n| *n == 0));
+    assert!(
+        app.run
+            .as_mut()
+            .unwrap()
+            .basket_amounts
+            .iter()
+            .all(|n| *n == 0)
+    );
 }
 
 #[test]

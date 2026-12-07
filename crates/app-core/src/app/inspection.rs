@@ -141,8 +141,6 @@ impl App {
         {
             if let Some(run) = &mut self.run {
                 run.pending_structure_manifest = None;
-            }
-            if let Some(run) = &mut self.run {
                 run.pending_breed_bay = Some(bay);
             }
             // A standing bay puts this page on the base report's rail, so
@@ -336,8 +334,6 @@ impl App {
         };
         if let Some(run) = &mut self.run {
             run.pending_manifest = Some(first);
-        }
-        if let Some(run) = &mut self.run {
             run.manifest_origin = ManifestOrigin::Menu;
         }
         self.status_line = None;
@@ -555,11 +551,7 @@ impl App {
         };
         if let Some(run) = &mut self.run {
             run.pending_memory_program = Some(program);
-        }
-        if let Some(run) = &mut self.run {
             run.memories_origin = Mode::Manifest;
-        }
-        if let Some(run) = &mut self.run {
             run.memories_return_row = self.menu_selected;
         }
         self.status_line = None;

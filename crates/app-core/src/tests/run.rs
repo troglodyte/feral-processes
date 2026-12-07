@@ -86,6 +86,16 @@ fn dirty_the_screens(run: &mut Run) {
             body: Vec::new(),
         });
     run.ending_page = 1;
+    run.basket_rows.push(TransferEntry::Item(TransferRow {
+        item: ItemId::from("core_fragment"),
+        on_shelves: 1,
+        carried: 1,
+        can_put: 1,
+    }));
+    run.basket_amounts.push(-1);
+    run.basket_room = Some(7);
+    run.transfer_source = TransferSource::Outpost((1, 1));
+    run.basket_rack_room = 3;
     run.pending_settlement = Some(SettlementKey { rx: 5, ry: 5 });
     run.pending_outpost = Some((3, 4));
     run.outpost_name.set("half a name");
@@ -158,6 +168,14 @@ fn assert_screens_start_clean(run: &Run) {
     assert!(run.pending_perk_report.is_none());
     assert!(run.ending_screens.is_empty());
     assert_eq!(run.ending_page, 0);
+    assert!(run.basket_rows.is_empty());
+    assert!(run.basket_amounts.is_empty());
+    assert_eq!(run.basket_room, None);
+    assert_eq!(
+        run.transfer_source,
+        TransferSource::Base(TransferAt::PackOnly)
+    );
+    assert_eq!(run.basket_rack_room, 0);
     assert_eq!(run.pending_settlement, None);
     assert_eq!(run.pending_outpost, None);
     assert_eq!(run.outpost_name.as_str(), "");

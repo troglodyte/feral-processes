@@ -84,8 +84,6 @@ impl App {
             // in here can happen there, so it closes.
             if let Some(run) = &mut self.run {
                 run.excavate_cursor = None;
-            }
-            if let Some(run) = &mut self.run {
                 run.excavate_anchor = None;
             }
             self.mode = Mode::Playing;
@@ -209,8 +207,6 @@ impl App {
         if let Some(idx) = self.selected_index(key, rows.len()) {
             if let Some(run) = &mut self.run {
                 run.excavate_brush = rows.swap_remove(idx).brush;
-            }
-            if let Some(run) = &mut self.run {
                 run.excavate_plot = false;
             }
             self.mode = Mode::Excavate;

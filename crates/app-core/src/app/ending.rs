@@ -80,8 +80,6 @@ impl App {
     fn close_ending(&mut self) {
         if let Some(run) = &mut self.run {
             run.ending_screens.clear();
-        }
-        if let Some(run) = &mut self.run {
             run.ending_page = 0;
         }
         self.mode = Mode::Escaped;

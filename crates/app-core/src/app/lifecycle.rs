@@ -103,9 +103,6 @@ impl App {
             pointer_hover: None,
             pointer_stroke: None,
             picker_clicked: None,
-            basket_rows: Vec::new(),
-            basket_rack_room: 0,
-            basket_amounts: Vec::new(),
             caravan_amounts: Vec::new(),
             settlement_amounts: Vec::new(),
             pending_dispatch_site: None,
@@ -113,8 +110,6 @@ impl App {
             pending_dispatch_destination: None,
             route_cargo_amounts: Vec::new(),
             route_standing: false,
-            basket_room: None,
-            transfer_source: TransferSource::Base(TransferAt::PackOnly),
             pending_craft: None,
             craft_quantity_input: String::new(),
             careful_craft: false,
@@ -502,8 +497,6 @@ impl App {
         if let Some(report) = game.take_level_up_report() {
             if let Some(run) = &mut self.run {
                 run.pending_level_up = Some(report);
-            }
-            if let Some(run) = &mut self.run {
                 run.level_up_origin = LevelUpOrigin::Map;
             }
             self.mode = Mode::LevelUp;

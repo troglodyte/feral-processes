@@ -235,8 +235,6 @@ impl App {
             Some((key, mode)) => {
                 if let Some(run) = &mut self.run {
                     run.pending_settlement = None;
-                }
-                if let Some(run) = &mut self.run {
                     run.pending_outpost = None;
                 }
                 self.enter_hub_at(Hub::Base, key, mode);

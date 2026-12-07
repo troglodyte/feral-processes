@@ -229,14 +229,8 @@ impl App {
                     Some(party) => {
                         if let Some(run) = &mut self.run {
                             run.excavate_cursor = Some(party);
-                        }
-                        if let Some(run) = &mut self.run {
                             run.excavate_anchor = None;
-                        }
-                        if let Some(run) = &mut self.run {
                             run.excavate_brush = None;
-                        }
-                        if let Some(run) = &mut self.run {
                             run.excavate_plot = false;
                         }
                         self.mode = Mode::Excavate;
@@ -251,8 +245,6 @@ impl App {
                     Some(party) => {
                         if let Some(run) = &mut self.run {
                             run.excavate_cursor = Some(party);
-                        }
-                        if let Some(run) = &mut self.run {
                             run.excavate_anchor = None;
                         }
                         self.mode = Mode::Stockpile;

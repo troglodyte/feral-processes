@@ -192,8 +192,6 @@ impl App {
             GameKey::Esc => {
                 if let Some(run) = &mut self.run {
                     run.pending_rename = None;
-                }
-                if let Some(run) = &mut self.run {
                     run.rename_input.clear();
                 }
                 self.mode = self.roster_mode();
@@ -279,8 +277,6 @@ impl App {
         };
         if let Some(run) = &mut self.run {
             run.pending_manifest = Some(program);
-        }
-        if let Some(run) = &mut self.run {
             run.manifest_origin = ManifestOrigin::Roster;
         }
         self.status_line = None;
@@ -386,8 +382,6 @@ impl App {
         }
         if let Some(run) = &mut self.run {
             run.pending_swap_slot = Some(slot);
-        }
-        if let Some(run) = &mut self.run {
             run.pending_swap_target = Some(program);
         }
         self.menu_selected = 0;
@@ -670,8 +664,6 @@ impl App {
         if let Some(idx) = self.selected_index(key, candidates.len()) {
             if let Some(run) = &mut self.run {
                 run.pending_fuse_second = Some(candidates[idx].entity);
-            }
-            if let Some(run) = &mut self.run {
                 run.fuse_name_input.clear();
             }
             self.mode = Mode::FuseName;
@@ -689,8 +681,6 @@ impl App {
             GameKey::Esc => {
                 if let Some(run) = &mut self.run {
                     run.pending_fuse_second = None;
-                }
-                if let Some(run) = &mut self.run {
                     run.fuse_name_input.clear();
                 }
                 self.mode = Mode::FuseSecond;

@@ -225,10 +225,14 @@ fn shift_c_opens_transfer_with_the_outposts_stock() {
     app.handle_key(GameKey::Char('C'));
 
     assert_eq!(app.mode, Mode::Transfer);
-    assert_eq!(app.transfer_source, TransferSource::Outpost(tile));
-    assert_eq!(app.basket_rows.len(), 1);
     assert_eq!(
-        app.basket_room, None,
+        app.run.as_mut().unwrap().transfer_source,
+        TransferSource::Outpost(tile)
+    );
+    assert_eq!(app.run.as_mut().unwrap().basket_rows.len(), 1);
+    assert_eq!(
+        app.run.as_mut().unwrap().basket_room,
+        None,
         "an outpost row can never be put into"
     );
 }

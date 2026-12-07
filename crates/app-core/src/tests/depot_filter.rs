@@ -121,12 +121,17 @@ fn turning_back_to_inventory_comes_up_zeroed() {
     assert_eq!(app.mode, Mode::Transfer);
     assert!(app.depot_filter.is_none());
     assert!(
-        app.basket_amounts.iter().all(|n| *n == 0),
+        app.run
+            .as_mut()
+            .unwrap()
+            .basket_amounts
+            .iter()
+            .all(|n| *n == 0),
         "the basket comes back at zero"
     );
     assert_eq!(
-        app.basket_amounts.len(),
-        app.basket_rows.len(),
+        app.run.as_mut().unwrap().basket_amounts.len(),
+        app.run.as_mut().unwrap().basket_rows.len(),
         "and the two lists are written together"
     );
 }
@@ -141,6 +146,9 @@ fn a_denial_closes_the_put_on_the_picker_behind_it() {
     app.handle_key(GameKey::ShiftTab);
 
     let row = app
+        .run
+        .as_ref()
+        .unwrap()
         .basket_rows
         .iter()
         .find_map(|r| r.item().filter(|r| r.item == item(ITEM)))
@@ -170,7 +178,7 @@ fn an_empty_depot_and_an_empty_pack_still_open_the_picker() {
 
     assert_eq!(app.mode, Mode::Transfer);
     assert!(
-        app.basket_rows.is_empty(),
+        app.run.as_mut().unwrap().basket_rows.is_empty(),
         "nothing to move, and that is fine"
     );
 

@@ -361,6 +361,48 @@ pub struct Run {
     /// The text `Mode::OutpostName` is editing, for the outpost in
     /// `pending_outpost`.
     pub outpost_name: TextField,
+    /// What is on offer, snapshotted when the transfer picker opens — one
+    /// row per item, carrying what the adjacent shelves hold of it and what
+    /// the pack could put back.
+    ///
+    /// Snapshotted rather than re-derived per keypress, which is the
+    /// opposite of what the trade screen does. The amounts below are pending
+    /// state *indexed into this list*, so re-deriving opens a gap where the
+    /// two lengths disagree. Nothing ticks while a menu is open, so the
+    /// snapshot cannot go stale — the commit is the first tick.
+    pub basket_rows: Vec<TransferEntry>,
+    /// How much of each `basket_rows` entry the player has asked for, and in
+    /// which direction: **negative puts in, positive takes out**. Same length
+    /// as that list, all zeroes on open. Written with it, so the two cannot
+    /// drift apart.
+    ///
+    /// `i64` rather than a pair of `u32`s: one signed number is what makes a
+    /// row's two ends one axis the arrows walk along, and it is wide enough
+    /// that a magnitude clamped against a modded Depot's `u32` capacity
+    /// cannot overflow.
+    pub basket_amounts: Vec<i64>,
+    /// Room left across the adjacent Depots — the ceiling every *put* is
+    /// clamped against, shared across the rows, see `App::put_available`.
+    ///
+    /// **`None` is "no Depot beside you"; `Some(0)` is "a Depot with nothing
+    /// left".** Keeping those distinguishable is what stops the screen
+    /// drawing a room line reading 0 beside an Extractor, which would claim
+    /// the base is full when it has no shelf at all. Never infer the `None`
+    /// from a zero.
+    pub basket_room: Option<u32>,
+    /// Which door `App::commit_transfer` spends the basket through — see
+    /// `TransferSource`. Set by whichever opener called `App::open_transfer`
+    /// and read only at the commit.
+    pub transfer_source: TransferSource,
+    /// Free slots across the adjacent Quarantine Racks — `basket_room`'s
+    /// counterpart on the carrier axis, and the ceiling every carrier *put*
+    /// is clamped against.
+    ///
+    /// A plain `u32` and not an `Option`: the screen says nothing about
+    /// racks that a zero could be mistaken for. Where a carrier may go is
+    /// already legible from the rows — a pack-side carrier with nowhere to
+    /// put it simply will not move.
+    pub basket_rack_room: u32,
 }
 
 impl Run {
@@ -453,6 +495,11 @@ impl Run {
             pending_settlement: None,
             pending_outpost: None,
             outpost_name: TextField::default(),
+            basket_rows: Vec::new(),
+            basket_amounts: Vec::new(),
+            basket_room: None,
+            transfer_source: TransferSource::Base(TransferAt::PackOnly),
+            basket_rack_room: 0,
             game,
         }
     }

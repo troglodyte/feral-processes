@@ -126,8 +126,6 @@ impl App {
             TargetSpec::SpecialAbility => {
                 if let Some(run) = &mut self.run {
                     run.pending_battle_action = Some(option.kind);
-                }
-                if let Some(run) = &mut self.run {
                     run.pending_special_ability = None;
                 }
                 self.menu_selected = 0;
@@ -320,8 +318,6 @@ impl App {
             }
             if let Some(run) = &mut self.run {
                 run.pending_battle_action = None;
-            }
-            if let Some(run) = &mut self.run {
                 run.pending_party_attack = false;
             }
             self.mode = Mode::Battle;
@@ -377,8 +373,6 @@ impl App {
         };
         if let Some(run) = &mut self.run {
             run.pending_battle_action = None;
-        }
-        if let Some(run) = &mut self.run {
             run.pending_special_ability = None;
         }
         self.commit_battle_action(slot, action);
@@ -429,8 +423,6 @@ impl App {
         if key == GameKey::Esc {
             if let Some(run) = &mut self.run {
                 run.pending_battle_action = None;
-            }
-            if let Some(run) = &mut self.run {
                 run.pending_special_ability = None;
             }
             self.mode = Mode::Battle;
@@ -480,8 +472,6 @@ impl App {
             SpecialTargeting::Relocate => {
                 if let Some(run) = &mut self.run {
                     run.pending_battle_action = None;
-                }
-                if let Some(run) = &mut self.run {
                     run.pending_special_ability = None;
                 }
                 self.refuse(format!("{} needs a battle map.", chosen.name));
@@ -502,8 +492,6 @@ impl App {
                 };
                 if let Some(run) = &mut self.run {
                     run.pending_battle_action = None;
-                }
-                if let Some(run) = &mut self.run {
                     run.pending_special_ability = None;
                 }
                 self.commit_battle_action(slot, action);
@@ -550,8 +538,6 @@ impl App {
         };
         if let Some(run) = &mut self.run {
             run.pending_battle_action = None;
-        }
-        if let Some(run) = &mut self.run {
             run.pending_special_ability = None;
         }
         self.commit_battle_action(slot, action);
@@ -598,8 +584,6 @@ impl App {
         };
         if let Some(run) = &mut self.run {
             run.pending_battle_action = None;
-        }
-        if let Some(run) = &mut self.run {
             run.pending_special_ability = None;
         }
         self.commit_battle_action(slot, action);

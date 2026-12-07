@@ -346,8 +346,6 @@ impl App {
                     Some(party) => {
                         if let Some(run) = &mut self.run {
                             run.excavate_cursor = Some(party);
-                        }
-                        if let Some(run) = &mut self.run {
                             run.excavate_anchor = None;
                         }
                         self.mode = Mode::WallBox;

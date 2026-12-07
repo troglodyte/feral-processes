@@ -305,7 +305,13 @@ fn a_compile_fills_at_the_selected_world_speed() {
             Mode::Compiling,
             "the batch should still be running"
         );
-        app.compile_progress.as_ref().unwrap().ticks_done
+        app.run
+            .as_ref()
+            .unwrap()
+            .compile_progress
+            .as_ref()
+            .unwrap()
+            .ticks_done
     };
 
     let normal = ticks_after_half_a_second(WorldSpeed::Normal);

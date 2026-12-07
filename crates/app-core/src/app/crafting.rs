@@ -242,8 +242,7 @@ impl App {
         let armed = outcome.is_ok();
         self.report(outcome);
         if armed {
-            self.compile_progress = None;
-            self.compile_ticks_carry = 0.0;
+            self.clear_compile();
             self.mode = Mode::Compiling;
         } else {
             self.mode = self.compile_exit_mode();
@@ -266,7 +265,14 @@ impl App {
         if let Some(game) = game_of_mut(&mut self.run) {
             game.abort_hand_craft();
         }
-        self.compile_progress = None;
-        self.compile_ticks_carry = 0.0;
+        self.clear_compile();
+    }
+
+    /// The compile bar and its sub-tick carry back to nothing.
+    fn clear_compile(&mut self) {
+        if let Some(run) = &mut self.run {
+            run.compile_progress = None;
+            run.compile_ticks_carry = 0.0;
+        }
     }
 }

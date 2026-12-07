@@ -90,8 +90,8 @@ pub(crate) fn draw_playing_base(
     // Before the `game` borrow, `plan`'s rule. The preview is a **call**
     // into the geometry that resolves the routine, never a second
     // derivation, so a drawn blast and a delivered one cannot differ.
-    let tactical_cursor = app.tactical_cursor;
-    let tactical_preview: Vec<(i32, i32)> = match (app.tactical_cursor, app.pending_tactical) {
+    let tactical_cursor = app.tactical_cursor();
+    let tactical_preview: Vec<(i32, i32)> = match (app.tactical_cursor(), app.pending_tactical()) {
         (Some(aim), Some(feral_processes_app_core::TacticalIntent::Routine(index))) => app
             .game_mut()
             .map(|g| g.tactical_shape_cells(index, aim))
@@ -102,7 +102,8 @@ pub(crate) fn draw_playing_base(
     // reason: `tactical_placeable_cells` is empty for every shape but
     // `Radius` (the engine's own gate), so this needs no shape check here —
     // it is a call, not a second "is this a splash" test.
-    let tactical_placeable: Vec<(i32, i32)> = match (app.tactical_cursor, app.pending_tactical) {
+    let tactical_placeable: Vec<(i32, i32)> = match (app.tactical_cursor(), app.pending_tactical())
+    {
         (Some(_), Some(feral_processes_app_core::TacticalIntent::Routine(index))) => app
             .game_mut()
             .map(|g| g.tactical_placeable_cells(index))
@@ -145,7 +146,7 @@ pub(crate) fn draw_playing_base(
     // `game` borrow like every other read on this list. None on the results
     // screen: the popup says how to leave, and the frozen board's actor-less
     // view would read as the wild side still moving.
-    let tactical_auto = app.tactical_auto;
+    let tactical_auto = app.tactical_auto();
     let tactical_actions: Option<Vec<(String, String)>> = app
         .game_mut()
         .filter(|_| !finished_fight)

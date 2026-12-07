@@ -1117,7 +1117,7 @@ pub(crate) mod tests {
             ..Default::default()
         });
         assert!(
-            app.tactical_target.is_some(),
+            app.run.as_ref().unwrap().tactical_target.is_some(),
             "the primary click marked nothing"
         );
 
@@ -1128,7 +1128,8 @@ pub(crate) mod tests {
         both.frame(&mut app, Frame::at(x, y, 0.25).release().secondary());
 
         assert_eq!(
-            app.tactical_target, None,
+            app.run.as_ref().unwrap().tactical_target,
+            None,
             "the secondary click never reached app-core"
         );
     }

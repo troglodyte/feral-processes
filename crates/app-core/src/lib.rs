@@ -3097,13 +3097,6 @@ pub struct App {
     /// coordinates. `None` outside that mode — a routine needing no cell
     /// never sets it, and Esc and a committed jump both clear it.
     pub field_cursor: Option<(i32, i32)>,
-    /// Where the cell cursor is aimed in `Mode::TacticalAim`, in **battle
-    /// map** coordinates.
-    ///
-    /// A separate coordinate space from `field_cursor`'s frame and the
-    /// map's field coordinates. `None` outside
-    /// that mode; opening it puts the cursor on the acting body's own cell.
-    pub tactical_cursor: Option<(i32, i32)>,
     /// The pointer target under the pointer, as of the frame just drawn
     /// (`App::handle_pointer_event`), for a renderer to tint through
     /// `App::hovered`. On the map it is a `MapTile`, which the aim cursor's
@@ -3118,44 +3111,6 @@ pub struct App {
     /// opens it (`App::forge_pointer_click`). Cleared whenever the picker
     /// is entered.
     pub(crate) picker_clicked: Option<usize>,
-    /// The hostile a click has picked for a second click to swing at.
-    /// Per fight and per turn, never saved: `settle_tactical_end` clears it
-    /// and `tactical_target_cell` drops it once its turn has passed.
-    pub tactical_target: Option<TargetMark>,
-    /// What the cursor above will commit to. `None` outside
-    /// `Mode::TacticalAim`, and taken rather than read on commit so a
-    /// second Enter cannot spend the same action twice.
-    pub pending_tactical: Option<TacticalIntent>,
-    /// The routine index (a position in `actor_abilities`, `TacticalIntent::
-    /// Routine`'s own reading) awaiting an image from `Mode::TacticalEmulate`
-    /// — todo #100 Task 6. `None` outside that mode: Emulate has no cell to
-    /// aim, so it never reaches `pending_tactical`, and this is its own
-    /// door instead of a `TacticalIntent` variant that would carry a cell
-    /// `commit_tactical_aim` never has anything to fill.
-    pub pending_tactical_emulate: Option<usize>,
-    /// Seconds owed toward the wild side's next beat.
-    ///
-    /// **Seconds and not beats**, because a tactical fight has two rates: a
-    /// body mid-walk owes a step and everything else owes a turn, and a
-    /// carry counted in one of them cannot be spent against the other.
-    ///
-    /// `BattleReveal::accumulated`'s counterpart, and **transient, not
-    /// saved**, for its reason: a fight is not serialized, so neither is
-    /// what a fight is part-way through.
-    pub tactical_carry: f32,
-    /// Whether the party's own turns are being spent for the player.
-    ///
-    /// **The engine is not told.** `Game::tactical_awaits_input` still answers
-    /// `true` for every party body, because every party body really is the
-    /// player's to command — this is app-core deciding to answer for one, and
-    /// `Game::tactical_auto_beat` is the door it answers through. So the whole
-    /// feature is this flag, the key that clears it, and which beat door
-    /// `advance_tactical` reaches for.
-    ///
-    /// Transient and per fight, for `tactical_carry`'s reason above and one
-    /// more: a fight the player did not open hands-off is a fight they can
-    /// lose a companion in before they have read the board.
-    pub tactical_auto: bool,
     /// Where the box cursor is aimed, in field coordinates, shared
     /// by `Mode::Excavate`, `Mode::Stockpile` and `Mode::WallBox`. `None`
     /// outside those and
@@ -3390,16 +3345,6 @@ pub struct App {
     /// compile would otherwise quietly charge half again for a floor the
     /// player did not ask for, on a page that had stopped mentioning it.
     pub careful_craft: bool,
-    /// The compile `App::advance_compile` is driving while `Mode::Compiling`
-    /// is open — the engine's own report, so the bar can never show a
-    /// number the loop did not actually spend. `None` before the first tick
-    /// lands and once the batch is over, which is also the frame the mode
-    /// leaves `Mode::Compiling`.
-    pub compile_progress: Option<HandCraftProgress>,
-    /// Sub-tick carry against `world_speed`'s rate, `BattleReveal::
-    /// accumulated`'s reason: a frame covering less than one tick's worth of
-    /// wall-clock time must not be rounded away and lost.
-    compile_ticks_carry: f32,
     /// The item picked in `Mode::WorkOrderPick`, awaiting a quantity from
     /// `Mode::WorkOrderQuantity` before `Game::queue_work_order` is called.
     /// The same two-page shape the compile flow uses.

@@ -326,8 +326,11 @@ fn the_aim_cursor_opens_on_the_acting_body() {
     app.handle_key(GameKey::Char('a'));
 
     assert_eq!(app.mode, Mode::TacticalAim);
-    assert_eq!(app.tactical_cursor, Some(acting));
-    assert_eq!(app.pending_tactical, Some(TacticalIntent::Swing));
+    assert_eq!(app.run.as_ref().unwrap().tactical_cursor, Some(acting));
+    assert_eq!(
+        app.run.as_ref().unwrap().pending_tactical,
+        Some(TacticalIntent::Swing)
+    );
 }
 
 #[test]
@@ -340,8 +343,8 @@ fn escape_takes_the_cursor_back_without_spending_the_action() {
     app.handle_key(GameKey::Esc);
 
     assert_eq!(app.mode, Mode::TacticalBattle);
-    assert_eq!(app.tactical_cursor, None);
-    assert_eq!(app.pending_tactical, None);
+    assert_eq!(app.run.as_ref().unwrap().tactical_cursor, None);
+    assert_eq!(app.run.as_ref().unwrap().pending_tactical, None);
     assert!(
         !app.game_mut()
             .expect("the fixture has a game")
@@ -371,13 +374,16 @@ fn the_cursor_stays_on_the_board() {
         app.handle_key(GameKey::Left);
         app.handle_key(GameKey::Up);
     }
-    assert_eq!(app.tactical_cursor, Some((0, 0)));
+    assert_eq!(app.run.as_ref().unwrap().tactical_cursor, Some((0, 0)));
 
     for _ in 0..(side * 2) {
         app.handle_key(GameKey::Right);
         app.handle_key(GameKey::Down);
     }
-    assert_eq!(app.tactical_cursor, Some((side - 1, side - 1)));
+    assert_eq!(
+        app.run.as_ref().unwrap().tactical_cursor,
+        Some((side - 1, side - 1))
+    );
 }
 
 /// `[E]` is uppercase because lowercase letters are row selectors, and it
@@ -552,7 +558,7 @@ fn the_clock_does_not_run_on_the_players_own_turn() {
     app.advance_tactical(10.0);
 
     assert!(app.tactical_player_turn(), "the player's turn was spent");
-    assert_eq!(app.tactical_carry, 0.0);
+    assert_eq!(app.run.as_ref().unwrap().tactical_carry, 0.0);
 }
 
 #[test]
@@ -562,7 +568,7 @@ fn nothing_paces_outside_a_tactical_screen() {
 
     app.advance_tactical(10.0);
 
-    assert_eq!(app.tactical_carry, 0.0);
+    assert_eq!(app.run.as_ref().unwrap().tactical_carry, 0.0);
 }
 
 /// Hands turns on until the player's comes round.
@@ -700,7 +706,10 @@ fn choosing_emulate_on_the_battle_map_opens_the_image_picker() {
     app.handle_key(GameKey::Enter);
 
     assert_eq!(app.mode, Mode::TacticalEmulate);
-    assert_eq!(app.pending_tactical_emulate, Some(options[idx].index));
+    assert_eq!(
+        app.run.as_ref().unwrap().pending_tactical_emulate,
+        Some(options[idx].index)
+    );
 }
 
 /// Esc from the image picker returns to the routine list, spending
@@ -716,13 +725,13 @@ fn esc_from_the_tactical_image_picker_returns_to_the_routine_list_spending_nothi
         .position(|o| o.targeting == SpecialTargeting::Image)
         .expect("the fixture installed Emulate");
     app.mode = Mode::TacticalEmulate;
-    app.pending_tactical_emulate = Some(options[idx].index);
+    app.run.as_mut().unwrap().pending_tactical_emulate = Some(options[idx].index);
     let allowance_before = app.game_mut().unwrap().tactical_view().unwrap().allowance;
 
     app.handle_key(GameKey::Esc);
 
     assert_eq!(app.mode, Mode::TacticalRoutine);
-    assert_eq!(app.pending_tactical_emulate, None);
+    assert_eq!(app.run.as_ref().unwrap().pending_tactical_emulate, None);
     assert_eq!(
         app.game_mut().unwrap().tactical_view().unwrap().allowance,
         allowance_before,
@@ -754,12 +763,12 @@ fn a_row_in_the_tactical_image_picker_invokes_it() {
         .position(|o| o.targeting == SpecialTargeting::Image)
         .expect("the fixture installed Emulate");
     app.mode = Mode::TacticalEmulate;
-    app.pending_tactical_emulate = Some(options[idx].index);
+    app.run.as_mut().unwrap().pending_tactical_emulate = Some(options[idx].index);
 
     pick_row(&mut app, 0);
 
     assert_eq!(app.mode, Mode::TacticalBattle);
-    assert_eq!(app.pending_tactical_emulate, None);
+    assert_eq!(app.run.as_ref().unwrap().pending_tactical_emulate, None);
     assert!(
         app.game_mut()
             .unwrap()
@@ -806,7 +815,7 @@ fn v_drops_the_image() {
         .position(|o| o.targeting == SpecialTargeting::Image)
         .expect("the fixture installed Emulate");
     app.mode = Mode::TacticalEmulate;
-    app.pending_tactical_emulate = Some(options[idx].index);
+    app.run.as_mut().unwrap().pending_tactical_emulate = Some(options[idx].index);
     pick_row(&mut app, 0);
     assert_eq!(
         app.mode,
@@ -867,11 +876,17 @@ fn r_while_auto_attack_runs_only_stops_it() {
     let mut app = fighting(9134);
     open_on_a_wild_turn(&mut app);
     app.handle_key(GameKey::Char('A'));
-    assert!(app.tactical_auto, "[A] did not arm on a wild body's turn");
+    assert!(
+        app.run.as_ref().unwrap().tactical_auto,
+        "[A] did not arm on a wild body's turn"
+    );
 
     app.handle_key(GameKey::Char('R'));
 
-    assert!(!app.tactical_auto, "[R] did not stop auto-attack");
+    assert!(
+        !app.run.as_ref().unwrap().tactical_auto,
+        "[R] did not stop auto-attack"
+    );
     assert_eq!(app.mode, Mode::TacticalBattle);
     assert!(
         app.game().unwrap().has_active_battle(),
@@ -887,12 +902,17 @@ fn the_aim_cursor_moves_diagonally_too() {
     let mut app = fighting(9123);
     wait_for_the_player(&mut app);
     app.handle_key(GameKey::Char('a'));
-    let (cx, cy) = app.tactical_cursor.expect("the cursor is open");
+    let (cx, cy) = app
+        .run
+        .as_ref()
+        .unwrap()
+        .tactical_cursor
+        .expect("the cursor is open");
 
     app.handle_key(GameKey::DownRight);
 
     assert_eq!(
-        app.tactical_cursor,
+        app.run.as_ref().unwrap().tactical_cursor,
         Some((cx + 1, cy + 1)),
         "the cursor ignored a diagonal the body would have walked"
     );
@@ -1007,10 +1027,16 @@ fn auto_attack_arms_and_stops_while_the_wild_side_is_moving() {
     open_on_a_wild_turn(&mut app);
 
     app.handle_key(GameKey::Char('A'));
-    assert!(app.tactical_auto, "[A] did not arm on a wild body's turn");
+    assert!(
+        app.run.as_ref().unwrap().tactical_auto,
+        "[A] did not arm on a wild body's turn"
+    );
 
     app.handle_key(GameKey::Char('A'));
-    assert!(!app.tactical_auto, "a key did not stop it");
+    assert!(
+        !app.run.as_ref().unwrap().tactical_auto,
+        "a key did not stop it"
+    );
 }
 
 /// The key that stops the robot must not also move the body it was driving.
@@ -1024,7 +1050,10 @@ fn the_key_that_stops_auto_attack_spends_nothing() {
 
     app.handle_key(GameKey::Left);
 
-    assert!(!app.tactical_auto, "a direction key did not stop it");
+    assert!(
+        !app.run.as_ref().unwrap().tactical_auto,
+        "a direction key did not stop it"
+    );
     assert_eq!(
         acting_cell(&mut app),
         cell,
@@ -1114,7 +1143,10 @@ fn auto_attack_is_off_once_the_fight_is_over() {
         Mode::TacticalResult,
         "the auto fight never resolved"
     );
-    assert!(!app.tactical_auto, "auto-attack outlived the fight");
+    assert!(
+        !app.run.as_ref().unwrap().tactical_auto,
+        "auto-attack outlived the fight"
+    );
 }
 
 /// A tactical fight ends in a popup over the board it was fought on, never
@@ -1493,11 +1525,11 @@ mod teleport {
         assert_eq!(app.mode, Mode::TacticalAim);
         assert!(
             matches!(
-                app.pending_tactical,
+                app.run.as_ref().unwrap().pending_tactical,
                 Some(TacticalIntent::TeleportSubject(_))
             ),
             "a relocation opened the single-aim cursor: {:?}",
-            app.pending_tactical
+            app.run.as_ref().unwrap().pending_tactical
         );
     }
 
@@ -1515,12 +1547,17 @@ mod teleport {
         app.handle_key(PICK);
         // The cursor opens on the acting body's own cell, which is always a
         // legal subject: relocating yourself is the routine's common case.
-        let on = app.tactical_cursor.expect("the cursor is up");
+        let on = app
+            .run
+            .as_ref()
+            .unwrap()
+            .tactical_cursor
+            .expect("the cursor is up");
         app.handle_key(GameKey::Enter);
 
         assert_eq!(app.mode, Mode::TacticalAim, "the cursor closed");
         assert_eq!(
-            app.pending_tactical,
+            app.run.as_ref().unwrap().pending_tactical,
             Some(TacticalIntent::TeleportTo {
                 index: 0,
                 subject: on
@@ -1546,7 +1583,12 @@ mod teleport {
             .expect("somebody is acting");
         app.handle_key(GameKey::Char('s'));
         app.handle_key(PICK);
-        let from = app.tactical_cursor.expect("the cursor is up");
+        let from = app
+            .run
+            .as_ref()
+            .unwrap()
+            .tactical_cursor
+            .expect("the cursor is up");
         app.handle_key(GameKey::Enter);
 
         // One step off the subject's own cell, which the outline offers at
@@ -1558,7 +1600,7 @@ mod teleport {
             .into_iter()
             .find(|&cell| cell != from)
             .expect("the outline offered nowhere to go");
-        app.tactical_cursor = Some(to);
+        app.run.as_mut().unwrap().tactical_cursor = Some(to);
         app.handle_key(GameKey::Enter);
 
         assert_eq!(app.mode, Mode::TacticalBattle, "the cursor stayed up");
@@ -1587,12 +1629,21 @@ mod teleport {
             .expect("somebody is acting");
         app.handle_key(GameKey::Char('s'));
         app.handle_key(PICK);
-        let from = app.tactical_cursor.expect("the cursor is up");
+        let from = app
+            .run
+            .as_ref()
+            .unwrap()
+            .tactical_cursor
+            .expect("the cursor is up");
         app.handle_key(GameKey::Enter);
         app.handle_key(GameKey::Esc);
 
         assert_eq!(app.mode, Mode::TacticalBattle);
-        assert_eq!(app.pending_tactical, None, "the intent outlived the cursor");
+        assert_eq!(
+            app.run.as_ref().unwrap().pending_tactical,
+            None,
+            "the intent outlived the cursor"
+        );
         let game = app.game().unwrap();
         assert_eq!(
             game.tactical_actor(),
@@ -1652,7 +1703,7 @@ fn a_swing_aimed_at_an_empty_cell_is_refused_and_spends_nothing() {
         .expect("a board has an empty cell");
 
     app.handle_key(GameKey::Char('a'));
-    app.tactical_cursor = Some(empty);
+    app.run.as_mut().unwrap().tactical_cursor = Some(empty);
     app.handle_key(GameKey::Enter);
 
     assert!(app.status_line.is_some(), "a refused swing says so");
@@ -1779,7 +1830,7 @@ fn hostile_body(app: &mut App) -> (feral_processes_engine::Entity, (i32, i32)) {
 }
 
 fn marked(app: &App) -> Option<feral_processes_engine::Entity> {
-    app.tactical_target.map(|m| m.target)
+    app.run.as_ref().unwrap().tactical_target.map(|m| m.target)
 }
 
 #[test]
@@ -1867,14 +1918,14 @@ fn the_mark_is_dropped_when_its_body_is_gone() {
     let (hostile, cell) = hostile_body(&mut app);
     click_tile(&mut app, cell, PointerButton::Primary);
     assert_eq!(marked(&app), Some(hostile));
-    let mark = app.tactical_target.unwrap();
-    app.tactical_target = Some(TargetMark {
+    let mark = app.run.as_ref().unwrap().tactical_target.unwrap();
+    app.run.as_mut().unwrap().tactical_target = Some(TargetMark {
         target: feral_processes_engine::Entity::PLACEHOLDER,
         ..mark
     });
 
     assert_eq!(app.tactical_target_cell(), None);
-    assert_eq!(app.tactical_target, None);
+    assert_eq!(app.run.as_ref().unwrap().tactical_target, None);
 }
 
 #[test]
@@ -1889,7 +1940,7 @@ fn a_mark_does_not_outlive_the_turn() {
     wait_for_the_player(&mut app);
 
     assert_eq!(app.tactical_target_cell(), None);
-    assert_eq!(app.tactical_target, None);
+    assert_eq!(app.run.as_ref().unwrap().tactical_target, None);
 }
 
 #[test]
@@ -1936,28 +1987,28 @@ fn in_aim_mode_the_cursor_follows_a_cell_change_and_a_click_commits() {
     let (_, hostile_cell) = hostile_body(&mut app);
     app.handle_key(GameKey::Char('a'));
     assert_eq!(app.mode, Mode::TacticalAim);
-    assert_eq!(app.tactical_cursor, Some(from));
+    assert_eq!(app.run.as_ref().unwrap().tactical_cursor, Some(from));
 
     let c1 = (0, 0);
     hover_tile(&mut app, Some(c1));
     assert_eq!(
-        app.tactical_cursor,
+        app.run.as_ref().unwrap().tactical_cursor,
         Some(c1),
         "the cursor did not follow the pointer"
     );
 
     app.handle_key(GameKey::Right);
-    assert_eq!(app.tactical_cursor, Some((1, 0)));
+    assert_eq!(app.run.as_ref().unwrap().tactical_cursor, Some((1, 0)));
     hover_tile(&mut app, Some(c1));
     assert_eq!(
-        app.tactical_cursor,
+        app.run.as_ref().unwrap().tactical_cursor,
         Some((1, 0)),
         "a parked pointer snapped the cursor back"
     );
 
     let c2 = (2, 2);
     hover_tile(&mut app, Some(c2));
-    assert_eq!(app.tactical_cursor, Some(c2));
+    assert_eq!(app.run.as_ref().unwrap().tactical_cursor, Some(c2));
 
     click_tile(&mut app, hostile_cell, PointerButton::Primary);
     assert_eq!(app.mode, Mode::TacticalBattle);
@@ -1981,7 +2032,7 @@ fn in_aim_mode_a_secondary_click_is_esc() {
     click_tile(&mut app, (0, 0), PointerButton::Secondary);
 
     assert_eq!(app.mode, Mode::TacticalBattle);
-    assert_eq!(app.tactical_cursor, None);
+    assert_eq!(app.run.as_ref().unwrap().tactical_cursor, None);
     assert!(!acted(&mut app), "a secondary click spent the action");
 }
 
@@ -2004,13 +2055,13 @@ fn a_key_during_auto_attack_stops_the_body_where_it_stands() {
     let mut app = fighting(9150);
     wait_for_the_player(&mut app);
     app.handle_key(GameKey::Char('A'));
-    assert!(app.tactical_auto);
+    assert!(app.run.as_ref().unwrap().tactical_auto);
     advance_until_a_party_body_walks(&mut app);
     let stood = acting_cell(&mut app);
 
     app.handle_key(GameKey::Char('x'));
 
-    assert!(!app.tactical_auto);
+    assert!(!app.run.as_ref().unwrap().tactical_auto);
     assert!(!walking(&app), "the key left the robot's walk live");
     app.advance_tactical(1.0 / TACTICAL_STEPS_PER_SECOND);
     assert_eq!(acting_cell(&mut app), stood, "the body kept walking");
@@ -2026,7 +2077,7 @@ fn a_click_during_auto_attack_stops_the_body_where_it_stands() {
 
     click_tile(&mut app, stood, PointerButton::Primary);
 
-    assert!(!app.tactical_auto);
+    assert!(!app.run.as_ref().unwrap().tactical_auto);
     assert!(!walking(&app), "the click left the robot's walk live");
     app.advance_tactical(1.0 / TACTICAL_STEPS_PER_SECOND);
     assert_eq!(acting_cell(&mut app), stood, "the body kept walking");
@@ -2060,17 +2111,17 @@ fn in_aim_mode_an_off_board_hover_leaves_the_cursor_where_it_was() {
     let from = acting_cell(&mut app);
     let side = app.game_mut().unwrap().tactical_view().unwrap().board.side;
     app.handle_key(GameKey::Char('a'));
-    assert_eq!(app.tactical_cursor, Some(from));
+    assert_eq!(app.run.as_ref().unwrap().tactical_cursor, Some(from));
 
     hover_tile(&mut app, Some((-1, 0)));
     assert_eq!(
-        app.tactical_cursor,
+        app.run.as_ref().unwrap().tactical_cursor,
         Some(from),
         "a cell past the edge moved the cursor"
     );
     hover_tile(&mut app, Some((side, side)));
     assert_eq!(
-        app.tactical_cursor,
+        app.run.as_ref().unwrap().tactical_cursor,
         Some(from),
         "a cell past the far edge moved the cursor"
     );
@@ -2090,7 +2141,7 @@ fn in_aim_mode_an_off_board_click_is_ignored() {
         Mode::TacticalAim,
         "an off-board click spent the aim"
     );
-    assert!(app.pending_tactical.is_some());
+    assert!(app.run.as_ref().unwrap().pending_tactical.is_some());
     assert_eq!(app.status_line, None);
 }
 

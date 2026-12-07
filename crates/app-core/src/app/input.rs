@@ -698,29 +698,28 @@ impl App {
         if self.mode != Mode::Compiling {
             return;
         }
-        if self.game().is_none() {
-            return;
-        }
-        self.compile_ticks_carry += dt * self.world_speed.ticks_per_second();
+        let Some(run) = &mut self.run else { return };
+        run.compile_ticks_carry += dt * self.world_speed.ticks_per_second();
         let mut spent_a_tick = false;
-        while self.compile_ticks_carry >= 1.0 {
-            let Some(game) = self.game_mut() else { break };
-            let Some(progress) = game.advance_hand_craft() else {
+        while let Some(run) = &mut self.run
+            && run.compile_ticks_carry >= 1.0
+        {
+            let Some(progress) = run.game.advance_hand_craft() else {
                 // Nothing in flight — an abort or an interruption elsewhere
                 // (a battle, a game over) already closed the loop and this
                 // mode should not still be open, but never spin here on a
                 // resource that is gone.
-                self.compile_progress = None;
+                run.compile_progress = None;
                 self.mode = self.compile_exit_mode();
                 break;
             };
-            self.compile_ticks_carry -= 1.0;
+            run.compile_ticks_carry -= 1.0;
             spent_a_tick = true;
             let finished = progress.finished;
-            self.compile_progress = Some(progress);
+            run.compile_progress = Some(progress);
             if finished {
-                self.compile_progress = None;
-                self.compile_ticks_carry = 0.0;
+                run.compile_progress = None;
+                run.compile_ticks_carry = 0.0;
                 self.finish_compile();
                 break;
             }

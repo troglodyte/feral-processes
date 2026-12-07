@@ -1238,9 +1238,10 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
             .collect(),
         _ => Vec::new(),
     };
-    let Some(game) = app.run.as_mut().map(|run| &mut run.game) else {
+    let Some(run) = app.run.as_mut() else {
         return;
     };
+    let game = &mut run.game;
     // The Workbench's build pages: the parts on the left, what they make
     // on the right.
     let split_rows = hub_frame.as_ref().and_then(|_| match app.mode {
@@ -1483,7 +1484,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         }
         Mode::Compiling => {
             base_report::draw_popup_parent(popup_parent.as_ref(), painter, m);
-            draw_compiling(game, app.compile_progress.as_ref(), refusal, painter, m)
+            draw_compiling(game, run.compile_progress.as_ref(), refusal, painter, m)
         }
         Mode::EraseQuantity => draw_erase_quantity(
             game,

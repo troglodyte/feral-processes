@@ -75,8 +75,10 @@ impl App {
         // The stopping key is **swallowed**: it is the key that stops a robot
         // mid-swing, and spending it as a step would walk the body the player
         // was reaching in to save.
-        if self.tactical_auto {
-            self.tactical_auto = false;
+        if self.run.as_ref().is_some_and(|run| run.tactical_auto) {
+            if let Some(run) = &mut self.run {
+                run.tactical_auto = false;
+            }
             self.status_line = Some("Auto-attack off.".to_string());
             // The robot's own walk goes with it, or the party's walk beat
             // would finish the route the player just reached in to stop.
@@ -90,7 +92,9 @@ impl App {
             return;
         }
         if key == GameKey::Char('A') {
-            self.tactical_auto = true;
+            if let Some(run) = &mut self.run {
+                run.tactical_auto = true;
+            }
             self.status_line = Some("Auto-attack on. Any key stops it.".to_string());
             return;
         }
@@ -184,7 +188,7 @@ impl App {
             GameKey::Char('R') => self.auto_resolve(),
             // The one thing this screen has to back out of: the hostile a
             // click marked for a second click to swing at.
-            GameKey::Esc => self.tactical_target = None,
+            GameKey::Esc => self.clear_tactical_target(),
             // Uppercase, `E`'s reason again — `Game::tactical_revert`'s own
             // refusal while nothing is emulating is silent here exactly as
             // `d`'s is: `d` above never checks its own bool either, and a
@@ -278,7 +282,9 @@ impl App {
         // door — so it leaves here for `Mode::TacticalEmulate` instead of
         // `Mode::TacticalAim`, todo #100 Task 6.
         if option.targeting == SpecialTargeting::Image {
-            self.pending_tactical_emulate = Some(option.index);
+            if let Some(run) = &mut self.run {
+                run.pending_tactical_emulate = Some(option.index);
+            }
             self.menu_selected = 0;
             self.mode = Mode::TacticalEmulate;
             return;
@@ -302,7 +308,9 @@ impl App {
     /// routine list, spending nothing, the same shape a cancelled aim has.
     pub(crate) fn handle_tactical_emulate_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.pending_tactical_emulate = None;
+            if let Some(run) = &mut self.run {
+                run.pending_tactical_emulate = None;
+            }
             self.mode = Mode::TacticalRoutine;
             return;
         }
@@ -311,7 +319,11 @@ impl App {
         let Some(idx) = self.selected_index(key, options.len()) else {
             return;
         };
-        let Some(index) = self.pending_tactical_emulate.take() else {
+        let Some(index) = self
+            .run
+            .as_mut()
+            .and_then(|run| run.pending_tactical_emulate.take())
+        else {
             return;
         };
         let species = options[idx].species.clone();
@@ -330,18 +342,20 @@ impl App {
     /// engine can answer about.
     pub(crate) fn handle_tactical_aim_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.pending_tactical = None;
-            self.tactical_cursor = None;
+            if let Some(run) = &mut self.run {
+                run.pending_tactical = None;
+                run.tactical_cursor = None;
+            }
             self.mode = Mode::TacticalBattle;
             return;
         }
-        let Some(game) = self.game_mut() else { return };
-        let Some(view) = game.tactical_view() else {
+        let Some(run) = &mut self.run else { return };
+        let Some(view) = run.game.tactical_view() else {
             self.mode = Mode::Playing;
             return;
         };
         let side = view.board.side;
-        let Some((cx, cy)) = self.tactical_cursor else {
+        let Some((cx, cy)) = run.tactical_cursor else {
             self.mode = Mode::TacticalBattle;
             return;
         };
@@ -363,7 +377,7 @@ impl App {
             }
             _ => return,
         };
-        self.tactical_cursor = Some(((cx + dx).clamp(0, side - 1), (cy + dy).clamp(0, side - 1)));
+        run.tactical_cursor = Some(((cx + dx).clamp(0, side - 1), (cy + dy).clamp(0, side - 1)));
     }
 
     /// Which screen the fight that just opened belongs on.
@@ -416,27 +430,31 @@ impl App {
             self.mode,
             Mode::TacticalBattle | Mode::TacticalRoutine | Mode::TacticalAim
         ) {
-            self.tactical_carry = 0.0;
+            if let Some(run) = &mut self.run {
+                run.tactical_carry = 0.0;
+            }
             return;
         }
         let player_turn = self.tactical_player_turn();
         let walking = self.game().is_some_and(|g| g.tactical_walking());
-        if player_turn && !self.tactical_auto && !walking {
+        let Some(run) = &mut self.run else { return };
+        if player_turn && !run.tactical_auto && !walking {
             // Held at zero rather than accumulated, so the first wild body
             // to act after the player's turn waits a full beat and the
             // handover is legible.
-            self.tactical_carry = 0.0;
+            run.tactical_carry = 0.0;
             return;
         }
-        self.tactical_carry += dt;
+        run.tactical_carry += dt;
         // Read before the loop's `self.game_mut()` borrow.
-        let auto = self.tactical_auto;
+        let auto = run.tactical_auto;
         loop {
             let beat = self.tactical_beat();
-            if self.tactical_carry < beat {
+            let Some(run) = &mut self.run else { return };
+            if run.tactical_carry < beat {
                 return;
             }
-            self.tactical_carry -= beat;
+            run.tactical_carry -= beat;
             // **The flag picks the door, not whose turn it is.** Auto-attack
             // means one door for the whole board, so the party's turns are
             // paced by the three waits the wild side's already are and a round
@@ -548,8 +566,8 @@ impl App {
     /// caster is a legal aim, and starting the cursor somewhere the player
     /// did not choose is how a blast lands on the party.
     fn open_tactical_aim(&mut self, intent: TacticalIntent) {
-        let Some(game) = self.game_mut() else { return };
-        let Some(view) = game.tactical_view() else {
+        let Some(run) = &mut self.run else { return };
+        let Some(view) = run.game.tactical_view() else {
             return;
         };
         let Some(active) = view.active else { return };
@@ -557,20 +575,21 @@ impl App {
         let Some(body) = view.bodies.iter().find(|b| b.entity == acting) else {
             return;
         };
-        self.tactical_cursor = Some(body.cell);
-        self.pending_tactical = Some(intent);
+        run.tactical_cursor = Some(body.cell);
+        run.pending_tactical = Some(intent);
         self.mode = Mode::TacticalAim;
     }
 
     /// Spends the chosen action on the cell the cursor is over.
     pub(crate) fn commit_tactical_aim(&mut self, aim: (i32, i32)) {
-        let Some(intent) = self.pending_tactical.take() else {
+        let Some(run) = &mut self.run else { return };
+        let Some(intent) = run.pending_tactical.take() else {
             self.mode = Mode::TacticalBattle;
             return;
         };
-        self.tactical_cursor = None;
+        run.tactical_cursor = None;
         self.mode = Mode::TacticalBattle;
-        let Some(game) = self.game_mut() else { return };
+        let game = &mut run.game;
         let landed = match intent {
             // A body outranks a prop on the same cell; the engine refuses a
             // prop that cannot be broken, so no check is repeated here.
@@ -592,7 +611,9 @@ impl App {
                         index,
                         subject: aim,
                     });
-                    self.tactical_cursor = Some(aim);
+                    if let Some(run) = &mut self.run {
+                        run.tactical_cursor = Some(aim);
+                    }
                     return;
                 }
                 false
@@ -623,13 +644,15 @@ impl App {
         if !over {
             return false;
         }
-        self.pending_tactical = None;
-        self.pending_tactical_emulate = None;
-        self.tactical_cursor = None;
-        self.tactical_target = None;
-        self.tactical_carry = 0.0;
-        // Per fight: the next one opens hands-on however this one ended.
-        self.tactical_auto = false;
+        if let Some(run) = &mut self.run {
+            run.pending_tactical = None;
+            run.pending_tactical_emulate = None;
+            run.tactical_cursor = None;
+            run.tactical_target = None;
+            run.tactical_carry = 0.0;
+            // Per fight: the next one opens hands-on however this one ended.
+            run.tactical_auto = false;
+        }
         self.mode = Mode::TacticalResult;
         self.check_game_over();
         true

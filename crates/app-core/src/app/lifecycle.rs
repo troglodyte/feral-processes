@@ -137,15 +137,9 @@ impl App {
             pending_extract_index: None,
             pending_field_routine: None,
             field_cursor: None,
-            tactical_cursor: None,
             pointer_hover: None,
             pointer_stroke: None,
             picker_clicked: None,
-            tactical_target: None,
-            pending_tactical: None,
-            pending_tactical_emulate: None,
-            tactical_carry: 0.0,
-            tactical_auto: false,
             excavate_cursor: None,
             excavate_anchor: None,
             excavate_brush: None,
@@ -185,8 +179,6 @@ impl App {
             pending_craft: None,
             craft_quantity_input: String::new(),
             careful_craft: false,
-            compile_progress: None,
-            compile_ticks_carry: 0.0,
             pending_order: None,
             order_quantity_input: String::new(),
             standing_order: false,
@@ -717,6 +709,21 @@ impl App {
         if let Some(run) = &mut self.run {
             run.info_tab = tab;
         }
+    }
+
+    /// Where the battle map's aim cursor is, in battle-map coordinates.
+    pub fn tactical_cursor(&self) -> Option<(i32, i32)> {
+        self.run.as_ref()?.tactical_cursor
+    }
+
+    /// What the aim cursor will commit to.
+    pub fn pending_tactical(&self) -> Option<TacticalIntent> {
+        self.run.as_ref()?.pending_tactical
+    }
+
+    /// Whether the party's own turns are being spent for the player.
+    pub fn tactical_auto(&self) -> bool {
+        self.run.as_ref().is_some_and(|run| run.tactical_auto)
     }
 
     /// The program the map's camera is following, if any.

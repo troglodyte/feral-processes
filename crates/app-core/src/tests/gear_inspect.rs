@@ -26,11 +26,8 @@ fn inspect_opens_from_the_swap_picker_and_esc_returns_to_it() {
 
     assert_eq!(app.mode(), Mode::ItemDescribe);
     let inspect = app
-        .run
-        .as_mut()
-        .unwrap()
-        .pending_inspect
-        .clone()
+        .item_describe()
+        .map(|s| s.inspect.clone())
         .expect("the page has a subject");
     assert_eq!(inspect.copy, gear(&ItemId::from("crash_handler"), 0));
     assert_eq!(inspect.from, Mode::EquipSwap);
@@ -58,12 +55,7 @@ fn inspect_opens_straight_from_the_cargo_list() {
 
     assert_eq!(app.mode(), Mode::ItemDescribe);
     assert_eq!(
-        app.run
-            .as_mut()
-            .unwrap()
-            .pending_inspect
-            .as_ref()
-            .map(|i| i.copy.item.clone()),
+        app.item_describe().map(|s| s.inspect.copy.item.clone()),
         Some(ItemId::from("crash_handler"))
     );
     app.handle_key(GameKey::Esc);
@@ -82,12 +74,7 @@ fn inspect_on_a_slot_row_reads_what_is_worn() {
 
     assert_eq!(app.mode(), Mode::ItemDescribe);
     assert_eq!(
-        app.run
-            .as_mut()
-            .unwrap()
-            .pending_inspect
-            .as_ref()
-            .map(|i| i.copy.item.clone()),
+        app.item_describe().map(|s| s.inspect.copy.item.clone()),
         Some(ItemId::from("crash_handler")),
         "the slot row is about the weapon in it"
     );
@@ -126,11 +113,8 @@ fn inspect_from_a_programs_slots_measures_it_for_that_program() {
     app.handle_key(GameKey::Char('I'));
 
     let inspect = app
-        .run
-        .as_mut()
-        .unwrap()
-        .pending_inspect
-        .clone()
+        .item_describe()
+        .map(|s| s.inspect.clone())
         .expect("the page has a subject");
     assert_eq!(
         inspect.wearer,
@@ -156,7 +140,7 @@ fn the_unequip_row_has_nothing_to_inspect() {
     app.handle_key(GameKey::Char('I'));
 
     assert_eq!(app.mode(), Mode::EquipSwap, "the picker stays open");
-    assert!(app.run.as_mut().unwrap().pending_inspect.is_none());
+    assert!(app.item_describe().is_none());
 }
 
 /// A trader's shelves name gear the player does not own yet, which is
@@ -175,12 +159,7 @@ fn inspect_opens_from_a_traders_shelf() {
 
     assert_eq!(app.mode(), Mode::ItemDescribe);
     assert_eq!(
-        app.run
-            .as_mut()
-            .unwrap()
-            .pending_inspect
-            .as_ref()
-            .map(|i| i.copy.item.clone()),
+        app.item_describe().map(|s| s.inspect.copy.item.clone()),
         Some(ItemId::from("crash_handler"))
     );
     app.handle_key(GameKey::Esc);
@@ -200,11 +179,8 @@ fn describe_and_inspect_are_the_same_page() {
 
     assert_eq!(app.mode(), Mode::ItemDescribe);
     let inspect = app
-        .run
-        .as_mut()
-        .unwrap()
-        .pending_inspect
-        .clone()
+        .item_describe()
+        .map(|s| s.inspect.clone())
         .expect("the page has a subject");
     assert_eq!(inspect.copy.item, ItemId::from(ids::CORE_FRAGMENT));
     assert_eq!(inspect.from, Mode::InventoryItemAction);
@@ -229,11 +205,8 @@ fn inspect_on_a_programs_slot_row_reads_what_that_program_wears() {
 
     assert_eq!(app.mode(), Mode::ItemDescribe);
     let inspect = app
-        .run
-        .as_mut()
-        .unwrap()
-        .pending_inspect
-        .clone()
+        .item_describe()
+        .map(|s| s.inspect.clone())
         .expect("the page has a subject");
     assert_eq!(inspect.copy.item, ItemId::from("crash_handler"));
     assert_eq!(inspect.wearer, Some(program), "priced for the program");

@@ -254,12 +254,12 @@ fn a_cargo_row_opens_the_inspect_page_and_an_offer_row_does_not() {
         Mode::StackMarket,
         "an offer row has no carried copy to describe"
     );
-    assert!(app.run.as_mut().unwrap().pending_inspect.is_none());
+    assert!(app.item_describe().is_none());
 
     app.menu_selected = offers;
     app.handle_key(GameKey::Char('I'));
     assert_eq!(app.mode(), Mode::ItemDescribe);
-    assert!(app.run.as_mut().unwrap().pending_inspect.is_some());
+    assert!(app.item_describe().is_some());
 
     app.handle_key(GameKey::Esc);
     assert_eq!(

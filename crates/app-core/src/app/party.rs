@@ -343,7 +343,7 @@ impl App {
         // the same way — about the program wearing them, not the player.
         if key == GameKey::Char('I') {
             let slot = EquipmentSlot::ALL[self.menu_selected.min(EquipmentSlot::ALL.len() - 1)];
-            self.inspect_worn(Some(program), slot, Mode::CompanionEquip);
+            self.inspect_worn(Some(program), slot);
             return;
         }
         // Before `selected_index`, which would read the letter as a row pick.

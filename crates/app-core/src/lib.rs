@@ -49,6 +49,7 @@ pub use app::inventory_hub::{
     BESIDE_SECTION, INVENTORY_PAGES, MEMBER_TABS, PARTY_SECTION, PROGRAMS_SECTION, ROSTER_TABS,
     YOU_SECTION, YOU_TABS,
 };
+pub use app::item_describe::ItemDescribeScreen;
 /// One name rather than `pub mod app`: `train` needs the JSONL writer and
 /// nothing else of app-core's internals.
 pub use app::level_up::LevelUpOrigin;
@@ -468,7 +469,7 @@ pub struct HelpPageView {
 
 /// What the inspect page (`Mode::ItemDescribe`) is looking at.
 ///
-/// **One subject field for a page seven screens open**, so no screen can
+/// **One subject field for a page eight screens open**, so no screen can
 /// leave the page reading the item another one picked. `pending_swap_slot`
 /// and `pending_swap_target` follow the same rule for the swap picker, and
 /// for the same reason: the screen a page returns to is the one that opened
@@ -486,7 +487,7 @@ pub struct GearInspect {
     /// `None` means the player, matching `pending_swap_target`'s
     /// convention rather than inventing a second one.
     pub wearer: Option<Entity>,
-    /// The screen Esc goes back to.
+    /// The screen Esc goes back to, as `ItemDescribeScreen::origin` holds it.
     pub from: Mode,
 }
 
@@ -1969,7 +1970,7 @@ modes! {
     /// would go on at, what it does to the wearer's chance of landing a
     /// swing, and — if it grants a routine — what fires that routine, what
     /// it lands on, what it hits for and what it costs. All of it out of one
-    /// `Game::gear_detail` call; `Run::pending_inspect` is the subject.
+    /// `Game::gear_detail` call; `ItemDescribeScreen::inspect` is the subject.
     ///
     /// Reached with `[I]` from every list that names a piece of gear, and
     /// with `[d]` from `Mode::InventoryItemAction`. Esc steps back to

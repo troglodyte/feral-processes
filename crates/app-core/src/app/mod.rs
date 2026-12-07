@@ -35,6 +35,7 @@ pub(crate) mod input;
 mod inspection;
 pub(crate) mod inventory;
 pub(crate) mod inventory_hub;
+pub(crate) mod item_describe;
 pub(crate) mod level_up;
 mod lifecycle;
 pub(crate) mod list_filter;

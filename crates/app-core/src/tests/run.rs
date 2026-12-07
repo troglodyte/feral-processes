@@ -137,11 +137,6 @@ fn dirty_the_screens(run: &mut Run) {
     run.pending_inventory_item = Some(copy.clone());
     run.mod_copy = Some(copy.clone());
     run.refit_copy = Some(copy.clone());
-    run.pending_inspect = Some(GearInspect {
-        copy: copy.clone(),
-        wearer: Some(Entity::PLACEHOLDER),
-        from: Mode::Caravan,
-    });
     run.pending_swap_slot = Some(EquipmentSlot::Weapon);
     run.pending_swap_target = Some(Entity::PLACEHOLDER);
     run.pending_equip_program = Some(Entity::PLACEHOLDER);
@@ -227,7 +222,6 @@ fn assert_screens_start_clean(run: &Run) {
     assert_eq!(run.pending_inventory_item, None);
     assert_eq!(run.mod_copy, None);
     assert_eq!(run.refit_copy, None);
-    assert_eq!(run.pending_inspect, None);
     assert_eq!(run.pending_swap_slot, None);
     assert_eq!(run.pending_swap_target, None);
     assert_eq!(run.pending_equip_program, None);

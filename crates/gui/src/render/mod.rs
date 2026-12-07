@@ -1126,7 +1126,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         .and_then(|run| run.pending_inventory_item.clone());
     let mod_copy = app.run.as_ref().and_then(|run| run.mod_copy.clone());
     let refit_copy = app.run.as_ref().and_then(|run| run.refit_copy.clone());
-    let pending_inspect = app.run.as_ref().and_then(|run| run.pending_inspect.clone());
+    let pending_inspect = app.item_describe().map(|s| s.inspect.clone());
     // Rows off `app` before `app.game` is borrowed, `command_rows`' reason.
     let allocation_rows = match app.mode() {
         Mode::AllocateStats => points::allocate_stats_rows(app),
@@ -1788,7 +1788,11 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
                 m,
             )
         }
-        Mode::ItemDescribe => draw_gear_inspect(game, pending_inspect.clone(), refusal, painter, m),
+        Mode::ItemDescribe => {
+            if let Some(inspect) = &pending_inspect {
+                draw_gear_inspect(game, inspect, refusal, painter, m)
+            }
+        }
         Mode::DownedPrograms if pending_downed_program.is_some() => draw_extraction_options(
             game,
             pending_downed_program.unwrap_or_default(),

@@ -217,7 +217,7 @@ impl App {
                 Some(TradeRow::Program(_)) | None => None,
             };
             if let Some(copy) = copy {
-                self.open_gear_inspect(copy, None, Mode::TradeAction);
+                self.open_gear_inspect(copy, None);
             }
             return;
         }

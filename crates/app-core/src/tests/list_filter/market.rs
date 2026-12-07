@@ -79,16 +79,7 @@ fn shift_sell_and_inspect_use_the_filtered_cargo_row() {
 
     app.handle_key(GameKey::Char('I'));
     assert_eq!(app.mode(), Mode::ItemDescribe);
-    assert_eq!(
-        app.run
-            .as_mut()
-            .unwrap()
-            .pending_inspect
-            .as_ref()
-            .unwrap()
-            .copy,
-        last.copy
-    );
+    assert_eq!(app.item_describe().unwrap().inspect.copy, last.copy);
     app.handle_key(GameKey::Enter);
     assert_eq!(app.mode(), Mode::StackMarket);
     assert_eq!(app.menu_selected, pos, "filter and highlight come back");

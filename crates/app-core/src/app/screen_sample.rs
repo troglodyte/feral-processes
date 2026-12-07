@@ -4,8 +4,9 @@
 
 use crate::{
     App, BreedScreen, DepotFilterScreen, DevelopScreen, DownedScreen, Entity, ExtractScreen,
-    FieldRoutineScreen, FuseScreen, Game, MachineRecipeScreen, Mode, RefactorScreen, RenameScreen,
-    RigToolScreen, RoutinesScreen, ScreenState, SiphonScreen, SpliceRigScreen, screen,
+    FieldRoutineScreen, FuseScreen, Game, GearCopy, GearInspect, ItemDescribeScreen,
+    MachineRecipeScreen, Mode, RefactorScreen, RenameScreen, RigToolScreen, RoutinesScreen,
+    ScreenState, SiphonScreen, SpliceRigScreen, screen,
 };
 use feral_processes_engine::items::ItemId;
 use feral_processes_engine::views::{DepotFilterView, MachineRecipeView, RigToolView};
@@ -113,6 +114,14 @@ pub fn sample_state(mode: Mode, game: &mut Game) -> Option<ScreenState> {
             })
         }
         Mode::DownedPrograms => ScreenState::Downed(DownedScreen { program: 0 }),
+        Mode::ItemDescribe => ScreenState::ItemDescribe(ItemDescribeScreen {
+            inspect: GearInspect {
+                copy: GearCopy::plain(ItemId::from("crash_handler")),
+                wearer: None,
+                from: Mode::Inventory,
+            },
+            origin: None,
+        }),
         _ => return None,
     })
 }

@@ -8,8 +8,8 @@
 
 use crate::{
     App, BreedScreen, DepotFilterScreen, DevelopScreen, DownedScreen, ExtractScreen,
-    FieldRoutineScreen, FuseScreen, MachineRecipeScreen, Mode, RefactorScreen, RenameScreen,
-    RigToolScreen, RoutinesScreen, SiphonScreen, SpliceRigScreen,
+    FieldRoutineScreen, FuseScreen, ItemDescribeScreen, MachineRecipeScreen, Mode, RefactorScreen,
+    RenameScreen, RigToolScreen, RoutinesScreen, SiphonScreen, SpliceRigScreen,
 };
 
 /// The data a screen holds while it is open. A mode that holds nothing is
@@ -34,6 +34,7 @@ pub enum ScreenState {
     Extract(ExtractScreen),
     FieldRoutine(FieldRoutineScreen),
     Downed(DownedScreen),
+    ItemDescribe(ItemDescribeScreen),
 }
 
 impl ScreenState {
@@ -55,6 +56,7 @@ impl ScreenState {
             ScreenState::Extract(s) => Some(s.mode()),
             ScreenState::FieldRoutine(s) => Some(s.mode()),
             ScreenState::Downed(_) => Some(Mode::DownedPrograms),
+            ScreenState::ItemDescribe(_) => Some(Mode::ItemDescribe),
         }
     }
 }
@@ -82,6 +84,12 @@ impl Place {
 
     pub fn mode(&self) -> Mode {
         self.mode
+    }
+
+    /// What this screen holds, for a side trip to return to it by value; `None`
+    /// for a screen that holds nothing, which a plain `go` reopens.
+    pub(crate) fn snapshot(&self) -> Option<Box<ScreenState>> {
+        (!matches!(self.state, ScreenState::Legacy)).then(|| Box::new(self.state.clone()))
     }
 
     /// `App::go` on the field alone, for a handler that holds a borrow of
@@ -195,6 +203,7 @@ held! {
     Extract(ExtractScreen): extract;
     FieldRoutine(FieldRoutineScreen): field_routine;
     Downed(DownedScreen): downed;
+    ItemDescribe(ItemDescribeScreen): item_describe;
 }
 
 held_mut! {
@@ -464,6 +473,10 @@ pub fn screen(mode: Mode) -> Screen {
             holds_state: true,
             ..MAP
         },
+        Mode::ItemDescribe => Screen {
+            holds_state: true,
+            ..MAP
+        },
         Mode::FuseSecond | Mode::FuseName => Screen {
             holds_state: true,
             ..MAP
@@ -524,7 +537,6 @@ pub fn screen(mode: Mode) -> Screen {
         | Mode::ModCopy
         | Mode::RefitCopy
         | Mode::ModPickAffix
-        | Mode::ItemDescribe
         | Mode::EraseQuantity
         | Mode::Tools
         | Mode::Companion

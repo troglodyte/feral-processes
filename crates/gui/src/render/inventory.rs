@@ -559,23 +559,12 @@ pub(super) fn draw_equip_swap(
 /// `the_tallest_gear_page_fits_its_popup` rather than by a scrollbar.
 pub(super) fn draw_gear_inspect(
     game: &Game,
-    inspect: Option<GearInspect>,
+    inspect: &GearInspect,
     refusal: Option<&str>,
     painter: &Painter,
     m: &Metrics,
 ) {
-    let Some(inspect) = inspect else {
-        draw_popup(
-            "Item",
-            PopupSize::Small,
-            &[text_row("Nothing selected.")],
-            refusal,
-            painter,
-            m,
-        );
-        return;
-    };
-    let rows = gear_inspect_rows(game, &inspect);
+    let rows = gear_inspect_rows(game, inspect);
     draw_popup("Item", PopupSize::Large, &rows, refusal, painter, m);
 }
 

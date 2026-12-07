@@ -58,6 +58,7 @@ const HELD: &[Mode] = &[
     Mode::ExtractConfirm,
     Mode::FieldRoutineAlly,
     Mode::FieldRoutineCell,
+    Mode::ItemDescribe,
 ];
 
 /// Modes that open on a bare `go` and may also be handed state.
@@ -104,6 +105,7 @@ fn a_state_names_a_mode_whose_row_holds_state() {
         a_sample(Mode::ExtractConfirm),
         a_sample(Mode::FieldRoutineAlly),
         a_sample(Mode::FieldRoutineCell),
+        a_sample(Mode::ItemDescribe),
     ];
     for state in states {
         let mode = state.mode().expect("a held state names its screen");
@@ -256,4 +258,32 @@ fn a_go_to_a_screen_that_holds_data_lands_somewhere_safe() {
     assert_eq!(landing(Mode::Siphon, Mode::Playing), Mode::Playing);
     assert_eq!(landing(Mode::Siphon, Mode::MainMenu), Mode::MainMenu);
     assert_eq!(landing(Mode::Help, Mode::Playing), Mode::Help);
+}
+
+/// A side trip returns to the screen it left with what that screen held, so
+/// a page that `go` would refuse (it needs its data) comes back whole.
+#[test]
+fn a_gear_look_returns_to_a_screen_that_holds_data_as_it_left_it() {
+    let mut app = app_in_base_with_programs(7115, 2);
+    app.enter(a_sample(Mode::BreedConfirm));
+    let before = app.breed().cloned();
+    assert!(before.is_some());
+
+    app.open_gear_inspect(GearCopy::plain(ItemId::from("crash_handler")), None);
+    assert_eq!(app.mode(), Mode::ItemDescribe);
+    assert!(app.breed().is_none(), "the look holds it, not the app");
+    app.handle_key(GameKey::Esc);
+
+    assert_eq!(app.mode(), Mode::BreedConfirm);
+    assert_eq!(app.breed().cloned(), before);
+}
+
+#[test]
+fn a_gear_look_returns_to_a_screen_that_holds_nothing_with_a_plain_go() {
+    let mut app = app_in_base_with_programs(7116, 2);
+    app.set_mode_for_test(Mode::Inventory);
+    app.open_gear_inspect(GearCopy::plain(ItemId::from("crash_handler")), None);
+    assert_eq!(app.mode(), Mode::ItemDescribe);
+    app.handle_key(GameKey::Esc);
+    assert_eq!(app.mode(), Mode::Inventory);
 }

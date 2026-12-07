@@ -470,12 +470,9 @@ impl App {
         }
         // The hub takes the Trader tab's Esc before its handler can, so the
         // basket is dropped here; a gear look returns to it and keeps it.
-        let inspecting_from_caravan = self.mode() == Mode::ItemDescribe
-            && self
-                .run
-                .as_ref()
-                .and_then(|run| run.pending_inspect.as_ref())
-                .is_some_and(|i| i.from == Mode::Caravan);
+        let inspecting_from_caravan = self
+            .item_describe()
+            .is_some_and(|s| s.inspect.from == Mode::Caravan);
         if self.mode() != Mode::Caravan
             && !inspecting_from_caravan
             && let Some(run) = &mut self.run

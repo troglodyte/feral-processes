@@ -116,7 +116,7 @@ impl App {
             let row = vis.resolve(self.menu_selected.min(total.saturating_sub(1)));
             if let Some(MarketRow::Sell(i)) = row {
                 let copy = view.sells[i].copy.clone();
-                self.open_gear_inspect(copy, None, Mode::StackMarket);
+                self.open_gear_inspect(copy, None);
             }
             return;
         }

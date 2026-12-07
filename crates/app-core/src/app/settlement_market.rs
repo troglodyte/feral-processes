@@ -158,7 +158,7 @@ impl App {
                     caravan_row(self.menu_selected, view.offers.len(), view.sells.len())
                 {
                     let copy = view.sells[i].copy.clone();
-                    self.open_gear_inspect(copy, None, Mode::SettlementMarket);
+                    self.open_gear_inspect(copy, None);
                 }
             }
             GameKey::Left => self.edit_settlement_market_row(&view, |n, _| n.saturating_sub(1)),

@@ -251,10 +251,6 @@ pub struct Run {
     pub mod_copy: Option<GearCopy>,
     /// The copy `Mode::RefitCopy` is showing.
     pub refit_copy: Option<GearCopy>,
-    /// What `Mode::ItemDescribe` is showing, and where Esc goes — see
-    /// `GearInspect`. Set by every `[I]` and by `[d]` on the action list,
-    /// so the page has one subject however it was reached.
-    pub pending_inspect: Option<GearInspect>,
     /// The equipment slot picked on `Mode::Inventory` or
     /// `Mode::CompanionEquip`, awaiting a replacement (or an unequip) from
     /// `Mode::EquipSwap`.
@@ -533,7 +529,6 @@ impl Run {
             pending_inventory_item: None,
             mod_copy: None,
             refit_copy: None,
-            pending_inspect: None,
             pending_swap_slot: None,
             pending_swap_target: None,
             pending_equip_program: None,

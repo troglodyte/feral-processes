@@ -108,15 +108,7 @@ fn inspect_opens_the_filtered_row_and_returns_with_the_filter() {
     app.handle_key(GameKey::Char('I'));
     assert_eq!(app.mode(), Mode::ItemDescribe);
     assert_eq!(
-        app.run
-            .as_mut()
-            .unwrap()
-            .pending_inspect
-            .as_ref()
-            .unwrap()
-            .copy
-            .item
-            .as_str(),
+        app.item_describe().unwrap().inspect.copy.item.as_str(),
         ids::ICE_BREAKER
     );
     app.handle_key(GameKey::Enter);

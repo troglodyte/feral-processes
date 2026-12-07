@@ -115,16 +115,7 @@ fn inspect_acts_on_the_filtered_row_and_returns_with_the_filter() {
     let src = on_second_match(&mut app);
     app.handle_key(GameKey::Char('I'));
     assert_eq!(app.mode(), Mode::ItemDescribe);
-    assert_eq!(
-        app.run
-            .as_ref()
-            .unwrap()
-            .pending_inspect
-            .as_ref()
-            .unwrap()
-            .copy,
-        pack(&app)[src].0
-    );
+    assert_eq!(app.item_describe().unwrap().inspect.copy, pack(&app)[src].0);
     app.handle_key(GameKey::Enter);
     assert_eq!(app.mode(), Mode::Inventory);
     assert_eq!(app.filter_text(), FILTER);
@@ -242,16 +233,7 @@ fn inspect_in_the_picker_reads_the_filtered_row() {
     };
     app.handle_key(GameKey::Char('I'));
     assert_eq!(app.mode(), Mode::ItemDescribe);
-    assert_eq!(
-        app.run
-            .as_ref()
-            .unwrap()
-            .pending_inspect
-            .as_ref()
-            .unwrap()
-            .copy,
-        copy
-    );
+    assert_eq!(app.item_describe().unwrap().inspect.copy, copy);
     app.handle_key(GameKey::Enter);
     assert_eq!(app.mode(), Mode::EquipSwap, "back to the picker");
     assert!(app.filter_applied(), "the picker's own filter survived");

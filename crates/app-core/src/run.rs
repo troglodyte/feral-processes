@@ -515,6 +515,20 @@ pub struct Run {
     pub pending_trade_program: Option<ProgramSaleOption>,
     /// Digits typed so far on the trade-quantity page.
     pub trade_quantity_input: String,
+    /// The screen last on screen in each hub that `HubKind::remembers`,
+    /// indexed by `Hub::slot`, so `b` and `i` reopen where the player left
+    /// off. `None` until a hub has been opened, which lands on its first
+    /// page.
+    pub(crate) hub_last: [Option<(HubPageKey, Mode)>; Hub::ALL.len()],
+    /// The Sites page and tab a launched site screen (market, board, post
+    /// picker, outpost take, route cargo) was opened from, so its Esc lands
+    /// back on that exact tab (`App::leave_site_screen`). Cleared with
+    /// `menu_origin` when the map is reached.
+    pub(crate) site_return: Option<(HubPageKey, Mode)>,
+    /// The command-page row that opened the screen the player is on, so Esc
+    /// lands back with the highlight on it. Taken when the mode returns to a
+    /// command page and cleared with `menu_origin`.
+    pub(crate) command_return_row: Option<usize>,
 }
 
 impl Run {
@@ -637,6 +651,9 @@ impl Run {
             trade_origin: TradeOrigin::Trader,
             pending_trade_program: None,
             trade_quantity_input: String::new(),
+            hub_last: [const { None }; Hub::ALL.len()],
+            site_return: None,
+            command_return_row: None,
             game,
         }
     }

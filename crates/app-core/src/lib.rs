@@ -2931,31 +2931,17 @@ pub struct App {
     ///
     /// Always a group menu.
     menu_origin: Option<Mode>,
-    /// The screen last on screen in each hub that `HubKind::remembers`,
-    /// indexed by `Hub::slot`, so `b` and `i` reopen where the player left
-    /// off. `None` until a hub has been opened, which lands on its first
-    /// page.
-    hub_last: [Option<(HubPageKey, Mode)>; Hub::ALL.len()],
     /// The hub that is open and its page's key, checked against `mode` on
     /// every read (ADR 0043). `None` whenever the player is not in a hub.
     hub_place: Option<app::hub::HubPlace>,
     /// The rail the held page was last shown on, for `settle_hub` to find
     /// where the hold goes if that page leaves the rail while open.
     hub_rail_seen: Option<app::hub::RailSeen>,
-    /// The Sites page and tab a launched site screen (market, board, post
-    /// picker, outpost take, route cargo) was opened from, so its Esc lands
-    /// back on that exact tab (`App::leave_site_screen`). Cleared with
-    /// `menu_origin` when the map is reached.
-    site_return: Option<(HubPageKey, Mode)>,
     /// Whether the Save & quit page is asking "quit without saving?".
     quit_unsaved_pending: bool,
     /// Whether the open game menu was reached from a run (Esc on the map)
     /// rather than the main menu. See `App::open_game_menu`.
     game_menu_in_run: bool,
-    /// The command-page row that opened the screen the player is on, so Esc
-    /// lands back with the highlight on it. Taken when the mode returns to a
-    /// command page and cleared with `menu_origin`.
-    command_return_row: Option<usize>,
     /// The dev keypad's highlighted row while a picker is open. A picker
     /// spends `menu_selected` as its scroll offset, so Esc restores the
     /// keypad's row from here (`close_dev_picker`).

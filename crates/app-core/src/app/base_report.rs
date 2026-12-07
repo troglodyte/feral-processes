@@ -182,7 +182,9 @@ impl App {
         };
         if let Some(idx) = self.selected_index(key, rows.len()) {
             self.menu_origin = Some(self.mode);
-            self.command_return_row = Some(idx);
+            if let Some(run) = &mut self.run {
+                run.command_return_row = Some(idx);
+            }
             self.open_row_target(rows[idx].target);
         }
     }

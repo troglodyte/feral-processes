@@ -86,6 +86,9 @@ fn dirty_the_screens(run: &mut Run) {
             body: Vec::new(),
         });
     run.ending_page = 1;
+    run.hub_last[Hub::Base.slot()] = Some((HubPageKey::Named("Breed"), Mode::Breed));
+    run.site_return = Some((HubPageKey::Named("Breed"), Mode::Breed));
+    run.command_return_row = Some(3);
     run.pending_trade_structure = Some(Entity::PLACEHOLDER);
     run.pending_trade_choice = Some(TradeChoice::Buy(ItemId::from("core_fragment")));
     run.trade_origin = TradeOrigin::Inventory;
@@ -234,6 +237,9 @@ fn assert_screens_start_clean(run: &Run) {
     assert!(run.pending_perk_report.is_none());
     assert!(run.ending_screens.is_empty());
     assert_eq!(run.ending_page, 0);
+    assert!(run.hub_last.iter().all(Option::is_none));
+    assert_eq!(run.site_return, None);
+    assert_eq!(run.command_return_row, None);
     assert_eq!(run.pending_trade_structure, None);
     assert!(run.pending_trade_choice.is_none());
     assert_eq!(run.trade_origin, TradeOrigin::Trader);

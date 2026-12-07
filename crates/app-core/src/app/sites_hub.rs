@@ -217,20 +217,26 @@ impl App {
 
     fn remember_site_tab(&mut self) {
         if let Some(key) = self.hub_page().cloned() {
-            self.site_return = Some((key, self.mode));
+            if let Some(run) = &mut self.run {
+                run.site_return = Some((key, self.mode));
+            }
         }
     }
 
     /// Leaves a screen a site tab can launch: back to the tab it was
     /// launched from, else `fallback` (the screen's own exit before this).
     pub(crate) fn leave_site_screen(&mut self, fallback: Mode) {
-        let back = self.site_return.take().filter(|(key, mode)| {
-            Hub::Base
-                .kind()
-                .pages(self)
-                .iter()
-                .any(|p| &p.key == key && p.offers(*mode))
-        });
+        let back = self
+            .run
+            .as_mut()
+            .and_then(|run| run.site_return.take())
+            .filter(|(key, mode)| {
+                Hub::Base
+                    .kind()
+                    .pages(self)
+                    .iter()
+                    .any(|p| &p.key == key && p.offers(*mode))
+            });
         match back {
             Some((key, mode)) => {
                 if let Some(run) = &mut self.run {

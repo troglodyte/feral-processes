@@ -465,7 +465,10 @@ impl App {
                 let last = self
                     .command_rows(self.mode)
                     .map_or(0, |rows| rows.len().saturating_sub(1));
-                self.command_return_row.take().map(|row| row.min(last))
+                self.run
+                    .as_mut()
+                    .and_then(|run| run.command_return_row.take())
+                    .map(|row| row.min(last))
             } else {
                 None
             };
@@ -520,8 +523,9 @@ impl App {
         if let Some((hub, ..)) = self.hub_at()
             && hub.kind().remembers()
             && let Some(place) = &self.hub_place
+            && let Some(run) = &mut self.run
         {
-            self.hub_last[hub.slot()] = Some((place.key, self.mode));
+            run.hub_last[hub.slot()] = Some((place.key, self.mode));
         }
         // The column half of `Mode::BaseStaff`'s cursor, `menu_selected`'s
         // own reset rule — no other screen reads it, so there is no
@@ -540,8 +544,10 @@ impl App {
         // unrelated screen's Esc back to a menu the player long since left.
         if self.mode == Mode::Playing {
             self.menu_origin = None;
-            self.command_return_row = None;
-            self.site_return = None;
+            if let Some(run) = &mut self.run {
+                run.command_return_row = None;
+                run.site_return = None;
+            }
         }
         self.after_tick();
         // Last, because `after_tick` is itself allowed to raise a message.

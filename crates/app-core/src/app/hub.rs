@@ -295,7 +295,10 @@ impl App {
         let kind = hub.kind();
         let pages = kind.pages(self);
         let Some(first) = pages.first() else { return };
-        let last = self.hub_last[hub.slot()]
+        let last = self
+            .run
+            .as_ref()
+            .and_then(|run| run.hub_last[hub.slot()])
             .filter(|_| kind.remembers())
             .filter(|(key, mode)| pages.iter().any(|p| &p.key == key && p.offers(*mode)));
         match last {

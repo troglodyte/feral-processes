@@ -13,7 +13,7 @@ Tick the box here in the phase's last commit.
 - [x] 3. Program screens
 - [x] 4. Pack, trade and craft
 - [x] 5. Build, dig, towns and dispatch
-- [ ] 6. Manifest, fights and reports; close out
+- [x] 6. Manifest, fights and reports; close out
 
 Gate per phase: `cargo fmt`; `cargo clippy --workspace --all-targets`; `cargo test --workspace`. One opus review of the whole series happens after phase 6, not per phase.
 Read the `seams` skill's screens section before phase 1; the hub rule (`handle_hub_nav`, `settle_hub`) must not change.
@@ -92,6 +92,16 @@ The box tools are one `BoxScreen { tool, cursor, anchor, brush, plot, picking_br
 `SettlementScreen { Page, Market { amounts }, Board }` and `OutpostScreen { Visit, Post, Name { name } }` each hold the key or tile they were opened on; the market and board return to the page by re-entering it. `leave_site_screen` now takes a closure for its fallback (the fallback is a screen that needs its key or tile, which `go` cannot supply) and `leave_site_screen_to_map` is the common case; the outpost transfer basket's Esc reads the tile from its own `TransferSource`, so `Run::pending_outpost` no longer needed setting on the hub's `C`. `launch_from_site` takes a `ScreenState`. `SortieSquadScreen { site, squad }` and `RouteCargoScreen { destination, amounts, standing }`. `WorldMapScreen { center, list_focused }`: both were reset by `open_world_map` and nothing read them on a later visit, so none stays in `Run`.
 
 Gui: `draw_settlement`, the board, the market and the outpost page take their key or tile, not an `Option`; the sortie page and cargo popup keep theirs, which cover a board that rotated or a basket that vanished in the world. The census gained a `town` app (`game_beside_a_town_and_an_outpost`: a town, an outpost and a Relay) and the `SettlementMarket` entry left `NEEDS_PENDING_STATE`. `Excavate`, `Stockpile` and `WallBox` stay in it for a different reason now (a map-drawn tool with no popup and no refusal of its own), and `StructureAssign` left it.
+
+### Phase 6 as built
+
+Six commits, in the plan's order. `app/notification.rs` holds `NotificationScreen`; `LevelUpScreen { report, origin }` and `AllocationOrigin::LevelUp(LevelUpOrigin)` carry the origin by value; `show_next_notification` is still the one writer of both pages. The battle pickers are `BattlePickScreen { Target(TargetAim), Ally, Emulate }` (`Item` and `Special` hold nothing: the item action is always `UseItem`, and the ability list is read from the engine). `commit_tactical_aim` leaves the aim page before it spends, so a second Enter finds no aim. `AllocationScreen` (boxed in `ScreenState`, for `large_enum_variant`) holds the allocation, spent, duel and origin; `StructureManifestScreen { structure }` replaced `pending_structure_manifest`, and `drop_page_state` no longer touches it.
+
+The manifest is `ManifestScreen { subject, tab, origin }`, `Copy`, shared by `Mode::Manifest` and `Mode::Dossier` (the dossier holds the sheet, so paging changes the subject in one place and Esc re-enters it). `MemoriesScreen { program, origin, return_row }` returns to a roster mode by `go` or to a sheet by value (`MemoriesOrigin`). The Points screen and the level-up page hold the sheet by value in their origins. The Perks page opened from a reopened level-up report returns through `menu_origin`, which names a mode and cannot carry a sheet, so `App::menu_origin_sheet` carries it (written with `menu_origin`, consumed by `close_screen`). `pending_description` was one screen's data the plan did not list; it became `CellDescribeScreen`. Equip returns to the roster, not the sheet, so it holds no sheet. `Mode::Manifest` is not a hub tab (`ManifestIntro` is), so it is `holds_state`, not `may_hold_state`. `show_manifest_subject` and the tab fit write the held sheet.
+
+Census: `Legacy` is `Plain`. `NEEDS_PENDING_STATE` is gone. The gui census has `NEEDS_A_PLACE` (screens that need a world a fixture does not build: held hub members and sites, Workbench frames, a battle, an armed compile) and `DRAWS_NO_REFUSAL` (box tools, the stack market, and a real manifest sheet and dossier, which fill the window and report a refusal in the status banner). Before, Manifest passed only because its sample had no subject and fell to a popup.
+
+Left in `Run` or `App` and still one screen's data (not migrated, for the owner to decide): `routine_draft` and `design_draft` (a draft persists across the Workbench's pages by design), `perk_previews` (a cache written on entry to Perks), `build_category`, `work_column`, `dev_console_row`, and the `creation_*` wizard fields.
 
 ## Phases 3 to 6: migrate by family
 

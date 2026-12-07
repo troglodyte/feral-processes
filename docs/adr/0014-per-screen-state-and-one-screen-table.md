@@ -1,6 +1,6 @@
 # 0014 Per-screen state and one exhaustive screen table
 
-- Status: Agreed
+- Status: Accepted (next release)
 - Decided by: Claude, delegated by the user
 - Date: 2026-10-21 (agreed 2026-12-07)
 - Pattern: State; table-driven dispatch
@@ -43,15 +43,15 @@ Phase 2 migrated the structure pages: the tool holder, depot filter, recipe menu
 
 ## Consequences
 
-A screen cannot be entered without its data, so the recovery handlers and `NEEDS_PENDING_STATE` go.
+A screen cannot be entered without its data, so the recovery handlers and `NEEDS_PENDING_STATE` go. What was left of the census list is two named lists: `NEEDS_A_PLACE`, screens that need a world (a held hub member or site, a Workbench frame, a fight, an armed compile) rather than a pick a sample can name, and `DRAWS_NO_REFUSAL`, screens that draw none (the box tools, the stack market, a real manifest sheet).
 Adding a screen is one module and one table row, and a missed row is a compile error.
 The `*Direction` modes and the four `*Quantity` modes can each collapse to one screen with a return target; phase 5 collapsed the four direction prompts into `Mode::Direction` (state says what the aim is for).
-Screens migrate one at a time behind a `Legacy` arm.
+Screens migrated one family at a time behind a `Legacy` arm, now `Plain`, the state of a screen that needs no data.
 [0007](0007-navigation-is-a-stack.md) builds on this.
 
 ## Evidence
 
 - `crates/app-core/src/app/hub.rs` — `HubKind`, `hub_of`, `App::handle_hub_nav`.
 - `crates/app-core/src/app/rig_tool.rs`, `app/depot_filter.rs` — the per-screen precedent.
-- `crates/gui/src/render/mod.rs` — `draw_mode_overlay`; `ALL_MODES`, `NEEDS_PENDING_STATE` in `render/tests/refusals.rs`.
+- `crates/gui/src/render/mod.rs` — `draw_mode_overlay`; `ALL_MODES`, `NEEDS_A_PLACE`, `DRAWS_NO_REFUSAL` in `render/tests/refusals.rs`.
 - `.claude/rules/seams-screens.md` — the hub rule.

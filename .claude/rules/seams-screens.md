@@ -74,6 +74,7 @@ One sentence each, the rule alone. The trap is in the `seams` skill; the argumen
 - **The research tree draws inside the hub content rect and claims no key while the rail has focus; `Left` at its left-most column and `Esc` return to the rail (`G` is the list switch), and a click on a node selects it and a second click works it.**
 - **A hub page shows no key hints of its own: `draw_rows_in` strips `Row::Keys` (and the blank spacer above it), popups still draw it, and a hub page's keys live on `screen_keys` for the key bar.**
 - **A pointer target is registered by the draw that places it (`Painter::target`), `gui/src/pointer.rs` is the only reader of egui pointer input, and every `PointerHit` ends in a key the keyboard already presses (`App::handle_pointer_event`), so a click can do nothing a key cannot.**
+- **A screen is entered through `go` (no data) or `enter` (holds data), and `go` drops the state** — read the held state before `go`, and a side trip that returns to a data-holding screen holds it by value, because a mode cannot reopen it.
 - **A Broker's board is derived, never stored** — seeded off `(world seed,
   zone, epoch)`.
 - **Reading a Broker's board and signing it are two questions, and

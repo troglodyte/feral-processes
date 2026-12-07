@@ -2,12 +2,13 @@ use super::*;
 
 pub(super) const CENSUS_REFUSAL: &str = "Requires Zone 3 first.";
 
-/// The modes whose screen needs state a fresh run has not got — a
-/// pending trade, a program picked to fuse, a routine chosen to extract.
-/// Each draws nothing at all here, so the census can say where a refusal
-/// must *not* appear on them but not where it must. Their `draw_popup`
-/// calls are threaded the same way every other one is.
-const NEEDS_PENDING_STATE: [Mode; 22] = [
+/// The modes the census cannot draw, because they need a *world* a fixture
+/// does not build rather than a pick `sample_state` can name: a held hub
+/// member or site, a Workbench entry's frame, a fight in progress, an armed
+/// compile. Each draws nothing here, so the census can say where a refusal
+/// must *not* appear on them but not where it must. Their `draw_popup` calls
+/// are threaded the same way every other one is.
+const NEEDS_A_PLACE: [Mode; 16] = [
     // A member's page needs a held member, which a fresh run has not got.
     Mode::PartyMember,
     // The Sites tabs are shared by every site, so `settle_hub` cannot adopt
@@ -27,23 +28,25 @@ const NEEDS_PENDING_STATE: [Mode; 22] = [
     Mode::BuiltRoutines,
     Mode::WeaponBuild,
     Mode::WeaponSalvage,
+    // These two draw over a battle the census never starts.
     Mode::BattleTarget,
     Mode::BattleSpecial,
-    // Nothing is armed in the census fixture — `Mode::Compiling` is
-    // only ever entered right after `begin_hand_craft` succeeds, and
-    // this app never commits a compile — so `draw_compiling` draws
-    // nothing, same as every other pending-state screen here.
+    // Nothing is armed in the census fixture: `Mode::Compiling` is only
+    // entered right after `begin_hand_craft` succeeds, and this app never
+    // commits a compile.
     Mode::Compiling,
-    // The box tools are drawn on the map with no popup and no banner, and
-    // nothing in them raises a refusal, so they draw none even with their
-    // state in hand.
+];
+
+/// The modes that draw no refusal at all, even with a world in hand: the box
+/// tools are drawn on the map with no popup and no banner and nothing in them
+/// raises a refusal; a real manifest sheet and dossier fill the window and
+/// report a refusal in the status banner, a popup only for a vanished
+/// subject; the market is a hub page the census cannot open.
+const DRAWS_NO_REFUSAL: [Mode; 6] = [
     Mode::Excavate,
     Mode::Stockpile,
     Mode::WallBox,
     Mode::StackMarket,
-    // A real sheet draws its stats and rail across the window and reports a
-    // refusal in the status banner below, not in a popup; only the
-    // fallback for a vanished subject is a popup, which a sample no longer is.
     Mode::Manifest,
     Mode::Dossier,
 ];
@@ -124,7 +127,7 @@ fn every_screen_draws_a_refusal_exactly_once() {
             // draws nothing. Twice is the defect; once with a site on the
             // rail is pinned by `sites::every_site_page_draws_a_refusal_once`.
             assert!(drawn <= 1, "{mode:?} painted the refusal {drawn} times");
-        } else if NEEDS_PENDING_STATE.contains(&mode) {
+        } else if NEEDS_A_PLACE.contains(&mode) || DRAWS_NO_REFUSAL.contains(&mode) {
             assert_eq!(drawn, 0, "{mode:?} draws nothing here, so it cannot say it");
         } else {
             assert_eq!(

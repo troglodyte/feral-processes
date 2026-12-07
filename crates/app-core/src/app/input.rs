@@ -59,7 +59,7 @@ pub(crate) fn loudest_cue(lines: &[LogLine]) -> Option<SoundEvent> {
 ///
 /// The roster's pair is the outward leg as well, which the others don't need.
 /// `Mode::Manifest` indexes nothing with `menu_selected` — it pages with ←/→
-/// off `pending_manifest` — so the roster's row is simply parked there for the
+/// off the held `ManifestScreen` — so the roster's row is simply parked there for the
 /// duration, and that parked value is what Esc restores when the sheet has
 /// been paged onto the player, who has no roster row for `leave_manifest` to
 /// find.

@@ -1085,7 +1085,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         _ => Vec::new(),
     };
     let graph_view = app.research_graph_view;
-    let pending_manifest = app.manifest_subject();
+    let manifest_subject = app.manifest_subject();
     let cell_describe = app.cell_describe().cloned();
     let memories_program = app.memories().map(|s| s.program);
     let manifest_tab = app.manifest_tab();
@@ -1673,7 +1673,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
             // Only advertise ←/→ when they actually do something. A wild
             // program reached via `x` is not in the owned list, so cycling
             // from it is a no-op and the footer must not claim otherwise.
-            if let Some(subject) = pending_manifest {
+            if let Some(subject) = manifest_subject {
                 let subjects = game.manifest_subjects();
                 let nav = ManifestNav {
                     cyclable: subjects.len() > 1 && subjects.contains(&subject),
@@ -1744,7 +1744,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
             }
         }
         Mode::Dossier => {
-            if let Some(subject) = pending_manifest {
+            if let Some(subject) = manifest_subject {
                 draw_dossier(game, subject, refusal, painter, m)
             }
         }

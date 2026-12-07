@@ -1859,11 +1859,11 @@ modes! {
     /// surface, where the two screens never both apply.
     FrameMap,
     /// The manifest — a full read-only stat sheet for the player, a program
-    /// you own, or a wild one. `Run::pending_manifest` is the subject.
+    /// you own, or a wild one. `ManifestScreen` holds the subject.
     Manifest,
     /// The dossier — the second page about whatever body `Mode::Manifest`
     /// is showing. Five attributes with their old-school names beside them,
-    /// over a derived header. `Run::pending_manifest` is the subject here
+    /// over a derived header. `ManifestScreen` holds the subject here
     /// too, deliberately: this is a page of the manifest, not a screen that
     /// tracks its own body, so paging with ←/→ and then opening `[D]`
     /// cannot show one program's sheet and another's attributes.
@@ -1881,7 +1881,7 @@ modes! {
     /// fields — a structure has no HP, level, XP or stats.
     StructureManifest,
     /// The environment paragraph for one cell of a Stack frame, opened with
-    /// `x` + a direction while underground. `Run::pending_description` is
+    /// `x` + a direction while underground. `CellDescribeScreen` is
     /// the text — already composed by the engine, since what a place says is
     /// the engine's business and not the shell's. A plain popup: any key
     /// leaves, like `Mode::StructureManifest`, because there is nothing to
@@ -2023,7 +2023,7 @@ modes! {
     /// `views::morale_band` and the signed sum beside it, the same pair the
     /// manifest's MEMORIES box draws — and one entry per thing it holds, all
     /// out of `Game::memory_report` and `Game::morale`;
-    /// `Run::pending_memory_program` is the subject.
+    /// `MemoriesScreen::program` is the subject.
     ///
     /// **`R` and not the `M` the spec asked for**: `M` on the roster has
     /// opened the manifest since well before memories existed. A page, not a

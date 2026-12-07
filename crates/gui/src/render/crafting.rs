@@ -236,7 +236,7 @@ const COMPILING_BAR_ROWS: f32 = 2.0;
 ///
 /// `progress` is `None` before the first tick lands and once the batch is
 /// over — `CompilingScreen::progress`'s own shape — so this draws nothing in
-/// either case, the same as every other screen `NEEDS_PENDING_STATE` in the
+/// either case, the same as every other screen `NEEDS_A_PLACE` in the
 /// gui's own census names for needing state a fresh app hasn't got.
 ///
 /// The bar is not a `Row` — `draw_popup` only ever lays out text — so its
@@ -512,7 +512,7 @@ mod tests {
     }
 
     /// Nothing armed, nothing drawn — the same shape every other
-    /// `NEEDS_PENDING_STATE` screen takes (see `render::tests`), and the gui
+    /// `NEEDS_A_PLACE` screen takes (see `render::tests`), and the gui
     /// census relies on this exact behaviour for `Mode::Compiling`.
     #[test]
     fn drawing_compiling_with_nothing_in_flight_draws_nothing() {

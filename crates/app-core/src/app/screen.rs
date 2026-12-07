@@ -19,14 +19,13 @@ use crate::{
     TransferScreen, WorkOrderScreen, WorldMapScreen,
 };
 
-/// The data a screen holds while it is open. A mode that holds nothing is
-/// `Legacy`: its data still lives on `Run`, and migrates here one family at a
-/// time (ADR 0014). A family may share one variant, its struct deriving the
+/// The data a screen holds while it is open. A mode that needs none is
+/// `Plain` (ADR 0014). A family may share one variant, its struct deriving the
 /// `Mode` from its own fields (`MachineRecipeScreen`).
 #[derive(Debug, Clone, Default)]
 pub enum ScreenState {
     #[default]
-    Legacy,
+    Plain,
     RigTool(RigToolScreen),
     DepotFilter(DepotFilterScreen),
     MachineRecipe(MachineRecipeScreen),
@@ -81,10 +80,10 @@ pub enum ScreenState {
 }
 
 impl ScreenState {
-    /// The screen this state is, `None` for `Legacy`.
+    /// The screen this state is, `None` for `Plain`.
     pub fn mode(&self) -> Option<Mode> {
         match self {
-            ScreenState::Legacy => None,
+            ScreenState::Plain => None,
             ScreenState::RigTool(_) => Some(Mode::RigTool),
             ScreenState::DepotFilter(_) => Some(Mode::DepotFilter),
             ScreenState::MachineRecipe(s) => Some(s.mode()),
@@ -157,7 +156,7 @@ impl Place {
     pub(crate) fn new(mode: Mode) -> Self {
         Self {
             mode,
-            state: ScreenState::Legacy,
+            state: ScreenState::Plain,
         }
     }
 
@@ -168,7 +167,7 @@ impl Place {
     /// What this screen holds, for a side trip to return to it by value; `None`
     /// for a screen that holds nothing, which a plain `go` reopens.
     pub(crate) fn snapshot(&self) -> Option<Box<ScreenState>> {
-        (!matches!(self.state, ScreenState::Legacy)).then(|| Box::new(self.state.clone()))
+        (!matches!(self.state, ScreenState::Plain)).then(|| Box::new(self.state.clone()))
     }
 
     /// `App::go` on the field alone, for a handler that holds a borrow of

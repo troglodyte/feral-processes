@@ -12,18 +12,22 @@ impl App {
         let Some(game) = self.game_mut() else { return };
         let holders = game.routine_holders();
         if let Some(idx) = self.selected_index(key, holders.len()) {
-            self.pending_routine_holder = Some(holders[idx].entity);
+            if let Some(run) = &mut self.run {
+                run.pending_routine_holder = Some(holders[idx].entity);
+            }
             self.mode = Mode::Routines;
         }
     }
 
     pub(crate) fn handle_routines_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.pending_routine_holder = None;
+            if let Some(run) = &mut self.run {
+                run.pending_routine_holder = None;
+            }
             self.mode = Mode::RoutineTarget;
             return;
         }
-        let Some(entity) = self.pending_routine_holder else {
+        let Some(entity) = self.run.as_ref().and_then(|run| run.pending_routine_holder) else {
             self.mode = Mode::RoutineTarget;
             return;
         };
@@ -52,7 +56,7 @@ impl App {
             self.mode = Mode::Routines;
             return;
         }
-        let Some(entity) = self.pending_routine_holder else {
+        let Some(entity) = self.run.as_ref().and_then(|run| run.pending_routine_holder) else {
             self.mode = Mode::RoutineTarget;
             return;
         };
@@ -76,25 +80,35 @@ impl App {
         let Some(game) = self.game_mut() else { return };
         let programs = game.owned_pets();
         if let Some(idx) = self.selected_index(key, programs.len()) {
-            self.pending_extract_program = Some(programs[idx].entity);
+            if let Some(run) = &mut self.run {
+                run.pending_extract_program = Some(programs[idx].entity);
+            }
             self.mode = Mode::ExtractPick;
         }
     }
 
     pub(crate) fn handle_extract_pick_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.pending_extract_program = None;
+            if let Some(run) = &mut self.run {
+                run.pending_extract_program = None;
+            }
             self.mode = Mode::Extract;
             return;
         }
-        let Some(program) = self.pending_extract_program else {
+        let Some(program) = self
+            .run
+            .as_ref()
+            .and_then(|run| run.pending_extract_program)
+        else {
             self.mode = Mode::Extract;
             return;
         };
         let Some(game) = self.game() else { return };
         let offered = game.extractable_routines(program);
         if let Some(idx) = self.selected_index(key, offered.len()) {
-            self.pending_extract_index = Some(idx);
+            if let Some(run) = &mut self.run {
+                run.pending_extract_index = Some(idx);
+            }
             self.mode = Mode::ExtractConfirm;
         }
     }
@@ -103,9 +117,12 @@ impl App {
     /// default No back out, and any other key leaves the question standing.
     /// The last stop before an irreversible act, so it opens on No.
     pub(crate) fn handle_extract_confirm_key(&mut self, key: GameKey) {
-        let (Some(program), Some(index)) =
-            (self.pending_extract_program, self.pending_extract_index)
-        else {
+        let (Some(program), Some(index)) = (
+            self.run
+                .as_ref()
+                .and_then(|run| run.pending_extract_program),
+            self.run.as_ref().and_then(|run| run.pending_extract_index),
+        ) else {
             self.mode = Mode::Extract;
             return;
         };
@@ -116,14 +133,20 @@ impl App {
         match confirmed {
             None => return,
             Some(false) => {
-                self.pending_extract_index = None;
+                if let Some(run) = &mut self.run {
+                    run.pending_extract_index = None;
+                }
                 self.mode = Mode::ExtractPick;
                 return;
             }
             Some(true) => {}
         }
-        self.pending_extract_program = None;
-        self.pending_extract_index = None;
+        if let Some(run) = &mut self.run {
+            run.pending_extract_program = None;
+        }
+        if let Some(run) = &mut self.run {
+            run.pending_extract_index = None;
+        }
         self.mode = Mode::Playing;
         let Some(game) = self.game_mut() else { return };
         let outcome = game.extract_routine(program, index);

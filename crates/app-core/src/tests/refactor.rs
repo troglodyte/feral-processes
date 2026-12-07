@@ -24,7 +24,7 @@ fn the_programs_page_opens_the_refactor_picker_and_esc_backs_all_the_way_out() {
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode, Mode::Refactor, "Esc backs out one page");
     assert!(
-        app.pending_refactor_target.is_none(),
+        app.run.as_ref().unwrap().pending_refactor_target.is_none(),
         "and forgets which program was picked, or the next visit refactors the old one"
     );
     app.handle_key(GameKey::Esc);
@@ -98,7 +98,7 @@ fn spending_the_last_upgrade_leaves_the_flow_rather_than_the_page() {
         Mode::Refactor,
         "and the program picker only leads back to that empty page"
     );
-    assert!(app.pending_refactor_target.is_none());
+    assert!(app.run.as_ref().unwrap().pending_refactor_target.is_none());
 }
 
 /// The refusal path: the engine's own checks land in the status line, and

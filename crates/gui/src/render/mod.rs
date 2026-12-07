@@ -810,7 +810,10 @@ pub fn draw(app: &mut App, fx: &mut Fx, painter: &Painter, reveal: bool, shortcu
         // picking a cell you have never walked to means seeing the whole
         // frame at once.
         Mode::FieldRoutineCell => {
-            match (app.game().and_then(|g| g.frame_map()), app.field_cursor) {
+            match (
+                app.game().and_then(|g| g.frame_map()),
+                app.run.as_ref().and_then(|run| run.field_cursor),
+            ) {
                 (Some(view), Some(cursor)) => draw_frame_map_cursor(
                     &view,
                     cursor,
@@ -982,7 +985,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
     let manifest_tab = app.manifest_tab;
     let manifest_is_own = app.manifest_is_own();
     let level_up_reopenable = app.level_up_reopenable();
-    let pending_field_routine = app.pending_field_routine;
+    let pending_field_routine = app.run.as_ref().and_then(|run| run.pending_field_routine);
     let pending_downed_program = app.pending_downed_program_index;
     let pending_structure = app.pending_structure.clone();
     let build_category = app.build_category;
@@ -1640,13 +1643,13 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         ),
         Mode::Fuse => draw_fuse_menu(game, selected, refusal, painter, m),
         Mode::FuseSecond => {
-            draw_fuse_second_menu(game, app.pending_fuse_first, selected, refusal, painter, m)
+            draw_fuse_second_menu(game, run.pending_fuse_first, selected, refusal, painter, m)
         }
         Mode::FuseName => draw_fuse_name_menu(
             game,
-            app.pending_fuse_first,
-            app.pending_fuse_second,
-            &app.fuse_name_input,
+            run.pending_fuse_first,
+            run.pending_fuse_second,
+            &run.fuse_name_input,
             refusal,
             painter,
             m,
@@ -1654,14 +1657,14 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         Mode::Breed => draw_breed_menu(game, breeding_bay, selected, refusal, painter, m),
         Mode::BreedSecond => {
             base_report::draw_popup_parent(popup_parent.as_ref(), painter, m);
-            draw_breed_second_menu(game, app.pending_breed_first, selected, refusal, painter, m)
+            draw_breed_second_menu(game, run.pending_breed_first, selected, refusal, painter, m)
         }
         Mode::BreedConfirm => {
             base_report::draw_popup_parent(popup_parent.as_ref(), painter, m);
             draw_breed_confirm_menu(
                 game,
-                app.pending_breed_first,
-                app.pending_breed_second,
+                run.pending_breed_first,
+                run.pending_breed_second,
                 refusal,
                 painter,
                 m,
@@ -1669,8 +1672,8 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         }
         Mode::RenamePet => draw_rename_menu(
             game,
-            app.pending_rename,
-            &app.rename_input,
+            run.pending_rename,
+            &run.rename_input,
             refusal,
             painter,
             m,
@@ -1702,7 +1705,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         Mode::RoutineTarget => draw_routine_target(game, selected, refusal, painter, m),
         Mode::Routines => draw_routines(
             game,
-            app.pending_routine_holder,
+            run.pending_routine_holder,
             selected,
             refusal,
             painter,
@@ -1713,7 +1716,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         Mode::Develop => draw_develop(game, selected, refusal, painter, m),
         Mode::DevelopProgram => draw_develop_program(
             game,
-            app.pending_develop_target,
+            run.pending_develop_target,
             selected,
             refusal,
             painter,
@@ -1721,7 +1724,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         ),
         Mode::RefactorItem => draw_refactor_item(
             game,
-            app.pending_refactor_target,
+            run.pending_refactor_target,
             selected,
             refusal,
             painter,
@@ -1730,7 +1733,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         Mode::Extract => draw_extract(game, selected, refusal, painter, m),
         Mode::ExtractPick => draw_extract_pick(
             game,
-            app.pending_extract_program,
+            run.pending_extract_program,
             selected,
             refusal,
             painter,
@@ -1738,8 +1741,8 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         ),
         Mode::ExtractConfirm => draw_extract_confirm(
             game,
-            app.pending_extract_program,
-            app.pending_extract_index,
+            run.pending_extract_program,
+            run.pending_extract_index,
             selected,
             refusal,
             painter,
@@ -1794,7 +1797,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
             draw_respec_confirm(&quote, "perk", selected, refusal, painter, m)
         }
         Mode::RespecTalentsConfirm => {
-            if let Some(target) = app.pending_develop_target {
+            if let Some(target) = run.pending_develop_target {
                 let quote = game.respec_quote(RespecSubject::Talents(target));
                 draw_respec_confirm(&quote, "talent", selected, refusal, painter, m);
             }

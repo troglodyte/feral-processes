@@ -190,23 +190,38 @@ impl App {
     pub(crate) fn handle_rename_pet_key(&mut self, key: GameKey) {
         match key {
             GameKey::Esc => {
-                self.pending_rename = None;
-                self.rename_input.clear();
+                if let Some(run) = &mut self.run {
+                    run.pending_rename = None;
+                }
+                if let Some(run) = &mut self.run {
+                    run.rename_input.clear();
+                }
                 self.mode = self.roster_mode();
             }
             GameKey::Backspace => {
-                self.rename_input.pop();
+                if let Some(run) = &mut self.run {
+                    run.rename_input.pop();
+                }
             }
             GameKey::Char(c)
                 if !c.is_control()
-                    && self.rename_input.chars().count()
-                        < feral_processes_engine::MAX_CUSTOM_NAME_LEN =>
+                    && self.run.as_ref().is_some_and(|run| {
+                        run.rename_input.chars().count()
+                            < feral_processes_engine::MAX_CUSTOM_NAME_LEN
+                    }) =>
             {
-                self.rename_input.push(c);
+                if let Some(run) = &mut self.run {
+                    run.rename_input.push(c);
+                }
             }
             GameKey::Enter => {
-                let name = std::mem::take(&mut self.rename_input);
-                let Some(entity) = self.pending_rename.take() else {
+                let name = self
+                    .run
+                    .as_mut()
+                    .map(|run| std::mem::take(&mut run.rename_input))
+                    .unwrap_or_default();
+                let Some(entity) = self.run.as_mut().and_then(|run| run.pending_rename.take())
+                else {
                     self.mode = self.roster_mode();
                     return;
                 };
@@ -360,12 +375,12 @@ impl App {
 
     fn begin_rename(&mut self) {
         let row = self.menu_selected;
-        let Some(game) = self.game_mut() else { return };
-        let Some(pet) = game.owned_pets().get(row).map(|p| p.entity) else {
+        let Some(run) = &mut self.run else { return };
+        let Some(pet) = run.game.owned_pets().get(row).map(|p| p.entity) else {
             return;
         };
-        self.rename_input = game.custom_name(pet).unwrap_or_default();
-        self.pending_rename = Some(pet);
+        run.rename_input = run.game.custom_name(pet).unwrap_or_default();
+        run.pending_rename = Some(pet);
         self.mode = Mode::RenamePet;
     }
 
@@ -428,7 +443,9 @@ impl App {
         let Some(game) = self.game_mut() else { return };
         let candidates = game.owned_pets();
         if let Some(idx) = self.selected_index(key, candidates.len()) {
-            self.pending_fuse_first = Some(candidates[idx].entity);
+            if let Some(run) = &mut self.run {
+                run.pending_fuse_first = Some(candidates[idx].entity);
+            }
             self.mode = Mode::FuseSecond;
         }
     }
@@ -444,7 +461,9 @@ impl App {
         let Some(game) = self.game_mut() else { return };
         let programs = game.owned_pets();
         if let Some(idx) = self.selected_index(key, programs.len()) {
-            self.pending_develop_target = Some(programs[idx].entity);
+            if let Some(run) = &mut self.run {
+                run.pending_develop_target = Some(programs[idx].entity);
+            }
             self.mode = Mode::DevelopProgram;
         }
     }
@@ -467,7 +486,7 @@ impl App {
         };
         match confirmed {
             Some(true) => {
-                if let Some(target) = self.pending_develop_target
+                if let Some(target) = self.run.as_ref().and_then(|run| run.pending_develop_target)
                     && let Some(game) = self.game_mut()
                 {
                     let outcome = game.respec_talents(target);
@@ -482,11 +501,13 @@ impl App {
 
     pub(crate) fn handle_develop_program_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.pending_develop_target = None;
+            if let Some(run) = &mut self.run {
+                run.pending_develop_target = None;
+            }
             self.mode = Mode::Develop;
             return;
         }
-        let Some(target) = self.pending_develop_target else {
+        let Some(target) = self.run.as_ref().and_then(|run| run.pending_develop_target) else {
             self.mode = Mode::Develop;
             return;
         };
@@ -545,7 +566,9 @@ impl App {
         let Some(game) = self.game_mut() else { return };
         let programs = game.owned_pets();
         if let Some(idx) = self.selected_index(key, programs.len()) {
-            self.pending_refactor_target = Some(programs[idx].entity);
+            if let Some(run) = &mut self.run {
+                run.pending_refactor_target = Some(programs[idx].entity);
+            }
             self.mode = Mode::RefactorItem;
         }
     }
@@ -555,11 +578,17 @@ impl App {
     /// each time. A refusal lands in the status line and the page holds.
     pub(crate) fn handle_refactor_item_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.pending_refactor_target = None;
+            if let Some(run) = &mut self.run {
+                run.pending_refactor_target = None;
+            }
             self.mode = Mode::Refactor;
             return;
         }
-        let Some(target) = self.pending_refactor_target else {
+        let Some(target) = self
+            .run
+            .as_ref()
+            .and_then(|run| run.pending_refactor_target)
+        else {
             self.mode = Mode::Refactor;
             return;
         };
@@ -581,7 +610,9 @@ impl App {
                 // fully populated, and every row on it opens this page with
                 // no rows on it — the blank screen backing out was meant to
                 // avoid.
-                self.pending_refactor_target = None;
+                if let Some(run) = &mut self.run {
+                    run.pending_refactor_target = None;
+                }
                 self.close_screen();
             } else {
                 // The list just shrank under the highlight. `selected_index`
@@ -599,11 +630,13 @@ impl App {
     /// then actually runs the fusion.
     pub(crate) fn handle_fuse_second_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.pending_fuse_first = None;
+            if let Some(run) = &mut self.run {
+                run.pending_fuse_first = None;
+            }
             self.close_screen();
             return;
         }
-        let Some(first) = self.pending_fuse_first else {
+        let Some(first) = self.run.as_ref().and_then(|run| run.pending_fuse_first) else {
             self.mode = Mode::Playing;
             return;
         };
@@ -614,8 +647,12 @@ impl App {
             .filter(|p| p.entity != first)
             .collect();
         if let Some(idx) = self.selected_index(key, candidates.len()) {
-            self.pending_fuse_second = Some(candidates[idx].entity);
-            self.fuse_name_input.clear();
+            if let Some(run) = &mut self.run {
+                run.pending_fuse_second = Some(candidates[idx].entity);
+            }
+            if let Some(run) = &mut self.run {
+                run.fuse_name_input.clear();
+            }
             self.mode = Mode::FuseName;
         }
     }
@@ -629,30 +666,51 @@ impl App {
     pub(crate) fn handle_fuse_name_key(&mut self, key: GameKey) {
         match key {
             GameKey::Esc => {
-                self.pending_fuse_second = None;
-                self.fuse_name_input.clear();
+                if let Some(run) = &mut self.run {
+                    run.pending_fuse_second = None;
+                }
+                if let Some(run) = &mut self.run {
+                    run.fuse_name_input.clear();
+                }
                 self.mode = Mode::FuseSecond;
             }
             GameKey::Backspace => {
-                self.fuse_name_input.pop();
+                if let Some(run) = &mut self.run {
+                    run.fuse_name_input.pop();
+                }
             }
             GameKey::Char(c)
                 if !c.is_control()
-                    && self.fuse_name_input.chars().count()
-                        < feral_processes_engine::MAX_CUSTOM_NAME_LEN =>
+                    && self.run.as_ref().is_some_and(|run| {
+                        run.fuse_name_input.chars().count()
+                            < feral_processes_engine::MAX_CUSTOM_NAME_LEN
+                    }) =>
             {
-                self.fuse_name_input.push(c);
+                if let Some(run) = &mut self.run {
+                    run.fuse_name_input.push(c);
+                }
             }
             GameKey::Enter => {
                 let (Some(first), Some(second)) = (
-                    self.pending_fuse_first.take(),
-                    self.pending_fuse_second.take(),
+                    self.run
+                        .as_mut()
+                        .and_then(|run| run.pending_fuse_first.take()),
+                    self.run
+                        .as_mut()
+                        .and_then(|run| run.pending_fuse_second.take()),
                 ) else {
                     self.mode = Mode::Playing;
                     return;
                 };
-                let name = (!self.fuse_name_input.is_empty()).then(|| self.fuse_name_input.clone());
-                self.fuse_name_input.clear();
+                let name = self
+                    .run
+                    .as_ref()
+                    .map(|run| &run.fuse_name_input)
+                    .filter(|name| !name.is_empty())
+                    .cloned();
+                if let Some(run) = &mut self.run {
+                    run.fuse_name_input.clear();
+                }
                 let Some(game) = self.game_mut() else { return };
                 let outcome = game.fuse_companions(first, second, name);
                 self.report(outcome);

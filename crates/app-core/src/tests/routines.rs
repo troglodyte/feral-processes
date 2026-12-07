@@ -84,7 +84,7 @@ fn extracting_from_a_program_with_two_routines_salvages_the_picked_one() {
     pick_row(&mut app, 0);
     assert_eq!(app.mode, Mode::ExtractPick);
     let offered = {
-        let program = app.pending_extract_program.unwrap();
+        let program = app.run.as_ref().unwrap().pending_extract_program.unwrap();
         app.game().unwrap().extractable_routines(program)
     };
     assert_eq!(offered.len(), 2, "both routines should be on offer");

@@ -42,7 +42,7 @@ fn a_one_ally_routine_opens_the_ally_picker_then_casts_on_the_pick() {
         Mode::FieldRoutineAlly,
         "a OneAlly routine needs a target before it can run"
     );
-    assert_eq!(app.pending_field_routine, Some(0));
+    assert_eq!(app.run.as_ref().unwrap().pending_field_routine, Some(0));
 
     pick_row(&mut app, 0); // "You" — the only holder, and the only ally
     assert_eq!(
@@ -51,7 +51,7 @@ fn a_one_ally_routine_opens_the_ally_picker_then_casts_on_the_pick() {
         app.status_line
     );
     assert_eq!(app.mode, Mode::Playing);
-    assert_eq!(app.pending_field_routine, None);
+    assert_eq!(app.run.as_ref().unwrap().pending_field_routine, None);
 
     let buffs = app.game_mut().unwrap().active_buffs();
     assert!(
@@ -85,7 +85,7 @@ fn escape_backs_out_of_the_ally_picker_to_field_routine_without_casting_anything
         Mode::FieldRoutine,
         "backs out one step, same as BattleAlly -> BattleSpecial"
     );
-    assert_eq!(app.pending_field_routine, None);
+    assert_eq!(app.run.as_ref().unwrap().pending_field_routine, None);
 
     let buffs = app.game_mut().unwrap().active_buffs();
     assert!(buffs.is_empty(), "escaping must not have run anything");
@@ -193,9 +193,9 @@ fn only_a_cell_routine_opens_the_cell_picker() {
     assert_eq!(app.mode, Mode::FieldRoutine);
     pick_row(&mut app, 0);
     assert_eq!(app.mode, Mode::FieldRoutineCell);
-    assert_eq!(app.pending_field_routine, Some(0));
+    assert_eq!(app.run.as_ref().unwrap().pending_field_routine, Some(0));
     assert_eq!(
-        app.field_cursor,
+        app.run.as_ref().unwrap().field_cursor,
         app.game().unwrap().stack_pos_xy(),
         "the cursor opens on the party's own cell"
     );
@@ -205,7 +205,7 @@ fn only_a_cell_routine_opens_the_cell_picker() {
     app.handle_key(GameKey::Char('a'));
     pick_row(&mut app, 0);
     assert_eq!(app.mode, Mode::Playing);
-    assert_eq!(app.field_cursor, None);
+    assert_eq!(app.run.as_ref().unwrap().field_cursor, None);
 }
 
 /// An out-of-bounds coordinate is unreachable rather than lethal — the
@@ -222,13 +222,13 @@ fn the_cursor_clamps_to_the_frame_bounds() {
         app.handle_key(GameKey::Left);
         app.handle_key(GameKey::Up);
     }
-    assert_eq!(app.field_cursor, Some((0, 0)));
+    assert_eq!(app.run.as_ref().unwrap().field_cursor, Some((0, 0)));
 
     for _ in 0..(w + h + 10) {
         app.handle_key(GameKey::Right);
         app.handle_key(GameKey::Down);
     }
-    assert_eq!(app.field_cursor, Some((w - 1, h - 1)));
+    assert_eq!(app.run.as_ref().unwrap().field_cursor, Some((w - 1, h - 1)));
 }
 
 /// Esc backs out spending nothing, matching every other second pick.
@@ -242,8 +242,8 @@ fn esc_backs_out_of_the_cell_picker_spending_nothing() {
     app.handle_key(GameKey::Esc);
 
     assert_eq!(app.mode, Mode::FieldRoutine, "Esc steps back one screen");
-    assert_eq!(app.pending_field_routine, None);
-    assert_eq!(app.field_cursor, None);
+    assert_eq!(app.run.as_ref().unwrap().pending_field_routine, None);
+    assert_eq!(app.run.as_ref().unwrap().field_cursor, None);
     assert_eq!(
         app.game().unwrap().stack_pos_xy(),
         before,
@@ -267,8 +267,8 @@ fn enter_commits_the_jump_the_cursor_is_aimed_at() {
         app.status_line
     );
     assert_eq!(app.mode, Mode::Playing);
-    assert_eq!(app.field_cursor, None);
-    assert_eq!(app.pending_field_routine, None);
+    assert_eq!(app.run.as_ref().unwrap().field_cursor, None);
+    assert_eq!(app.run.as_ref().unwrap().pending_field_routine, None);
 }
 
 /// On open grid both movement routines are greyed with the reason the

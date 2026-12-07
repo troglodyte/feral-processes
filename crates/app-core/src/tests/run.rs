@@ -50,6 +50,45 @@ fn dirty_the_run(app: &mut App) {
     run.pending_tactical_emulate = Some(1);
     run.tactical_carry = 0.25;
     run.tactical_auto = true;
+    dirty_the_screens(run);
+}
+
+/// The per-screen state the player leaves half-filled, every field set to
+/// something a fresh run never starts at.
+fn dirty_the_screens(run: &mut Run) {
+    run.pending_fuse_first = Some(Entity::PLACEHOLDER);
+    run.pending_fuse_second = Some(Entity::PLACEHOLDER);
+    run.fuse_name_input = "half a name".into();
+    run.pending_rename = Some(Entity::PLACEHOLDER);
+    run.rename_input = "half a name".into();
+    run.pending_routine_holder = Some(Entity::PLACEHOLDER);
+    run.pending_refactor_target = Some(Entity::PLACEHOLDER);
+    run.pending_develop_target = Some(Entity::PLACEHOLDER);
+    run.pending_extract_program = Some(Entity::PLACEHOLDER);
+    run.pending_extract_index = Some(1);
+    run.pending_field_routine = Some(1);
+    run.field_cursor = Some((1, 1));
+    run.pending_breed_bay = Some(Entity::PLACEHOLDER);
+    run.pending_breed_first = Some(Entity::PLACEHOLDER);
+    run.pending_breed_second = Some(Entity::PLACEHOLDER);
+}
+
+fn assert_screens_start_clean(run: &Run) {
+    assert_eq!(run.pending_fuse_first, None);
+    assert_eq!(run.pending_fuse_second, None);
+    assert!(run.fuse_name_input.is_empty());
+    assert_eq!(run.pending_rename, None);
+    assert!(run.rename_input.is_empty());
+    assert_eq!(run.pending_routine_holder, None);
+    assert_eq!(run.pending_refactor_target, None);
+    assert_eq!(run.pending_develop_target, None);
+    assert_eq!(run.pending_extract_program, None);
+    assert_eq!(run.pending_extract_index, None);
+    assert_eq!(run.pending_field_routine, None);
+    assert_eq!(run.field_cursor, None);
+    assert_eq!(run.pending_breed_bay, None);
+    assert_eq!(run.pending_breed_first, None);
+    assert_eq!(run.pending_breed_second, None);
 }
 
 #[test]
@@ -81,6 +120,7 @@ fn loading_a_second_save_leaves_the_run_bookkeeping_at_its_start() {
     assert_eq!(run.pending_tactical_emulate, None);
     assert_eq!(run.tactical_carry, 0.0);
     assert!(!run.tactical_auto);
+    assert_screens_start_clean(run);
 }
 
 /// The slot a run saves to is the file it was loaded from, and the next
@@ -127,6 +167,7 @@ fn a_new_game_after_leaving_a_run_starts_at_the_same_values() {
     assert!(run.compile_progress.is_none());
     assert_eq!(run.tactical_cursor, None);
     assert!(!run.tactical_auto);
+    assert_screens_start_clean(run);
     // Its own slot, claimed by the immediate save: not the old run's.
     let slot = run
         .current_save_path

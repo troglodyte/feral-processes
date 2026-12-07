@@ -91,7 +91,7 @@ fn shift_x_opens_the_talent_confirm_and_esc_returns_to_the_ladder() {
         Mode::DevelopProgram,
         "a declined confirmation leaves the player on the ladder they opened it from"
     );
-    assert!(app.pending_develop_target.is_some());
+    assert!(app.run.as_ref().unwrap().pending_develop_target.is_some());
 }
 
 #[test]

@@ -134,7 +134,9 @@ impl App {
                 .is_some_and(|g| super::breeding::bay_has_room(g, bay))
         {
             self.pending_structure_manifest = None;
-            self.pending_breed_bay = Some(bay);
+            if let Some(run) = &mut self.run {
+                run.pending_breed_bay = Some(bay);
+            }
             // A standing bay puts this page on the base report's rail, so
             // the cursor starts in the page, not on a rail it never saw.
             self.hub_on_rail = false;

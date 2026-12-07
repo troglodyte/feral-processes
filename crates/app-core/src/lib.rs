@@ -3049,54 +3049,6 @@ pub struct App {
     /// Which of the log's two channels the map's pane shows. Cycled with `F`;
     /// see `LogFilter`.
     pub log_filter: LogFilter,
-    /// The first program picked in `Mode::Fuse`, awaiting a second from
-    /// `Mode::FuseSecond` before `Game::fuse_companions` is actually called.
-    pub pending_fuse_first: Option<Entity>,
-    /// The second program picked in `Mode::FuseSecond`, awaiting a name
-    /// from `Mode::FuseName` before `Game::fuse_companions` is actually
-    /// called.
-    pub pending_fuse_second: Option<Entity>,
-    /// The Breeding Bay whose sheet opened `Mode::Breed`, held across the
-    /// three pages because the sheet's own subject is dropped on leaving it.
-    pub pending_breed_bay: Option<Entity>,
-    /// The first parent picked in `Mode::Breed`.
-    pub pending_breed_first: Option<Entity>,
-    /// The second parent picked in `Mode::BreedSecond`.
-    pub pending_breed_second: Option<Entity>,
-    /// Characters typed so far on the fuse-naming page (see `Mode::FuseName`).
-    pub fuse_name_input: String,
-    /// The program being renamed in `Mode::RenamePet`, captured when `N` is
-    /// pressed rather than re-read from the highlight on Enter — the roster
-    /// reorders itself around a name change, so the row index is not a
-    /// stable handle across the page.
-    pub pending_rename: Option<Entity>,
-    /// Characters typed so far on the renaming page (see `Mode::RenamePet`).
-    pub rename_input: String,
-    /// The routine holder picked in `Mode::RoutineTarget` — the player or one
-    /// of their programs — awaiting a slot pick from `Mode::Routines`.
-    pub pending_routine_holder: Option<Entity>,
-    /// The program picked in `Mode::Refactor`, awaiting an upgrade pick from
-    /// `Mode::RefactorItem`.
-    pub pending_refactor_target: Option<Entity>,
-    /// The program picked in `Mode::Develop`, whose rings and talents
-    /// `Mode::DevelopProgram` then spends on.
-    pub pending_develop_target: Option<Entity>,
-    /// The program picked in `Mode::Extract`, awaiting a routine pick from
-    /// `Mode::ExtractPick`.
-    pub pending_extract_program: Option<Entity>,
-    /// The routine index picked in `Mode::ExtractPick`, awaiting confirmation
-    /// from `Mode::ExtractConfirm` before `Game::extract_routine` is called.
-    pub pending_extract_index: Option<usize>,
-    /// The index into `Game::field_routines` picked in `Mode::FieldRoutine`,
-    /// awaiting a target from `Mode::FieldRoutineAlly` before
-    /// `Game::run_field_routine` is called. `None` outside that wait — a
-    /// routine needing no ally runs straight from `Mode::FieldRoutine` and
-    /// never sets this.
-    pub pending_field_routine: Option<usize>,
-    /// Where the cell cursor is aimed in `Mode::FieldRoutineCell`, in frame
-    /// coordinates. `None` outside that mode — a routine needing no cell
-    /// never sets it, and Esc and a committed jump both clear it.
-    pub field_cursor: Option<(i32, i32)>,
     /// The pointer target under the pointer, as of the frame just drawn
     /// (`App::handle_pointer_event`), for a renderer to tint through
     /// `App::hovered`. On the map it is a `MapTile`, which the aim cursor's

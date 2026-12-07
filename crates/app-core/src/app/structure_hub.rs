@@ -265,7 +265,9 @@ impl App {
             StructurePage::Compile => self.mode = Mode::Craft,
             StructurePage::Built => self.mode = Mode::BuiltRoutines,
             StructurePage::Breed => {
-                self.pending_breed_bay = Some(entity);
+                if let Some(run) = &mut self.run {
+                    run.pending_breed_bay = Some(entity);
+                }
                 self.mode = Mode::Breed;
             }
             StructurePage::Hold => self.mode = Mode::PinPrisoner,
@@ -349,9 +351,15 @@ impl App {
         self.siphon = None;
         self.splice_rig = None;
         self.pending_plot = None;
-        self.pending_breed_bay = None;
-        self.pending_breed_first = None;
-        self.pending_breed_second = None;
+        if let Some(run) = &mut self.run {
+            run.pending_breed_bay = None;
+        }
+        if let Some(run) = &mut self.run {
+            run.pending_breed_first = None;
+        }
+        if let Some(run) = &mut self.run {
+            run.pending_breed_second = None;
+        }
         self.pending_structure_manifest = None;
         self.drop_routine_craft_state();
         self.drop_gear_craft_state();

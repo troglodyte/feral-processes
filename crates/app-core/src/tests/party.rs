@@ -180,7 +180,7 @@ fn esc_leaves_a_rename_without_changing_the_name() {
     assert_eq!(app.mode, Mode::Companion, "Esc backs into the roster");
     assert_eq!(name_of(&mut app, 0), before, "the typed name is discarded");
     assert!(
-        app.rename_input.is_empty(),
+        app.run.as_ref().unwrap().rename_input.is_empty(),
         "the buffer must not survive into the next rename"
     );
 }
@@ -198,7 +198,8 @@ fn an_empty_rename_puts_the_species_name_back() {
 
     app.handle_key(GameKey::Char('N'));
     assert_eq!(
-        app.rename_input, "Hexed",
+        app.run.as_ref().unwrap().rename_input,
+        "Hexed",
         "the page opens on the name it already has, so a correction is not a retype"
     );
     for _ in 0.."Hexed".len() {

@@ -89,7 +89,7 @@ pub use app::sprite_editor::{
 };
 pub use app::sprite_forge::{InstalledSprite, SpriteArt, SpriteOp, SpriteSubject, SpriteWrite};
 pub use app::stack_market::{MarketVisible, market_visible};
-pub use app::stat_allocation::{AllocationFor, AllocationOrigin, StatAllocation};
+pub use app::stat_allocation::{AllocationFor, AllocationOrigin, AllocationScreen, StatAllocation};
 pub use app::structure_hub::structure_page;
 pub use app::tactical::prop_readout;
 pub use app::tactical::tactical_items_visible;
@@ -188,8 +188,8 @@ use feral_processes_engine::duties::Duty;
 use feral_processes_engine::views::{WorkColumnKey, WorldMapMark, WorldMapView};
 use feral_processes_engine::{
     AchievementRow, AutoResolve, BattleView, BrokerReach, CharacterChoice, ContractRefusal,
-    ContractRow, CreationCatalogue, DepotFilterView, DifficultyMode, DispatchReach, DuelComparison,
-    Entity, EntityView, FieldRoutinePick, FieldRoutineTarget, FieldRoutineTargetView, Game,
+    ContractRow, CreationCatalogue, DepotFilterView, DifficultyMode, DispatchReach, Entity,
+    EntityView, FieldRoutinePick, FieldRoutineTarget, FieldRoutineTargetView, Game,
     HandCraftProgress, Impact, LevelUpReport, LogEntry, LogLine, MESSAGE_LOG_CAP,
     MachineRecipeView, MessageSource, OutpostReport, PerkPreview, PerkReport, ProgramSaleOption,
     RigToolView, RouteDestinationId, RouteRefusal, RouteReport, SlotShift, SortieRefusal,
@@ -2440,8 +2440,8 @@ modes! {
     /// key, page, key.
     PerkBought,
     /// Spending banked stat points on attributes: the creation Points
-    /// screen, generalised. `Run::stat_allocation` is the subject and
-    /// `Run::allocation_spent` the pending spend - `Mode` is `Copy` with
+    /// screen, generalised. `AllocationScreen` is the subject and
+    /// its `spent` the pending spend - `Mode` is `Copy` with
     /// unit variants, so neither can ride the variant.
     ///
     /// `Enter` commits through `Game::spend_stat_points` and `Esc` leaves

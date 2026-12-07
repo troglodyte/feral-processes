@@ -61,22 +61,16 @@ fn the_points_duel_is_drawn_on_open_and_moves_on_a_spend_key() {
     app.handle_key(GameKey::Char('S'));
     assert_eq!(app.mode(), Mode::AllocateStats, "{:?}", app.status_line);
     let open = app
-        .run
-        .as_ref()
-        .unwrap()
-        .allocation_duel
-        .clone()
+        .allocation()
+        .and_then(|a| a.duel.clone())
         .expect("a duel on open");
     assert_eq!(open.per_swing.0, open.per_swing.1, "nothing spent yet");
 
     app.menu_selected = amplitude_row(&app);
     app.handle_key(GameKey::ShiftRight);
     let spent = app
-        .run
-        .as_ref()
-        .unwrap()
-        .allocation_duel
-        .clone()
+        .allocation()
+        .and_then(|a| a.duel.clone())
         .expect("a duel after a spend");
     assert_ne!(spent, open, "a spend key must refresh the figures");
     assert_eq!(spent.per_swing.0, open.per_swing.0, "before is unchanged");
@@ -88,11 +82,11 @@ fn a_point_moved_back_restores_the_open_figures() {
     let mut app = app_holding_points(9602, 3, 0);
     open_via_menu(&mut app, 'p', "Perks");
     app.handle_key(GameKey::Char('S'));
-    let open = app.run.as_ref().unwrap().allocation_duel.clone();
+    let open = app.allocation().and_then(|a| a.duel.clone());
     app.menu_selected = amplitude_row(&app);
     app.handle_key(GameKey::Right);
     app.handle_key(GameKey::Left);
-    assert_eq!(app.run.as_ref().unwrap().allocation_duel, open);
+    assert_eq!(app.allocation().and_then(|a| a.duel.clone()), open);
 }
 
 #[test]

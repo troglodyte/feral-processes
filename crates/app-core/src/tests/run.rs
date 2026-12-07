@@ -59,8 +59,6 @@ fn dirty_the_screens(run: &mut Run) {
     run.manifest_origin = ManifestOrigin::Menu;
     run.pending_structure_manifest = Some(Entity::PLACEHOLDER);
     run.pending_description = Some("a description".into());
-    run.allocation_origin = AllocationOrigin::Perks;
-    run.allocation_spent.insert("parity".into(), 2);
     run.perk_previews.push(None);
     run.build_category = Some(feral_processes_engine::structures::StructureCategory::Home);
     run.work_column = 2;
@@ -83,10 +81,6 @@ fn assert_screens_start_clean(run: &Run) {
     assert_eq!(run.pending_structure_manifest, None);
     assert_eq!(run.pending_description, None);
     assert!(run.last_level_up.is_none());
-    assert!(run.stat_allocation.is_none());
-    assert!(run.allocation_duel.is_none());
-    assert_eq!(run.allocation_origin, AllocationOrigin::default());
-    assert!(run.allocation_spent.is_empty());
     assert!(run.perk_previews.is_empty());
     assert_eq!(run.build_category, None);
     assert_eq!(run.work_column, 0);

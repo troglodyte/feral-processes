@@ -112,29 +112,15 @@ pub struct Run {
     /// engine hands each report over once, so this is the only copy. Not
     /// saved: a reload loses the page, never the points.
     pub last_level_up: Option<LevelUpReport>,
-    /// The Points screen on show in `Mode::AllocateStats`. Its **one**
-    /// writer is `App::open_stat_allocation`.
-    pub stat_allocation: Option<StatAllocation>,
-    /// What the pending spend on the Points screen would change in a fight.
-    /// The **one** writer is `App::refresh_allocation_duel`, called on open
-    /// and after every spend key; never on the creation wizard's Points
-    /// step, where it stays `None`.
-    pub allocation_duel: Option<DuelComparison>,
     /// What one more level of each perk would change, indexed as
     /// `Game::perk_defs`. The **one** writer is `App::refresh_perk_previews`,
     /// run by `App::handle_key`'s hub bookkeeping on every entry to
     /// `Mode::Perks`, so no route into the page (rail turn, `p`, a return
     /// from a sub-screen) shows a stale list.
     pub perk_previews: Vec<Option<PerkPreview>>,
-    /// Where `Mode::AllocateStats` was opened from, and so where it returns.
-    pub allocation_origin: AllocationOrigin,
     /// Which screen `Mode::Manifest` was opened from, and so where Esc goes
     /// back to. See `ManifestOrigin`.
     pub manifest_origin: ManifestOrigin,
-    /// The spend pending on `stat_allocation`, per attribute. Empty when
-    /// the screen opens; the allocation's methods take it as an argument.
-    pub allocation_spent:
-        std::collections::BTreeMap<feral_processes_engine::attributes::AttributeId, u32>,
     /// The program `Mode::CompanionMemories` is showing the memories of,
     /// picked with `R` on the roster.
     ///
@@ -209,12 +195,8 @@ impl Run {
             pending_structure_manifest: None,
             pending_description: None,
             last_level_up: None,
-            stat_allocation: None,
-            allocation_duel: None,
             perk_previews: Vec::new(),
-            allocation_origin: AllocationOrigin::default(),
             manifest_origin: ManifestOrigin::default(),
-            allocation_spent: Default::default(),
             pending_memory_program: None,
             memories_origin: Mode::Companion,
             memories_return_row: 0,

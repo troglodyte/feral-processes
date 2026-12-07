@@ -7,15 +7,16 @@
 //! until it has a row; most share one with their kin.
 
 use crate::{
-    App, BattlePickScreen, BoxScreen, BreedScreen, BuildProgramScreen, CaravanScreen,
-    CompanionEquipScreen, CompilingScreen, CraftQuantityScreen, DepotFilterScreen, DevelopScreen,
-    DirectionScreen, DownedScreen, EndingPages, EquipSwapScreen, EraseScreen, ExtractScreen,
-    FarmRecipeScreen, FieldRoutineScreen, FuseScreen, ItemActionScreen, ItemDescribeScreen,
-    LevelUpScreen, MachineRecipeScreen, ModCopyScreen, Mode, NotificationScreen, OutpostScreen,
-    PerkBoughtScreen, RefactorScreen, RefitCopyScreen, RemoveConfirmScreen, RenameScreen,
-    RigToolScreen, RouteCargoScreen, RoutinesScreen, SettlementScreen, SiphonScreen,
-    SortieSquadScreen, SpliceRigScreen, StaffScreen, TacticalAimScreen, TacticalEmulateScreen,
-    TradeScreen, TransferScreen, WorkOrderScreen, WorldMapScreen,
+    AllocationScreen, App, BattlePickScreen, BoxScreen, BreedScreen, BuildProgramScreen,
+    CaravanScreen, CompanionEquipScreen, CompilingScreen, CraftQuantityScreen, DepotFilterScreen,
+    DevelopScreen, DirectionScreen, DownedScreen, EndingPages, EquipSwapScreen, EraseScreen,
+    ExtractScreen, FarmRecipeScreen, FieldRoutineScreen, FuseScreen, ItemActionScreen,
+    ItemDescribeScreen, LevelUpScreen, MachineRecipeScreen, ModCopyScreen, Mode,
+    NotificationScreen, OutpostScreen, PerkBoughtScreen, RefactorScreen, RefitCopyScreen,
+    RemoveConfirmScreen, RenameScreen, RigToolScreen, RouteCargoScreen, RoutinesScreen,
+    SettlementScreen, SiphonScreen, SortieSquadScreen, SpliceRigScreen, StaffScreen,
+    TacticalAimScreen, TacticalEmulateScreen, TradeScreen, TransferScreen, WorkOrderScreen,
+    WorldMapScreen,
 };
 
 /// The data a screen holds while it is open. A mode that holds nothing is
@@ -71,6 +72,7 @@ pub enum ScreenState {
     BattlePick(BattlePickScreen),
     TacticalAim(TacticalAimScreen),
     TacticalEmulate(TacticalEmulateScreen),
+    Allocation(Box<AllocationScreen>),
 }
 
 impl ScreenState {
@@ -123,6 +125,7 @@ impl ScreenState {
             ScreenState::BattlePick(s) => Some(s.mode()),
             ScreenState::TacticalAim(_) => Some(Mode::TacticalAim),
             ScreenState::TacticalEmulate(_) => Some(Mode::TacticalEmulate),
+            ScreenState::Allocation(_) => Some(Mode::AllocateStats),
         }
     }
 }
@@ -300,6 +303,7 @@ held! {
     BattlePick(BattlePickScreen): battle_pick;
     TacticalAim(TacticalAimScreen): tactical_aim;
     TacticalEmulate(TacticalEmulateScreen): tactical_emulate;
+    Allocation(Box<AllocationScreen>): allocation;
 }
 
 held_mut! {
@@ -330,6 +334,7 @@ held_mut! {
     WorldMap(WorldMapScreen): world_map_mut;
     Ending(EndingPages): ending_mut;
     TacticalAim(TacticalAimScreen): tactical_aim_mut;
+    Allocation(Box<AllocationScreen>): allocation_mut;
 }
 
 impl App {
@@ -583,6 +588,7 @@ pub fn screen(mode: Mode) -> Screen {
         },
         Mode::AllocateStats => Screen {
             modified_arrows: true,
+            holds_state: true,
             ..MAP
         },
         Mode::CraftQuantity => Screen {

@@ -325,7 +325,7 @@ fn esc_on_the_points_screen_keeps_the_points() {
     assert_eq!(app.mode(), Mode::Playing);
     assert_eq!(stat_points(&app), banked);
     assert_eq!(attribute(&app, "parity"), parity_before);
-    assert!(app.run.as_ref().unwrap().stat_allocation.is_none());
+    assert!(app.allocation().is_none());
 }
 
 /// Unlike creation's pool, banked points are never lost by leaving, so

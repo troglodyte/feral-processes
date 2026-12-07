@@ -133,12 +133,7 @@ pub(super) fn draw_allocate_stats(
 /// The name of the program whose points these are, `None` for the player's
 /// own: the title and the footer both name it.
 fn allocation_owner(app: &App) -> Option<String> {
-    let program = match app
-        .run
-        .as_ref()
-        .and_then(|run| run.stat_allocation.as_ref())
-        .map(|a| a.purpose())
-    {
+    let program = match app.allocation().map(|a| a.allocation.purpose()) {
         Some(AllocationFor::Owned(StatOwner::Program(e))) => Some(e),
         _ => None,
     }?;
@@ -209,11 +204,7 @@ pub(super) fn allocate_stats_rows(app: &App) -> Vec<Row> {
     // What the pending spend does in a fight, after the attribute rows and
     // pinned with the footer: the screen keeps its whole attribute list in
     // view and this block costs the body no row.
-    if let Some(duel) = app
-        .run
-        .as_ref()
-        .and_then(|run| run.allocation_duel.as_ref())
-    {
+    if let Some(duel) = app.allocation().and_then(|a| a.duel.as_ref()) {
         rows.push(text_row(""));
         rows.push(text_row(duel_heading(duel)));
         rows.extend(duel_lines(duel).into_iter().map(text_row));
@@ -232,7 +223,9 @@ pub(super) fn allocate_stats_rows(app: &App) -> Vec<Row> {
 mod tests {
     use super::*;
     use crate::paint::with_painter;
-    use feral_processes_app_core::StatAllocation;
+    use feral_processes_app_core::{
+        AllocationOrigin, AllocationScreen, ScreenState, StatAllocation,
+    };
     use feral_processes_engine::{DifficultyMode, Game};
 
     #[test]
@@ -246,6 +239,18 @@ mod tests {
     fn shipped_game() -> Game {
         let assets = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
         Game::new(42, DifficultyMode::Forgiving, &assets).expect("shipped assets")
+    }
+
+    fn allocation_screen(
+        allocation: StatAllocation,
+        duel: Option<feral_processes_engine::DuelComparison>,
+    ) -> ScreenState {
+        ScreenState::Allocation(Box::new(AllocationScreen {
+            allocation,
+            spent: Default::default(),
+            duel,
+            origin: AllocationOrigin::default(),
+        }))
     }
 
     fn allocation(game: &Game, pool: u32) -> StatAllocation {
@@ -411,8 +416,7 @@ mod tests {
         let game = shipped_game();
         let mut app = shipped_app();
         app.set_game_for_test(Some(shipped_game()));
-        app.run.as_mut().unwrap().stat_allocation = Some(allocation(&game, 6));
-        app.set_mode_for_test(Mode::AllocateStats);
+        app.enter(allocation_screen(allocation(&game, 6), None));
 
         let text = |app: &App| {
             let rows = allocate_stats_rows(app);
@@ -426,11 +430,12 @@ mod tests {
         assert!(fresh.contains("Max HP 90 \u{2192} 90"), "{fresh}");
         assert!(fresh.contains("6 of 6 points left"), "{fresh}");
 
-        app.run
-            .as_mut()
-            .unwrap()
-            .allocation_spent
-            .insert("parity".into(), 2);
+        let ScreenState::Allocation(mut screen) = allocation_screen(allocation(&game, 6), None)
+        else {
+            unreachable!()
+        };
+        screen.spent.insert("parity".into(), 2);
+        app.enter(ScreenState::Allocation(screen));
         let spent = text(&app);
         assert!(spent.contains("Max HP 90 \u{2192} 102"), "{spent}");
         assert!(spent.contains("4 of 6 points left"), "{spent}");
@@ -446,15 +451,16 @@ mod tests {
         let game = shipped_game();
         let mut app = shipped_app();
         app.set_game_for_test(Some(shipped_game()));
-        app.run.as_mut().unwrap().stat_allocation = Some(allocation(&game, 999));
-        app.run.as_mut().unwrap().allocation_duel = Some(DuelComparison {
-            zone: 99,
-            hit_chance: (0.05, 0.99),
-            per_swing: (1234.9, 9999.9),
-            swings_to_win: (999, 999),
-            swings_to_down_you: (999, 999),
-        });
-        app.set_mode_for_test(Mode::AllocateStats);
+        app.enter(allocation_screen(
+            allocation(&game, 999),
+            Some(DuelComparison {
+                zone: 99,
+                hit_chance: (0.05, 0.99),
+                per_swing: (1234.9, 9999.9),
+                swings_to_win: (999, 999),
+                swings_to_down_you: (999, 999),
+            }),
+        ));
         let rows = allocate_stats_rows(&app);
         let m = ui_metrics(720.0);
         assert!(
@@ -501,8 +507,7 @@ mod tests {
         );
         let mut app = shipped_app();
         app.set_game_for_test(Some(game));
-        app.run.as_mut().unwrap().stat_allocation = Some(allocation);
-        app.set_mode_for_test(Mode::AllocateStats);
+        app.enter(allocation_screen(allocation, None));
 
         let text: Vec<String> = allocate_stats_rows(&app)
             .iter()

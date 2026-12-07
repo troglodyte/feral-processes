@@ -3,18 +3,20 @@
 //! variant is named in one place.
 
 use crate::{
-    App, BattlePickScreen, BoxScreen, BoxTool, BreedScreen, BuildProgramScreen, CaravanScreen,
-    CompanionEquipScreen, CompilingScreen, CraftQuantityScreen, DepotFilterScreen, DevelopScreen,
-    DirectionScreen, DownedScreen, EndingPages, Entity, EquipSwapScreen, EraseScreen,
-    ExtractScreen, FarmRecipeScreen, FieldRoutineScreen, FuseScreen, Game, GearCopy, GearInspect,
-    ItemActionScreen, ItemDescribeScreen, LevelUpOrigin, LevelUpScreen, MENU_SCAN_RADIUS,
-    MachineRecipeScreen, ModCopyScreen, Mode, NotificationScreen, OutpostScreen, PendingBuild,
-    PerkBoughtScreen, QuantityInput, RefactorScreen, RefitCopyScreen, RemoveConfirmScreen,
-    RenameScreen, RigToolScreen, RouteCargoScreen, RouteDestinationId, RoutinesScreen, ScreenState,
+    AllocationFor, AllocationOrigin, AllocationScreen, App, BattlePickScreen, BoxScreen, BoxTool,
+    BreedScreen, BuildProgramScreen, CaravanScreen, CompanionEquipScreen, CompilingScreen,
+    CraftQuantityScreen, DepotFilterScreen, DevelopScreen, DirectionScreen, DownedScreen,
+    EndingPages, Entity, EquipSwapScreen, EraseScreen, ExtractScreen, FarmRecipeScreen,
+    FieldRoutineScreen, FuseScreen, Game, GearCopy, GearInspect, ItemActionScreen,
+    ItemDescribeScreen, LevelUpOrigin, LevelUpScreen, MENU_SCAN_RADIUS, MachineRecipeScreen,
+    ModCopyScreen, Mode, NotificationScreen, OutpostScreen, PendingBuild, PerkBoughtScreen,
+    QuantityInput, RefactorScreen, RefitCopyScreen, RemoveConfirmScreen, RenameScreen,
+    RigToolScreen, RouteCargoScreen, RouteDestinationId, RoutinesScreen, ScreenState,
     SettlementScreen, SiphonScreen, SortieSquadScreen, SpliceRigScreen, StaffScreen,
-    TacticalAimScreen, TacticalEmulateScreen, TacticalIntent, TargetAim, TextField, TradeChoice,
-    TradeOrigin, TradeScreen, TransferScreen, WorkOrderScreen, WorldMapScreen, screen,
+    StatAllocation, TacticalAimScreen, TacticalEmulateScreen, TacticalIntent, TargetAim, TextField,
+    TradeChoice, TradeOrigin, TradeScreen, TransferScreen, WorkOrderScreen, WorldMapScreen, screen,
 };
+use feral_processes_engine::StatOwner;
 use feral_processes_engine::items::{EquipmentSlot, ItemId};
 use feral_processes_engine::notifications::Notification;
 use feral_processes_engine::views::{DepotFilterView, MachineRecipeView, RigToolView};
@@ -314,6 +316,23 @@ pub fn sample_state(mode: Mode, game: &mut Game) -> Option<ScreenState> {
             intent: TacticalIntent::Swing,
         }),
         Mode::TacticalEmulate => ScreenState::TacticalEmulate(TacticalEmulateScreen { index: 0 }),
+        Mode::AllocateStats => {
+            // The player's own banked points, whether or not any are banked:
+            // the page draws from the allocation it is handed.
+            let player = game.player_entity();
+            ScreenState::Allocation(Box::new(AllocationScreen {
+                allocation: StatAllocation::new(
+                    AllocationFor::Owned(StatOwner::Player),
+                    3,
+                    game.derived_base(player),
+                    game.attribute_db(),
+                    game.attributes_of(player),
+                ),
+                spent: Default::default(),
+                duel: None,
+                origin: AllocationOrigin::default(),
+            }))
+        }
         _ => return None,
     })
 }

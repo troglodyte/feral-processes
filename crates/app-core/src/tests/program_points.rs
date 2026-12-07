@@ -58,13 +58,7 @@ fn s_opens_the_points_screen_for_the_program() {
     assert_eq!(app.mode(), Mode::AllocateStats, "{:?}", app.status_line);
     assert_eq!(app.allocation_pool(), 3);
     assert_eq!(
-        app.run
-            .as_ref()
-            .unwrap()
-            .stat_allocation
-            .as_ref()
-            .unwrap()
-            .purpose(),
+        app.allocation().unwrap().allocation.purpose(),
         AllocationFor::Owned(StatOwner::Program(program))
     );
 }

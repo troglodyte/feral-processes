@@ -323,7 +323,7 @@ fn perk_bought_and_respec_return_to_perks_in_page_with_the_row_kept() {
 fn perk_previews_are_fresh_after_a_rail_turn() {
     let mut app = app_with_perk_points(31023, 20);
     open_via_menu(&mut app, 'p', "Perks");
-    let stale = app.perk_previews.clone();
+    let stale = app.run.as_ref().unwrap().perk_previews.clone();
     // Turn away, change the perks under the page, turn back.
     app.handle_key(GameKey::Esc);
     app.handle_key(GameKey::ShiftTab);
@@ -342,8 +342,16 @@ fn perk_previews_are_fresh_after_a_rail_turn() {
         .into_iter()
         .map(|def| game.preview_perk(def.id))
         .collect();
-    assert_eq!(app.perk_previews, fresh, "the rail turn refreshed them");
-    assert_ne!(app.perk_previews, stale, "and they moved with the purchase");
+    assert_eq!(
+        app.run.as_ref().unwrap().perk_previews,
+        fresh,
+        "the rail turn refreshed them"
+    );
+    assert_ne!(
+        app.run.as_ref().unwrap().perk_previews,
+        stale,
+        "and they moved with the purchase"
+    );
 }
 
 #[test]
@@ -364,7 +372,7 @@ fn i_reopening_on_perks_refreshes_the_previews() {
         .into_iter()
         .map(|def| game.preview_perk(def.id))
         .collect();
-    assert_eq!(app.perk_previews, fresh);
+    assert_eq!(app.run.as_ref().unwrap().perk_previews, fresh);
 }
 
 // ----- PARTY: one entry per member -----

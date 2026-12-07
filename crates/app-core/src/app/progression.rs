@@ -34,7 +34,9 @@ impl App {
             match game.buy_perk(perks[idx]) {
                 Ok(report) => {
                     self.status_line = None;
-                    self.pending_perk_report = Some(report);
+                    if let Some(run) = &mut self.run {
+                        run.pending_perk_report = Some(report);
+                    }
                     self.mode = Mode::PerkBought;
                 }
                 Err(why) => self.refuse(why),
@@ -45,7 +47,9 @@ impl App {
     /// `Enter` or `Esc` leaves the purchase page for the menu it came from.
     pub(crate) fn handle_perk_bought_key(&mut self, key: GameKey) {
         if matches!(key, GameKey::Enter | GameKey::Esc) {
-            self.pending_perk_report = None;
+            if let Some(run) = &mut self.run {
+                run.pending_perk_report = None;
+            }
             self.mode = Mode::Perks;
         }
     }
@@ -53,14 +57,12 @@ impl App {
     /// The **one** writer of `perk_previews`, run by `handle_key` on every
     /// entry to `Mode::Perks`.
     pub(crate) fn refresh_perk_previews(&mut self) {
-        let Some(game) = self.game_mut() else {
-            self.perk_previews.clear();
-            return;
-        };
-        self.perk_previews = game
+        let Some(run) = &mut self.run else { return };
+        run.perk_previews = run
+            .game
             .perk_defs()
             .into_iter()
-            .map(|def| game.preview_perk(def.id))
+            .map(|def| run.game.preview_perk(def.id))
             .collect();
     }
 

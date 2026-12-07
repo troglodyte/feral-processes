@@ -696,7 +696,11 @@ pub fn draw(app: &mut App, fx: &mut Fx, painter: &Painter, reveal: bool, shortcu
                 }),
                 watch: app.notification_watchable(),
             };
-            match &app.pending_notification {
+            match app
+                .run
+                .as_ref()
+                .and_then(|run| run.pending_notification.as_ref())
+            {
                 Some(note) => notify::draw_notification(note, painter, &m, shown),
                 // The mode is only ever entered with a subject, so this is
                 // unreachable — but a blank window would be a soft lock the
@@ -710,7 +714,11 @@ pub fn draw(app: &mut App, fx: &mut Fx, painter: &Painter, reveal: bool, shortcu
         // refusal raised underneath it.
         Mode::LevelUp => {
             draw_playing_base(app, fx, None, painter, &m, reveal);
-            match &app.pending_level_up {
+            match app
+                .run
+                .as_ref()
+                .and_then(|run| run.pending_level_up.as_ref())
+            {
                 Some(report) => level_up::draw_level_up(report, painter, &m),
                 // Only ever entered with a report, `Mode::Notification`'s
                 // own unreachable-in-practice fallback.
@@ -720,7 +728,11 @@ pub fn draw(app: &mut App, fx: &mut Fx, painter: &Painter, reveal: bool, shortcu
         // `Mode::LevelUp`'s arrangement exactly.
         Mode::PerkBought => {
             draw_playing_base(app, fx, None, painter, &m, reveal);
-            match &app.pending_perk_report {
+            match app
+                .run
+                .as_ref()
+                .and_then(|run| run.pending_perk_report.as_ref())
+            {
                 Some(report) => perk_bought::draw_perk_bought(report, painter, &m),
                 None => draw_mode_overlay(app, None, painter, &m),
             }
@@ -729,7 +741,9 @@ pub fn draw(app: &mut App, fx: &mut Fx, painter: &Painter, reveal: bool, shortcu
         // `needs_status_banner` carries a refusal.
         Mode::Ending => {
             draw_playing_base(app, fx, None, painter, &m, reveal);
-            ending::draw_ending(&app.ending_screens, app.ending_page, painter, &m);
+            if let Some(run) = &app.run {
+                ending::draw_ending(&run.ending_screens, run.ending_page, painter, &m);
+            }
         }
         Mode::Escaped => {
             draw_playing_base(app, fx, None, painter, &m, reveal);
@@ -977,12 +991,16 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
     // Cloned off `app` before `app.game` is borrowed, `command_rows`' reason,
     // and only where it is read: a preview is a few numbers per perk.
     let perk_previews = match app.mode {
-        Mode::Perks => app.perk_previews.clone(),
+        Mode::Perks => app
+            .run
+            .as_ref()
+            .map(|run| run.perk_previews.clone())
+            .unwrap_or_default(),
         _ => Vec::new(),
     };
     let graph_view = app.research_graph_view;
-    let pending_manifest = app.pending_manifest;
-    let manifest_tab = app.manifest_tab;
+    let pending_manifest = app.run.as_ref().and_then(|run| run.pending_manifest);
+    let manifest_tab = app.manifest_tab();
     let manifest_is_own = app.manifest_is_own();
     let level_up_reopenable = app.level_up_reopenable();
     let pending_field_routine = app.run.as_ref().and_then(|run| run.pending_field_routine);
@@ -1319,7 +1337,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
             selected,
         )),
         Mode::StructureManifest => Some((
-            structure_manifest::structure_rows(game, app.pending_structure_manifest)
+            structure_manifest::structure_rows(game, run.pending_structure_manifest)
                 .unwrap_or_else(|| {
                     vec![
                         text_row("That structure is gone."),
@@ -1557,13 +1575,13 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         }
         Mode::StructureManifest => structure_manifest::draw_structure_manifest(
             game,
-            app.pending_structure_manifest,
+            run.pending_structure_manifest,
             refusal,
             painter,
             m,
         ),
         Mode::CellDescribe => {
-            stack::draw_cell_describe(app.pending_description.as_deref(), refusal, painter, m)
+            stack::draw_cell_describe(run.pending_description.as_deref(), refusal, painter, m)
         }
         Mode::Settlement => draw_settlement(game, app.pending_settlement, refusal, painter, m),
         Mode::SettlementBoard => settlement_board::draw_settlement_board(
@@ -1607,7 +1625,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
             painter,
             m,
         ),
-        Mode::Dossier => draw_dossier(game, app.pending_manifest, refusal, painter, m),
+        Mode::Dossier => draw_dossier(game, run.pending_manifest, refusal, painter, m),
         Mode::EquipSwap => draw_equip_swap(
             game,
             SwapPicker {

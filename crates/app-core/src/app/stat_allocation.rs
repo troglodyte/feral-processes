@@ -253,7 +253,8 @@ impl App {
     /// Opens `Mode::AllocateStats` on `owner`'s banked points, or says why
     /// not. The one writer of `stat_allocation`.
     pub(crate) fn open_stat_allocation(&mut self, owner: StatOwner, origin: AllocationOrigin) {
-        let Some(game) = self.game() else { return };
+        let Some(run) = &mut self.run else { return };
+        let game = &run.game;
         let banked = game.stat_points_of(owner);
         if banked == 0 {
             self.refuse("No stat points to spend.");
@@ -263,7 +264,7 @@ impl App {
             StatOwner::Player => game.player_entity(),
             StatOwner::Program(program) => program,
         };
-        self.stat_allocation = Some(
+        run.stat_allocation = Some(
             StatAllocation::new(
                 AllocationFor::Owned(owner),
                 banked,
@@ -273,8 +274,8 @@ impl App {
             )
             .with_bonus(game.stat_bonus(entity)),
         );
-        self.allocation_spent.clear();
-        self.allocation_origin = origin;
+        run.allocation_spent.clear();
+        run.allocation_origin = origin;
         self.status_line = None;
         self.menu_selected = 0;
         self.refresh_allocation_duel();
@@ -284,48 +285,62 @@ impl App {
     /// The one writer of `allocation_duel`: the fight the pending spend
     /// would give, read from the engine on every change to the spend.
     fn refresh_allocation_duel(&mut self) {
+        let Some(run) = &mut self.run else { return };
         // The duel is the player against a typical foe, so only the
         // player's own spend has one to show.
         let for_player = matches!(
-            self.stat_allocation.as_ref().map(|a| a.purpose()),
+            run.stat_allocation.as_ref().map(|a| a.purpose()),
             Some(AllocationFor::Owned(StatOwner::Player))
         );
         if !for_player {
-            self.allocation_duel = None;
+            run.allocation_duel = None;
             return;
         }
-        let spend: Vec<_> = self
+        let spend: Vec<_> = run
             .allocation_spent
             .iter()
             .map(|(id, points)| (id.clone(), *points))
             .collect();
-        self.allocation_duel = self.game_mut().and_then(|g| g.preview_stat_spend(&spend));
+        run.allocation_duel = run.game.preview_stat_spend(&spend);
     }
 
     /// The Points screen's rows, for the renderer.
     pub fn allocation_rows(&self) -> Vec<CreationRow> {
-        self.stat_allocation
+        self.run
             .as_ref()
-            .map(|a| a.rows(&self.allocation_spent))
+            .and_then(|run| {
+                run.stat_allocation
+                    .as_ref()
+                    .map(|a| a.rows(&run.allocation_spent))
+            })
             .unwrap_or_default()
     }
 
     /// Points still unspent on the open Points screen.
     pub fn allocation_points_left(&self) -> u32 {
-        self.stat_allocation
-            .as_ref()
-            .map_or(0, |a| a.remaining(&self.allocation_spent))
+        self.run.as_ref().map_or(0, |run| {
+            run.stat_allocation
+                .as_ref()
+                .map_or(0, |a| a.remaining(&run.allocation_spent))
+        })
     }
 
     /// The pool on the open Points screen.
     pub fn allocation_pool(&self) -> u32 {
-        self.stat_allocation.as_ref().map_or(0, |a| a.pool())
+        self.run
+            .as_ref()
+            .and_then(|run| run.stat_allocation.as_ref())
+            .map_or(0, |a| a.pool())
     }
 
     /// `Up`/`Down` move, `Left`/`Right` (with Shift and Ctrl) spend, `Enter`
     /// commits and `Esc` leaves without spending.
     pub(crate) fn handle_allocate_stats_key(&mut self, key: GameKey) {
-        let Some(allocation) = self.stat_allocation.clone() else {
+        let Some(allocation) = self
+            .run
+            .as_ref()
+            .and_then(|run| run.stat_allocation.clone())
+        else {
             self.mode = Mode::Playing;
             return;
         };
@@ -336,8 +351,10 @@ impl App {
                 self.scroll(key, allocation.len())
             }
             _ => {
-                if let Some(f) = spend_adjustment(key) {
-                    match allocation.spend_on_row(&mut self.allocation_spent, self.menu_selected, f)
+                if let Some(f) = spend_adjustment(key)
+                    && let Some(run) = &mut self.run
+                {
+                    match allocation.spend_on_row(&mut run.allocation_spent, self.menu_selected, f)
                     {
                         Ok(()) => self.status_line = None,
                         Err(why) => self.refuse(why),
@@ -349,17 +366,17 @@ impl App {
     }
 
     fn commit_allocation(&mut self) {
-        let spend: Vec<_> = self
+        let Some(run) = &mut self.run else { return };
+        let spend: Vec<_> = run
             .allocation_spent
             .iter()
             .map(|(id, points)| (id.clone(), *points))
             .collect();
-        let Some(AllocationFor::Owned(owner)) = self.stat_allocation.as_ref().map(|a| a.purpose())
+        let Some(AllocationFor::Owned(owner)) = run.stat_allocation.as_ref().map(|a| a.purpose())
         else {
             return;
         };
-        let Some(game) = self.game_mut() else { return };
-        match game.spend_stat_points(owner, &spend) {
+        match run.game.spend_stat_points(owner, &spend) {
             Ok(()) => self.leave_allocation(true),
             Err(why) => self.refuse(format!("Cannot spend those points: {why:?}.")),
         }
@@ -369,13 +386,15 @@ impl App {
     /// from the level-up report a commit carries on to Perks while Perk
     /// Points are unspent, and `Esc` closes the whole flow to the map.
     fn leave_allocation(&mut self, committed: bool) {
-        self.stat_allocation = None;
-        self.allocation_spent.clear();
+        let Some(run) = &mut self.run else { return };
+        run.stat_allocation = None;
+        run.allocation_spent.clear();
+        let origin = run.allocation_origin;
+        let perk_points = run.game.player_status().perk_points;
         self.status_line = None;
         self.menu_selected = 0;
-        let perk_points = self.game().map_or(0, |g| g.player_status().perk_points);
         self.refresh_allocation_duel();
-        match (self.allocation_origin, committed) {
+        match (origin, committed) {
             (AllocationOrigin::Manifest { parked }, _) => {
                 self.menu_selected = parked;
                 self.mode = Mode::Manifest;

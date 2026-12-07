@@ -48,15 +48,22 @@ impl App {
     }
 
     fn keep_level_up(&mut self) {
-        if let Some(report) = self.pending_level_up.take() {
-            self.last_level_up = Some(report);
+        if let Some(run) = &mut self.run
+            && let Some(report) = run.pending_level_up.take()
+        {
+            run.last_level_up = Some(report);
         }
     }
 
     /// The end of the level-up flow, from the page itself or from the
     /// Points screen it opened.
     pub(crate) fn leave_level_up_flow(&mut self) {
-        match self.level_up_origin {
+        let origin = self
+            .run
+            .as_ref()
+            .map(|run| run.level_up_origin)
+            .unwrap_or_default();
+        match origin {
             LevelUpOrigin::Map => {
                 self.mode = Mode::Playing;
                 self.show_next_notification();
@@ -71,7 +78,11 @@ impl App {
     /// `Mode::Playing` rather than back to a page it can no longer answer
     /// for; from the sheet it goes back to the sheet.
     pub(crate) fn open_level_up_perks(&mut self) {
-        if self.level_up_origin == LevelUpOrigin::Manifest {
+        if self
+            .run
+            .as_ref()
+            .is_some_and(|run| run.level_up_origin == LevelUpOrigin::Manifest)
+        {
             self.menu_origin = Some(Mode::Manifest);
         }
         self.hub_on_rail = false;
@@ -86,7 +97,10 @@ impl App {
             return false;
         };
         let status = game.player_status();
-        self.last_level_up.is_some() && (status.stat_points > 0 || status.perk_points > 0)
+        self.run
+            .as_ref()
+            .is_some_and(|run| run.last_level_up.is_some())
+            && (status.stat_points > 0 || status.perk_points > 0)
     }
 
     /// `L` on your own Manifest: the last level-up page again, its unspent
@@ -96,14 +110,21 @@ impl App {
         if !self.level_up_reopenable() {
             return;
         }
-        let (Some(game), Some(mut report)) = (self.game(), self.last_level_up.clone()) else {
+        let (Some(game), Some(mut report)) = (
+            self.game(),
+            self.run.as_ref().and_then(|run| run.last_level_up.clone()),
+        ) else {
             return;
         };
         let status = game.player_status();
         report.stat_points_unspent = status.stat_points;
         report.perk_points_unspent = status.perk_points;
-        self.pending_level_up = Some(report);
-        self.level_up_origin = LevelUpOrigin::Manifest;
+        if let Some(run) = &mut self.run {
+            run.pending_level_up = Some(report);
+        }
+        if let Some(run) = &mut self.run {
+            run.level_up_origin = LevelUpOrigin::Manifest;
+        }
         self.status_line = None;
         self.mode = Mode::LevelUp;
     }

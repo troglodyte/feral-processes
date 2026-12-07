@@ -275,8 +275,12 @@ impl App {
         let Some(program) = game.owned_pets().get(row).map(|p| p.entity) else {
             return;
         };
-        self.pending_manifest = Some(program);
-        self.manifest_origin = ManifestOrigin::Roster;
+        if let Some(run) = &mut self.run {
+            run.pending_manifest = Some(program);
+        }
+        if let Some(run) = &mut self.run {
+            run.manifest_origin = ManifestOrigin::Roster;
+        }
         self.status_line = None;
         self.mode = Mode::Manifest;
     }

@@ -133,7 +133,12 @@ pub(super) fn draw_allocate_stats(
 /// The name of the program whose points these are, `None` for the player's
 /// own: the title and the footer both name it.
 fn allocation_owner(app: &App) -> Option<String> {
-    let program = match app.stat_allocation.as_ref().map(|a| a.purpose()) {
+    let program = match app
+        .run
+        .as_ref()
+        .and_then(|run| run.stat_allocation.as_ref())
+        .map(|a| a.purpose())
+    {
         Some(AllocationFor::Owned(StatOwner::Program(e))) => Some(e),
         _ => None,
     }?;
@@ -204,7 +209,11 @@ pub(super) fn allocate_stats_rows(app: &App) -> Vec<Row> {
     // What the pending spend does in a fight, after the attribute rows and
     // pinned with the footer: the screen keeps its whole attribute list in
     // view and this block costs the body no row.
-    if let Some(duel) = &app.allocation_duel {
+    if let Some(duel) = app
+        .run
+        .as_ref()
+        .and_then(|run| run.allocation_duel.as_ref())
+    {
         rows.push(text_row(""));
         rows.push(text_row(duel_heading(duel)));
         rows.extend(duel_lines(duel).into_iter().map(text_row));
@@ -401,7 +410,8 @@ mod tests {
     fn the_level_up_points_screen_shows_the_spend_and_the_footer() {
         let game = shipped_game();
         let mut app = shipped_app();
-        app.stat_allocation = Some(allocation(&game, 6));
+        app.set_game_for_test(Some(shipped_game()));
+        app.run.as_mut().unwrap().stat_allocation = Some(allocation(&game, 6));
         app.mode = Mode::AllocateStats;
 
         let text = |app: &App| {
@@ -416,7 +426,11 @@ mod tests {
         assert!(fresh.contains("Max HP 90 \u{2192} 90"), "{fresh}");
         assert!(fresh.contains("6 of 6 points left"), "{fresh}");
 
-        app.allocation_spent.insert("parity".into(), 2);
+        app.run
+            .as_mut()
+            .unwrap()
+            .allocation_spent
+            .insert("parity".into(), 2);
         let spent = text(&app);
         assert!(spent.contains("Max HP 90 \u{2192} 102"), "{spent}");
         assert!(spent.contains("4 of 6 points left"), "{spent}");
@@ -431,8 +445,9 @@ mod tests {
         use feral_processes_engine::DuelComparison;
         let game = shipped_game();
         let mut app = shipped_app();
-        app.stat_allocation = Some(allocation(&game, 999));
-        app.allocation_duel = Some(DuelComparison {
+        app.set_game_for_test(Some(shipped_game()));
+        app.run.as_mut().unwrap().stat_allocation = Some(allocation(&game, 999));
+        app.run.as_mut().unwrap().allocation_duel = Some(DuelComparison {
             zone: 99,
             hit_chance: (0.05, 0.99),
             per_swing: (1234.9, 9999.9),
@@ -486,7 +501,7 @@ mod tests {
         );
         let mut app = shipped_app();
         app.set_game_for_test(Some(game));
-        app.stat_allocation = Some(allocation);
+        app.run.as_mut().unwrap().stat_allocation = Some(allocation);
         app.mode = Mode::AllocateStats;
 
         let text: Vec<String> = allocate_stats_rows(&app)

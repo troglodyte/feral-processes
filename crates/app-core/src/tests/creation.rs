@@ -770,9 +770,17 @@ fn the_creation_points_step_carries_no_duel() {
     press(&mut app, GameKey::Enter);
     skip_the_look(&mut app);
     assert_eq!(app.creation_step(), CreationStep::Points);
-    assert!(app.allocation_duel.is_none());
+    assert!(
+        app.run
+            .as_ref()
+            .is_none_or(|run| run.allocation_duel.is_none())
+    );
     press(&mut app, GameKey::Right);
-    assert!(app.allocation_duel.is_none());
+    assert!(
+        app.run
+            .as_ref()
+            .is_none_or(|run| run.allocation_duel.is_none())
+    );
 }
 
 /// A spread the player made by hand must survive walking away from the step

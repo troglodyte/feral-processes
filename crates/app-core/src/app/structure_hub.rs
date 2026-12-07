@@ -272,7 +272,9 @@ impl App {
             }
             StructurePage::Hold => self.mode = Mode::PinPrisoner,
             StructurePage::Info => {
-                self.pending_structure_manifest = Some(entity);
+                if let Some(run) = &mut self.run {
+                    run.pending_structure_manifest = Some(entity);
+                }
                 self.mode = Mode::StructureManifest;
             }
         }
@@ -360,7 +362,9 @@ impl App {
         if let Some(run) = &mut self.run {
             run.pending_breed_second = None;
         }
-        self.pending_structure_manifest = None;
+        if let Some(run) = &mut self.run {
+            run.pending_structure_manifest = None;
+        }
         self.drop_routine_craft_state();
         self.drop_gear_craft_state();
         if matches!(self.pending_build, Some(PendingBuild::Rebuild { .. })) {

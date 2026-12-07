@@ -38,13 +38,14 @@ impl App {
     /// The one writer of `ending_screens`. A refusal (the engine re-checks
     /// the gate) lands on the map's status line.
     fn escape_basin(&mut self) {
-        let Some(game) = self.game_mut() else { return };
+        let Some(run) = &mut self.run else { return };
+        let game = &mut run.game;
         match game.escape_basin() {
             Ok(()) => {
-                self.ending_screens = game.ending_screens();
+                run.ending_screens = game.ending_screens();
+                run.ending_page = 0;
                 self.bank_run_score();
                 self.seal_run();
-                self.ending_page = 0;
                 self.mode = Mode::Ending;
             }
             Err(why) => {
@@ -59,21 +60,30 @@ impl App {
     pub(crate) fn handle_ending_key(&mut self, key: GameKey) {
         match key {
             GameKey::Enter | GameKey::Right => {
-                if self.ending_page + 1 < self.ending_screens.len() {
-                    self.ending_page += 1;
+                let Some(run) = &mut self.run else { return };
+                if run.ending_page + 1 < run.ending_screens.len() {
+                    run.ending_page += 1;
                 } else {
                     self.close_ending();
                 }
             }
-            GameKey::Left => self.ending_page = self.ending_page.saturating_sub(1),
+            GameKey::Left => {
+                if let Some(run) = &mut self.run {
+                    run.ending_page = run.ending_page.saturating_sub(1);
+                }
+            }
             GameKey::Esc => self.close_ending(),
             _ => {}
         }
     }
 
     fn close_ending(&mut self) {
-        self.ending_screens.clear();
-        self.ending_page = 0;
+        if let Some(run) = &mut self.run {
+            run.ending_screens.clear();
+        }
+        if let Some(run) = &mut self.run {
+            run.ending_page = 0;
+        }
         self.mode = Mode::Escaped;
     }
 

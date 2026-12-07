@@ -16,7 +16,8 @@ impl App {
             self.close_screen();
             return;
         }
-        let Some(game) = self.game_mut() else { return };
+        let Some(run) = &mut self.run else { return };
+        let game = &mut run.game;
         // Underground the four keys are read in view space and describe a
         // cell, because `Position` is pinned to the surface entrance tile
         // down there and a scan of it would report the base as lying that
@@ -30,7 +31,7 @@ impl App {
                 GameKey::Right | GameKey::Char('l') => ExamineDir::Right,
                 _ => return,
             };
-            self.pending_description = game.describe_view_direction(dir);
+            run.pending_description = game.describe_view_direction(dir);
             self.status_line = None;
             self.mode = Mode::CellDescribe;
             return;
@@ -45,13 +46,13 @@ impl App {
         let Some((dx, dy)) = dir else { return };
         match game.find_target_in_direction(dx, dy, EXAMINE_RANGE_TILES) {
             Some(InspectTarget::Creature(entity)) => {
-                self.pending_manifest = Some(entity);
-                self.manifest_origin = ManifestOrigin::Map;
+                run.pending_manifest = Some(entity);
+                run.manifest_origin = ManifestOrigin::Map;
                 self.status_line = None;
                 self.mode = Mode::Manifest;
             }
             Some(InspectTarget::Structure(entity)) => {
-                self.pending_structure_manifest = Some(entity);
+                run.pending_structure_manifest = Some(entity);
                 self.status_line = None;
                 self.mode = Mode::StructureManifest;
             }
@@ -61,7 +62,7 @@ impl App {
             // for "here is what that is", which is why this needs no mode of
             // its own.
             Some(InspectTarget::Caravan(entity)) => {
-                self.pending_description = game.caravan_blurb(entity);
+                run.pending_description = game.caravan_blurb(entity);
                 self.status_line = None;
                 self.mode = Mode::CellDescribe;
             }
@@ -71,7 +72,7 @@ impl App {
             // and no tier. What the player wants is what is still to be
             // carried to it, which is one line.
             Some(InspectTarget::BuildSite(entity)) => {
-                self.pending_description = game.build_site_blurb(entity);
+                run.pending_description = game.build_site_blurb(entity);
                 self.status_line = None;
                 self.mode = Mode::CellDescribe;
             }
@@ -107,7 +108,9 @@ impl App {
                 let described = game.describe_base_rock(dx, dy, EXAMINE_RANGE_TILES);
                 match described {
                     Some(text) => {
-                        self.pending_description = Some(text);
+                        if let Some(run) = &mut self.run {
+                            run.pending_description = Some(text);
+                        }
                         self.status_line = None;
                         self.mode = Mode::CellDescribe;
                     }
@@ -128,12 +131,17 @@ impl App {
         // `B` is uppercase because lowercase letters select rows; a sheet
         // with no row to select is no excuse to break that for the next one.
         if key == GameKey::Char('B')
-            && let Some(bay) = self.pending_structure_manifest
+            && let Some(bay) = self
+                .run
+                .as_ref()
+                .and_then(|run| run.pending_structure_manifest)
             && self
                 .game()
                 .is_some_and(|g| super::breeding::bay_has_room(g, bay))
         {
-            self.pending_structure_manifest = None;
+            if let Some(run) = &mut self.run {
+                run.pending_structure_manifest = None;
+            }
             if let Some(run) = &mut self.run {
                 run.pending_breed_bay = Some(bay);
             }
@@ -148,7 +156,9 @@ impl App {
             self.structure_verb(key);
             return;
         }
-        self.pending_structure_manifest = None;
+        if let Some(run) = &mut self.run {
+            run.pending_structure_manifest = None;
+        }
         self.close_screen();
     }
 
@@ -192,7 +202,9 @@ impl App {
     /// view, so there is nothing to page through and no origin to return to.
     /// Any key leaves, the way a plain popup does.
     pub(crate) fn handle_cell_describe_key(&mut self, _key: GameKey) {
-        self.pending_description = None;
+        if let Some(run) = &mut self.run {
+            run.pending_description = None;
+        }
         self.close_screen();
     }
 
@@ -315,8 +327,12 @@ impl App {
         let Some(&first) = self.manifest_subjects().first() else {
             return;
         };
-        self.pending_manifest = Some(first);
-        self.manifest_origin = ManifestOrigin::Menu;
+        if let Some(run) = &mut self.run {
+            run.pending_manifest = Some(first);
+        }
+        if let Some(run) = &mut self.run {
+            run.manifest_origin = ManifestOrigin::Menu;
+        }
         self.status_line = None;
         self.mode = Mode::Manifest;
     }
@@ -351,7 +367,7 @@ impl App {
             self.step_manifest_face(if key == GameKey::Right { 1 } else { -1 });
             return;
         }
-        if self.manifest_tab == ManifestTab::Stats {
+        if self.manifest_tab() == ManifestTab::Stats {
             if key == GameKey::Char('L') && self.manifest_is_own() {
                 self.reopen_level_up();
                 return;
@@ -398,12 +414,16 @@ impl App {
     }
 
     fn manifest_rail_position(&self, subjects: &[Entity]) -> Option<usize> {
-        self.pending_manifest
+        self.run
+            .as_ref()
+            .and_then(|run| run.pending_manifest)
             .and_then(|e| subjects.iter().position(|&s| s == e))
     }
 
     fn show_manifest_subject(&mut self, subject: Entity) {
-        self.pending_manifest = Some(subject);
+        if let Some(run) = &mut self.run {
+            run.pending_manifest = Some(subject);
+        }
         self.fit_manifest_tab();
     }
 
@@ -412,22 +432,23 @@ impl App {
     /// leave the Stats keys unbound, so it falls back to Stats.
     fn fit_manifest_tab(&mut self) {
         let owned = self
-            .pending_manifest
+            .pending_manifest()
             .is_some_and(|e| self.game().is_some_and(|g| g.is_owned_program(e)));
-        let has_face = match self.manifest_tab {
+        let has_face = match self.manifest_tab() {
             ManifestTab::Stats => true,
             ManifestTab::Social | ManifestTab::Talk => owned,
             ManifestTab::Score => self.manifest_is_own(),
         };
-        if !has_face {
-            self.manifest_tab = ManifestTab::Stats;
+        if !has_face && let Some(run) = &mut self.run {
+            run.manifest_tab = ManifestTab::Stats;
         }
     }
 
     /// Whether the sheet is the player's own, the one face `L` answers on.
     pub fn manifest_is_own(&self) -> bool {
-        self.game()
-            .is_some_and(|g| self.pending_manifest == Some(g.player_entity()))
+        self.game().is_some_and(|g| {
+            self.run.as_ref().and_then(|run| run.pending_manifest) == Some(g.player_entity())
+        })
     }
 
     /// Only an owned program has SOCIAL and TALK faces, and only the player a
@@ -435,8 +456,10 @@ impl App {
     /// not bound, so the tab can never be left pointing at nothing.
     fn toggle_manifest_tab(&mut self) {
         let faces = self.manifest_faces();
-        let at = faces.iter().position(|&f| f == self.manifest_tab);
-        self.manifest_tab = faces[at.map_or(0, |i| (i + 1) % faces.len())];
+        let at = faces.iter().position(|&f| f == self.manifest_tab());
+        if let Some(run) = &mut self.run {
+            run.manifest_tab = faces[at.map_or(0, |i| (i + 1) % faces.len())];
+        }
     }
 
     /// The faces the sheet has, in order: an owned program's Stats, Social
@@ -444,7 +467,7 @@ impl App {
     /// else.
     fn manifest_faces(&self) -> Vec<ManifestTab> {
         let owned = self
-            .pending_manifest
+            .pending_manifest()
             .is_some_and(|e| self.game().is_some_and(|g| g.is_owned_program(e)));
         if owned {
             vec![ManifestTab::Stats, ManifestTab::Social, ManifestTab::Talk]
@@ -463,16 +486,18 @@ impl App {
         let faces = self.manifest_faces();
         let at = faces
             .iter()
-            .position(|&f| f == self.manifest_tab)
+            .position(|&f| f == self.manifest_tab())
             .unwrap_or(0);
         let to = (at as isize + step).clamp(0, faces.len() as isize - 1);
-        self.manifest_tab = faces[to as usize];
+        if let Some(run) = &mut self.run {
+            run.manifest_tab = faces[to as usize];
+        }
     }
 
     /// The sheet's program, when it is one with points to hold and spend: a
     /// seated program. `H` and `S` are not bound on anyone else.
     fn pointed_program(&self) -> Option<(Entity, ProgramPoints)> {
-        let entity = self.pending_manifest?;
+        let entity = self.run.as_ref().and_then(|run| run.pending_manifest)?;
         match self.game()?.manifest(entity)?.subject {
             ManifestSubject::Program(p) => p.points.map(|points| (entity, points)),
             ManifestSubject::Player(_) => None,
@@ -508,11 +533,15 @@ impl App {
     /// `R` on a sheet: the whole memories page behind its MEMORIES box.
     /// Esc comes back here, so the sheet stays `pending_manifest`'s.
     fn open_manifest_memories(&mut self) {
-        let subject = self.pending_manifest.filter(|&e| {
-            self.game()
-                .and_then(|g| g.manifest(e))
-                .is_some_and(|v| v.remembers())
-        });
+        let subject = self
+            .run
+            .as_ref()
+            .and_then(|run| run.pending_manifest)
+            .filter(|&e| {
+                self.game()
+                    .and_then(|g| g.manifest(e))
+                    .is_some_and(|v| v.remembers())
+            });
         let Some(program) = subject else {
             self.refuse("Only a program you own carries memories.");
             return;
@@ -552,7 +581,7 @@ impl App {
     /// nothing at all reads as the feature being broken.
     fn start_watching(&mut self) {
         let watchable = self
-            .pending_manifest
+            .pending_manifest()
             .zip(self.game())
             .is_some_and(|(e, g)| g.watch_position(e).is_some());
         if !watchable {
@@ -564,10 +593,9 @@ impl App {
             return;
         }
         if let Some(run) = &mut self.run {
-            run.watching = self.pending_manifest;
+            run.watching = run.pending_manifest.take();
+            run.manifest_tab = ManifestTab::Stats;
         }
-        self.pending_manifest = None;
-        self.manifest_tab = ManifestTab::Stats;
         self.status_line = None;
         self.mode = Mode::Playing;
     }
@@ -600,18 +628,31 @@ impl App {
     /// snapped to the top — which is what `keeps_highlight` parks it for
     /// across the side trip.
     fn leave_manifest(&mut self) {
-        self.manifest_tab = ManifestTab::Stats;
-        match self.manifest_origin {
+        if let Some(run) = &mut self.run {
+            run.manifest_tab = ManifestTab::Stats;
+        }
+        match self
+            .run
+            .as_ref()
+            .map(|run| run.manifest_origin)
+            .unwrap_or_default()
+        {
             ManifestOrigin::Map => {
-                self.pending_manifest = None;
+                if let Some(run) = &mut self.run {
+                    run.pending_manifest = None;
+                }
                 self.mode = Mode::Playing;
             }
             ManifestOrigin::Menu => {
-                self.pending_manifest = None;
+                if let Some(run) = &mut self.run {
+                    run.pending_manifest = None;
+                }
                 self.close_screen();
             }
             ManifestOrigin::Roster => {
-                if let Some(row) = self.roster_row_of(self.pending_manifest) {
+                if let Some(row) =
+                    self.roster_row_of(self.run.as_ref().and_then(|run| run.pending_manifest))
+                {
                     self.menu_selected = row;
                 }
                 self.mode = self.roster_mode();

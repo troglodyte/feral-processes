@@ -71,6 +71,21 @@ fn dirty_the_screens(run: &mut Run) {
     run.pending_breed_bay = Some(Entity::PLACEHOLDER);
     run.pending_breed_first = Some(Entity::PLACEHOLDER);
     run.pending_breed_second = Some(Entity::PLACEHOLDER);
+    run.pending_manifest = Some(Entity::PLACEHOLDER);
+    run.manifest_tab = ManifestTab::Score;
+    run.manifest_origin = ManifestOrigin::Menu;
+    run.pending_structure_manifest = Some(Entity::PLACEHOLDER);
+    run.pending_description = Some("a description".into());
+    run.level_up_origin = LevelUpOrigin::Manifest;
+    run.allocation_origin = AllocationOrigin::Perks;
+    run.allocation_spent.insert("parity".into(), 2);
+    run.perk_previews.push(None);
+    run.ending_screens
+        .push(feral_processes_engine::story::EndingScreen {
+            title: "t".into(),
+            body: Vec::new(),
+        });
+    run.ending_page = 1;
 }
 
 fn assert_screens_start_clean(run: &Run) {
@@ -89,6 +104,23 @@ fn assert_screens_start_clean(run: &Run) {
     assert_eq!(run.pending_breed_bay, None);
     assert_eq!(run.pending_breed_first, None);
     assert_eq!(run.pending_breed_second, None);
+    assert_eq!(run.pending_manifest, None);
+    assert_eq!(run.manifest_tab, ManifestTab::default());
+    assert_eq!(run.manifest_origin, ManifestOrigin::default());
+    assert_eq!(run.pending_structure_manifest, None);
+    assert_eq!(run.pending_description, None);
+    assert!(run.pending_notification.is_none());
+    assert!(run.pending_level_up.is_none());
+    assert!(run.last_level_up.is_none());
+    assert_eq!(run.level_up_origin, LevelUpOrigin::default());
+    assert!(run.stat_allocation.is_none());
+    assert!(run.allocation_duel.is_none());
+    assert_eq!(run.allocation_origin, AllocationOrigin::default());
+    assert!(run.allocation_spent.is_empty());
+    assert!(run.perk_previews.is_empty());
+    assert!(run.pending_perk_report.is_none());
+    assert!(run.ending_screens.is_empty());
+    assert_eq!(run.ending_page, 0);
 }
 
 #[test]

@@ -148,9 +148,12 @@ fn the_manifests_rail_entry_opens_the_manifest_and_esc_returns_to_it() {
         );
         app.handle_key(into);
         assert_eq!(app.mode, Mode::Manifest, "{into:?} opens the sheet");
-        assert_eq!(app.manifest_origin, ManifestOrigin::Menu);
+        assert_eq!(
+            app.run.as_ref().unwrap().manifest_origin,
+            ManifestOrigin::Menu
+        );
         let first = app.manifest_subjects()[0];
-        assert_eq!(app.pending_manifest, Some(first));
+        assert_eq!(app.run.as_ref().unwrap().pending_manifest, Some(first));
         app.handle_key(GameKey::Esc);
         assert_eq!(app.mode, Mode::ManifestIntro);
         assert!(app.hub_on_rail);

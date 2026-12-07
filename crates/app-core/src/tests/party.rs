@@ -494,7 +494,7 @@ fn m_reads_the_highlighted_programs_manifest_and_esc_returns_to_the_roster() {
 
     assert_eq!(app.mode, Mode::Manifest);
     assert_eq!(
-        app.pending_manifest,
+        app.run.as_ref().unwrap().pending_manifest,
         Some(roster[1]),
         "the sheet is the highlighted program's, not the first row's"
     );
@@ -521,7 +521,7 @@ fn paging_the_sheet_moves_the_rosters_highlight_to_match() {
     let roster = roster(&mut app);
     open_roster(&mut app);
     app.handle_key(GameKey::Char('M'));
-    assert_eq!(app.pending_manifest, Some(roster[0]));
+    assert_eq!(app.run.as_ref().unwrap().pending_manifest, Some(roster[0]));
 
     // The subjects are the player first, then the roster — so two steps
     // forward from the first program is the second one.
@@ -532,7 +532,7 @@ fn paging_the_sheet_moves_the_rosters_highlight_to_match() {
     for _ in 0..steps {
         app.handle_key(GameKey::Right);
     }
-    assert_eq!(app.pending_manifest, Some(roster[1]));
+    assert_eq!(app.run.as_ref().unwrap().pending_manifest, Some(roster[1]));
 
     app.handle_key(GameKey::Esc);
 
@@ -556,7 +556,7 @@ fn paging_onto_the_player_leaves_the_rosters_highlight_alone() {
     app.handle_key(GameKey::Char('M'));
 
     let player = app.game_mut().unwrap().manifest_subjects()[0];
-    while app.pending_manifest != Some(player) {
+    while app.run.as_ref().unwrap().pending_manifest != Some(player) {
         app.handle_key(GameKey::Right);
     }
 
@@ -696,7 +696,10 @@ fn r_on_a_manifest_opens_its_memories_and_esc_returns_to_the_sheet() {
 
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode, Mode::Manifest, "back to the sheet it came from");
-    assert_eq!(app.pending_manifest, Some(programs[1]));
+    assert_eq!(
+        app.run.as_ref().unwrap().pending_manifest,
+        Some(programs[1])
+    );
     assert_eq!(app.pending_memory_program, None, "the subject is released");
 
     app.handle_key(GameKey::Esc);
@@ -709,8 +712,8 @@ fn r_on_a_manifest_opens_its_memories_and_esc_returns_to_the_sheet() {
 #[test]
 fn r_on_the_players_manifest_is_refused() {
     let mut app = app_with_companions_in_the_party(785, 1);
-    app.pending_manifest = Some(app.game().unwrap().player_entity());
-    app.manifest_origin = ManifestOrigin::Map;
+    app.run.as_mut().unwrap().pending_manifest = Some(app.game().unwrap().player_entity());
+    app.run.as_mut().unwrap().manifest_origin = ManifestOrigin::Map;
     app.mode = Mode::Manifest;
 
     app.handle_key(GameKey::Char('R'));

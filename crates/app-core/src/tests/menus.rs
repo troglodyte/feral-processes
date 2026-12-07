@@ -121,9 +121,12 @@ fn the_companions_page_opens_the_manifest_on_you_and_esc_backs_out() {
     let mut app = test_app(70);
     open_via_menu(&mut app, 'p', "Read a manifest");
     assert_eq!(app.mode, Mode::Manifest);
-    assert_eq!(app.manifest_origin, ManifestOrigin::Menu);
     assert_eq!(
-        app.pending_manifest,
+        app.run.as_ref().unwrap().manifest_origin,
+        ManifestOrigin::Menu
+    );
+    assert_eq!(
+        app.run.as_ref().unwrap().pending_manifest,
         Some(app.game().unwrap().player_entity()),
         "the menu row opens subject 0, which is you"
     );
@@ -143,7 +146,12 @@ fn the_manifest_menu_row_opens_on_you() {
 
     open_via_menu(&mut app, 'p', "Read a manifest");
     assert_eq!(app.mode, Mode::Manifest);
-    let subject = app.pending_manifest.expect("the row opens a subject");
+    let subject = app
+        .run
+        .as_ref()
+        .unwrap()
+        .pending_manifest
+        .expect("the row opens a subject");
     let view = app.game().unwrap().manifest(subject).unwrap();
     assert_eq!(view.name, "You", "you are always the first row");
     let ManifestSubject::Player(p) = view.subject else {
@@ -161,7 +169,10 @@ fn paging_from_the_menu_row_reaches_every_owned_program_after_you() {
     open_via_menu(&mut app, 'p', "Read a manifest");
     app.handle_key(GameKey::Right);
     assert_eq!(app.mode, Mode::Manifest);
-    assert_eq!(app.pending_manifest, Some(subjects[1]));
+    assert_eq!(
+        app.run.as_ref().unwrap().pending_manifest,
+        Some(subjects[1])
+    );
 }
 
 /// A modifier is inert outside the screens `handle_key`'s fold names.
@@ -176,17 +187,20 @@ fn a_modifier_is_stripped_outside_the_menus() {
     let mut app = app_owning_distant_programs(74, 2);
     let subjects = app.manifest_subjects();
     open_via_menu(&mut app, 'p', "Read a manifest");
-    assert_eq!(app.pending_manifest, Some(subjects[0]));
+    assert_eq!(
+        app.run.as_ref().unwrap().pending_manifest,
+        Some(subjects[0])
+    );
 
     app.handle_key(GameKey::ShiftRight);
     assert_eq!(
-        app.pending_manifest,
+        app.run.as_ref().unwrap().pending_manifest,
         Some(subjects[1]),
         "Shift+Right pages exactly as Right does"
     );
     app.handle_key(GameKey::CtrlLeft);
     assert_eq!(
-        app.pending_manifest,
+        app.run.as_ref().unwrap().pending_manifest,
         Some(subjects[0]),
         "and Ctrl+Left exactly as Left"
     );
@@ -197,21 +211,30 @@ fn left_and_right_cycle_the_owned_subjects_and_wrap_at_both_ends() {
     let mut app = app_owning_distant_programs(73, 2);
     let subjects = app.manifest_subjects();
     open_via_menu(&mut app, 'p', "Read a manifest");
-    assert_eq!(app.pending_manifest, Some(subjects[0]));
+    assert_eq!(
+        app.run.as_ref().unwrap().pending_manifest,
+        Some(subjects[0])
+    );
 
     app.handle_key(GameKey::Right);
-    assert_eq!(app.pending_manifest, Some(subjects[1]));
-    app.handle_key(GameKey::Right);
-    assert_eq!(app.pending_manifest, Some(subjects[2]));
+    assert_eq!(
+        app.run.as_ref().unwrap().pending_manifest,
+        Some(subjects[1])
+    );
     app.handle_key(GameKey::Right);
     assert_eq!(
-        app.pending_manifest,
+        app.run.as_ref().unwrap().pending_manifest,
+        Some(subjects[2])
+    );
+    app.handle_key(GameKey::Right);
+    assert_eq!(
+        app.run.as_ref().unwrap().pending_manifest,
         Some(subjects[0]),
         "past the last subject wraps to the first"
     );
     app.handle_key(GameKey::Left);
     assert_eq!(
-        app.pending_manifest,
+        app.run.as_ref().unwrap().pending_manifest,
         Some(subjects[2]),
         "before the first subject wraps to the last"
     );
@@ -224,10 +247,17 @@ fn up_and_down_page_the_subjects_as_left_and_right_do() {
     let subjects = app.manifest_subjects();
     open_via_menu(&mut app, 'p', "Read a manifest");
     app.handle_key(GameKey::Down);
-    assert_eq!(app.pending_manifest, Some(subjects[1]));
+    assert_eq!(
+        app.run.as_ref().unwrap().pending_manifest,
+        Some(subjects[1])
+    );
     app.handle_key(GameKey::Up);
     app.handle_key(GameKey::Up);
-    assert_eq!(app.pending_manifest, Some(subjects[2]), "Up wraps");
+    assert_eq!(
+        app.run.as_ref().unwrap().pending_manifest,
+        Some(subjects[2]),
+        "Up wraps"
+    );
     assert_eq!(app.mode, Mode::Manifest);
 }
 
@@ -236,10 +266,17 @@ fn a_digit_or_letter_does_not_jump_the_manifest() {
     let mut app = app_owning_distant_programs(7502, 2);
     let subjects = app.manifest_subjects();
     open_via_menu(&mut app, 'p', "Read a manifest");
-    assert_eq!(app.pending_manifest, Some(subjects[0]));
+    assert_eq!(
+        app.run.as_ref().unwrap().pending_manifest,
+        Some(subjects[0])
+    );
     for c in ('0'..='9').chain('a'..='z') {
         app.handle_key(GameKey::Char(c));
-        assert_eq!(app.pending_manifest, Some(subjects[0]), "[{c}] jumped");
+        assert_eq!(
+            app.run.as_ref().unwrap().pending_manifest,
+            Some(subjects[0]),
+            "[{c}] jumped"
+        );
         assert_eq!(app.mode, Mode::Manifest, "[{c}] left the sheet");
     }
 }
@@ -253,13 +290,19 @@ fn paging_keeps_the_face_and_falls_back_on_you() {
     open_via_menu(&mut app, 'p', "Read a manifest");
     app.handle_key(GameKey::Right);
     app.handle_key(GameKey::Tab);
-    assert_eq!(app.manifest_tab, ManifestTab::Social);
+    assert_eq!(app.run.as_ref().unwrap().manifest_tab, ManifestTab::Social);
     app.handle_key(GameKey::Right);
-    assert_eq!(app.pending_manifest, Some(subjects[2]));
-    assert_eq!(app.manifest_tab, ManifestTab::Social);
+    assert_eq!(
+        app.run.as_ref().unwrap().pending_manifest,
+        Some(subjects[2])
+    );
+    assert_eq!(app.run.as_ref().unwrap().manifest_tab, ManifestTab::Social);
     app.handle_key(GameKey::Right);
-    assert_eq!(app.pending_manifest, Some(subjects[0]));
-    assert_eq!(app.manifest_tab, ManifestTab::Stats);
+    assert_eq!(
+        app.run.as_ref().unwrap().pending_manifest,
+        Some(subjects[0])
+    );
+    assert_eq!(app.run.as_ref().unwrap().manifest_tab, ManifestTab::Stats);
 }
 
 #[test]
@@ -268,7 +311,7 @@ fn a_wild_subject_ignores_digits_letters_and_up_down() {
     let (wild, direction) = a_wild_program_and_its_direction(&mut app);
     app.handle_key(GameKey::Char('x'));
     app.handle_key(direction);
-    assert_eq!(app.pending_manifest, Some(wild));
+    assert_eq!(app.run.as_ref().unwrap().pending_manifest, Some(wild));
     for key in [
         GameKey::Char('1'),
         GameKey::Char('2'),
@@ -277,7 +320,11 @@ fn a_wild_subject_ignores_digits_letters_and_up_down() {
         GameKey::Down,
     ] {
         app.handle_key(key);
-        assert_eq!(app.pending_manifest, Some(wild), "{key:?}");
+        assert_eq!(
+            app.run.as_ref().unwrap().pending_manifest,
+            Some(wild),
+            "{key:?}"
+        );
         assert_eq!(app.mode, Mode::Manifest, "{key:?}");
     }
 }
@@ -303,10 +350,10 @@ fn cycling_does_nothing_when_the_subject_is_a_program_you_do_not_own() {
     // list, so there is nothing to cycle to.
     let (wild, _) = a_wild_program_and_its_direction(&mut app);
 
-    app.pending_manifest = Some(wild);
+    app.run.as_mut().unwrap().pending_manifest = Some(wild);
     app.mode = Mode::Manifest;
     app.handle_key(GameKey::Right);
-    assert_eq!(app.pending_manifest, Some(wild));
+    assert_eq!(app.run.as_ref().unwrap().pending_manifest, Some(wild));
     assert_eq!(app.mode, Mode::Manifest);
 }
 
@@ -322,7 +369,7 @@ fn esc_returns_to_the_menu_when_the_manifest_was_opened_from_it() {
         Mode::PartyPrograms,
         "Esc leaves for the page the manifest was opened from"
     );
-    assert_eq!(app.pending_manifest, None);
+    assert_eq!(app.run.as_ref().unwrap().pending_manifest, None);
 }
 
 /// Reached with `x` there is no list behind the sheet, so Esc goes straight
@@ -338,7 +385,7 @@ fn esc_leaves_for_the_map_when_the_manifest_was_opened_from_the_world() {
 
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode, Mode::Playing);
-    assert_eq!(app.pending_manifest, None);
+    assert_eq!(app.run.as_ref().unwrap().pending_manifest, None);
 }
 
 #[test]
@@ -351,7 +398,7 @@ fn inspecting_a_direction_still_lands_on_the_manifest() {
     app.handle_key(direction);
     assert_eq!(app.mode, Mode::Manifest);
     assert!(
-        app.pending_manifest.is_some(),
+        app.run.as_ref().unwrap().pending_manifest.is_some(),
         "the inspected program is the manifest's subject"
     );
 }
@@ -432,9 +479,15 @@ fn inspecting_toward_a_structure_opens_the_structure_sheet() {
         Mode::StructureManifest,
         "the Home is one tile east and nothing is nearer"
     );
-    assert!(app.pending_structure_manifest.is_some());
     assert!(
-        app.pending_manifest.is_none(),
+        app.run
+            .as_ref()
+            .unwrap()
+            .pending_structure_manifest
+            .is_some()
+    );
+    assert!(
+        app.run.as_ref().unwrap().pending_manifest.is_none(),
         "and it did not land on the creature manifest"
     );
 }
@@ -452,7 +505,13 @@ fn any_key_leaves_the_structure_sheet_and_forgets_its_subject() {
 
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode, Mode::Playing);
-    assert!(app.pending_structure_manifest.is_none());
+    assert!(
+        app.run
+            .as_ref()
+            .unwrap()
+            .pending_structure_manifest
+            .is_none()
+    );
 }
 
 /// The manual's index is an ordinary menu and a page is a document — the

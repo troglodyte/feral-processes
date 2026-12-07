@@ -105,23 +105,6 @@ impl App {
             dev_console_row: 0,
             hub_on_rail: true,
             pending_remove_structure: None,
-            pending_manifest: None,
-            manifest_tab: ManifestTab::default(),
-            pending_structure_manifest: None,
-            pending_description: None,
-            pending_notification: None,
-            pending_level_up: None,
-            last_level_up: None,
-            level_up_origin: LevelUpOrigin::default(),
-            stat_allocation: None,
-            allocation_duel: None,
-            perk_previews: Vec::new(),
-            pending_perk_report: None,
-            ending_screens: Vec::new(),
-            ending_page: 0,
-            allocation_spent: Default::default(),
-            allocation_origin: AllocationOrigin::default(),
-            manifest_origin: ManifestOrigin::default(),
             pointer_hover: None,
             pointer_stroke: None,
             picker_clicked: None,
@@ -546,15 +529,21 @@ impl App {
         }
         let Some(game) = self.game_mut() else { return };
         if let Some(report) = game.take_level_up_report() {
-            self.pending_level_up = Some(report);
-            self.level_up_origin = LevelUpOrigin::Map;
+            if let Some(run) = &mut self.run {
+                run.pending_level_up = Some(report);
+            }
+            if let Some(run) = &mut self.run {
+                run.level_up_origin = LevelUpOrigin::Map;
+            }
             self.mode = Mode::LevelUp;
             return;
         }
         let Some(next) = game.take_notification() else {
             return;
         };
-        self.pending_notification = Some(next);
+        if let Some(run) = &mut self.run {
+            run.pending_notification = Some(next);
+        }
         self.mode = Mode::Notification;
     }
 
@@ -581,11 +570,15 @@ impl App {
             }
             _ => return,
         }
-        self.pending_notification = None;
+        if let Some(run) = &mut self.run {
+            run.pending_notification = None;
+        }
         self.mode = Mode::Playing;
         let next = self.game_mut().and_then(|game| game.take_notification());
         if let Some(next) = next {
-            self.pending_notification = Some(next);
+            if let Some(run) = &mut self.run {
+                run.pending_notification = Some(next);
+            }
             self.mode = Mode::Notification;
         }
     }
@@ -595,7 +588,12 @@ impl App {
     /// `watch_center`'s way: the queue waits on the player, and a program can
     /// move or vanish meanwhile.
     pub fn notification_focus(&self) -> Option<(i32, i32)> {
-        let subject = self.pending_notification.as_ref()?.subject.as_ref()?;
+        let subject = self
+            .run
+            .as_ref()
+            .and_then(|run| run.pending_notification.as_ref())?
+            .subject
+            .as_ref()?;
         self.game()?.subject_position(subject)
     }
 
@@ -604,8 +602,12 @@ impl App {
     /// both the key and the hint line ask, so the hint offers `W` exactly
     /// when the key does something.
     fn notification_watch_target(&self) -> Option<Entity> {
-        let NotificationSubject::Entity(entity) =
-            *self.pending_notification.as_ref()?.subject.as_ref()?
+        let NotificationSubject::Entity(entity) = *self
+            .run
+            .as_ref()
+            .and_then(|run| run.pending_notification.as_ref())?
+            .subject
+            .as_ref()?
         else {
             return None;
         };
@@ -636,7 +638,11 @@ impl App {
     /// and unchanged; a repeating milestone's `silence_key` is the second
     /// route, `D` only.
     fn opt_out_of_notification(&mut self, is_d: bool) -> bool {
-        let Some(note) = self.pending_notification.as_ref() else {
+        let Some(note) = self
+            .run
+            .as_ref()
+            .and_then(|run| run.pending_notification.as_ref())
+        else {
             return false;
         };
         let ftue_key = note.ftue_key.clone();
@@ -709,6 +715,18 @@ impl App {
     /// Whether the party's own turns are being spent for the player.
     pub fn tactical_auto(&self) -> bool {
         self.run.as_ref().is_some_and(|run| run.tactical_auto)
+    }
+
+    /// Whose stat sheet `Mode::Manifest` is showing.
+    pub fn pending_manifest(&self) -> Option<Entity> {
+        self.run.as_ref()?.pending_manifest
+    }
+
+    /// Which face of an owned program's sheet is up.
+    pub fn manifest_tab(&self) -> ManifestTab {
+        self.run
+            .as_ref()
+            .map_or_else(ManifestTab::default, |run| run.manifest_tab)
     }
 
     /// The program the map's camera is following, if any.

@@ -169,6 +169,69 @@ pub struct Run {
     pub pending_breed_first: Option<Entity>,
     /// The second parent picked in `Mode::BreedSecond`.
     pub pending_breed_second: Option<Entity>,
+    /// Whose stat sheet `Mode::Manifest` is showing — the player, a program
+    /// you own, or the wild one `Mode::InspectDirection` just found.
+    pub pending_manifest: Option<Entity>,
+    /// Which face of an owned program's sheet is up. Reset by
+    /// `leave_manifest`; paging between programs keeps it.
+    pub manifest_tab: ManifestTab,
+    /// Which structure `Mode::StructureManifest` is showing — whatever the
+    /// inspector found in the direction you pointed. Not `pending_structure`:
+    /// that one is a structure *kind* awaiting placement in `Mode::Build`.
+    pub pending_structure_manifest: Option<Entity>,
+    /// What `Mode::CellDescribe` is showing. Held rather than re-derived per
+    /// frame because the paragraph is a function of the party's *facing* at
+    /// the moment `x` was pressed, and the popup must not change under the
+    /// player if something later moves them.
+    pub pending_description: Option<String>,
+    /// The notification on screen in `Mode::Notification`. The **one**
+    /// writer is `App::show_next_notification`; a second one is three
+    /// distinct failures inherited, `GearInspect`'s rule.
+    pub pending_notification: Option<feral_processes_engine::notifications::Notification>,
+    /// The report on screen in `Mode::LevelUp`. Written by
+    /// `App::show_next_notification`, `pending_notification`'s own rule —
+    /// and it is checked first, so a level earned in the same tick a
+    /// notification queued takes the screen before the notification does —
+    /// and by `App::reopen_level_up`, from `last_level_up`.
+    pub pending_level_up: Option<LevelUpReport>,
+    /// The latest level-up page, kept once it closes so `L` on your own
+    /// Manifest can show it again while points are left to spend. The
+    /// engine hands each report over once, so this is the only copy. Not
+    /// saved: a reload loses the page, never the points.
+    pub last_level_up: Option<LevelUpReport>,
+    /// Where `Mode::LevelUp` and the screens it opens go back to.
+    pub level_up_origin: LevelUpOrigin,
+    /// The Points screen on show in `Mode::AllocateStats`. Its **one**
+    /// writer is `App::open_stat_allocation`.
+    pub stat_allocation: Option<StatAllocation>,
+    /// What the pending spend on the Points screen would change in a fight.
+    /// The **one** writer is `App::refresh_allocation_duel`, called on open
+    /// and after every spend key; never on the creation wizard's Points
+    /// step, where it stays `None`.
+    pub allocation_duel: Option<DuelComparison>,
+    /// What one more level of each perk would change, indexed as
+    /// `Game::perk_defs`. The **one** writer is `App::refresh_perk_previews`,
+    /// run by `App::handle_key`'s hub bookkeeping on every entry to
+    /// `Mode::Perks`, so no route into the page (rail turn, `p`, a return
+    /// from a sub-screen) shows a stale list.
+    pub perk_previews: Vec<Option<PerkPreview>>,
+    /// The report on screen in `Mode::PerkBought`. Its one writer is
+    /// `handle_perks_key`.
+    pub pending_perk_report: Option<PerkReport>,
+    /// The screens on show in `Mode::Ending`, fetched once by
+    /// `App::escape_basin`, its one writer.
+    pub ending_screens: Vec<feral_processes_engine::story::EndingScreen>,
+    /// Which of `ending_screens` is showing.
+    pub ending_page: usize,
+    /// Where `Mode::AllocateStats` was opened from, and so where it returns.
+    pub allocation_origin: AllocationOrigin,
+    /// Which screen `Mode::Manifest` was opened from, and so where Esc goes
+    /// back to. See `ManifestOrigin`.
+    pub manifest_origin: ManifestOrigin,
+    /// The spend pending on `stat_allocation`, per attribute. Empty when
+    /// the screen opens; the allocation's methods take it as an argument.
+    pub allocation_spent:
+        std::collections::BTreeMap<feral_processes_engine::attributes::AttributeId, u32>,
 }
 
 impl Run {
@@ -215,6 +278,23 @@ impl Run {
             pending_breed_bay: None,
             pending_breed_first: None,
             pending_breed_second: None,
+            pending_manifest: None,
+            manifest_tab: ManifestTab::default(),
+            pending_structure_manifest: None,
+            pending_description: None,
+            pending_notification: None,
+            pending_level_up: None,
+            last_level_up: None,
+            level_up_origin: LevelUpOrigin::default(),
+            stat_allocation: None,
+            allocation_duel: None,
+            perk_previews: Vec::new(),
+            pending_perk_report: None,
+            ending_screens: Vec::new(),
+            ending_page: 0,
+            allocation_origin: AllocationOrigin::default(),
+            manifest_origin: ManifestOrigin::default(),
+            allocation_spent: Default::default(),
             game,
         }
     }

@@ -106,6 +106,7 @@ const HELD: &[Mode] = &[
     Mode::OutpostName,
     Mode::SortieSquad,
     Mode::RouteCargo,
+    Mode::WorldMap,
 ];
 
 /// Modes that open on a bare `go` and may also be handed state.
@@ -182,6 +183,7 @@ fn a_state_names_a_mode_whose_row_holds_state() {
         a_sample(Mode::OutpostName),
         a_sample(Mode::SortieSquad),
         a_sample(Mode::RouteCargo),
+        a_sample(Mode::WorldMap),
     ];
     for state in states {
         let mode = state.mode().expect("a held state names its screen");

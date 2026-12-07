@@ -74,8 +74,6 @@ fn dirty_the_screens(run: &mut Run) {
     run.ending_page = 1;
     run.build_category = Some(feral_processes_engine::structures::StructureCategory::Home);
     run.work_column = 2;
-    run.world_map_center = (7, 8);
-    run.world_map_list_focused = true;
     run.hub_last[Hub::Base.slot()] = Some((HubPageKey::Named("Breed"), Mode::Breed));
     run.site_return = Some((HubPageKey::Named("Breed"), Mode::Breed));
     run.command_return_row = Some(3);
@@ -111,8 +109,6 @@ fn assert_screens_start_clean(run: &Run) {
     assert_eq!(run.ending_page, 0);
     assert_eq!(run.build_category, None);
     assert_eq!(run.work_column, 0);
-    assert_eq!(run.world_map_center, (0, 0));
-    assert!(!run.world_map_list_focused);
     assert!(run.hub_last.iter().all(Option::is_none));
     assert_eq!(run.site_return, None);
     assert_eq!(run.command_return_row, None);

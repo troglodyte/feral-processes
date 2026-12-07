@@ -93,6 +93,7 @@ pub use app::telemetry::append_records;
 pub use app::trade::TradeScreen;
 pub use app::trade::{TradeVisible, trade_sellable, trade_visible};
 pub use app::transfer::TransferScreen;
+pub use app::world_map::WorldMapScreen;
 pub use feral_processes_engine::ProgramRole;
 pub use text_field::TextField;
 
@@ -2264,7 +2265,7 @@ modes! {
     /// closes.
     ///
     /// Opened by `g` on the surface; underground the same key opens
-    /// `FrameMap`. The pan centre is `Run::world_map_center`, because
+    /// `FrameMap`. The pan centre is `WorldMapScreen::center`, because
     /// `Mode` holds unit variants only.
     WorldMap,
     /// Every structure in the zone a program can work, and what is assigned

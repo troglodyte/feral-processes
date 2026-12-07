@@ -11,7 +11,7 @@ use crate::{
     PendingBuild, QuantityInput, RefactorScreen, RefitCopyScreen, RemoveConfirmScreen,
     RenameScreen, RigToolScreen, RouteCargoScreen, RouteDestinationId, RoutinesScreen, ScreenState,
     SettlementScreen, SiphonScreen, SortieSquadScreen, SpliceRigScreen, StaffScreen, TextField,
-    TradeChoice, TradeOrigin, TradeScreen, TransferScreen, WorkOrderScreen, screen,
+    TradeChoice, TradeOrigin, TradeScreen, TransferScreen, WorkOrderScreen, WorldMapScreen, screen,
 };
 use feral_processes_engine::items::{EquipmentSlot, ItemId};
 use feral_processes_engine::views::{DepotFilterView, MachineRecipeView, RigToolView};
@@ -229,6 +229,10 @@ pub fn sample_state(mode: Mode, game: &mut Game) -> Option<ScreenState> {
         Mode::RouteCargo => ScreenState::RouteCargo(RouteCargoScreen::new(
             RouteDestinationId::Outpost(game.outpost_marks().first()?.tile),
         )),
+        Mode::WorldMap => ScreenState::WorldMap(WorldMapScreen {
+            center: game.world_map((0, 0), 0).map_or((0, 0), |v| v.party),
+            list_focused: false,
+        }),
         Mode::Direction => ScreenState::Direction(DirectionScreen::Build {
             structure: "extractor".into(),
         }),

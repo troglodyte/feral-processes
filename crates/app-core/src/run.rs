@@ -226,12 +226,6 @@ pub struct Run {
     /// screen has a column to point at; reset to 0 whenever `BaseStaff` is
     /// entered, `menu_selected`'s own rule.
     pub work_column: usize,
-    /// The chunk at the middle of `Mode::WorldMap`'s grid. Set to the
-    /// party's chunk on opening and moved by the arrows; not saved.
-    pub world_map_center: (i32, i32),
-    /// Whether `Mode::WorldMap`'s arrows drive the place list rather than
-    /// pan the grid. Tab flips it; `open_world_map` clears it. Not saved.
-    pub world_map_list_focused: bool,
 }
 
 impl Run {
@@ -291,8 +285,6 @@ impl Run {
             command_return_row: None,
             build_category: None,
             work_column: 0,
-            world_map_center: (0, 0),
-            world_map_list_focused: false,
             game,
         }
     }

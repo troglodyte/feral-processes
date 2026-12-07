@@ -773,9 +773,7 @@ pub fn draw(app: &mut App, fx: &mut Fx, painter: &Painter, reveal: bool, shortcu
                 Some(view) => world_map::draw_world_map(
                     &view,
                     app.menu_selected,
-                    app.run
-                        .as_ref()
-                        .is_some_and(|run| run.world_map_list_focused),
+                    app.world_map_screen().is_some_and(|s| s.list_focused),
                     pointing,
                     painter,
                     &m,

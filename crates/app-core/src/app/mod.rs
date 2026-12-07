@@ -78,4 +78,4 @@ pub(crate) mod trade;
 pub mod transfer;
 pub(crate) mod travel;
 mod wall_box;
-mod world_map;
+pub mod world_map;

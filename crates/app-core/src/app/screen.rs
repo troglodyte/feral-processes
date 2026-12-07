@@ -14,6 +14,7 @@ use crate::{
     ModCopyScreen, Mode, OutpostScreen, RefactorScreen, RefitCopyScreen, RemoveConfirmScreen,
     RenameScreen, RigToolScreen, RouteCargoScreen, RoutinesScreen, SettlementScreen, SiphonScreen,
     SortieSquadScreen, SpliceRigScreen, StaffScreen, TradeScreen, TransferScreen, WorkOrderScreen,
+    WorldMapScreen,
 };
 
 /// The data a screen holds while it is open. A mode that holds nothing is
@@ -61,6 +62,7 @@ pub enum ScreenState {
     Outpost(OutpostScreen),
     SortieSquad(SortieSquadScreen),
     RouteCargo(RouteCargoScreen),
+    WorldMap(WorldMapScreen),
 }
 
 impl ScreenState {
@@ -105,6 +107,7 @@ impl ScreenState {
             ScreenState::Outpost(s) => Some(s.mode()),
             ScreenState::SortieSquad(_) => Some(Mode::SortieSquad),
             ScreenState::RouteCargo(_) => Some(Mode::RouteCargo),
+            ScreenState::WorldMap(_) => Some(Mode::WorldMap),
         }
     }
 }
@@ -274,6 +277,7 @@ held! {
     Outpost(OutpostScreen): outpost;
     SortieSquad(SortieSquadScreen): sortie_squad;
     RouteCargo(RouteCargoScreen): route_cargo;
+    WorldMap(WorldMapScreen): world_map_screen;
 }
 
 held_mut! {
@@ -301,6 +305,7 @@ held_mut! {
     Outpost(OutpostScreen): outpost_mut;
     SortieSquad(SortieSquadScreen): sortie_squad_mut;
     RouteCargo(RouteCargoScreen): route_cargo_mut;
+    WorldMap(WorldMapScreen): world_map_mut;
 }
 
 impl App {
@@ -446,8 +451,13 @@ pub fn screen(mode: Mode) -> Screen {
             holds_state: true,
             ..OWN
         },
-        Mode::FrameMap | Mode::WorldMap | Mode::SpritePicker | Mode::SpriteEditor => Screen {
+        Mode::FrameMap | Mode::SpritePicker | Mode::SpriteEditor => Screen {
             banner: true,
+            ..OWN
+        },
+        Mode::WorldMap => Screen {
+            banner: true,
+            holds_state: true,
             ..OWN
         },
         Mode::CreateCharacter => Screen {

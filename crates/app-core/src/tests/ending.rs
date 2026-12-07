@@ -87,8 +87,8 @@ fn confirming_opens_the_ending_and_sets_the_flag() {
     walk(&mut app, GameKey::Right);
     app.handle_key(GameKey::Char('y'));
     assert_eq!(app.mode(), Mode::Ending);
-    assert_eq!(app.run.as_ref().unwrap().ending_page, 0);
-    assert!(!app.run.as_ref().unwrap().ending_screens.is_empty());
+    assert_eq!(app.ending().unwrap().page, 0);
+    assert!(!app.ending().unwrap().screens.is_empty());
     assert!(story_complete(&app));
 }
 
@@ -97,25 +97,25 @@ fn the_ending_pages_forward_back_and_then_resumes_play() {
     let mut app = app_beside_the_exit(0x3FF);
     walk(&mut app, GameKey::Right);
     app.handle_key(GameKey::Char('y'));
-    let pages = app.run.as_ref().unwrap().ending_screens.len();
+    let pages = app.ending().unwrap().screens.len();
     assert!(pages > 1, "the shipped ending is several screens");
 
     app.handle_key(GameKey::Left);
     assert_eq!(
-        app.run.as_ref().unwrap().ending_page,
+        app.ending().unwrap().page,
         0,
         "cannot go before the first page"
     );
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.run.as_ref().unwrap().ending_page, 1);
+    assert_eq!(app.ending().unwrap().page, 1);
     app.handle_key(GameKey::Left);
-    assert_eq!(app.run.as_ref().unwrap().ending_page, 0);
+    assert_eq!(app.ending().unwrap().page, 0);
     for _ in 0..pages {
         assert_eq!(app.mode(), Mode::Ending);
         app.handle_key(GameKey::Enter);
     }
     assert_eq!(app.mode(), Mode::Escaped, "the score card sits before play");
-    assert!(app.run.as_ref().unwrap().ending_screens.is_empty());
+    assert!(app.ending().is_none(), "the pages go with the screen");
     app.handle_key(GameKey::Enter);
     assert!(matches!(app.mode(), Mode::Playing | Mode::Notification));
 }

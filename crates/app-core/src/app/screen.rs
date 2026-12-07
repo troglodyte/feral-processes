@@ -9,12 +9,12 @@
 use crate::{
     App, BoxScreen, BreedScreen, BuildProgramScreen, CaravanScreen, CompanionEquipScreen,
     CompilingScreen, CraftQuantityScreen, DepotFilterScreen, DevelopScreen, DirectionScreen,
-    DownedScreen, EquipSwapScreen, EraseScreen, ExtractScreen, FarmRecipeScreen,
-    FieldRoutineScreen, FuseScreen, ItemActionScreen, ItemDescribeScreen, MachineRecipeScreen,
-    ModCopyScreen, Mode, OutpostScreen, RefactorScreen, RefitCopyScreen, RemoveConfirmScreen,
-    RenameScreen, RigToolScreen, RouteCargoScreen, RoutinesScreen, SettlementScreen, SiphonScreen,
-    SortieSquadScreen, SpliceRigScreen, StaffScreen, TradeScreen, TransferScreen, WorkOrderScreen,
-    WorldMapScreen,
+    DownedScreen, EndingPages, EquipSwapScreen, EraseScreen, ExtractScreen, FarmRecipeScreen,
+    FieldRoutineScreen, FuseScreen, ItemActionScreen, ItemDescribeScreen, LevelUpScreen,
+    MachineRecipeScreen, ModCopyScreen, Mode, NotificationScreen, OutpostScreen, PerkBoughtScreen,
+    RefactorScreen, RefitCopyScreen, RemoveConfirmScreen, RenameScreen, RigToolScreen,
+    RouteCargoScreen, RoutinesScreen, SettlementScreen, SiphonScreen, SortieSquadScreen,
+    SpliceRigScreen, StaffScreen, TradeScreen, TransferScreen, WorkOrderScreen, WorldMapScreen,
 };
 
 /// The data a screen holds while it is open. A mode that holds nothing is
@@ -63,6 +63,10 @@ pub enum ScreenState {
     SortieSquad(SortieSquadScreen),
     RouteCargo(RouteCargoScreen),
     WorldMap(WorldMapScreen),
+    Notification(NotificationScreen),
+    LevelUp(LevelUpScreen),
+    PerkBought(PerkBoughtScreen),
+    Ending(EndingPages),
 }
 
 impl ScreenState {
@@ -108,6 +112,10 @@ impl ScreenState {
             ScreenState::SortieSquad(_) => Some(Mode::SortieSquad),
             ScreenState::RouteCargo(_) => Some(Mode::RouteCargo),
             ScreenState::WorldMap(_) => Some(Mode::WorldMap),
+            ScreenState::Notification(_) => Some(Mode::Notification),
+            ScreenState::LevelUp(_) => Some(Mode::LevelUp),
+            ScreenState::PerkBought(_) => Some(Mode::PerkBought),
+            ScreenState::Ending(_) => Some(Mode::Ending),
         }
     }
 }
@@ -278,6 +286,10 @@ held! {
     SortieSquad(SortieSquadScreen): sortie_squad;
     RouteCargo(RouteCargoScreen): route_cargo;
     WorldMap(WorldMapScreen): world_map_screen;
+    Notification(NotificationScreen): notification;
+    LevelUp(LevelUpScreen): level_up;
+    PerkBought(PerkBoughtScreen): perk_bought;
+    Ending(EndingPages): ending;
 }
 
 held_mut! {
@@ -306,6 +318,7 @@ held_mut! {
     SortieSquad(SortieSquadScreen): sortie_squad_mut;
     RouteCargo(RouteCargoScreen): route_cargo_mut;
     WorldMap(WorldMapScreen): world_map_mut;
+    Ending(EndingPages): ending_mut;
 }
 
 impl App {
@@ -491,13 +504,13 @@ pub fn screen(mode: Mode) -> Screen {
             under: Under::ArenaBuilder,
             ..OWN
         },
-        Mode::TacticalBattle
-        | Mode::TacticalAim
-        | Mode::Notification
-        | Mode::LevelUp
-        | Mode::PerkBought
-        | Mode::Ending => Screen {
+        Mode::TacticalBattle | Mode::TacticalAim => Screen {
             banner: true,
+            ..MAP
+        },
+        Mode::Notification | Mode::LevelUp | Mode::PerkBought | Mode::Ending => Screen {
+            banner: true,
+            holds_state: true,
             ..MAP
         },
         Mode::DevItemPicker

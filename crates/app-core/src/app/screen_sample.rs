@@ -5,16 +5,19 @@
 use crate::{
     App, BoxScreen, BoxTool, BreedScreen, BuildProgramScreen, CaravanScreen, CompanionEquipScreen,
     CompilingScreen, CraftQuantityScreen, DepotFilterScreen, DevelopScreen, DirectionScreen,
-    DownedScreen, Entity, EquipSwapScreen, EraseScreen, ExtractScreen, FarmRecipeScreen,
-    FieldRoutineScreen, FuseScreen, Game, GearCopy, GearInspect, ItemActionScreen,
-    ItemDescribeScreen, MENU_SCAN_RADIUS, MachineRecipeScreen, ModCopyScreen, Mode, OutpostScreen,
-    PendingBuild, QuantityInput, RefactorScreen, RefitCopyScreen, RemoveConfirmScreen,
+    DownedScreen, EndingPages, Entity, EquipSwapScreen, EraseScreen, ExtractScreen,
+    FarmRecipeScreen, FieldRoutineScreen, FuseScreen, Game, GearCopy, GearInspect,
+    ItemActionScreen, ItemDescribeScreen, LevelUpOrigin, LevelUpScreen, MENU_SCAN_RADIUS,
+    MachineRecipeScreen, ModCopyScreen, Mode, NotificationScreen, OutpostScreen, PendingBuild,
+    PerkBoughtScreen, QuantityInput, RefactorScreen, RefitCopyScreen, RemoveConfirmScreen,
     RenameScreen, RigToolScreen, RouteCargoScreen, RouteDestinationId, RoutinesScreen, ScreenState,
     SettlementScreen, SiphonScreen, SortieSquadScreen, SpliceRigScreen, StaffScreen, TextField,
     TradeChoice, TradeOrigin, TradeScreen, TransferScreen, WorkOrderScreen, WorldMapScreen, screen,
 };
 use feral_processes_engine::items::{EquipmentSlot, ItemId};
+use feral_processes_engine::notifications::Notification;
 use feral_processes_engine::views::{DepotFilterView, MachineRecipeView, RigToolView};
+use feral_processes_engine::views::{DuelComparison, LevelUpReport, PerkPreview, PerkReport};
 
 /// The state a screen that holds data opens with, drawn from `game`.
 /// Entities are `PLACEHOLDER`s where a painter reads only the view, and real
@@ -260,8 +263,60 @@ pub fn sample_state(mode: Mode, game: &mut Game) -> Option<ScreenState> {
             },
             origin: None,
         }),
+        Mode::Notification => ScreenState::Notification(NotificationScreen {
+            note: Notification {
+                title: "A notice".into(),
+                body: "Something happened.".into(),
+                sprite: None,
+                glyph: '!',
+                color: feral_processes_engine::components::GlyphColor::Yellow,
+                category: None,
+                detail: None,
+                ftue_key: None,
+                subject: None,
+                silence_key: None,
+            },
+        }),
+        Mode::LevelUp => ScreenState::LevelUp(LevelUpScreen {
+            report: LevelUpReport {
+                from_level: 1,
+                to_level: 2,
+                stats: Vec::new(),
+                duel: sample_duel(),
+                perk_points_gained: 1,
+                perk_points_unspent: 1,
+                stat_points_gained: 1,
+                stat_points_unspent: 1,
+            },
+            origin: LevelUpOrigin::Map,
+        }),
+        Mode::PerkBought => ScreenState::PerkBought(PerkBoughtScreen {
+            report: PerkReport {
+                name: "A perk".into(),
+                level: 1,
+                description: "It helps.".into(),
+                preview: PerkPreview {
+                    stats: Vec::new(),
+                    duel: sample_duel(),
+                },
+            },
+        }),
+        Mode::Ending => ScreenState::Ending(EndingPages {
+            screens: game.ending_screens(),
+            page: 0,
+        }),
         _ => return None,
     })
+}
+
+fn sample_duel() -> DuelComparison {
+    DuelComparison {
+        zone: 1,
+        hit_chance: (0.5, 0.6),
+        per_swing: (4.0, 5.0),
+        swings_to_win: (4, 3),
+        swings_to_down_you: (6, 7),
+    }
 }
 
 impl App {

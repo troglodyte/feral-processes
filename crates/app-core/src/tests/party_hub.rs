@@ -284,7 +284,7 @@ fn routine_install_and_extract_return_to_routines_in_page() {
 #[test]
 fn level_up_p_lands_on_perks_in_page() {
     let mut app = app_with_perk_points(31020, 1);
-    app.set_mode_for_test(Mode::LevelUp);
+    app.open_for_test(Mode::LevelUp);
     app.handle_key(GameKey::Char('P'));
     assert_in_page(&app, Mode::Perks);
 }

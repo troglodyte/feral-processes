@@ -302,11 +302,8 @@ fn a_new_run_opens_on_the_first_missions_briefing() {
         "the briefing takes the screen"
     );
     let shown = app
-        .run
-        .as_ref()
-        .unwrap()
-        .pending_notification
-        .clone()
+        .notification()
+        .map(|s| s.note.clone())
         .expect("a notice is on screen");
     assert_eq!(shown.title, mission.name, "titled for the mission");
     assert!(

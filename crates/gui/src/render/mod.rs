@@ -651,6 +651,7 @@ pub fn draw(app: &mut App, fx: &mut Fx, painter: &Painter, reveal: bool, shortcu
         // — `Screen::banner` names it, so a refusal raised underneath
         // still reaches the strip along the bottom.
         Mode::Notification => {
+            let notice = app.notification().cloned();
             let layout = draw_playing_base(app, fx, None, painter, &m, reveal);
             let shown = notify::Shown {
                 dock: fx.notice_dock(),
@@ -660,16 +661,8 @@ pub fn draw(app: &mut App, fx: &mut Fx, painter: &Painter, reveal: bool, shortcu
                 }),
                 watch: app.notification_watchable(),
             };
-            match app
-                .run
-                .as_ref()
-                .and_then(|run| run.pending_notification.as_ref())
-            {
-                Some(note) => notify::draw_notification(note, painter, &m, shown),
-                // The mode is only ever entered with a subject, so this is
-                // unreachable — but a blank window would be a soft lock the
-                // player cannot read their way out of, and the map is not.
-                None => draw_mode_overlay(app, None, painter, &m),
+            if let Some(screen) = &notice {
+                notify::draw_notification(&screen.note, painter, &m, shown);
             }
         }
         // `Mode::Notification`'s own arrangement, one vendor over: drawn
@@ -678,35 +671,23 @@ pub fn draw(app: &mut App, fx: &mut Fx, painter: &Painter, reveal: bool, shortcu
         // refusal raised underneath it.
         Mode::LevelUp => {
             draw_playing_base(app, fx, None, painter, &m, reveal);
-            match app
-                .run
-                .as_ref()
-                .and_then(|run| run.pending_level_up.as_ref())
-            {
-                Some(report) => level_up::draw_level_up(report, painter, &m),
-                // Only ever entered with a report, `Mode::Notification`'s
-                // own unreachable-in-practice fallback.
-                None => draw_mode_overlay(app, None, painter, &m),
+            if let Some(screen) = app.level_up() {
+                level_up::draw_level_up(&screen.report, painter, &m);
             }
         }
         // `Mode::LevelUp`'s arrangement exactly.
         Mode::PerkBought => {
             draw_playing_base(app, fx, None, painter, &m, reveal);
-            match app
-                .run
-                .as_ref()
-                .and_then(|run| run.pending_perk_report.as_ref())
-            {
-                Some(report) => perk_bought::draw_perk_bought(report, painter, &m),
-                None => draw_mode_overlay(app, None, painter, &m),
+            if let Some(screen) = app.perk_bought() {
+                perk_bought::draw_perk_bought(&screen.report, painter, &m);
             }
         }
         // `Mode::PerkBought`'s arrangement: over the map, no popup, and
         // `Screen::banner` carries a refusal.
         Mode::Ending => {
             draw_playing_base(app, fx, None, painter, &m, reveal);
-            if let Some(run) = &app.run {
-                ending::draw_ending(&run.ending_screens, run.ending_page, painter, &m);
+            if let Some(pages) = app.ending() {
+                ending::draw_ending(&pages.screens, pages.page, painter, &m);
             }
         }
         Mode::Escaped => {

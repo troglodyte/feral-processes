@@ -104,7 +104,7 @@ fn every_route_into_the_perks_menu_fills_the_previews() {
 
     // The level-up page's `P`.
     let mut app = app_holding_points(9604, 0, 1);
-    app.set_mode_for_test(Mode::LevelUp);
+    app.open_for_test(Mode::LevelUp);
     app.handle_key(GameKey::Char('P'));
     assert_previews_filled(&app, "level-up P");
 
@@ -144,11 +144,8 @@ fn a_perk_key_opens_the_purchase_page_and_enter_returns_with_the_highlight() {
     app.handle_key(GameKey::Enter);
     assert_eq!(app.mode(), Mode::PerkBought, "{:?}", app.status_line);
     let report = app
-        .run
-        .as_ref()
-        .unwrap()
-        .pending_perk_report
-        .clone()
+        .perk_bought()
+        .map(|s| s.report.clone())
         .expect("a report");
     assert_eq!(report.level, 1);
     assert_eq!(app.menu_selected, 2, "the highlight rides through the page");
@@ -156,7 +153,7 @@ fn a_perk_key_opens_the_purchase_page_and_enter_returns_with_the_highlight() {
     app.handle_key(GameKey::Enter);
     assert_eq!(app.mode(), Mode::Perks);
     assert_eq!(app.menu_selected, 2);
-    assert!(app.run.as_ref().unwrap().pending_perk_report.is_none());
+    assert!(app.perk_bought().is_none());
 
     app.handle_key(GameKey::Enter);
     assert_eq!(app.mode(), Mode::PerkBought);
@@ -171,6 +168,6 @@ fn a_refused_buy_stays_on_the_menu() {
     open_via_menu(&mut app, 'p', "Perks");
     pick_row(&mut app, 0);
     assert_eq!(app.mode(), Mode::Perks);
-    assert!(app.run.as_ref().unwrap().pending_perk_report.is_none());
+    assert!(app.perk_bought().is_none());
     assert!(app.status_line.is_some(), "the refusal must say why");
 }

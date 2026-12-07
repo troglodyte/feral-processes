@@ -113,11 +113,8 @@ fn levelling_in_a_fight_then_leaving_results_opens_the_page() {
 
     assert_eq!(app.mode(), Mode::LevelUp, "{:?}", app.status_line);
     let report = app
-        .run
-        .as_ref()
-        .unwrap()
-        .pending_level_up
-        .as_ref()
+        .level_up()
+        .map(|s| &s.report)
         .expect("the page is open with nothing to show");
     assert_eq!(report.from_level, starting_level);
     assert!(report.to_level > starting_level);
@@ -136,13 +133,13 @@ fn a_queued_notification_waits_behind_the_page_and_shows_on_esc() {
         Mode::LevelUp,
         "the level-up page takes the screen ahead of the queue"
     );
-    assert!(app.run.as_ref().unwrap().pending_notification.is_none());
+    assert!(app.notification().is_none());
 
     app.handle_key(GameKey::Esc);
 
     assert_eq!(app.mode(), Mode::Notification, "{:?}", app.status_line);
-    assert!(app.run.as_ref().unwrap().pending_notification.is_some());
-    assert!(app.run.as_ref().unwrap().pending_level_up.is_none());
+    assert!(app.notification().is_some());
+    assert!(app.level_up().is_none());
 }
 
 /// The spec's third test, plus correction 9: `P` opens `Mode::Perks`, and
@@ -157,7 +154,7 @@ fn p_opens_perks_and_esc_from_there_returns_to_playing() {
 
     app.handle_key(GameKey::Char('P'));
     assert_eq!(app.mode(), Mode::Perks);
-    assert!(app.run.as_ref().unwrap().pending_level_up.is_none());
+    assert!(app.level_up().is_none());
     assert!(!app.hub_on_rail, "opened in the page, as D opens Downed");
 
     app.handle_key(GameKey::Esc);
@@ -177,7 +174,7 @@ fn a_lowercase_p_does_nothing() {
     app.handle_key(GameKey::Char('p'));
 
     assert_eq!(app.mode(), Mode::LevelUp);
-    assert!(app.run.as_ref().unwrap().pending_level_up.is_some());
+    assert!(app.level_up().is_some());
 }
 
 /// An arena session never opens the page, because a staged fight cannot
@@ -243,7 +240,7 @@ fn an_arena_session_never_opens_the_page() {
         Mode::LevelUp,
         "an arena session must never open the page"
     );
-    assert!(app.run.as_ref().unwrap().pending_level_up.is_none());
+    assert!(app.level_up().is_none());
     assert!(
         app.game_mut().unwrap().take_level_up_report().is_none(),
         "a staged fight must not level the player"
@@ -286,7 +283,7 @@ fn the_flow_runs_level_up_then_points_then_perks_then_playing() {
 
     app.handle_key(GameKey::Enter);
     assert_eq!(app.mode(), Mode::AllocateStats, "{:?}", app.status_line);
-    assert!(app.run.as_ref().unwrap().pending_level_up.is_none());
+    assert!(app.level_up().is_none());
     assert_eq!(app.allocation_points_left(), banked);
 
     app.menu_selected = allocation_row(&app, "parity");
@@ -500,14 +497,7 @@ fn set_banked_points(app: &mut App, stat: u32, perk: u32) {
 fn l_on_your_manifest_reopens_a_page_closed_unspent() {
     let mut app = app_about_to_level(9520);
     win_it_and_leave_results(&mut app);
-    let to_level = app
-        .run
-        .as_ref()
-        .unwrap()
-        .pending_level_up
-        .as_ref()
-        .unwrap()
-        .to_level;
+    let to_level = app.level_up().map(|s| &s.report).unwrap().to_level;
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode(), Mode::Playing);
 
@@ -517,13 +507,7 @@ fn l_on_your_manifest_reopens_a_page_closed_unspent() {
 
     assert_eq!(app.mode(), Mode::LevelUp, "{:?}", app.status_line);
     assert_eq!(
-        app.run
-            .as_ref()
-            .unwrap()
-            .pending_level_up
-            .as_ref()
-            .unwrap()
-            .to_level,
+        app.level_up().map(|s| &s.report).unwrap().to_level,
         to_level
     );
 
@@ -557,7 +541,7 @@ fn spending_from_a_reopened_page_returns_to_the_sheet_with_fresh_counts() {
 
     app.handle_key(GameKey::Char('L'));
     assert_eq!(app.mode(), Mode::LevelUp, "{:?}", app.status_line);
-    let report = app.run.as_ref().unwrap().pending_level_up.as_ref().unwrap();
+    let report = app.level_up().map(|s| &s.report).unwrap();
     assert_eq!(report.stat_points_unspent, 0);
     assert!(report.perk_points_unspent > 0);
 }
@@ -593,7 +577,7 @@ fn l_does_nothing_once_nothing_is_left_to_spend() {
     app.handle_key(GameKey::Char('L'));
 
     assert_eq!(app.mode(), Mode::Manifest);
-    assert!(app.run.as_ref().unwrap().pending_level_up.is_none());
+    assert!(app.level_up().is_none());
 }
 
 /// Before any level there is no page to reopen.

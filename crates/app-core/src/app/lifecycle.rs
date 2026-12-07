@@ -463,20 +463,16 @@ impl App {
         }
         let Some(game) = self.game_mut() else { return };
         if let Some(report) = game.take_level_up_report() {
-            if let Some(run) = &mut self.run {
-                run.pending_level_up = Some(report);
-                run.level_up_origin = LevelUpOrigin::Map;
-            }
-            self.go(Mode::LevelUp);
+            self.enter(ScreenState::LevelUp(LevelUpScreen {
+                report,
+                origin: LevelUpOrigin::Map,
+            }));
             return;
         }
-        let Some(next) = game.take_notification() else {
+        let Some(note) = game.take_notification() else {
             return;
         };
-        if let Some(run) = &mut self.run {
-            run.pending_notification = Some(next);
-        }
-        self.go(Mode::Notification);
+        self.enter(ScreenState::Notification(NotificationScreen { note }));
     }
 
     /// Only Esc or Enter dismisses — any key used to, and an incidental
@@ -502,16 +498,10 @@ impl App {
             }
             _ => return,
         }
-        if let Some(run) = &mut self.run {
-            run.pending_notification = None;
-        }
         self.go(Mode::Playing);
         let next = self.game_mut().and_then(|game| game.take_notification());
-        if let Some(next) = next {
-            if let Some(run) = &mut self.run {
-                run.pending_notification = Some(next);
-            }
-            self.go(Mode::Notification);
+        if let Some(note) = next {
+            self.enter(ScreenState::Notification(NotificationScreen { note }));
         }
     }
 
@@ -520,12 +510,7 @@ impl App {
     /// `watch_center`'s way: the queue waits on the player, and a program can
     /// move or vanish meanwhile.
     pub fn notification_focus(&self) -> Option<(i32, i32)> {
-        let subject = self
-            .run
-            .as_ref()
-            .and_then(|run| run.pending_notification.as_ref())?
-            .subject
-            .as_ref()?;
+        let subject = self.place.notification()?.note.subject.as_ref()?;
         self.game()?.subject_position(subject)
     }
 
@@ -534,12 +519,8 @@ impl App {
     /// both the key and the hint line ask, so the hint offers `W` exactly
     /// when the key does something.
     fn notification_watch_target(&self) -> Option<Entity> {
-        let NotificationSubject::Entity(entity) = *self
-            .run
-            .as_ref()
-            .and_then(|run| run.pending_notification.as_ref())?
-            .subject
-            .as_ref()?
+        let NotificationSubject::Entity(entity) =
+            *self.place.notification()?.note.subject.as_ref()?
         else {
             return None;
         };
@@ -570,11 +551,7 @@ impl App {
     /// and unchanged; a repeating milestone's `silence_key` is the second
     /// route, `D` only.
     fn opt_out_of_notification(&mut self, is_d: bool) -> bool {
-        let Some(note) = self
-            .run
-            .as_ref()
-            .and_then(|run| run.pending_notification.as_ref())
-        else {
+        let Some(NotificationScreen { note }) = self.place.notification() else {
             return false;
         };
         let ftue_key = note.ftue_key.clone();

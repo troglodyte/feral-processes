@@ -25,7 +25,7 @@ use feral_processes_engine::components::Attributes;
 use feral_processes_engine::progression::{DerivedBase, DerivedStats, StatBonus, derive};
 use feral_processes_engine::tuning::CREATION_COST_PER_ATTRIBUTE_POINT;
 
-use crate::{App, CreationRow, GameKey, Mode};
+use crate::{App, CreationRow, GameKey, LevelUpOrigin, Mode};
 
 /// What the points are for, which decides their price and whether the
 /// screen may be left with some unspent.
@@ -234,12 +234,12 @@ impl StatAllocation {
 }
 
 /// Which screen opened `Mode::AllocateStats`.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AllocationOrigin {
-    /// The level-up report: committing goes on to Perks if any Perk Points
-    /// are unspent, and back to the map otherwise.
-    #[default]
-    LevelUp,
+    /// The level-up report, which was itself opened from the map or from the
+    /// sheet: committing goes on to Perks if any Perk Points are unspent,
+    /// and ends the flow there otherwise.
+    LevelUp(LevelUpOrigin),
     /// The Perks screen (`S`): both keys go back to it.
     Perks,
     /// A program's Manifest (`S` on its Stats tab): both keys go back to the
@@ -247,6 +247,12 @@ pub enum AllocationOrigin {
     /// roster row the sheet was holding in `menu_selected`, which the
     /// screen's own cursor borrows meanwhile.
     Manifest { parked: usize },
+}
+
+impl Default for AllocationOrigin {
+    fn default() -> Self {
+        AllocationOrigin::LevelUp(LevelUpOrigin::default())
+    }
 }
 
 impl App {
@@ -400,8 +406,10 @@ impl App {
                 self.go(Mode::Manifest);
             }
             (AllocationOrigin::Perks, _) => self.go(Mode::Perks),
-            (AllocationOrigin::LevelUp, true) if perk_points > 0 => self.open_level_up_perks(),
-            (AllocationOrigin::LevelUp, _) => self.leave_level_up_flow(),
+            (AllocationOrigin::LevelUp(origin), true) if perk_points > 0 => {
+                self.open_level_up_perks(origin)
+            }
+            (AllocationOrigin::LevelUp(origin), _) => self.leave_level_up_flow(origin),
         }
     }
 }

@@ -33,6 +33,7 @@ pub use app::dev_console::{DEV_CONSOLE_KEY, DEV_CONSOLE_TICKS, DevAction, DevCon
 pub use app::dev_item_picker::dev_item_visible;
 pub use app::direction::DirectionScreen;
 pub use app::dispatch::{RouteCargoBasket, RouteCargoScreen, SortieSquadRow, SortieSquadScreen};
+pub use app::ending::EndingPages;
 pub use app::excavate::{BoxScreen, BoxTool, BrushRow, CropRow, FarmRecipeScreen};
 pub use app::extraction::DownedScreen;
 pub use app::field::FieldRoutineScreen;
@@ -55,14 +56,16 @@ pub use app::inventory_hub::{
 pub use app::item_describe::ItemDescribeScreen;
 /// One name rather than `pub mod app`: `train` needs the JSONL writer and
 /// nothing else of app-core's internals.
-pub use app::level_up::LevelUpOrigin;
+pub use app::level_up::{LevelUpOrigin, LevelUpScreen};
 pub use app::list_filter::filter_matches;
 pub use app::machine_recipe::MachineRecipeScreen;
 pub use app::map_keybar::{KeyGroup, MapLocale, locale_keybar};
 pub use app::mod_copy::ModCopyScreen;
+pub use app::notification::NotificationScreen;
 pub use app::outposts::{OutpostPostRow, OutpostScreen};
 pub use app::party_screens::{CompanionEquipScreen, DevelopScreen, RefactorScreen, RenameScreen};
 pub use app::pointer::{Direction, PointerEvent, PointerHit, Region};
+pub use app::progression::PerkBoughtScreen;
 pub use app::quantity::QuantityInput;
 pub use app::reach_circles::{ReachCircle, ReachCircleStyle, ReachKind};
 pub use app::refit_copy::RefitCopyScreen;
@@ -2399,7 +2402,7 @@ modes! {
     HelpPage,
     /// A notification, taking the whole window until Esc dismisses it.
     ///
-    /// `Run::pending_notification` is the subject, and `after_tick` is the
+    /// `NotificationScreen` is the subject, and `after_tick` is the
     /// only thing that sets this mode — **only from `Mode::Playing`**, which
     /// is the whole of what makes a queued notification safe. A fight, any
     /// picker, text entry and the excavation plan are all untouched;
@@ -2413,7 +2416,7 @@ modes! {
     /// burst arrives one at a time rather than being collapsed or dropped.
     Notification,
     /// The level-up summary, shown once a level lands and the player is
-    /// back on the map — see `Run::pending_level_up` and correction 8 of
+    /// back on the map — see `LevelUpScreen` and correction 8 of
     /// `docs/superpowers/plans/2026-09-24-level-up-summary.md` (deleted;
     /// `git show c272adee:<path>` reads it).
     ///
@@ -2430,7 +2433,7 @@ modes! {
     /// answer "what do I do with what I just earned."
     LevelUp,
     /// The page a perk purchase opens: what the level bought and what it
-    /// moved, from `Run::pending_perk_report`. `Enter` or `Esc` returns to
+    /// moved, from `PerkBoughtScreen`. `Enter` or `Esc` returns to
     /// `Mode::Perks` with the highlight kept, so buying several levels is
     /// key, page, key.
     PerkBought,
@@ -2459,8 +2462,8 @@ modes! {
     /// leave the Phase-Manifold Basin? `y` calls `Game::escape_basin` and
     /// opens `Mode::Ending`; `n` or Esc stays. Nothing has happened yet.
     BasinExitConfirm,
-    /// The ending text, paged through: `Run::ending_screens` is the subject
-    /// and `Run::ending_page` the cursor (`Mode` is `Copy` with unit
+    /// The ending text, paged through: `EndingPages` is the subject
+    /// and its `page` the cursor (`Mode` is `Copy` with unit
     /// variants, so neither can ride the variant). Enter or Right turns the
     /// page, Left goes back, and past the last page (or Esc) play resumes.
     /// The escape has already happened by the time this opens.

@@ -5,6 +5,12 @@ use crate::*;
 use feral_processes_engine::StatOwner;
 use feral_processes_engine::{GraphDir, ResearchState, ResearchTree};
 
+/// `Mode::PerkBought`: what the purchase just bought and moved.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PerkBoughtScreen {
+    pub report: PerkReport,
+}
+
 impl App {
     /// Unlocks the highlighted perk; stays open so multiple can be
     /// unlocked in one visit if there are enough Perk Points.
@@ -34,10 +40,7 @@ impl App {
             match game.buy_perk(perks[idx]) {
                 Ok(report) => {
                     self.status_line = None;
-                    if let Some(run) = &mut self.run {
-                        run.pending_perk_report = Some(report);
-                    }
-                    self.go(Mode::PerkBought);
+                    self.enter(ScreenState::PerkBought(PerkBoughtScreen { report }));
                 }
                 Err(why) => self.refuse(why),
             }
@@ -47,9 +50,6 @@ impl App {
     /// `Enter` or `Esc` leaves the purchase page for the menu it came from.
     pub(crate) fn handle_perk_bought_key(&mut self, key: GameKey) {
         if matches!(key, GameKey::Enter | GameKey::Esc) {
-            if let Some(run) = &mut self.run {
-                run.pending_perk_report = None;
-            }
             self.go(Mode::Perks);
         }
     }

@@ -37,7 +37,7 @@ fn a_notification_waits_for_the_map_and_is_not_dropped() {
         Mode::Notification,
         "back on the map, the waiting notification takes the screen"
     );
-    assert!(app.run.as_ref().unwrap().pending_notification.is_some());
+    assert!(app.notification().is_some());
 }
 
 /// Esc dismisses, and the queue drains one at a time rather than the
@@ -56,30 +56,21 @@ fn esc_dismisses_one_and_the_last_returns_to_the_map() {
     app.handle_key(GameKey::Char('.'));
     assert_eq!(app.mode(), Mode::Notification);
     let first = app
-        .run
-        .as_ref()
-        .unwrap()
-        .pending_notification
-        .clone()
+        .notification()
+        .map(|s| s.note.clone())
         .expect("one on screen");
 
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode(), Mode::Notification, "the second one follows");
     let second = app
-        .run
-        .as_ref()
-        .unwrap()
-        .pending_notification
-        .clone()
+        .notification()
+        .map(|s| s.note.clone())
         .expect("two queued");
     assert_ne!(first.title, second.title, "not the same one twice");
 
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode(), Mode::Playing);
-    assert!(
-        app.run.as_ref().unwrap().pending_notification.is_none(),
-        "the subject is cleared"
-    );
+    assert!(app.notification().is_none(), "the subject is cleared");
 }
 
 /// Anything but Esc or Enter must leave the notification exactly as it was — the
@@ -96,11 +87,8 @@ fn only_esc_or_enter_dismisses_a_notification() {
     app.handle_key(GameKey::Char('.'));
     assert_eq!(app.mode(), Mode::Notification);
     let shown = app
-        .run
-        .as_ref()
-        .unwrap()
-        .pending_notification
-        .clone()
+        .notification()
+        .map(|s| s.note.clone())
         .expect("one on screen");
 
     for key in [GameKey::Char('.'), GameKey::Char('x'), GameKey::Right] {
@@ -111,7 +99,7 @@ fn only_esc_or_enter_dismisses_a_notification() {
             "{key:?} must not dismiss the notification"
         );
         assert_eq!(
-            app.run.as_ref().unwrap().pending_notification.as_ref(),
+            app.notification().map(|s| &s.note),
             Some(&shown),
             "{key:?} must not change which notification is on screen"
         );
@@ -134,7 +122,7 @@ fn only_the_map_gives_up_the_screen() {
         app.open_for_test(guarded);
         app.show_next_notification();
         assert_eq!(app.mode(), guarded, "{guarded:?} was interrupted");
-        assert!(app.run.as_ref().unwrap().pending_notification.is_none());
+        assert!(app.notification().is_none());
     }
 
     let mut app = test_app(9103);
@@ -160,12 +148,7 @@ fn founding_the_base_opens_the_tutorial() {
     app.handle_key(GameKey::Char('.'));
     assert_eq!(app.mode(), Mode::Notification);
     assert_eq!(
-        app.run
-            .as_ref()
-            .unwrap()
-            .pending_notification
-            .as_ref()
-            .map(|n| n.title.as_str()),
+        app.notification().map(|s| s.note.title.as_str()),
         Some("Your Base")
     );
 }
@@ -185,7 +168,7 @@ fn enter_dismisses_a_notification() {
     app.handle_key(GameKey::Enter);
 
     assert_ne!(app.mode(), Mode::Notification);
-    assert!(app.run.as_ref().unwrap().pending_notification.is_none());
+    assert!(app.notification().is_none());
 }
 
 mod ftue_keys {

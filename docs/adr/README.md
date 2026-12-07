@@ -82,7 +82,7 @@ Do not duplicate between them; point instead.
 | [0010](0010-hygiene-backlog.md) | Hygiene backlog | Superseded by backlog.md | Claude — proposed, never agreed | — |
 | [0011](0011-restructurings-considered-and-rejected.md) | Restructurings considered and rejected | Accepted (2026-10-16) | user, on Claude's proposal | — |
 | [0012](0012-open-questions-from-the-review.md) | Open questions from the review | Closed | user | — |
-| [0013](0013-a-run-struct-on-app.md) | A `Run` struct on `App` | Agreed | Claude, delegated by the user | Aggregate with one lifetime |
+| [0013](0013-a-run-struct-on-app.md) | A `Run` struct on `App` | Accepted (0.21.61) | Claude, delegated by the user | Aggregate with one lifetime |
 | [0014](0014-per-screen-state-and-one-screen-table.md) | Per-screen state and one exhaustive screen table | Agreed | Claude, delegated by the user | State; table-driven dispatch |
 | [0015](0015-engine-reads-no-environment.md) | The engine reads no environment variables | Agreed | Claude, delegated by the user | Parameter object |
 | [0016](0016-shipped-assets-deny-unknown-fields.md) | Shipped asset kinds deny unknown fields | Agreed | user | — |

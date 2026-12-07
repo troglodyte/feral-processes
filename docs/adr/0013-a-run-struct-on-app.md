@@ -1,6 +1,6 @@
 # 0013 A `Run` struct on `App`
 
-- Status: Agreed
+- Status: Accepted (0.21.61)
 - Decided by: Claude, delegated by the user
 - Date: 2026-10-21 (agreed 2026-12-07)
 - Pattern: Aggregate with one lifetime

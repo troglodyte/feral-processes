@@ -53,6 +53,10 @@ had reached 669 KB:
 When this file passes 200 KB, move its oldest releases into a new file of
 the same kind and list it here.
 
+## 0.21.61
+
+**The camera no longer follows the wrong program after you leave or load a run.** If you were watching a program when you left, the camera could pick up an unrelated one in the next run. Everything that belongs to one run is now kept together and dropped with it, so nothing left half-done on a screen carries over either.
+
 ## 0.21.60
 
 **A Status part now names its condition the way battle does and says what it does**, for example "Locked (can't have Integrity restored)". Before, the part's research text, label and the routines built from it used words found nowhere else in the game: "a repair lock", "a stall", "exposure", "throttling". Weapon status riders and exploits in gear crafting use the same wording now.

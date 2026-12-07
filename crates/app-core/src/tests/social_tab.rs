@@ -7,7 +7,7 @@ use crate::*;
 fn open(app: &mut App, subject: Entity) {
     app.run.as_mut().unwrap().pending_manifest = Some(subject);
     app.run.as_mut().unwrap().manifest_origin = ManifestOrigin::Map;
-    app.mode = Mode::Manifest;
+    app.set_mode_for_test(Mode::Manifest);
 }
 
 fn owned_pair(seed: u32) -> (App, Entity, Entity) {
@@ -136,7 +136,7 @@ fn the_score_face_does_not_answer_the_stats_keys() {
     open(&mut app, me);
     app.handle_key(GameKey::Tab);
     app.handle_key(GameKey::Char('S'));
-    assert_eq!(app.mode, Mode::Manifest, "S is a Stats-face key");
+    assert_eq!(app.mode(), Mode::Manifest, "S is a Stats-face key");
 }
 
 #[test]

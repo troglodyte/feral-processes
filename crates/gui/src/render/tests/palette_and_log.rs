@@ -328,7 +328,7 @@ fn modes_that_already_show_the_status_line_dont_double_up() {
 #[test]
 fn the_options_screen_draws_its_toggle() {
     let mut app = census_app();
-    app.mode = Mode::GameplayOptions;
+    app.set_mode_for_test(Mode::GameplayOptions);
     app.settle_hub();
     let m = ui_metrics(900.0);
     let (_, shapes) = crate::paint::with_painter(|p| draw_game_menu_page(&app, None, p, &m));
@@ -364,7 +364,7 @@ fn no_game_menu_row_overflows_the_hub_content_at_1280x720() {
         let content = base_report::content_rect_at(1280.0, 720.0, char_w, &m);
         for (mode, pending) in pages {
             let mut app = census_app();
-            app.mode = mode;
+            app.set_mode_for_test(mode);
             if pending {
                 app.handle_key(feral_processes_app_core::GameKey::Char('3'));
             }

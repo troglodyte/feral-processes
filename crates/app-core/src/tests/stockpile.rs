@@ -23,7 +23,7 @@ fn z_opens_the_stockpile_cursor_on_the_party() {
     let mut app = app_in_the_base(6201);
     app.run.as_mut().unwrap().excavate_anchor = Some((9, 9));
     app.handle_key(GameKey::Char('z'));
-    assert_eq!(app.mode, Mode::Stockpile);
+    assert_eq!(app.mode(), Mode::Stockpile);
     assert_eq!(app.run.as_mut().unwrap().excavate_cursor, Some((3, 3)));
     assert_eq!(app.run.as_mut().unwrap().excavate_anchor, None);
 }
@@ -37,9 +37,9 @@ fn two_spaces_mark_a_stockpile_box_and_spend_no_tick() {
     app.handle_key(GameKey::Right);
     app.handle_key(GameKey::Char(' '));
     assert_eq!(zoned(&app), vec![(3, 3), (4, 3)]);
-    assert_eq!(app.mode, Mode::Stockpile, "the mode stays open");
+    assert_eq!(app.mode(), Mode::Stockpile, "the mode stays open");
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     assert_eq!(tick(&app), before);
 }
 
@@ -50,10 +50,10 @@ fn esc_takes_the_anchor_then_the_mode() {
     app.handle_key(GameKey::Char(' '));
     assert!(app.run.as_mut().unwrap().excavate_anchor.is_some());
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Stockpile);
+    assert_eq!(app.mode(), Mode::Stockpile);
     assert_eq!(app.run.as_mut().unwrap().excavate_anchor, None);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     assert_eq!(app.run.as_mut().unwrap().excavate_cursor, None);
 }
 
@@ -61,6 +61,6 @@ fn esc_takes_the_anchor_then_the_mode() {
 fn z_underground_refuses() {
     let mut app = app_underground(6204);
     app.handle_key(GameKey::Char('z'));
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     assert!(app.status_line.is_some());
 }

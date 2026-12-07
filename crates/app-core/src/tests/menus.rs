@@ -13,7 +13,7 @@ fn pick_row_picks_from_a_non_zero_opening_row() {
     open_via_menu(&mut app, 'p', "Extract a routine");
     pick_row(&mut app, 0);
     pick_row(&mut app, 0);
-    assert_eq!(app.mode, Mode::ExtractConfirm);
+    assert_eq!(app.mode(), Mode::ExtractConfirm);
     assert_eq!(
         app.menu_selected, 1,
         "test premise: the confirm opens on No"
@@ -73,7 +73,7 @@ fn digits_leave_a_long_screen_where_it_was() {
     highlight_row(&mut app, 2);
     for c in '0'..='9' {
         app.handle_key(GameKey::Char(c));
-        assert_eq!(app.mode, Mode::Inventory, "[{c}] left the screen");
+        assert_eq!(app.mode(), Mode::Inventory, "[{c}] left the screen");
         assert_eq!(
             app.run.as_mut().unwrap().pending_inventory_item,
             None,
@@ -97,15 +97,15 @@ fn mnemonic_letters_still_act() {
         ('o', Mode::GameplayOptions),
         ('q', Mode::QuitAppConfirm),
     ] {
-        app.mode = Mode::MainMenu;
+        app.set_mode_for_test(Mode::MainMenu);
         app.menu_selected = 0;
         app.handle_key(GameKey::Char(key));
-        assert_eq!(app.mode, mode, "main menu [{key}]");
+        assert_eq!(app.mode(), mode, "main menu [{key}]");
     }
-    app.mode = Mode::MainMenu;
+    app.set_mode_for_test(Mode::MainMenu);
     app.menu_selected = 0;
     app.handle_key(GameKey::Char('z'));
-    assert_eq!(app.mode, Mode::MainMenu, "[z] is no main-menu key");
+    assert_eq!(app.mode(), Mode::MainMenu, "[z] is no main-menu key");
     assert_eq!(app.menu_selected, 0);
 
     let mut app = test_app(924);
@@ -113,10 +113,10 @@ fn mnemonic_letters_still_act() {
     open_via_menu(&mut app, 'p', "Install a routine");
     pick_row(&mut app, 0);
     pick_row(&mut app, 1);
-    assert_eq!(app.mode, Mode::RoutineInstall);
+    assert_eq!(app.mode(), Mode::RoutineInstall);
     let row = app.menu_selected;
     app.handle_key(GameKey::Char('z'));
-    assert_eq!(app.mode, Mode::RoutineInstall, "[z] is no installer key");
+    assert_eq!(app.mode(), Mode::RoutineInstall, "[z] is no installer key");
     assert_eq!(app.menu_selected, row);
 }
 
@@ -124,7 +124,7 @@ fn mnemonic_letters_still_act() {
 fn the_companions_page_opens_the_manifest_on_you_and_esc_backs_out() {
     let mut app = test_app(70);
     open_via_menu(&mut app, 'p', "Read a manifest");
-    assert_eq!(app.mode, Mode::Manifest);
+    assert_eq!(app.mode(), Mode::Manifest);
     assert_eq!(
         app.run.as_ref().unwrap().manifest_origin,
         ManifestOrigin::Menu
@@ -135,12 +135,16 @@ fn the_companions_page_opens_the_manifest_on_you_and_esc_backs_out() {
         "the menu row opens subject 0, which is you"
     );
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::PartyPrograms, "Esc walks back up one level");
+    assert_eq!(
+        app.mode(),
+        Mode::PartyPrograms,
+        "Esc walks back up one level"
+    );
     assert!(!app.hub_on_rail, "into the page it was opened from");
     app.handle_key(GameKey::Esc);
     assert!(app.hub_on_rail);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 }
 
 #[test]
@@ -149,7 +153,7 @@ fn the_manifest_menu_row_opens_on_you() {
     let player = app.game().unwrap().player_status().position;
 
     open_via_menu(&mut app, 'p', "Read a manifest");
-    assert_eq!(app.mode, Mode::Manifest);
+    assert_eq!(app.mode(), Mode::Manifest);
     let subject = app
         .run
         .as_ref()
@@ -172,7 +176,7 @@ fn paging_from_the_menu_row_reaches_every_owned_program_after_you() {
 
     open_via_menu(&mut app, 'p', "Read a manifest");
     app.handle_key(GameKey::Right);
-    assert_eq!(app.mode, Mode::Manifest);
+    assert_eq!(app.mode(), Mode::Manifest);
     assert_eq!(
         app.run.as_ref().unwrap().pending_manifest,
         Some(subjects[1])
@@ -242,7 +246,11 @@ fn left_and_right_cycle_the_owned_subjects_and_wrap_at_both_ends() {
         Some(subjects[2]),
         "before the first subject wraps to the last"
     );
-    assert_eq!(app.mode, Mode::Manifest, "cycling never leaves the screen");
+    assert_eq!(
+        app.mode(),
+        Mode::Manifest,
+        "cycling never leaves the screen"
+    );
 }
 
 #[test]
@@ -262,7 +270,7 @@ fn up_and_down_page_the_subjects_as_left_and_right_do() {
         Some(subjects[2]),
         "Up wraps"
     );
-    assert_eq!(app.mode, Mode::Manifest);
+    assert_eq!(app.mode(), Mode::Manifest);
 }
 
 #[test]
@@ -281,7 +289,7 @@ fn a_digit_or_letter_does_not_jump_the_manifest() {
             Some(subjects[0]),
             "[{c}] jumped"
         );
-        assert_eq!(app.mode, Mode::Manifest, "[{c}] left the sheet");
+        assert_eq!(app.mode(), Mode::Manifest, "[{c}] left the sheet");
     }
 }
 
@@ -329,7 +337,7 @@ fn a_wild_subject_ignores_digits_letters_and_up_down() {
             Some(wild),
             "{key:?}"
         );
-        assert_eq!(app.mode, Mode::Manifest, "{key:?}");
+        assert_eq!(app.mode(), Mode::Manifest, "{key:?}");
     }
 }
 
@@ -355,21 +363,21 @@ fn cycling_does_nothing_when_the_subject_is_a_program_you_do_not_own() {
     let (wild, _) = a_wild_program_and_its_direction(&mut app);
 
     app.run.as_mut().unwrap().pending_manifest = Some(wild);
-    app.mode = Mode::Manifest;
+    app.set_mode_for_test(Mode::Manifest);
     app.handle_key(GameKey::Right);
     assert_eq!(app.run.as_ref().unwrap().pending_manifest, Some(wild));
-    assert_eq!(app.mode, Mode::Manifest);
+    assert_eq!(app.mode(), Mode::Manifest);
 }
 
 #[test]
 fn esc_returns_to_the_menu_when_the_manifest_was_opened_from_it() {
     let mut app = app_owning_distant_programs(75, 1);
     open_via_menu(&mut app, 'p', "Read a manifest");
-    assert_eq!(app.mode, Mode::Manifest);
+    assert_eq!(app.mode(), Mode::Manifest);
 
     app.handle_key(GameKey::Esc);
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::PartyPrograms,
         "Esc leaves for the page the manifest was opened from"
     );
@@ -385,10 +393,10 @@ fn esc_leaves_for_the_map_when_the_manifest_was_opened_from_the_world() {
     let (_, direction) = a_wild_program_and_its_direction(&mut app);
     app.handle_key(GameKey::Char('x'));
     app.handle_key(direction);
-    assert_eq!(app.mode, Mode::Manifest);
+    assert_eq!(app.mode(), Mode::Manifest);
 
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     assert_eq!(app.run.as_ref().unwrap().pending_manifest, None);
 }
 
@@ -398,9 +406,9 @@ fn inspecting_a_direction_still_lands_on_the_manifest() {
     let (_, direction) = a_wild_program_and_its_direction(&mut app);
 
     app.handle_key(GameKey::Char('x'));
-    assert_eq!(app.mode, Mode::InspectDirection);
+    assert_eq!(app.mode(), Mode::InspectDirection);
     app.handle_key(direction);
-    assert_eq!(app.mode, Mode::Manifest);
+    assert_eq!(app.mode(), Mode::Manifest);
     assert!(
         app.run.as_ref().unwrap().pending_manifest.is_some(),
         "the inspected program is the manifest's subject"
@@ -447,9 +455,9 @@ fn inspecting_a_direction_reaches_no_further_than_the_examine_range() {
     // Not `Mode::Playing`: the ray may describe field rock inside the reach,
     // which is terrain-dependent. What it must never do is name the program.
     assert!(
-        matches!(app.mode, Mode::Playing | Mode::CellDescribe),
+        matches!(app.mode(), Mode::Playing | Mode::CellDescribe),
         "one tile past the reach is out of reach: {:?}",
-        app.mode
+        app.mode()
     );
 
     let mut app = test_app(79);
@@ -458,7 +466,7 @@ fn inspecting_a_direction_reaches_no_further_than_the_examine_range() {
     app.handle_key(GameKey::Char('x'));
     app.handle_key(GameKey::Right);
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::Manifest,
         "and a program exactly at the reach is found, so the miss was the bound"
     );
@@ -476,10 +484,10 @@ fn inspecting_toward_a_structure_opens_the_structure_sheet() {
     stand_in_base_at(&mut app, -1, 0);
 
     app.handle_key(GameKey::Char('x'));
-    assert_eq!(app.mode, Mode::InspectDirection);
+    assert_eq!(app.mode(), Mode::InspectDirection);
     app.handle_key(GameKey::Right);
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::StructureManifest,
         "the Home is one tile east and nothing is nearer"
     );
@@ -505,10 +513,10 @@ fn any_key_leaves_the_structure_sheet_and_forgets_its_subject() {
     stand_in_base_at(&mut app, -1, 0);
     app.handle_key(GameKey::Char('x'));
     app.handle_key(GameKey::Right);
-    assert_eq!(app.mode, Mode::StructureManifest);
+    assert_eq!(app.mode(), Mode::StructureManifest);
 
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     assert!(
         app.run
             .as_ref()
@@ -524,7 +532,7 @@ fn any_key_leaves_the_structure_sheet_and_forgets_its_subject() {
 fn the_manual_opens_on_an_index_of_the_shipped_pages() {
     let mut app = test_app(930);
     open_manual(&mut app);
-    assert_eq!(app.mode, Mode::Help);
+    assert_eq!(app.mode(), Mode::Help);
     let rows = app.help_index_rows();
     assert!(
         rows.len() >= 4,
@@ -540,7 +548,7 @@ fn picking_a_topic_opens_that_page() {
     open_manual(&mut app);
     let first = app.help_index_rows()[0].title.clone();
     pick_row(&mut app, 0);
-    assert_eq!(app.mode, Mode::HelpPage);
+    assert_eq!(app.mode(), Mode::HelpPage);
     assert_eq!(app.help_stack.len(), 1);
     let view = app.help_page_view().expect("a page is open");
     assert_eq!(view.title, first);
@@ -566,7 +574,7 @@ fn a_followed_link_pushes_the_trail_and_esc_pops_it_one_level_at_a_time() {
     app.handle_key(GameKey::Down);
     app.handle_key(GameKey::Enter);
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::HelpPage,
         "a link opens another page, not another screen"
     );
@@ -577,14 +585,14 @@ fn a_followed_link_pushes_the_trail_and_esc_pops_it_one_level_at_a_time() {
 
     app.handle_key(GameKey::Esc);
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::HelpPage,
         "one level back, not out of the manual"
     );
     assert_eq!(app.help_stack, vec![first]);
 
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Help, "the last level lands on the index");
+    assert_eq!(app.mode(), Mode::Help, "the last level lands on the index");
     assert!(app.help_stack.is_empty());
 }
 
@@ -677,7 +685,7 @@ fn a_page_with_no_links_survives_tab_and_arrows() {
     }
     assert_eq!(app.help_stack, open);
     assert!(!app.help_links_focused);
-    assert_eq!(app.mode, Mode::HelpPage);
+    assert_eq!(app.mode(), Mode::HelpPage);
 }
 
 #[test]
@@ -685,9 +693,9 @@ fn esc_on_the_index_closes_the_manual_and_clears_the_trail() {
     let mut app = test_app(933);
     open_manual(&mut app);
     pick_row(&mut app, 0);
-    app.mode = Mode::Help;
+    app.set_mode_for_test(Mode::Help);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::ManualOptions);
+    assert_eq!(app.mode(), Mode::ManualOptions);
     assert!(app.help_stack.is_empty());
 }
 
@@ -713,7 +721,7 @@ fn up_and_down_scroll_a_page_without_changing_which_page_is_open() {
 
     app.handle_key(GameKey::Enter);
     assert_eq!(app.help_stack, open, "Enter does nothing on a document");
-    assert_eq!(app.mode, Mode::HelpPage);
+    assert_eq!(app.mode(), Mode::HelpPage);
 }
 
 /// PageUp/PageDown jump `MENU_PAGE_ROWS` at a time and stop at the ends
@@ -743,7 +751,7 @@ fn page_keys_jump_a_page_and_stop_at_the_ends() {
 fn question_mark_no_longer_opens_the_manual() {
     let mut app = test_app(940);
     app.handle_key(GameKey::Char('?'));
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 }
 
 /// Esc from the manual's index comes back to the game menu's Manual page,
@@ -753,17 +761,17 @@ fn esc_from_the_manual_returns_to_the_game_menu_in_a_run_and_from_the_main_menu(
     let mut app = test_app(941);
     open_manual(&mut app);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::ManualOptions);
+    assert_eq!(app.mode(), Mode::ManualOptions);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 
     let mut app = test_app(942);
-    app.mode = Mode::MainMenu;
+    app.set_mode_for_test(Mode::MainMenu);
     open_manual(&mut app);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::ManualOptions);
+    assert_eq!(app.mode(), Mode::ManualOptions);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::MainMenu);
+    assert_eq!(app.mode(), Mode::MainMenu);
 }
 
 /// The Manual page's rail entry advertises the Enter that opens it.
@@ -771,7 +779,7 @@ fn esc_from_the_manual_returns_to_the_game_menu_in_a_run_and_from_the_main_menu(
 fn the_manual_rail_entry_offers_enter() {
     let mut app = test_app(943);
     app.handle_key(GameKey::Esc);
-    while app.mode != Mode::ManualOptions {
+    while app.mode() != Mode::ManualOptions {
         app.handle_key(GameKey::Down);
     }
     assert!(

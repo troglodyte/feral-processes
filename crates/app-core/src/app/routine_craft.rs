@@ -59,7 +59,7 @@ impl App {
             run.routine_draft.row = idx;
         }
         match idx {
-            NAME_ROW => self.mode = Mode::RoutineBuildName,
+            NAME_ROW => self.go(Mode::RoutineBuildName),
             COMPILE_ROW => self.compile_draft(),
             _ => {
                 let row = &rows[idx];
@@ -71,7 +71,7 @@ impl App {
                     run.routine_draft.picking = Some(row.slot);
                 }
                 self.menu_selected = 0;
-                self.mode = Mode::RoutineBuildPick;
+                self.go(Mode::RoutineBuildPick);
             }
         }
     }
@@ -171,7 +171,7 @@ impl App {
             run.routine_draft.picking = None;
             self.menu_selected = run.routine_draft.row;
         }
-        self.mode = Mode::RoutineBuild;
+        self.go(Mode::RoutineBuild);
     }
 
     pub(crate) fn handle_routine_build_name_key(&mut self, key: GameKey) {
@@ -180,7 +180,7 @@ impl App {
                 if let Some(run) = &self.run {
                     self.menu_selected = run.routine_draft.row;
                 }
-                self.mode = Mode::RoutineBuild;
+                self.go(Mode::RoutineBuild);
             }
             key => {
                 if let Some(run) = &mut self.run {

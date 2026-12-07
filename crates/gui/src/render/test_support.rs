@@ -556,7 +556,7 @@ pub(super) fn playing_app_around(game: Game) -> App {
         tmp.join("telemetry.jsonl"),
     );
     app.set_game_for_test(Some(game));
-    app.mode = feral_processes_app_core::Mode::Playing;
+    app.set_mode_for_test(feral_processes_app_core::Mode::Playing);
     app
 }
 

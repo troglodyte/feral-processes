@@ -18,7 +18,7 @@ fn the_angle_keys_reorder_the_party_and_the_highlight_follows_the_member() {
     let before = roster(&mut app);
 
     open_via_menu(&mut app, 'p', "Companions");
-    assert_eq!(app.mode, Mode::Companion);
+    assert_eq!(app.mode(), Mode::Companion);
     app.handle_key(GameKey::Down);
     assert_eq!(app.menu_selected, 1, "the second slot is highlighted");
 
@@ -31,7 +31,7 @@ fn the_angle_keys_reorder_the_party_and_the_highlight_follows_the_member() {
     );
     assert_eq!(app.status_line, None, "the move should not be refused");
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::Companion,
         "reordering leaves the screen open to keep shuffling"
     );
@@ -90,7 +90,7 @@ fn the_hidden_key_wields_the_highlighted_program() {
         "the highlighted program goes in hand"
     );
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::Companion,
         "the screen stays open the way reordering does"
     );
@@ -125,12 +125,12 @@ fn the_hidden_key_is_ignored_on_an_empty_roster() {
     // Set directly: with no programs the party pages hide the row entirely,
     // so the screen is unreachable through it — which is the point. The key
     // still must not panic if the screen is somehow open on nothing.
-    app.mode = Mode::Companion;
+    app.set_mode_for_test(Mode::Companion);
 
     app.handle_key(GameKey::Char('W'));
 
     assert_eq!(app.status_line, None, "no roster, nothing to say about it");
-    assert_eq!(app.mode, Mode::Companion);
+    assert_eq!(app.mode(), Mode::Companion);
 }
 
 /// The display name of the highlighted roster row.
@@ -151,12 +151,12 @@ fn n_renames_the_highlighted_program() {
     app.handle_key(GameKey::Down);
 
     app.handle_key(GameKey::Char('N'));
-    assert_eq!(app.mode, Mode::RenamePet, "'N' opens the naming page");
+    assert_eq!(app.mode(), Mode::RenamePet, "'N' opens the naming page");
 
     type_name(&mut app, "Hexed");
     app.handle_key(GameKey::Enter);
 
-    assert_eq!(app.mode, Mode::Companion, "Enter returns to the roster");
+    assert_eq!(app.mode(), Mode::Companion, "Enter returns to the roster");
     // `PetInfo::name` is zone-tagged ("Hexed 1"), so match the prefix — the
     // engine's own tests pin the exact stored name; what this one is for is
     // that the key reaches it at all.
@@ -177,7 +177,7 @@ fn esc_leaves_a_rename_without_changing_the_name() {
     type_name(&mut app, "Hexed");
     app.handle_key(GameKey::Esc);
 
-    assert_eq!(app.mode, Mode::Companion, "Esc backs into the roster");
+    assert_eq!(app.mode(), Mode::Companion, "Esc backs into the roster");
     assert_eq!(name_of(&mut app, 0), before, "the typed name is discarded");
     assert!(
         app.run.as_ref().unwrap().rename_input.is_empty(),
@@ -254,7 +254,7 @@ fn p_stands_the_highlighted_member_down_and_puts_it_back() {
         "and the other one is left alone"
     );
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::Companion,
         "the screen stays open the way reordering does"
     );
@@ -309,7 +309,7 @@ fn enter_does_nothing_on_the_roster() {
         in_party(&mut app, before[0]) && in_party(&mut app, before[1]),
         "and the party is untouched"
     );
-    assert_eq!(app.mode, Mode::Companion, "Enter is not a way out either");
+    assert_eq!(app.mode(), Mode::Companion, "Enter is not a way out either");
     assert_eq!(app.status_line, None);
 }
 
@@ -318,12 +318,12 @@ fn p_is_ignored_on_an_empty_roster() {
     let mut app = test_app(783);
     // Set directly, for the reason `the_hidden_key_is_ignored_on_an_empty_
     // roster` gives: the party pages hide the row when there is nothing on it.
-    app.mode = Mode::Companion;
+    app.set_mode_for_test(Mode::Companion);
 
     app.handle_key(GameKey::Char('P'));
 
     assert_eq!(app.status_line, None, "no roster, nothing to say about it");
-    assert_eq!(app.mode, Mode::Companion);
+    assert_eq!(app.mode(), Mode::Companion);
 }
 
 // --- Companion equipment -------------------------------------------------
@@ -331,7 +331,7 @@ fn p_is_ignored_on_an_empty_roster() {
 /// Opens the roster and puts the highlight on the first program.
 fn open_roster(app: &mut App) {
     open_via_menu(app, 'p', "Companions");
-    assert_eq!(app.mode, Mode::Companion);
+    assert_eq!(app.mode(), Mode::Companion);
 }
 
 fn companion_atk(app: &mut App) -> i32 {
@@ -346,7 +346,7 @@ fn e_on_the_roster_opens_the_highlighted_programs_slots_and_esc_backs_out() {
 
     app.handle_key(GameKey::Char('E'));
 
-    assert_eq!(app.mode, Mode::CompanionEquip);
+    assert_eq!(app.mode(), Mode::CompanionEquip);
     assert_eq!(
         app.run.as_mut().unwrap().pending_equip_program,
         Some(program),
@@ -354,7 +354,7 @@ fn e_on_the_roster_opens_the_highlighted_programs_slots_and_esc_backs_out() {
     );
 
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Companion, "Esc backs into the roster");
+    assert_eq!(app.mode(), Mode::Companion, "Esc backs into the roster");
 }
 
 #[test]
@@ -366,7 +366,7 @@ fn picking_a_slot_opens_the_picker_for_the_program_and_esc_returns_to_its_slots(
 
     pick_row(&mut app, 0);
 
-    assert_eq!(app.mode, Mode::EquipSwap);
+    assert_eq!(app.mode(), Mode::EquipSwap);
     assert_eq!(
         app.run.as_mut().unwrap().pending_swap_slot,
         Some(EquipmentSlot::Weapon)
@@ -379,7 +379,7 @@ fn picking_a_slot_opens_the_picker_for_the_program_and_esc_returns_to_its_slots(
 
     app.handle_key(GameKey::Esc);
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::CompanionEquip,
         "Esc returns where the picker was opened from, not to the inventory"
     );
@@ -412,7 +412,7 @@ fn choosing_a_row_equips_the_program_and_not_the_player() {
         "and not on the player"
     );
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::CompanionEquip,
         "back to the program's slots"
     );
@@ -469,7 +469,7 @@ fn a_slot_with_nothing_to_fit_it_reports_that_instead_of_an_empty_picker() {
     pick_row(&mut app, 1);
 
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::CompanionEquip,
         "a dead-end picker should not open at all"
     );
@@ -496,7 +496,7 @@ fn m_reads_the_highlighted_programs_manifest_and_esc_returns_to_the_roster() {
 
     app.handle_key(GameKey::Char('M'));
 
-    assert_eq!(app.mode, Mode::Manifest);
+    assert_eq!(app.mode(), Mode::Manifest);
     assert_eq!(
         app.run.as_ref().unwrap().pending_manifest,
         Some(roster[1]),
@@ -506,7 +506,7 @@ fn m_reads_the_highlighted_programs_manifest_and_esc_returns_to_the_roster() {
     app.handle_key(GameKey::Esc);
 
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::Companion,
         "Esc backs into the roster rather than out to the map"
     );
@@ -540,7 +540,7 @@ fn paging_the_sheet_moves_the_rosters_highlight_to_match() {
 
     app.handle_key(GameKey::Esc);
 
-    assert_eq!(app.mode, Mode::Companion);
+    assert_eq!(app.mode(), Mode::Companion);
     assert_eq!(
         app.menu_selected, 1,
         "the highlight follows the sheet, not the row M was pressed on"
@@ -566,7 +566,7 @@ fn paging_onto_the_player_leaves_the_rosters_highlight_alone() {
 
     app.handle_key(GameKey::Esc);
 
-    assert_eq!(app.mode, Mode::Companion);
+    assert_eq!(app.mode(), Mode::Companion);
     assert_eq!(
         app.menu_selected, 1,
         "the row M was pressed on is still highlighted"
@@ -588,7 +588,7 @@ fn r_on_the_roster_opens_the_highlighted_programs_memories() {
 
     app.handle_key(GameKey::Char('R'));
 
-    assert_eq!(app.mode, Mode::CompanionMemories);
+    assert_eq!(app.mode(), Mode::CompanionMemories);
     assert_eq!(
         app.run.as_mut().unwrap().pending_memory_program,
         Some(programs[1])
@@ -607,7 +607,7 @@ fn esc_backs_out_of_the_memories_page_and_keeps_the_highlight() {
 
     app.handle_key(GameKey::Esc);
 
-    assert_eq!(app.mode, Mode::Companion);
+    assert_eq!(app.mode(), Mode::Companion);
     assert_eq!(
         app.run.as_mut().unwrap().pending_memory_program,
         None,
@@ -644,7 +644,7 @@ fn the_memories_page_scrolls_without_losing_the_rosters_row() {
     );
 
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Companion);
+    assert_eq!(app.mode(), Mode::Companion);
     assert_eq!(app.menu_selected, 1, "the roster's row, not the page's");
 }
 
@@ -661,7 +661,7 @@ fn r_with_the_highlight_past_the_roster_opens_nothing() {
 
     app.handle_key(GameKey::Char('R'));
 
-    assert_eq!(app.mode, Mode::Companion);
+    assert_eq!(app.mode(), Mode::Companion);
     assert_eq!(app.run.as_mut().unwrap().pending_memory_program, None);
 }
 
@@ -710,17 +710,17 @@ fn r_on_a_manifest_opens_its_memories_and_esc_returns_to_the_sheet() {
     open_roster(&mut app);
     app.handle_key(GameKey::Down);
     app.handle_key(GameKey::Char('M'));
-    assert_eq!(app.mode, Mode::Manifest);
+    assert_eq!(app.mode(), Mode::Manifest);
 
     app.handle_key(GameKey::Char('R'));
-    assert_eq!(app.mode, Mode::CompanionMemories);
+    assert_eq!(app.mode(), Mode::CompanionMemories);
     assert_eq!(
         app.run.as_mut().unwrap().pending_memory_program,
         Some(programs[1])
     );
 
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Manifest, "back to the sheet it came from");
+    assert_eq!(app.mode(), Mode::Manifest, "back to the sheet it came from");
     assert_eq!(
         app.run.as_ref().unwrap().pending_manifest,
         Some(programs[1])
@@ -732,7 +732,7 @@ fn r_on_a_manifest_opens_its_memories_and_esc_returns_to_the_sheet() {
     );
 
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Companion);
+    assert_eq!(app.mode(), Mode::Companion);
     assert_eq!(app.menu_selected, 1, "the roster row survived the trip");
 }
 
@@ -743,11 +743,11 @@ fn r_on_the_players_manifest_is_refused() {
     let mut app = app_with_companions_in_the_party(785, 1);
     app.run.as_mut().unwrap().pending_manifest = Some(app.game().unwrap().player_entity());
     app.run.as_mut().unwrap().manifest_origin = ManifestOrigin::Map;
-    app.mode = Mode::Manifest;
+    app.set_mode_for_test(Mode::Manifest);
 
     app.handle_key(GameKey::Char('R'));
 
-    assert_eq!(app.mode, Mode::Manifest);
+    assert_eq!(app.mode(), Mode::Manifest);
     assert_eq!(app.run.as_mut().unwrap().pending_memory_program, None);
     assert!(app.status_line.is_some(), "the refusal is a sentence");
 }
@@ -798,7 +798,7 @@ fn u_takes_every_piece_of_gear_off_the_highlighted_program() {
         atk_before,
         "the weapon's bonus comes off with it"
     );
-    assert_eq!(app.mode, Mode::Companion, "the roster stays open");
+    assert_eq!(app.mode(), Mode::Companion, "the roster stays open");
 }
 
 /// The key acts on the highlight, like every other key on this screen.
@@ -857,7 +857,7 @@ fn standing_a_member_down_underground_refuses_onto_the_status_line() {
     let before = roster(&mut app);
     open_via_menu(&mut app, 'p', "Companions");
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::Companion,
         "the roster is still readable down here"
     );
@@ -891,7 +891,7 @@ fn capital_a_on_a_programs_slots_autofits_that_program() {
         "the program is fitted, not the player"
     );
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::CompanionEquip,
         "A is not read as a row pick"
     );

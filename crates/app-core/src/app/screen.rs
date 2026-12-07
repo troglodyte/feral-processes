@@ -6,7 +6,49 @@
 //! row each here. `screen` has no `_` arm, so a new mode is a compile error
 //! until it has a row; most share one with their kin.
 
-use crate::Mode;
+use crate::{App, Mode};
+
+/// The open screen: which mode, and (from the next step) the data it holds.
+/// Both fields are private to this module, so `App::go` and `App::enter`
+/// are the only writers and a screen cannot be open without its data.
+#[derive(Debug, Clone)]
+pub struct Place {
+    mode: Mode,
+}
+
+impl Place {
+    pub(crate) fn new(mode: Mode) -> Self {
+        Self { mode }
+    }
+
+    /// `App::go` on the field alone, for a handler that holds a borrow of
+    /// `self.run` and so cannot call a `&mut self` method.
+    pub(crate) fn go(&mut self, mode: Mode) {
+        *self = Self::new(mode);
+    }
+
+    pub fn mode(&self) -> Mode {
+        self.mode
+    }
+}
+
+impl App {
+    pub fn mode(&self) -> Mode {
+        self.place.mode
+    }
+
+    /// Opens a screen that needs no data.
+    pub fn go(&mut self, mode: Mode) {
+        self.place.go(mode);
+    }
+
+    /// The one way for a test or a gui fixture to put the app on a screen
+    /// without going through its door. Production code calls `go`.
+    #[doc(hidden)]
+    pub fn set_mode_for_test(&mut self, mode: Mode) {
+        self.place = Place::new(mode);
+    }
+}
 
 /// What draws beneath a screen, before the screen's own painter runs.
 /// The renderer's outer match names the painter (app-core cannot, ADR 0018);

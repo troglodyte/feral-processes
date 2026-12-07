@@ -146,7 +146,7 @@ impl App {
                     return;
                 }
                 self.menu_selected = 0;
-                self.mode = Mode::TacticalRoutine;
+                self.go(Mode::TacticalRoutine);
             }
             // Uppercase, `E`'s reason: the group model's own item picker is
             // opened with lowercase `u` because it is a row on
@@ -162,7 +162,7 @@ impl App {
                     return;
                 }
                 self.menu_selected = 0;
-                self.mode = Mode::TacticalItem;
+                self.go(Mode::TacticalItem);
             }
             // `d`, the letter `Game::battle_action_options` has bound to
             // Defend since long before there was a board — `s`'s argument
@@ -244,7 +244,7 @@ impl App {
             return;
         }
         if key == GameKey::Esc {
-            self.mode = Mode::TacticalBattle;
+            self.go(Mode::TacticalBattle);
             return;
         }
         let Some(game) = self.game() else { return };
@@ -254,7 +254,7 @@ impl App {
             return;
         };
         let id = items[visible[pos]].clone();
-        self.mode = Mode::TacticalBattle;
+        self.go(Mode::TacticalBattle);
         let Some(game) = self.game_mut() else { return };
         if !game.tactical_use_item(&id) {
             self.refuse("Couldn't use that.");
@@ -266,7 +266,7 @@ impl App {
     /// Picks the routine the acting body will run, then aims it.
     pub(crate) fn handle_tactical_routine_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.mode = Mode::TacticalBattle;
+            self.go(Mode::TacticalBattle);
             return;
         }
         let rows = self.tactical_routine_rows();
@@ -286,7 +286,7 @@ impl App {
                 run.pending_tactical_emulate = Some(option.index);
             }
             self.menu_selected = 0;
-            self.mode = Mode::TacticalEmulate;
+            self.go(Mode::TacticalEmulate);
             return;
         }
         // `SpecialOption::index` is a position in `actor_abilities`, which
@@ -311,7 +311,7 @@ impl App {
             if let Some(run) = &mut self.run {
                 run.pending_tactical_emulate = None;
             }
-            self.mode = Mode::TacticalRoutine;
+            self.go(Mode::TacticalRoutine);
             return;
         }
         let Some(game) = self.game() else { return };
@@ -327,7 +327,7 @@ impl App {
             return;
         };
         let species = options[idx].species.clone();
-        self.mode = Mode::TacticalBattle;
+        self.go(Mode::TacticalBattle);
         let Some(game) = self.game_mut() else { return };
         if !game.tactical_emulate(index, &species) {
             self.refuse("Couldn't emulate that.");
@@ -346,17 +346,17 @@ impl App {
                 run.pending_tactical = None;
                 run.tactical_cursor = None;
             }
-            self.mode = Mode::TacticalBattle;
+            self.go(Mode::TacticalBattle);
             return;
         }
         let Some(run) = &mut self.run else { return };
         let Some(view) = run.game.tactical_view() else {
-            self.mode = Mode::Playing;
+            self.go(Mode::Playing);
             return;
         };
         let side = view.board.side;
         let Some((cx, cy)) = run.tactical_cursor else {
-            self.mode = Mode::TacticalBattle;
+            self.go(Mode::TacticalBattle);
             return;
         };
         let (dx, dy) = match key {
@@ -427,7 +427,7 @@ impl App {
     /// time through the door a hostile's walk is spent through.
     pub fn advance_tactical(&mut self, dt: f32) {
         if !matches!(
-            self.mode,
+            self.mode(),
             Mode::TacticalBattle | Mode::TacticalRoutine | Mode::TacticalAim
         ) {
             if let Some(run) = &mut self.run {
@@ -545,7 +545,7 @@ impl App {
     /// `Game::tactical_walk_to` refuses it, and saying so would blame the
     /// player for a click the pacing loop owns.
     pub fn tactical_walk_to(&mut self, cell: (i32, i32)) {
-        if self.mode != Mode::TacticalBattle || !self.tactical_player_turn() {
+        if self.mode() != Mode::TacticalBattle || !self.tactical_player_turn() {
             return;
         }
         let Some(game) = self.game_mut() else { return };
@@ -577,18 +577,18 @@ impl App {
         };
         run.tactical_cursor = Some(body.cell);
         run.pending_tactical = Some(intent);
-        self.mode = Mode::TacticalAim;
+        self.go(Mode::TacticalAim);
     }
 
     /// Spends the chosen action on the cell the cursor is over.
     pub(crate) fn commit_tactical_aim(&mut self, aim: (i32, i32)) {
         let Some(run) = &mut self.run else { return };
         let Some(intent) = run.pending_tactical.take() else {
-            self.mode = Mode::TacticalBattle;
+            self.go(Mode::TacticalBattle);
             return;
         };
         run.tactical_cursor = None;
-        self.mode = Mode::TacticalBattle;
+        self.place.go(Mode::TacticalBattle);
         let game = &mut run.game;
         let landed = match intent {
             // A body outranks a prop on the same cell; the engine refuses a
@@ -653,7 +653,7 @@ impl App {
             // Per fight: the next one opens hands-on however this one ended.
             run.tactical_auto = false;
         }
-        self.mode = Mode::TacticalResult;
+        self.go(Mode::TacticalResult);
         self.check_game_over();
         true
     }
@@ -663,6 +663,6 @@ impl App {
     /// this one lists results alone.
     pub(crate) fn handle_tactical_result_key(&mut self) {
         self.leave_battle_result();
-        self.mode = Mode::Playing;
+        self.go(Mode::Playing);
     }
 }

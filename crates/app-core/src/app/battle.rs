@@ -22,7 +22,7 @@ impl App {
     /// for the action just taken — `None` for a plain swing, which now earns
     /// its cue from `App::advance_reveal` as its own narration line scrolls
     /// in rather than the instant the round resolves — then, once
-    /// `check_game_over` has had a chance to move `self.mode` to
+    /// `check_game_over` has had a chance to move `the mode` to
     /// `Mode::GameOver`, queues whichever outcome sound actually applies. A
     /// `Flee` action never gets a `Victory` sound layered on top of it even
     /// though it also ends the battle, since jacking out isn't a win.
@@ -31,7 +31,7 @@ impl App {
             self.pending_sounds.push(sound);
         }
         self.check_game_over();
-        if self.mode == Mode::GameOver {
+        if self.mode() == Mode::GameOver {
             self.pending_sounds.push(SoundEvent::Defeat);
         } else if !still_active && action_sound != Some(SoundEvent::Flee) {
             self.pending_sounds.push(SoundEvent::Victory);
@@ -121,7 +121,7 @@ impl App {
                     run.pending_battle_action = Some(option.kind);
                 }
                 self.menu_selected = 0;
-                self.mode = Mode::BattleTarget;
+                self.go(Mode::BattleTarget);
             }
             TargetSpec::SpecialAbility => {
                 if let Some(run) = &mut self.run {
@@ -129,14 +129,14 @@ impl App {
                     run.pending_special_ability = None;
                 }
                 self.menu_selected = 0;
-                self.mode = Mode::BattleSpecial;
+                self.go(Mode::BattleSpecial);
             }
             TargetSpec::InventoryItem => {
                 if let Some(run) = &mut self.run {
                     run.pending_battle_action = Some(option.kind);
                 }
                 self.menu_selected = 0;
-                self.mode = Mode::BattleItem;
+                self.go(Mode::BattleItem);
             }
         }
     }
@@ -181,7 +181,7 @@ impl App {
                         run.pending_party_attack = true;
                     }
                     self.menu_selected = 0;
-                    self.mode = Mode::BattleTarget;
+                    self.go(Mode::BattleTarget);
                 } else {
                     self.plan_every_slot(BattleAction::Attack { group: 0 });
                 }
@@ -201,7 +201,7 @@ impl App {
             return;
         }
         if !game.battle_round_ready() {
-            self.mode = Mode::Battle;
+            self.go(Mode::Battle);
             return;
         }
         game.battle_resolve_round();
@@ -213,7 +213,7 @@ impl App {
     /// Plays the open fight out to its end with no pacing — `[R]` on either
     /// battle screen — whichever combat model holds it.
     ///
-    /// **Which model is read off `self.mode` before calling the engine**,
+    /// **Which model is read off `the mode` before calling the engine**,
     /// not after: a fight that closes takes both `BattleState` and
     /// `TacticalBattle` with it, so nothing is left behind afterward to ask.
     ///
@@ -226,7 +226,7 @@ impl App {
     /// call held out, so the rounds the hook already fed the `Watch` are
     /// not recorded a second time.
     pub(crate) fn auto_resolve(&mut self) {
-        let tactical = self.mode == Mode::TacticalBattle;
+        let tactical = self.mode() == Mode::TacticalBattle;
         let App { run, arena, .. } = self;
         let Some(game) = game_of_mut(run) else { return };
         let outcome = game.auto_resolve_battle_with(|g| {
@@ -313,14 +313,14 @@ impl App {
                 .is_some()
             {
                 self.menu_selected = 0;
-                self.mode = Mode::BattleSpecial;
+                self.go(Mode::BattleSpecial);
                 return;
             }
             if let Some(run) = &mut self.run {
                 run.pending_battle_action = None;
                 run.pending_party_attack = false;
             }
-            self.mode = Mode::Battle;
+            self.go(Mode::Battle);
             return;
         }
         let Some(game) = game_of(&self.run) else {
@@ -425,7 +425,7 @@ impl App {
                 run.pending_battle_action = None;
                 run.pending_special_ability = None;
             }
-            self.mode = Mode::Battle;
+            self.go(Mode::Battle);
             return;
         }
         let Some(game) = game_of(&self.run) else {
@@ -456,12 +456,12 @@ impl App {
         }
         self.menu_selected = 0;
         match chosen.targeting {
-            SpecialTargeting::Ally => self.mode = Mode::BattleAlly,
-            SpecialTargeting::Enemy => self.mode = Mode::BattleTarget,
+            SpecialTargeting::Ally => self.go(Mode::BattleAlly),
+            SpecialTargeting::Enemy => self.go(Mode::BattleTarget),
             // Emulate's own picker — todo #100 Task 6. An image, not an
             // ally or a group, so it gets a mode of its own rather than
             // `Mode::BattleAlly`'s list of party members.
-            SpecialTargeting::Image => self.mode = Mode::BattleEmulate,
+            SpecialTargeting::Image => self.go(Mode::BattleEmulate),
             // Unreachable: a relocation is `AbilityEffect::tactical_only`,
             // so `battle_special_options` never puts one on this picker.
             // A refusal rather than an `unreachable!` because this is an
@@ -507,7 +507,7 @@ impl App {
                 run.pending_special_ability = None;
             }
             self.menu_selected = 0;
-            self.mode = Mode::BattleSpecial;
+            self.go(Mode::BattleSpecial);
             return;
         }
         let Some(game) = game_of(&self.run) else {
@@ -557,7 +557,7 @@ impl App {
                 run.pending_special_ability = None;
             }
             self.menu_selected = 0;
-            self.mode = Mode::BattleSpecial;
+            self.go(Mode::BattleSpecial);
             return;
         }
         let Some(game) = game_of(&self.run) else {
@@ -595,7 +595,7 @@ impl App {
             if let Some(run) = &mut self.run {
                 run.pending_battle_action = None;
             }
-            self.mode = Mode::Battle;
+            self.go(Mode::Battle);
             return;
         }
         let Some(game) = game_of(&self.run) else {
@@ -619,7 +619,7 @@ impl App {
             if let Some(run) = &mut self.run {
                 run.pending_battle_action = None;
             }
-            self.mode = Mode::Battle;
+            self.go(Mode::Battle);
             if let (Some(item), Some(game)) = (thrown, game_of_mut(&mut self.run))
                 && let Err(reason) = game.throw_item(&item)
             {
@@ -661,10 +661,10 @@ impl App {
             // cleared its pending action before calling, so leaving the
             // popup up strands the player: every row bails on the missing
             // pending state, making Esc the only way out.
-            self.mode = Mode::Battle;
+            self.go(Mode::Battle);
             return;
         }
-        self.mode = Mode::Battle;
+        self.place.go(Mode::Battle);
         if !game.battle_round_ready() {
             return;
         }
@@ -698,11 +698,11 @@ impl App {
             self.finish_arena_fight();
             return;
         }
-        self.mode = if still_active {
+        self.go(if still_active {
             Mode::Battle
         } else {
             Mode::BattleResult
-        };
+        });
         if !still_active {
             self.restart_reveal();
         }
@@ -729,7 +729,7 @@ impl App {
             return;
         }
         self.leave_battle_result();
-        self.mode = Mode::Playing;
+        self.go(Mode::Playing);
     }
 
     /// Drops the finished fight's narration, keeping its results. The one

@@ -36,7 +36,7 @@ impl App {
             run.transfer_source = source;
         }
         self.menu_selected = 0;
-        self.mode = Mode::Transfer;
+        self.go(Mode::Transfer);
     }
 
     /// Opens the picker on one structure's shelves, or on the pack's downed

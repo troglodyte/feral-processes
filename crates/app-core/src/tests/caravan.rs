@@ -72,7 +72,7 @@ fn app_with_a_trader(seed: u32, ready: fn(&mut Game) -> bool) -> Option<App> {
     save::save_to_file(&path, &data).unwrap();
     app.set_game_for_test(Game::load(&path, &assets_dir).ok());
     let _ = std::fs::remove_file(&path);
-    app.mode = Mode::Playing;
+    app.set_mode_for_test(Mode::Playing);
     // Founded, then stood on the pocket's floor, since a caravan is met there.
     found_the_base(&mut app);
     stand_in_base_at(&mut app, 1, 1);
@@ -113,7 +113,7 @@ fn the_trader_tab_with_no_wagon_stays_open_and_says_why() {
     for key in [GameKey::Right, GameKey::Enter, GameKey::Char('A')] {
         app.status_line = None;
         app.handle_key(key);
-        assert_eq!(app.mode, Mode::Caravan, "{key:?}");
+        assert_eq!(app.mode(), Mode::Caravan, "{key:?}");
         assert_eq!(
             app.status_line.as_deref(),
             Some("No trader is at the base's counter."),
@@ -190,14 +190,14 @@ fn the_trader_tab_keeps_its_arrows_and_esc_goes_to_the_rail() {
         app.handle_key(GameKey::Down);
     }
     app.handle_key(GameKey::Right);
-    assert_eq!(app.mode, Mode::Caravan);
+    assert_eq!(app.mode(), Mode::Caravan);
     app.handle_key(GameKey::Left);
-    assert_eq!(app.mode, Mode::Caravan);
+    assert_eq!(app.mode(), Mode::Caravan);
     assert!(!app.hub_on_rail, "Left lowered the row, it did not leave");
 
     app.handle_key(GameKey::Esc);
     assert!(app.hub_on_rail, "Esc on the tab goes to the rail");
-    assert_eq!(app.mode, Mode::Caravan);
+    assert_eq!(app.mode(), Mode::Caravan);
 }
 
 /// A cursor past the end of the drawn list must resolve to a row rather
@@ -218,7 +218,11 @@ fn a_cursor_past_the_end_still_resolves_to_a_row() {
     // leaves `menu_selected` pointing one past where it did.
     app.handle_key(GameKey::Right);
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::Caravan, "one purchase should not close it");
+    assert_eq!(
+        app.mode(),
+        Mode::Caravan,
+        "one purchase should not close it"
+    );
     let after = app.game_mut().unwrap().caravan_view().unwrap();
     assert_eq!(
         after.offers.len(),
@@ -257,7 +261,7 @@ fn a_trader_that_rolls_away_leaves_the_tab_empty() {
         app.game_mut().unwrap().wait();
     }
     assert!(app.game_mut().unwrap().caravan_view().is_none());
-    assert_eq!(app.mode, Mode::Caravan, "the tab stays up");
+    assert_eq!(app.mode(), Mode::Caravan, "the tab stays up");
     // Long enough for the base to be swept at least once, which fires the
     // raid tutorial over whatever the screen had settled on, so each Esc
     // may first clear a notification.
@@ -265,11 +269,11 @@ fn a_trader_that_rolls_away_leaves_the_tab_empty() {
         app.handle_key(GameKey::Esc);
         dismiss_notifications(&mut app);
     }
-    if app.mode == Mode::Caravan {
+    if app.mode() == Mode::Caravan {
         app.handle_key(GameKey::Esc);
     }
 
-    assert_eq!(app.mode, Mode::Playing, "Esc leaves the hub");
+    assert_eq!(app.mode(), Mode::Playing, "Esc leaves the hub");
     assert!(
         app.run.as_mut().unwrap().caravan_amounts.is_empty(),
         "the basket went with it"
@@ -284,7 +288,7 @@ fn leaving_the_trader_tab_empties_the_basket() {
     open_hub_screen(&mut app, Mode::Caravan);
     fill_a_sell_row(&mut app);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Caravan, "the first Esc is the rail's");
+    assert_eq!(app.mode(), Mode::Caravan, "the first Esc is the rail's");
     assert!(
         app.run
             .as_mut()
@@ -295,7 +299,7 @@ fn leaving_the_trader_tab_empties_the_basket() {
         "still on the tab"
     );
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     assert!(
         app.run.as_mut().unwrap().caravan_amounts.is_empty(),
         "the basket was left behind"
@@ -311,9 +315,9 @@ fn inspecting_gear_from_the_trader_keeps_the_basket() {
     fill_a_sell_row(&mut app);
     let kept = app.run.as_mut().unwrap().caravan_amounts.clone();
     app.handle_key(GameKey::Char('I'));
-    assert_eq!(app.mode, Mode::ItemDescribe);
+    assert_eq!(app.mode(), Mode::ItemDescribe);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Caravan);
+    assert_eq!(app.mode(), Mode::Caravan);
     assert_eq!(app.run.as_mut().unwrap().caravan_amounts, kept);
 }
 
@@ -436,7 +440,7 @@ fn enter_commits_the_basket_and_stays_on_the_wagon() {
     app.handle_key(GameKey::ShiftRight);
     app.handle_key(GameKey::Enter);
 
-    assert_eq!(app.mode, Mode::Caravan, "the wagon closed on a commit");
+    assert_eq!(app.mode(), Mode::Caravan, "the wagon closed on a commit");
     assert!(
         app.run
             .as_mut()

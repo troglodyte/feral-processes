@@ -296,7 +296,7 @@ impl App {
                     .map(|s| format!("warning: {}", s.warnings.join(" · ")));
                 self.install_game(staged.game, None);
                 self.restart_reveal();
-                self.mode = Mode::Battle;
+                self.go(Mode::Battle);
             }
             Err(e) => self.status_line = Some(e),
         }
@@ -328,13 +328,13 @@ impl App {
         // scrolled rather than paced — so release the narration rather than
         // spending the player's first key on skipping it.
         self.finish_reveal();
-        self.mode = Mode::ArenaResult;
+        self.go(Mode::ArenaResult);
     }
 
     pub(crate) fn open_arena(&mut self) {
         self.status_line = None;
         self.arena = Some(ArenaSession::new(&self.assets_dir));
-        self.mode = Mode::ArenaBuilder;
+        self.go(Mode::ArenaBuilder);
     }
 
     /// Esc drops the session rather than parking it: a scenario outliving
@@ -343,7 +343,7 @@ impl App {
         self.arena = None;
         self.run = None;
         self.status_line = None;
-        self.mode = Mode::MainMenu;
+        self.go(Mode::MainMenu);
     }
 
     /// The one source of both the rows the handler dispatches against and
@@ -469,12 +469,12 @@ impl App {
                 return;
             }
             GameKey::Char('l') => {
-                self.mode = Mode::ArenaLoad;
+                self.go(Mode::ArenaLoad);
                 return;
             }
             GameKey::Char('s') => {
                 self.arena_save_input.clear();
-                self.mode = Mode::ArenaSave;
+                self.go(Mode::ArenaSave);
                 return;
             }
             GameKey::Enter if self.open_arena_picker() => return,
@@ -504,7 +504,7 @@ impl App {
             _ => return false,
         };
         self.pending_arena_pick = Some(pick);
-        self.mode = Mode::ArenaPick;
+        self.go(Mode::ArenaPick);
         true
     }
 
@@ -761,7 +761,7 @@ impl App {
     pub(crate) fn handle_arena_pick_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
             self.pending_arena_pick = None;
-            self.mode = Mode::ArenaBuilder;
+            self.go(Mode::ArenaBuilder);
             return;
         }
         let rows = self.arena_pick_rows();
@@ -825,7 +825,7 @@ impl App {
                 }
             }
         }
-        self.mode = Mode::ArenaBuilder;
+        self.go(Mode::ArenaBuilder);
     }
 
     /// Every `*.ron` in the arenas directory, by name, alphabetically. A
@@ -850,7 +850,7 @@ impl App {
 
     pub(crate) fn handle_arena_load_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.mode = Mode::ArenaBuilder;
+            self.go(Mode::ArenaBuilder);
             return;
         }
         let rows = self.arena_load_rows();
@@ -868,7 +868,7 @@ impl App {
                     session.warnings.clear();
                 }
                 self.status_line = None;
-                self.mode = Mode::ArenaBuilder;
+                self.go(Mode::ArenaBuilder);
             }
             // `Scenario::load` already names the file it choked on, so this
             // stays on the picker rather than dropping the author back on a
@@ -885,7 +885,7 @@ impl App {
             GameKey::Esc => {
                 self.arena_save_input.clear();
                 self.status_line = None;
-                self.mode = Mode::ArenaBuilder;
+                self.go(Mode::ArenaBuilder);
             }
             GameKey::Backspace => {
                 self.arena_save_input.pop();
@@ -917,7 +917,7 @@ impl App {
             Ok(()) => {
                 self.arena_save_input.clear();
                 self.status_line = Some(format!("Wrote {}", path.display()));
-                self.mode = Mode::ArenaBuilder;
+                self.go(Mode::ArenaBuilder);
             }
             Err(e) => self.status_line = Some(e),
         }
@@ -937,7 +937,7 @@ impl App {
     pub(crate) fn handle_arena_result_key(&mut self, key: GameKey) {
         match key {
             GameKey::Esc => {
-                self.mode = Mode::ArenaBuilder;
+                self.go(Mode::ArenaBuilder);
                 return;
             }
             GameKey::Char('r') => {

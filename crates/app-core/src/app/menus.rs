@@ -11,7 +11,7 @@ impl App {
     /// and a quit still needs a yes.
     pub(crate) fn handle_main_menu_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.mode = Mode::QuitAppConfirm;
+            self.go(Mode::QuitAppConfirm);
             return;
         }
         let mut options = vec!['n'];
@@ -34,18 +34,18 @@ impl App {
             Some('n') => self.open_creation(),
             Some('l') => {
                 self.status_line = None;
-                self.mode = Mode::LoadGame;
+                self.go(Mode::LoadGame);
             }
             Some('a') => {
                 self.status_line = None;
-                self.mode = Mode::Achievements;
+                self.go(Mode::Achievements);
             }
             Some('o') => {
                 self.status_line = None;
                 self.open_game_menu(false);
             }
             Some('r') => self.open_arena(),
-            Some('q') => self.mode = Mode::QuitAppConfirm,
+            Some('q') => self.go(Mode::QuitAppConfirm),
             _ => {}
         }
     }
@@ -55,7 +55,7 @@ impl App {
     /// the map or the group menu a screen was opened from.
     pub(crate) fn handle_achievements_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.mode = Mode::MainMenu;
+            self.go(Mode::MainMenu);
             return;
         }
         let rows = self.achievement_rows().len();
@@ -64,24 +64,24 @@ impl App {
 
     pub(crate) fn handle_load_game_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.mode = Mode::MainMenu;
+            self.go(Mode::MainMenu);
             return;
         }
         let saves = self.list_saves();
         if let Some(idx) = self.selected_index(key, saves.len()) {
             self.pending_save = Some(saves[idx].path.clone());
-            self.mode = Mode::SaveAction;
+            self.go(Mode::SaveAction);
         }
     }
 
     pub(crate) fn handle_save_action_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
             self.pending_save = None;
-            self.mode = Mode::LoadGame;
+            self.go(Mode::LoadGame);
             return;
         }
         let Some(path) = self.pending_save.clone() else {
-            self.mode = Mode::LoadGame;
+            self.go(Mode::LoadGame);
             return;
         };
         let options = ['l', 'x'];
@@ -102,7 +102,7 @@ impl App {
                     Ok(()) => self.status_line = Some("Save deleted.".to_string()),
                     Err(e) => self.status_line = Some(format!("Delete failed: {e}")),
                 }
-                self.mode = Mode::LoadGame;
+                self.go(Mode::LoadGame);
             }
             _ => {}
         }
@@ -129,7 +129,7 @@ impl App {
         };
         self.help_stack.push(page.id.clone());
         self.reset_help_page_cursor();
-        self.mode = Mode::HelpPage;
+        self.go(Mode::HelpPage);
     }
 
     /// One page — a document, not a menu. Up/Down scroll it and Enter does
@@ -140,7 +140,7 @@ impl App {
         if key == GameKey::Esc {
             self.help_stack.pop();
             if self.help_stack.is_empty() {
-                self.mode = Mode::Help;
+                self.go(Mode::Help);
             }
             self.reset_help_page_cursor();
             return;
@@ -328,14 +328,14 @@ impl App {
         if let Some(run) = &mut self.run {
             run.pending_post_structure = Some(target.entity);
         }
-        self.mode = Mode::StructureAssign;
+        self.go(Mode::StructureAssign);
     }
 
     /// The map closes on any key, like the help screen: it is something you
     /// glance at mid-corridor, and making the player find the right key to
     /// put it away would be friction on the one screen meant to remove some.
     pub(crate) fn handle_frame_map_key(&mut self) {
-        self.mode = Mode::Playing;
+        self.go(Mode::Playing);
     }
 
     pub(crate) fn handle_game_over_key(&mut self) {

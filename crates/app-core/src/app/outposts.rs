@@ -47,11 +47,11 @@ impl App {
                 run.pending_outpost = None;
             }
             self.status_line = None;
-            self.mode = Mode::Playing;
+            self.go(Mode::Playing);
             return;
         }
         let Some(tile) = self.run.as_ref().and_then(|run| run.pending_outpost) else {
-            self.mode = Mode::Playing;
+            self.go(Mode::Playing);
             return;
         };
         let crew_len = self.outpost_report().map(|r| r.crew.len()).unwrap_or(0);
@@ -78,7 +78,7 @@ impl App {
             // they somehow reach it with nobody home.
             GameKey::Char('P') => {
                 self.menu_selected = 0;
-                self.mode = Mode::OutpostPost;
+                self.go(Mode::OutpostPost);
             }
             // `[U]` recalls the highlighted crew row.
             GameKey::Char('U') => {
@@ -119,13 +119,13 @@ impl App {
             self.launch_from_site(Mode::OutpostName);
         } else {
             self.status_line = None;
-            self.mode = Mode::OutpostName;
+            self.go(Mode::OutpostName);
         }
     }
 
     pub(crate) fn handle_outpost_name_key(&mut self, key: GameKey) {
         let Some(tile) = self.run.as_ref().and_then(|run| run.pending_outpost) else {
-            self.mode = Mode::Playing;
+            self.go(Mode::Playing);
             return;
         };
         match key {
@@ -160,7 +160,7 @@ impl App {
             return;
         }
         let Some(tile) = self.run.as_ref().and_then(|run| run.pending_outpost) else {
-            self.mode = Mode::Playing;
+            self.go(Mode::Playing);
             return;
         };
         let candidates = self.outpost_post_candidates();

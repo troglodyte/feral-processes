@@ -61,7 +61,7 @@ fn app_at_an_allied_town(seed: u32) -> (App, SettlementKey) {
 
     set_standing(&mut app, key, SETTLEMENT_ALLIED_STANDING);
     app.run.as_mut().unwrap().pending_settlement = Some(key);
-    app.mode = Mode::Settlement;
+    app.set_mode_for_test(Mode::Settlement);
     (app, key)
 }
 
@@ -142,7 +142,7 @@ fn t_on_the_town_page_sends_you_home_and_closes_the_page() {
         "{at:?} is not home ({anchor:?})"
     );
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::Playing,
         "the page stayed open describing a town that is now far away"
     );
@@ -158,7 +158,7 @@ fn t_on_the_town_page_refuses_below_allied_and_stays_put() {
     app.handle_key(GameKey::Char('T'));
 
     assert_eq!(app.game().unwrap().player_status().position, before);
-    assert_eq!(app.mode, Mode::Settlement, "a refusal closed the page");
+    assert_eq!(app.mode(), Mode::Settlement, "a refusal closed the page");
     assert!(app.status_line.is_some());
 }
 

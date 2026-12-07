@@ -29,7 +29,7 @@ fn colour(canvas: Canvas) -> InstalledSprite {
 fn app_with_sprite_forge(seed: u32) -> App {
     let mut app = test_app(seed);
     app.set_game_for_test(None);
-    app.mode = Mode::MainMenu;
+    app.set_mode_for_test(Mode::MainMenu);
     app
 }
 
@@ -63,11 +63,11 @@ fn enter_on_the_sprites_rail_entry_opens_the_picker_and_esc_returns_to_the_rail(
     for _ in 0..3 {
         app.handle_key(GameKey::Down);
     }
-    assert_eq!(app.mode, Mode::SpriteOptions);
+    assert_eq!(app.mode(), Mode::SpriteOptions);
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::SpritePicker);
+    assert_eq!(app.mode(), Mode::SpritePicker);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::SpriteOptions);
+    assert_eq!(app.mode(), Mode::SpriteOptions);
     assert!(app.hub_on_rail);
 }
 
@@ -75,7 +75,7 @@ fn enter_on_the_sprites_rail_entry_opens_the_picker_and_esc_returns_to_the_rail(
 fn the_main_menu_has_no_sprite_forge_row() {
     let mut app = app_with_sprite_forge(2);
     app.handle_key(GameKey::Char('d'));
-    assert_eq!(app.mode, Mode::MainMenu);
+    assert_eq!(app.mode(), Mode::MainMenu);
 }
 
 #[test]
@@ -257,10 +257,10 @@ fn open_editor(app: &mut App, name: &str) {
         .iter()
         .position(|s| s.name == name)
         .unwrap_or_else(|| panic!("no subject named {name}"));
-    app.mode = Mode::SpritePicker;
+    app.set_mode_for_test(Mode::SpritePicker);
     app.menu_selected = idx;
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::SpriteEditor, "Enter must open the editor");
+    assert_eq!(app.mode(), Mode::SpriteEditor, "Enter must open the editor");
 }
 
 /// **M2, final review.** The picker has 49 rows and no scroll
@@ -284,7 +284,7 @@ fn esc_from_the_editor_returns_to_the_row_that_opened_it() {
 
     app.handle_key(GameKey::Esc);
 
-    assert_eq!(app.mode, Mode::SpritePicker);
+    assert_eq!(app.mode(), Mode::SpritePicker);
     assert_eq!(
         app.menu_selected, idx,
         "Esc from the editor must return to the row that opened it, not row 0"
@@ -396,7 +396,7 @@ fn esc_queues_nothing_and_returns_to_the_picker() {
     app.handle_key(GameKey::Char(' ')); // an edit Esc must discard silently
     app.handle_key(GameKey::Esc);
 
-    assert_eq!(app.mode, Mode::SpritePicker);
+    assert_eq!(app.mode(), Mode::SpritePicker);
     assert!(
         app.take_sprite_writes().is_empty(),
         "Esc must not queue a write for the edit it is discarding"
@@ -420,7 +420,7 @@ fn picker_t_queues_disable_for_an_on_subject_and_enable_for_an_off_one() {
         .position(|s| s.art == SpriteArt::None)
         .expect("at least one subject with no art at all");
 
-    app.mode = Mode::SpritePicker;
+    app.set_mode_for_test(Mode::SpritePicker);
     app.menu_selected = anchor_idx;
     app.handle_key(GameKey::Char('t'));
     app.menu_selected = player_idx;
@@ -602,7 +602,7 @@ fn a_swatch_hit_selects_it() {
 fn a_pointer_event_outside_the_sprite_editor_changes_nothing() {
     let mut app = app_with_sprite_forge(29);
     // Not open at all.
-    app.mode = Mode::MainMenu;
+    app.set_mode_for_test(Mode::MainMenu);
     app.handle_pointer(
         PointerHit::Cell(0, 0),
         PointerButton::Primary,
@@ -612,7 +612,7 @@ fn a_pointer_event_outside_the_sprite_editor_changes_nothing() {
 
     // Open, but the picker rather than the editor is on screen.
     open_editor(&mut app, "anchor");
-    app.mode = Mode::SpritePicker;
+    app.set_mode_for_test(Mode::SpritePicker);
     app.handle_pointer(
         PointerHit::Cell(0, 0),
         PointerButton::Primary,
@@ -736,7 +736,7 @@ fn picker_t_carries_the_installed_variant() {
     disabled.insert("player".to_string(), colour(Canvas::new(16)));
     app.install_sprite_library(enabled, disabled, HashSet::new());
     let subjects = app.sprite_subjects();
-    app.mode = Mode::SpritePicker;
+    app.set_mode_for_test(Mode::SpritePicker);
     for name in ["anchor", "player"] {
         app.menu_selected = subjects.iter().position(|s| s.name == name).unwrap();
         app.handle_key(GameKey::Char('t'));
@@ -1027,7 +1027,7 @@ fn observed(app: &mut App) -> (Mode, Option<EditorState>, Vec<SpriteWrite>) {
             v.frame_ms,
         )
     });
-    (app.mode, view, app.take_sprite_writes())
+    (app.mode(), view, app.take_sprite_writes())
 }
 
 #[test]
@@ -1122,7 +1122,7 @@ fn each_button_names_the_key_the_footer_documents() {
 fn on_the_picker(seed: u32) -> App {
     let mut app = app_with_sprite_forge(seed);
     app.open_sprite_forge();
-    assert_eq!(app.mode, Mode::SpritePicker);
+    assert_eq!(app.mode(), Mode::SpritePicker);
     app
 }
 
@@ -1136,7 +1136,7 @@ fn a_click_on_a_subject_selects_it_and_opens_nothing() {
     subject_pointer(&mut app, 7, PointerPhase::Down);
     subject_pointer(&mut app, 7, PointerPhase::Up);
     assert_eq!(app.menu_selected, 7);
-    assert_eq!(app.mode, Mode::SpritePicker);
+    assert_eq!(app.mode(), Mode::SpritePicker);
 }
 
 #[test]
@@ -1156,7 +1156,7 @@ fn a_double_click_on_the_selected_subject_opens_it_with_its_art_and_variant() {
     subject_pointer(&mut app, index, PointerPhase::Down);
     subject_pointer(&mut app, index, PointerPhase::DoubleClick);
 
-    assert_eq!(app.mode, Mode::SpriteEditor);
+    assert_eq!(app.mode(), Mode::SpriteEditor);
     let view = app.sprite_editor_view().unwrap();
     assert_eq!(view.title, "Sprite Forge — cipher");
     assert!(view.full_colour, "the installed variant travels with it");
@@ -1169,7 +1169,7 @@ fn a_double_click_on_an_unselected_subject_only_selects_it() {
     app.menu_selected = 2;
     subject_pointer(&mut app, 9, PointerPhase::DoubleClick);
     assert_eq!(app.menu_selected, 9);
-    assert_eq!(app.mode, Mode::SpritePicker);
+    assert_eq!(app.mode(), Mode::SpritePicker);
 }
 
 #[test]
@@ -1180,7 +1180,7 @@ fn a_subject_index_past_the_list_is_ignored() {
     subject_pointer(&mut app, len, PointerPhase::Down);
     subject_pointer(&mut app, len, PointerPhase::DoubleClick);
     assert_eq!(app.menu_selected, 4);
-    assert_eq!(app.mode, Mode::SpritePicker);
+    assert_eq!(app.mode(), Mode::SpritePicker);
 }
 
 #[test]
@@ -1191,7 +1191,7 @@ fn a_double_click_opens_what_enter_opens() {
     by_key.menu_selected = 5;
     subject_pointer(&mut by_mouse, 5, PointerPhase::DoubleClick);
     by_key.handle_key(GameKey::Enter);
-    assert_eq!(by_mouse.mode, by_key.mode);
+    assert_eq!(by_mouse.mode(), by_key.mode());
     assert_eq!(
         by_mouse
             .sprite_editor_view()
@@ -1210,14 +1210,14 @@ fn editor_hits_do_nothing_on_the_picker_and_subject_hits_do_nothing_in_the_edito
         PointerButton::Primary,
         PointerPhase::Down,
     );
-    assert_eq!(app.mode, Mode::SpritePicker);
+    assert_eq!(app.mode(), Mode::SpritePicker);
     assert!(app.sprite_editor_view().is_none());
 
     open_editor(&mut app, "anchor");
     app.menu_selected = 0;
     subject_pointer(&mut app, 3, PointerPhase::Down);
     subject_pointer(&mut app, 3, PointerPhase::DoubleClick);
-    assert_eq!(app.mode, Mode::SpriteEditor);
+    assert_eq!(app.mode(), Mode::SpriteEditor);
     assert_eq!(
         app.menu_selected, 0,
         "the picker's highlight is not the editor's"
@@ -1473,7 +1473,7 @@ fn picker_on(app: &mut App, name: &str) {
         .iter()
         .position(|s| s.name == name)
         .unwrap_or_else(|| panic!("no subject named {name}"));
-    app.mode = Mode::SpritePicker;
+    app.set_mode_for_test(Mode::SpritePicker);
     app.menu_selected = idx;
 }
 
@@ -1531,7 +1531,7 @@ fn r_then_n_or_esc_queues_nothing_and_stays_on_the_picker() {
 
         assert_eq!(app.sprite_revert_pending(), None, "{cancel:?}");
         assert!(app.take_sprite_writes().is_empty(), "{cancel:?}");
-        assert_eq!(app.mode, Mode::SpritePicker, "{cancel:?}");
+        assert_eq!(app.mode(), Mode::SpritePicker, "{cancel:?}");
     }
 }
 
@@ -1547,7 +1547,7 @@ fn other_keys_are_ignored_while_a_revert_is_pending() {
     app.handle_key(GameKey::Enter);
 
     assert_eq!(app.menu_selected, selected);
-    assert_eq!(app.mode, Mode::SpritePicker);
+    assert_eq!(app.mode(), Mode::SpritePicker);
     assert_eq!(app.sprite_revert_pending(), Some("anchor"));
     assert!(app.take_sprite_writes().is_empty());
 }
@@ -1564,7 +1564,7 @@ fn a_picker_click_is_ignored_while_a_revert_is_pending() {
     subject_pointer(&mut app, other, PointerPhase::DoubleClick);
 
     assert_eq!(app.menu_selected, selected);
-    assert_eq!(app.mode, Mode::SpritePicker);
+    assert_eq!(app.mode(), Mode::SpritePicker);
     assert_eq!(app.sprite_revert_pending(), Some("anchor"));
     assert!(app.take_sprite_writes().is_empty());
 }

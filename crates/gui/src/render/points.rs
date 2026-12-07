@@ -412,7 +412,7 @@ mod tests {
         let mut app = shipped_app();
         app.set_game_for_test(Some(shipped_game()));
         app.run.as_mut().unwrap().stat_allocation = Some(allocation(&game, 6));
-        app.mode = Mode::AllocateStats;
+        app.set_mode_for_test(Mode::AllocateStats);
 
         let text = |app: &App| {
             let rows = allocate_stats_rows(app);
@@ -454,7 +454,7 @@ mod tests {
             swings_to_win: (999, 999),
             swings_to_down_you: (999, 999),
         });
-        app.mode = Mode::AllocateStats;
+        app.set_mode_for_test(Mode::AllocateStats);
         let rows = allocate_stats_rows(&app);
         let m = ui_metrics(720.0);
         assert!(
@@ -502,7 +502,7 @@ mod tests {
         let mut app = shipped_app();
         app.set_game_for_test(Some(game));
         app.run.as_mut().unwrap().stat_allocation = Some(allocation);
-        app.mode = Mode::AllocateStats;
+        app.set_mode_for_test(Mode::AllocateStats);
 
         let text: Vec<String> = allocate_stats_rows(&app)
             .iter()

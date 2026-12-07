@@ -284,7 +284,7 @@ fn a_popup_key_clears_a_pending_walk_before_it_opens() {
         None,
         "opening a screen must clear a pending walk"
     );
-    assert_eq!(app.mode, Mode::Inventory);
+    assert_eq!(app.mode(), Mode::Inventory);
 }
 
 /// `update_realtime` is the hook a frontend's own loop calls every frame,
@@ -317,11 +317,11 @@ fn update_realtime_holds_the_clock_off_the_map() {
     let tick = 1.0 / app.world_speed.ticks_per_second();
 
     app.update_realtime(tick * 0.9);
-    app.mode = Mode::Inventory;
+    app.set_mode_for_test(Mode::Inventory);
     app.update_realtime(tick * 5.0);
     assert_eq!(tick_of(&app), start, "the world ran behind a menu");
 
-    app.mode = Mode::Playing;
+    app.set_mode_for_test(Mode::Playing);
     app.update_realtime(tick * 0.2);
     assert_eq!(
         tick_of(&app),
@@ -361,7 +361,7 @@ fn a_faster_speed_spends_more_ticks_per_second() {
             app.update_realtime(1.0 / 64.0);
         }
         assert_eq!(
-            app.mode,
+            app.mode(),
             Mode::Playing,
             "seed {seed} left the map, so the second was cut short"
         );
@@ -533,7 +533,7 @@ fn tab_toggles_the_log_pane_and_spends_no_turn() {
 
     app.handle_key(GameKey::Tab);
     assert!(app.log_expanded, "TAB did not expand the log pane");
-    assert_eq!(app.mode, Mode::Playing, "TAB changed the mode");
+    assert_eq!(app.mode(), Mode::Playing, "TAB changed the mode");
     assert_eq!(tick_of(&app), start, "expanding the log spent a turn");
 
     app.handle_key(GameKey::Tab);
@@ -685,7 +685,7 @@ fn opening_a_screen_does_not_forgive_owed_drag() {
 
     app.handle_key(GameKey::Char('i'));
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::Inventory,
         "test premise: the inventory opened"
     );
@@ -704,7 +704,7 @@ fn opening_a_screen_does_not_forgive_owed_drag() {
     );
 
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing, "test premise: back on the map");
+    assert_eq!(app.mode(), Mode::Playing, "test premise: back on the map");
 
     let start_tick = tick_of(&app);
     let start_pos = player_pos(&app);
@@ -740,7 +740,7 @@ fn an_idle_tick_that_opens_a_battle_switches_the_mode() {
     let mut app = test_app(202);
     clear_the_area_around_player(&mut app);
     place_pursuing_guardian_adjacent(&mut app, 1, 0);
-    assert_eq!(app.mode, Mode::Playing, "test premise: still on the map");
+    assert_eq!(app.mode(), Mode::Playing, "test premise: still on the map");
     assert!(
         !app.game().unwrap().has_active_battle(),
         "test premise: no battle yet"
@@ -755,9 +755,9 @@ fn an_idle_tick_that_opens_a_battle_switches_the_mode() {
         "test premise: pursuit_tick started the fight"
     );
     assert!(
-        matches!(app.mode, Mode::Battle | Mode::TacticalBattle),
+        matches!(app.mode(), Mode::Battle | Mode::TacticalBattle),
         "an idle tick that opens a battle must switch the mode off Playing, got {:?}",
-        app.mode
+        app.mode()
     );
     assert!(
         app.take_sounds().contains(&SoundEvent::BattleStart),
@@ -804,9 +804,9 @@ fn an_owed_drag_tick_that_opens_a_battle_switches_the_mode() {
         "test premise: pursuit_tick started the fight while the drag debt was being paid"
     );
     assert!(
-        matches!(app.mode, Mode::Battle | Mode::TacticalBattle),
+        matches!(app.mode(), Mode::Battle | Mode::TacticalBattle),
         "an owed drag tick that opens a battle must switch the mode off Playing, got {:?}",
-        app.mode
+        app.mode()
     );
 }
 
@@ -900,7 +900,7 @@ fn zoom_in_underground_steps_the_stack_map() {
 #[test]
 fn zoom_in_outside_playing_does_nothing() {
     let mut app = test_app(4444);
-    app.mode = Mode::Help;
+    app.set_mode_for_test(Mode::Help);
     let before = app.zoom;
     app.zoom_in();
     assert_eq!(app.zoom, before);

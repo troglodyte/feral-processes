@@ -279,7 +279,7 @@ impl App {
         self.status_line = None;
         self.menu_selected = 0;
         self.refresh_allocation_duel();
-        self.mode = Mode::AllocateStats;
+        self.go(Mode::AllocateStats);
     }
 
     /// The one writer of `allocation_duel`: the fight the pending spend
@@ -341,7 +341,7 @@ impl App {
             .as_ref()
             .and_then(|run| run.stat_allocation.clone())
         else {
-            self.mode = Mode::Playing;
+            self.go(Mode::Playing);
             return;
         };
         match key {
@@ -397,9 +397,9 @@ impl App {
         match (origin, committed) {
             (AllocationOrigin::Manifest { parked }, _) => {
                 self.menu_selected = parked;
-                self.mode = Mode::Manifest;
+                self.go(Mode::Manifest);
             }
-            (AllocationOrigin::Perks, _) => self.mode = Mode::Perks,
+            (AllocationOrigin::Perks, _) => self.go(Mode::Perks),
             (AllocationOrigin::LevelUp, true) if perk_points > 0 => self.open_level_up_perks(),
             (AllocationOrigin::LevelUp, _) => self.leave_level_up_flow(),
         }

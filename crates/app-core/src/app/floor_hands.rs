@@ -34,7 +34,7 @@ impl App {
             self.refuse("You're carrying nothing to put down.");
             return;
         }
-        self.mode = Mode::PutDown;
+        self.go(Mode::PutDown);
         self.menu_selected = 0;
     }
 
@@ -43,7 +43,7 @@ impl App {
             return;
         }
         if key == GameKey::Esc {
-            self.mode = Mode::Playing;
+            self.go(Mode::Playing);
             return;
         }
         let mut rows = self.put_down_rows();
@@ -54,7 +54,7 @@ impl App {
         let Some(game) = self.game_mut() else { return };
         match game.put_down(&choice) {
             Ok(()) => {
-                self.mode = Mode::Playing;
+                self.go(Mode::Playing);
                 self.after_world_action(true, false, 0);
             }
             Err(reason) => self.refuse(reason),

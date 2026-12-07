@@ -26,7 +26,7 @@ impl App {
         let shown = self.show_depot_filter(depot);
         if shown {
             self.menu_selected = 0;
-            self.mode = Mode::DepotFilter;
+            self.go(Mode::DepotFilter);
         }
         shown
     }

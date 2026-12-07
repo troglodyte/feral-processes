@@ -98,7 +98,7 @@ impl App {
             if let Some(run) = &mut self.run {
                 run.settlement_amounts.clear();
             }
-            self.mode = Mode::Playing;
+            self.go(Mode::Playing);
             return;
         };
         let Some(view) = self
@@ -115,7 +115,7 @@ impl App {
                 run.settlement_amounts.clear();
                 run.pending_settlement = None;
             }
-            self.mode = Mode::Playing;
+            self.go(Mode::Playing);
             return;
         };
         let total = view.offers.len() + view.sells.len();
@@ -228,7 +228,7 @@ impl App {
     /// is cleared with it, `handle_settlement_key`'s Esc arm's own rule.
     fn close_if_settlement_gone(&mut self, key: SettlementKey) {
         self.check_game_over();
-        if self.mode == Mode::GameOver {
+        if self.mode() == Mode::GameOver {
             return;
         }
         if self
@@ -239,7 +239,7 @@ impl App {
                 run.settlement_amounts.clear();
                 run.pending_settlement = None;
             }
-            self.mode = Mode::Playing;
+            self.go(Mode::Playing);
         }
     }
 }

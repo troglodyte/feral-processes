@@ -60,7 +60,7 @@ impl App {
                     run.pending_field_routine = Some(idx);
                 }
                 self.menu_selected = 0;
-                self.mode = Mode::FieldRoutineAlly;
+                self.go(Mode::FieldRoutineAlly);
                 return;
             }
             FieldRoutinePick::Cell => {
@@ -72,7 +72,7 @@ impl App {
                 if let Some(run) = &mut self.run {
                     run.field_cursor = run.game.stack_pos_xy();
                 }
-                self.mode = Mode::FieldRoutineCell;
+                self.go(Mode::FieldRoutineCell);
                 return;
             }
             FieldRoutinePick::None => {}
@@ -82,7 +82,7 @@ impl App {
         };
         let outcome = game.run_field_routine(idx, FieldRoutineTarget::None);
         self.report(outcome);
-        self.mode = Mode::Playing;
+        self.go(Mode::Playing);
     }
 
     /// Flips auto-recast on the highlighted routine row; the list stays put.
@@ -120,18 +120,18 @@ impl App {
                 run.pending_field_routine = None;
                 run.field_cursor = None;
             }
-            self.mode = Mode::FieldRoutine;
+            self.go(Mode::FieldRoutine);
             return;
         }
         let Some(run) = &mut self.run else {
             return;
         };
         let Some((w, h)) = run.game.frame_bounds() else {
-            self.mode = Mode::Playing;
+            self.go(Mode::Playing);
             return;
         };
         let Some((cx, cy)) = run.field_cursor else {
-            self.mode = Mode::FieldRoutine;
+            self.go(Mode::FieldRoutine);
             return;
         };
         let (dx, dy) = match key {
@@ -141,7 +141,7 @@ impl App {
             GameKey::Right | GameKey::Char('l') => (1, 0),
             GameKey::Enter => {
                 let Some(index) = run.pending_field_routine.take() else {
-                    self.mode = Mode::FieldRoutine;
+                    self.go(Mode::FieldRoutine);
                     return;
                 };
                 run.field_cursor = None;
@@ -149,7 +149,7 @@ impl App {
                     .game
                     .run_field_routine(index, FieldRoutineTarget::Cell(cx, cy));
                 self.report(outcome);
-                self.mode = Mode::Playing;
+                self.go(Mode::Playing);
                 return;
             }
             _ => return,
@@ -165,11 +165,11 @@ impl App {
                 run.pending_field_routine = None;
             }
             self.menu_selected = 0;
-            self.mode = Mode::FieldRoutine;
+            self.go(Mode::FieldRoutine);
             return;
         }
         let Some(index) = self.run.as_ref().and_then(|run| run.pending_field_routine) else {
-            self.mode = Mode::FieldRoutine;
+            self.go(Mode::FieldRoutine);
             return;
         };
         let targets = self.field_ally_options(index);
@@ -185,6 +185,6 @@ impl App {
         };
         let outcome = game.run_field_routine(index, FieldRoutineTarget::Ally(target));
         self.report(outcome);
-        self.mode = Mode::Playing;
+        self.go(Mode::Playing);
     }
 }

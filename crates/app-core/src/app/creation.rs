@@ -166,7 +166,7 @@ impl App {
         self.creation_icon_editor = None;
         self.creation_icon_seeded = false;
         self.menu_selected = 0;
-        self.mode = Mode::CreateCharacter;
+        self.go(Mode::CreateCharacter);
     }
 
     /// Which step is showing.
@@ -406,7 +406,7 @@ impl App {
                 Some(prev) => self.enter_creation_step(prev),
                 None => {
                     self.status_line = None;
-                    self.mode = Mode::MainMenu;
+                    self.go(Mode::MainMenu);
                 }
             }
             return;

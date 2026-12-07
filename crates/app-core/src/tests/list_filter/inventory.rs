@@ -98,13 +98,13 @@ fn enter_opens_the_filtered_row_and_esc_comes_back_to_it() {
     let mut app = pack_app(1102);
     let src = on_second_match(&mut app);
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::InventoryItemAction);
+    assert_eq!(app.mode(), Mode::InventoryItemAction);
     assert_eq!(
         app.run.as_ref().unwrap().pending_inventory_item,
         Some(pack(&app)[src].0.clone())
     );
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Inventory);
+    assert_eq!(app.mode(), Mode::Inventory);
     assert_eq!(app.filter_text(), FILTER);
     assert_eq!(app.menu_selected, 4);
 }
@@ -114,7 +114,7 @@ fn inspect_acts_on_the_filtered_row_and_returns_with_the_filter() {
     let mut app = pack_app(1103);
     let src = on_second_match(&mut app);
     app.handle_key(GameKey::Char('I'));
-    assert_eq!(app.mode, Mode::ItemDescribe);
+    assert_eq!(app.mode(), Mode::ItemDescribe);
     assert_eq!(
         app.run
             .as_ref()
@@ -126,7 +126,7 @@ fn inspect_acts_on_the_filtered_row_and_returns_with_the_filter() {
         pack(&app)[src].0
     );
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::Inventory);
+    assert_eq!(app.mode(), Mode::Inventory);
     assert_eq!(app.filter_text(), FILTER);
     assert_eq!(app.menu_selected, 4);
 }
@@ -154,7 +154,7 @@ fn capital_letters_never_reach_the_filter() {
     type_text(&mut app, "co");
     app.handle_key(GameKey::Char('U'));
     assert_eq!(app.filter_text(), "co");
-    assert_eq!(app.mode, Mode::Inventory);
+    assert_eq!(app.mode(), Mode::Inventory);
 }
 
 #[test]
@@ -197,7 +197,7 @@ fn armor_picker_filtered_to_last(app: &mut App) -> (String, SwapChoice) {
     let name = app.game().unwrap().copy_name(copy).to_lowercase();
     highlight_row(app, 1);
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::EquipSwap);
+    assert_eq!(app.mode(), Mode::EquipSwap);
     type_text(app, &name);
     (name, rows[last].choice.clone())
 }
@@ -210,7 +210,7 @@ fn enter_in_the_picker_equips_the_filtered_row_not_the_first() {
         unreachable!()
     };
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::Inventory);
+    assert_eq!(app.mode(), Mode::Inventory);
     let worn = app
         .game()
         .unwrap()
@@ -241,7 +241,7 @@ fn inspect_in_the_picker_reads_the_filtered_row() {
         unreachable!()
     };
     app.handle_key(GameKey::Char('I'));
-    assert_eq!(app.mode, Mode::ItemDescribe);
+    assert_eq!(app.mode(), Mode::ItemDescribe);
     assert_eq!(
         app.run
             .as_ref()
@@ -253,7 +253,7 @@ fn inspect_in_the_picker_reads_the_filtered_row() {
         copy
     );
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::EquipSwap, "back to the picker");
+    assert_eq!(app.mode(), Mode::EquipSwap, "back to the picker");
     assert!(app.filter_applied(), "the picker's own filter survived");
 }
 
@@ -264,16 +264,16 @@ fn the_pack_filter_survives_a_filtered_picker() {
     assert!(matching(&app, "plating").len() >= 2);
     highlight_row(&mut app, 1);
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::EquipSwap);
+    assert_eq!(app.mode(), Mode::EquipSwap);
     assert_eq!(app.filter_text(), "", "the picker starts unfiltered");
     type_text(&mut app, "ablative");
     app.handle_key(GameKey::Esc);
     assert_eq!(app.filter_text(), "");
-    assert_eq!(app.mode, Mode::EquipSwap, "Esc cleared first");
+    assert_eq!(app.mode(), Mode::EquipSwap, "Esc cleared first");
     type_text(&mut app, "ablative");
     app.handle_key(GameKey::Esc);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Inventory);
+    assert_eq!(app.mode(), Mode::Inventory);
     assert_eq!(app.filter_text(), "plating");
     assert_eq!(app.menu_selected, 1, "the slot row it was opened from");
 }
@@ -293,7 +293,7 @@ fn quick_selling_the_last_unit_keeps_the_highlight_on_a_row() {
 
     app.handle_key(GameKey::Char('S'));
 
-    assert_eq!(app.mode, Mode::Inventory);
+    assert_eq!(app.mode(), Mode::Inventory);
     assert!(matching(&app, &name).is_empty(), "the row is gone");
     assert!(app.menu_selected < 3, "highlight {}", app.menu_selected);
 }

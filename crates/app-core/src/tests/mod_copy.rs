@@ -9,7 +9,7 @@ fn plate() -> GearCopy {
 
 fn open_item_menu(app: &mut App) {
     app.run.as_mut().unwrap().pending_inventory_item = Some(plate());
-    app.mode = Mode::InventoryItemAction;
+    app.set_mode_for_test(Mode::InventoryItemAction);
 }
 
 #[test]
@@ -32,14 +32,14 @@ fn apply_then_strip_follows_the_rekeyed_copy() {
     let mut app = app_at_a_mod_bench(9301, 10);
     open_item_menu(&mut app);
     app.handle_key(GameKey::Char('m'));
-    assert_eq!(app.mode, Mode::ModCopy);
+    assert_eq!(app.mode(), Mode::ModCopy);
     assert_eq!(app.run.as_mut().unwrap().mod_copy, Some(plate()));
 
     // One empty slot: Enter opens the picker, the first row applies.
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::ModPickAffix);
+    assert_eq!(app.mode(), Mode::ModPickAffix);
     pick_row(&mut app, 0);
-    assert_eq!(app.mode, Mode::ModCopy, "{:?}", app.status_line);
+    assert_eq!(app.mode(), Mode::ModCopy, "{:?}", app.status_line);
     let fitted = app.run.as_mut().unwrap().mod_copy.clone().unwrap();
     assert_eq!(fitted.affixes, vec![AffixId::from("deflecting")]);
     // Success clears the status line, which only ever draws as a refusal;
@@ -53,7 +53,7 @@ fn apply_then_strip_follows_the_rekeyed_copy() {
     assert_eq!(app.status_line, None);
 
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Inventory);
+    assert_eq!(app.mode(), Mode::Inventory);
     assert_eq!(app.run.as_mut().unwrap().mod_copy, None);
 }
 
@@ -64,7 +64,7 @@ fn a_refused_apply_shows_the_refusal_line_and_stays_on_the_picker() {
     app.handle_key(GameKey::Char('m'));
     app.handle_key(GameKey::Enter);
     pick_row(&mut app, 0);
-    assert_eq!(app.mode, Mode::ModPickAffix);
+    assert_eq!(app.mode(), Mode::ModPickAffix);
     assert!(app.status_line.is_some(), "a refusal sentence is shown");
     assert_eq!(
         app.run.as_mut().unwrap().mod_copy,
@@ -81,7 +81,7 @@ fn enter_on_a_filled_slot_is_refused_not_opened() {
     app.handle_key(GameKey::Enter);
     pick_row(&mut app, 0);
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::ModCopy);
+    assert_eq!(app.mode(), Mode::ModCopy);
     assert!(app.status_line.is_some());
 }
 
@@ -89,7 +89,7 @@ fn enter_on_a_filled_slot_is_refused_not_opened() {
 fn the_group_menu_row_opens_the_affix_research_view() {
     let mut app = app_at_a_mod_bench(9304, 0);
     open_command(&mut app, "Affix research");
-    assert_eq!(app.mode, Mode::AffixResearch);
+    assert_eq!(app.mode(), Mode::AffixResearch);
     leave_the_research_tree_view(&mut app);
     app.handle_key(GameKey::Esc);
     assert!(app.hub_on_rail, "Esc on the tab goes to the rail");
@@ -121,7 +121,7 @@ fn stripping_the_last_row_of_an_over_cap_copy_keeps_the_highlight_on_a_row() {
     };
     let mut app = app_at_a_mod_bench_carrying(9304, 10, vec![(carried, 1)]);
     app.run.as_mut().unwrap().mod_copy = Some(over_cap);
-    app.mode = Mode::ModCopy;
+    app.set_mode_for_test(Mode::ModCopy);
 
     pick_row(&mut app, 2);
     app.handle_key(GameKey::Char('R'));

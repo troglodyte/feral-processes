@@ -64,7 +64,7 @@ pub(crate) fn draw_playing_base(
         .and_then(|run| run.excavate_cursor)
         .filter(|_| {
             matches!(
-                app.mode,
+                app.mode(),
                 Mode::Excavate | Mode::ExcavateBrush | Mode::Stockpile | Mode::WallBox
             )
         })
@@ -137,7 +137,7 @@ pub(crate) fn draw_playing_base(
         target: app.tactical_target_cell(),
     };
     let reach_circles = app.reach_circles();
-    let mode = app.mode;
+    let mode = app.mode();
     // A finished tactical fight's results are a popup over the board it was
     // fought on, and `TacticalBattle` went with the fight — so on that
     // screen the board is the copy the engine kept, and it counts as a

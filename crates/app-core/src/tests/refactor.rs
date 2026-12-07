@@ -16,19 +16,19 @@ fn app_ready_to_refactor(seed: u32) -> App {
 fn the_programs_page_opens_the_refactor_picker_and_esc_backs_all_the_way_out() {
     let mut app = app_ready_to_refactor(70);
     open_via_menu(&mut app, 'p', "Refactor a program");
-    assert_eq!(app.mode, Mode::Refactor);
+    assert_eq!(app.mode(), Mode::Refactor);
 
     pick_row(&mut app, 0);
-    assert_eq!(app.mode, Mode::RefactorItem);
+    assert_eq!(app.mode(), Mode::RefactorItem);
 
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Refactor, "Esc backs out one page");
+    assert_eq!(app.mode(), Mode::Refactor, "Esc backs out one page");
     assert!(
         app.run.as_ref().unwrap().pending_refactor_target.is_none(),
         "and forgets which program was picked, or the next visit refactors the old one"
     );
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::PartyPrograms);
+    assert_eq!(app.mode(), Mode::PartyPrograms);
 }
 
 /// A refactor is permanent and cannot be undone, so Enter must never resolve
@@ -89,12 +89,12 @@ fn spending_the_last_upgrade_leaves_the_flow_rather_than_the_page() {
     pick_row(&mut app, 0);
 
     assert_ne!(
-        app.mode,
+        app.mode(),
         Mode::RefactorItem,
         "there is nothing left to pick on this page"
     );
     assert_ne!(
-        app.mode,
+        app.mode(),
         Mode::Refactor,
         "and the program picker only leads back to that empty page"
     );
@@ -117,7 +117,7 @@ fn a_refused_refactor_reports_why_and_spends_nothing() {
         "a zone-1 program in zone 1 is already current, and the screen has to say so"
     );
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::RefactorItem,
         "a refusal holds the page so the player can pick something else"
     );

@@ -48,7 +48,7 @@ fn hovering_a_shield_returns_its_circle() {
 fn deploying_a_shield_previews_four_circles() {
     let mut app = app_beside_a_shield(6102);
     let (px, py) = app.game().unwrap().field_pos().unwrap();
-    app.mode = Mode::BuildDirection;
+    app.set_mode_for_test(Mode::BuildDirection);
     app.run.as_mut().unwrap().pending_structure = Some("shield".into());
 
     let mut anchors: Vec<_> = app
@@ -71,7 +71,7 @@ fn deploying_a_shield_previews_four_circles() {
 /// The Info tab of a Shield's or Patch Node's BESIDE YOU entry draws the
 /// circle it has now and, faint beside it, the one the next tier would.
 fn assert_info_tab_shows(app: &mut App, anchor: (i32, i32), kind: ReachKind, now: u32, next: u32) {
-    assert_eq!(app.mode, Mode::StructureManifest);
+    assert_eq!(app.mode(), Mode::StructureManifest);
     let circle = |radius, style| ReachCircle {
         anchor,
         radius,
@@ -126,7 +126,7 @@ fn a_shield_upgrade_skips_the_program_picker() {
 
     app.handle_key(GameKey::Char('U'));
 
-    assert_ne!(app.mode, Mode::BuildProgram);
+    assert_ne!(app.mode(), Mode::BuildProgram);
     assert!(
         app.game_mut().unwrap().adjacent_build_site(1, 0).is_some(),
         "the upgrade is filed by the key alone"
@@ -141,7 +141,7 @@ fn board_hover_circle_is_in_board_cells() {
     game.dev_set_sieges(true);
     game.dev_force_siege();
     let origin = game.tactical_view().expect("the siege opened").siege_origin;
-    app.mode = Mode::TacticalBattle;
+    app.set_mode_for_test(Mode::TacticalBattle);
     let cell = (anchor.0 - origin.0, anchor.1 - origin.1);
 
     hover_tile(&mut app, Some(cell));
@@ -188,7 +188,7 @@ fn hovering_a_patch_node_shows_a_patch_circle() {
 #[test]
 fn deploy_preview_of_a_patch_node_shows_radius_4() {
     let mut app = app_beside_a_patch_node(6112);
-    app.mode = Mode::BuildDirection;
+    app.set_mode_for_test(Mode::BuildDirection);
     app.run.as_mut().unwrap().pending_structure = Some("patch_node".into());
 
     let circles = app.reach_circles();

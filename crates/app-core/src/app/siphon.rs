@@ -13,7 +13,7 @@ impl App {
             run.siphon = Some(siphon);
         }
         self.menu_selected = 0;
-        self.mode = Mode::Siphon;
+        self.go(Mode::Siphon);
     }
 
     /// Ends the page's work: back to the map, the hub with it.
@@ -21,7 +21,7 @@ impl App {
         if let Some(run) = &mut self.run {
             run.siphon = None;
         }
-        self.mode = Mode::Playing;
+        self.go(Mode::Playing);
     }
 
     /// Confirms `Mode::Siphon`'s rows. **`Game::siphon_holder` decides which

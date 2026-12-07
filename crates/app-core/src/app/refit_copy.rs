@@ -10,7 +10,7 @@ impl App {
             if let Some(run) = &mut self.run {
                 run.refit_copy = None;
             }
-            self.mode = Mode::Inventory;
+            self.go(Mode::Inventory);
         }
     }
 }

@@ -87,7 +87,7 @@ pub(crate) fn open_command(app: &mut App, label: &str) {
         _ => None,
     };
     if let Some(mode) = unhoused {
-        app.mode = mode;
+        app.set_mode_for_test(mode);
         app.menu_selected = 0;
         return;
     }
@@ -171,7 +171,7 @@ pub(crate) fn open_hub_screen(app: &mut App, target: Mode) {
     // From the tab the page opened (or was left) on, from the rail: a
     // research tree view keeps `Tab` once the cursor is in it.
     for _ in 0..pages[page].tabs.len() {
-        if app.mode == target {
+        if app.mode() == target {
             break;
         }
         app.handle_key(GameKey::Tab);
@@ -179,7 +179,7 @@ pub(crate) fn open_hub_screen(app: &mut App, target: Mode) {
     if app.hub_on_rail {
         app.handle_key(GameKey::Right);
     }
-    assert_eq!(app.mode, target, "the hub reached {target:?}");
+    assert_eq!(app.mode(), target, "the hub reached {target:?}");
     assert!(!app.hub_on_rail, "the cursor is on the screen's rows");
 }
 
@@ -208,12 +208,12 @@ pub(crate) fn on_the_info_tab_of(app: &mut App, name: &str) -> Entity {
     assert_eq!(held_beside(app).name, name, "an entry for {name}");
     let entity = held_beside(app).entity;
     for _ in 0..16 {
-        if app.mode == Mode::StructureManifest {
+        if app.mode() == Mode::StructureManifest {
             break;
         }
         app.handle_key(GameKey::Tab);
     }
-    assert_eq!(app.mode, Mode::StructureManifest, "the Info tab");
+    assert_eq!(app.mode(), Mode::StructureManifest, "the Info tab");
     app.handle_key(GameKey::Right);
     assert!(!app.hub_on_rail);
     entity

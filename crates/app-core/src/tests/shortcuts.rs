@@ -65,11 +65,11 @@ fn both_battles_are_titled_tactical() {
 #[test]
 fn the_sheet_is_live_in_the_two_battle_screens() {
     let group = super::battle::battling_app();
-    assert_eq!(group.mode, Mode::Battle);
+    assert_eq!(group.mode(), Mode::Battle);
     assert_eq!(group.shortcut_area(), Some(ShortcutArea::ClassicBattle));
 
     let map = super::tactical::fighting(0);
-    assert_eq!(map.mode, Mode::TacticalBattle);
+    assert_eq!(map.mode(), Mode::TacticalBattle);
     assert_eq!(map.shortcut_area(), Some(ShortcutArea::TacticalMap));
 }
 
@@ -77,13 +77,13 @@ fn the_sheet_is_live_in_the_two_battle_screens() {
 #[test]
 fn there_is_no_sheet_off_the_map() {
     let mut app = test_app(5204);
-    app.mode = Mode::MainMenu;
+    app.set_mode_for_test(Mode::MainMenu);
     assert!(app.shortcut_sheet().is_none());
-    app.mode = Mode::Help;
+    app.set_mode_for_test(Mode::Help);
     assert!(app.shortcut_sheet().is_none());
-    app.mode = Mode::Playing;
+    app.set_mode_for_test(Mode::Playing);
     app.handle_key(GameKey::Char('b'));
-    assert_ne!(app.mode, Mode::Playing);
+    assert_ne!(app.mode(), Mode::Playing);
     assert!(app.shortcut_sheet().is_none(), "a hub screen");
 }
 
@@ -150,9 +150,9 @@ fn the_watching_and_walking_bar_keys_are_on_every_map_sheet() {
 fn listed_keys_are_bound() {
     let mut app = app_in_base(5207);
     for key in ['N', 'u', 'L', 'x', 'm', 'z', 'd', 'a', 't', 'i', 'D'] {
-        app.mode = Mode::Playing;
+        app.set_mode_for_test(Mode::Playing);
         app.handle_key(GameKey::Char(key));
-        assert_ne!(app.mode, Mode::Playing, "{key} did not open anything");
+        assert_ne!(app.mode(), Mode::Playing, "{key} did not open anything");
     }
 }
 

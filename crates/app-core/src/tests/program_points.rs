@@ -11,7 +11,7 @@ fn open_stats_tab(app: &mut App, program: Entity) {
     app.run.as_mut().unwrap().pending_manifest = Some(program);
     app.run.as_mut().unwrap().manifest_origin = ManifestOrigin::Roster;
     app.run.as_mut().unwrap().manifest_tab = ManifestTab::Stats;
-    app.mode = Mode::Manifest;
+    app.set_mode_for_test(Mode::Manifest);
 }
 
 fn banked(app: &App, program: Entity) -> u32 {
@@ -37,7 +37,7 @@ fn h_toggles_holding_on_the_sheets_program() {
     assert!(holding(&mut app, program));
     app.handle_key(GameKey::Char('H'));
     assert!(!holding(&mut app, program));
-    assert_eq!(app.mode, Mode::Manifest);
+    assert_eq!(app.mode(), Mode::Manifest);
 }
 
 #[test]
@@ -55,7 +55,7 @@ fn s_opens_the_points_screen_for_the_program() {
 
     app.handle_key(GameKey::Char('S'));
 
-    assert_eq!(app.mode, Mode::AllocateStats, "{:?}", app.status_line);
+    assert_eq!(app.mode(), Mode::AllocateStats, "{:?}", app.status_line);
     assert_eq!(app.allocation_pool(), 3);
     assert_eq!(
         app.run
@@ -76,7 +76,7 @@ fn s_is_refused_with_no_points() {
 
     app.handle_key(GameKey::Char('S'));
 
-    assert_eq!(app.mode, Mode::Manifest);
+    assert_eq!(app.mode(), Mode::Manifest);
     assert!(app.status_line.is_some(), "a refused key says why");
 }
 
@@ -89,7 +89,7 @@ fn esc_keeps_the_points_and_returns_to_the_same_sheet() {
 
     app.handle_key(GameKey::Esc);
 
-    assert_eq!(app.mode, Mode::Manifest);
+    assert_eq!(app.mode(), Mode::Manifest);
     assert_eq!(app.run.as_ref().unwrap().pending_manifest, Some(program));
     assert_eq!(app.run.as_ref().unwrap().manifest_tab, ManifestTab::Stats);
     assert_eq!(app.menu_selected, 2, "the roster's parked row survives");
@@ -119,7 +119,7 @@ fn committing_spends_on_the_program_and_not_the_player() {
 
     app.handle_key(GameKey::Enter);
 
-    assert_eq!(app.mode, Mode::Manifest);
+    assert_eq!(app.mode(), Mode::Manifest);
     assert_eq!(app.run.as_ref().unwrap().pending_manifest, Some(program));
     assert_eq!(banked(&app, program), 0);
     let after = app

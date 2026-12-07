@@ -91,12 +91,12 @@ impl HubKind for InventoryHub {
     fn entry_tab(&self, app: &App, page: &HubPage) -> usize {
         page.tabs
             .iter()
-            .position(|t| t.mode == app.mode)
+            .position(|t| t.mode == app.mode())
             .unwrap_or(0)
     }
 
     fn show_tab(&self, app: &mut App, page: &HubPage, tab: usize) {
-        app.mode = page.tabs[tab].mode;
+        app.go(page.tabs[tab].mode);
         // Whatever a structure's page held goes when the hold leaves it,
         // wherever the leaving came from (a turn, a tick, a demolition).
         if let HubPageKey::Structure(entity) = page.key {
@@ -117,7 +117,7 @@ impl HubKind for InventoryHub {
     /// menu's Manual page's rule.
     fn key(&self, app: &mut App, key: GameKey) -> bool {
         if !app.hub_on_rail
-            || app.mode != Mode::ManifestIntro
+            || app.mode() != Mode::ManifestIntro
             || !matches!(key, GameKey::Enter | GameKey::Right)
         {
             return false;
@@ -137,9 +137,9 @@ impl HubKind for InventoryHub {
     }
 
     fn extra_keys(&self, app: &App) -> Vec<(&'static str, &'static str)> {
-        if app.hub_on_rail && app.mode == Mode::ManifestIntro {
+        if app.hub_on_rail && app.mode() == Mode::ManifestIntro {
             vec![("Enter", "open")]
-        } else if !app.hub_on_rail && app.mode == Mode::StructureManifest {
+        } else if !app.hub_on_rail && app.mode() == Mode::StructureManifest {
             let mut keys = vec![("W", "work it"), ("U", "upgrade"), ("X", "demolish")];
             let bay_has_room = app
                 .run

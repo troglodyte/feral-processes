@@ -120,7 +120,8 @@ impl App {
     /// Picks a nearby trading-post structure to open a trade session with.
     pub(crate) fn handle_trade_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.mode = self.abandoned_trade_mode_from_picker();
+            let back = self.abandoned_trade_mode_from_picker();
+            self.go(back);
             return;
         }
         let Some(game) = self.game_mut() else { return };
@@ -137,21 +138,23 @@ impl App {
             // decided, so picking the post is the last question — go
             // straight to the quantity rather than back through a list the
             // player didn't come here for.
-            self.mode = match self
-                .run
-                .as_ref()
-                .map_or(TradeOrigin::Trader, |run| run.trade_origin)
-            {
-                TradeOrigin::Inventory
-                    if self
-                        .run
-                        .as_ref()
-                        .is_some_and(|run| run.pending_trade_choice.is_some()) =>
+            self.go(
+                match self
+                    .run
+                    .as_ref()
+                    .map_or(TradeOrigin::Trader, |run| run.trade_origin)
                 {
-                    Mode::TradeQuantity
-                }
-                _ => Mode::TradeAction,
-            };
+                    TradeOrigin::Inventory
+                        if self
+                            .run
+                            .as_ref()
+                            .is_some_and(|run| run.pending_trade_choice.is_some()) =>
+                    {
+                        Mode::TradeQuantity
+                    }
+                    _ => Mode::TradeAction,
+                },
+            );
         }
     }
 
@@ -165,7 +168,7 @@ impl App {
             if let Some(run) = &mut self.run {
                 run.pending_trade_structure = None;
             }
-            self.mode = Mode::Trade;
+            self.go(Mode::Trade);
             return;
         }
         let Some(structure) = self
@@ -173,13 +176,13 @@ impl App {
             .as_ref()
             .and_then(|run| run.pending_trade_structure)
         else {
-            self.mode = Mode::Playing;
+            self.go(Mode::Playing);
             return;
         };
         let filter = self.filter_text().to_owned();
         let Some(game) = self.game_mut() else { return };
         let Some(trade) = game.trade_options(structure) else {
-            self.mode = Mode::Playing;
+            self.go(Mode::Playing);
             return;
         };
         // The trade currency, not the build salvage: `trade_sellable` is the
@@ -242,7 +245,7 @@ impl App {
                     if let Some(run) = &mut self.run {
                         run.pending_trade_program = Some(programs[i].clone());
                     }
-                    self.mode = Mode::TradeProgramConfirm;
+                    self.go(Mode::TradeProgramConfirm);
                 }
                 // A row is a sell or a buy, never both, so the other key is
                 // a mis-hit. Say which one this row wants rather than
@@ -268,7 +271,7 @@ impl App {
                     if let Some(run) = &mut self.run {
                         run.pending_trade_program = Some(programs[i].clone());
                     }
-                    self.mode = Mode::TradeProgramConfirm;
+                    self.go(Mode::TradeProgramConfirm);
                     return;
                 }
                 None => return,
@@ -277,7 +280,7 @@ impl App {
                 run.pending_trade_choice = Some(choice);
                 run.trade_quantity_input.clear();
             }
-            self.mode = Mode::TradeQuantity;
+            self.go(Mode::TradeQuantity);
         }
     }
 
@@ -317,11 +320,11 @@ impl App {
             .as_mut()
             .and_then(|run| run.pending_trade_program.take())
         else {
-            self.mode = Mode::Trade;
+            self.go(Mode::Trade);
             return;
         };
         if !confirmed {
-            self.mode = Mode::TradeAction;
+            self.go(Mode::TradeAction);
             return;
         }
         let Some(structure) = self
@@ -329,7 +332,7 @@ impl App {
             .as_ref()
             .and_then(|run| run.pending_trade_structure)
         else {
-            self.mode = Mode::Playing;
+            self.go(Mode::Playing);
             return;
         };
         if let Some(game) = self.game_mut() {
@@ -389,13 +392,13 @@ impl App {
 
     fn return_to_trade_list(&mut self) {
         self.check_game_over();
-        if self.mode == Mode::GameOver {
+        if self.mode() == Mode::GameOver {
             if let Some(run) = &mut self.run {
                 run.pending_trade_structure = None;
             }
             return;
         }
-        self.mode = match self
+        let back = match self
             .run
             .as_ref()
             .map_or(TradeOrigin::Trader, |run| run.trade_origin)
@@ -409,6 +412,7 @@ impl App {
             }
             TradeOrigin::Trader => Mode::TradeAction,
         };
+        self.go(back);
     }
 
     /// Types a quantity for the pending sell/buy line item; Enter commits it.
@@ -419,7 +423,8 @@ impl App {
                     run.pending_trade_choice = None;
                     run.trade_quantity_input.clear();
                 }
-                self.mode = self.abandoned_trade_mode();
+                let back = self.abandoned_trade_mode();
+                self.go(back);
             }
             GameKey::Backspace => {
                 if let Some(run) = &mut self.run {
@@ -443,7 +448,7 @@ impl App {
                     .as_mut()
                     .and_then(|run| run.pending_trade_choice.take())
                 else {
-                    self.mode = Mode::Playing;
+                    self.go(Mode::Playing);
                     return;
                 };
                 let Some(structure) = self
@@ -451,7 +456,7 @@ impl App {
                     .as_ref()
                     .and_then(|run| run.pending_trade_structure)
                 else {
-                    self.mode = Mode::Playing;
+                    self.go(Mode::Playing);
                     return;
                 };
                 let typed = self
@@ -469,7 +474,8 @@ impl App {
                 // Nothing traded and no tick spent, so this is the same
                 // step back Esc takes.
                 if quantity == 0 {
-                    self.mode = self.abandoned_trade_mode();
+                    let back = self.abandoned_trade_mode();
+                    self.go(back);
                     return;
                 }
                 self.execute_trade(structure, choice, quantity);

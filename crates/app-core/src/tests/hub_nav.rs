@@ -23,7 +23,7 @@ fn walk(app: &mut App, key: GameKey, n: usize) -> Vec<Mode> {
     (0..n)
         .map(|_| {
             app.handle_key(key);
-            app.mode
+            app.mode()
         })
         .collect()
 }
@@ -61,7 +61,7 @@ fn tab_is_a_no_op_on_a_one_tab_page() {
     base_page(&mut app, "Stock");
     app.handle_key(GameKey::Tab);
     app.handle_key(GameKey::ShiftTab);
-    assert_eq!(app.mode, Mode::BaseStock);
+    assert_eq!(app.mode(), Mode::BaseStock);
 }
 
 #[test]
@@ -69,10 +69,10 @@ fn right_in_a_page_no_longer_changes_tabs() {
     let mut app = test_app(43004);
     base_page(&mut app, "Production");
     app.handle_key(GameKey::Right);
-    let first = app.mode;
+    let first = app.mode();
     for _ in 0..4 {
         app.handle_key(GameKey::Right);
-        assert_eq!(app.mode, first);
+        assert_eq!(app.mode(), first);
     }
 }
 
@@ -82,10 +82,10 @@ fn left_from_the_leftmost_position_returns_to_the_rail_on_every_tab() {
     base_page(&mut app, "Build orders");
     app.handle_key(GameKey::Right);
     for _ in 0..tab_modes(&app).len() {
-        let shown = app.mode;
+        let shown = app.mode();
         app.handle_key(GameKey::Left);
         assert!(app.hub_on_rail, "Left on {shown:?}");
-        assert_eq!(app.mode, shown, "Left leaves the tab alone");
+        assert_eq!(app.mode(), shown, "Left leaves the tab alone");
         app.handle_key(GameKey::Right);
         assert!(!app.hub_on_rail);
         app.handle_key(GameKey::Tab);
@@ -145,7 +145,7 @@ fn braces_do_nothing_on_a_hub_with_no_sections() {
     let mut app = test_app(43008);
     app.handle_key(GameKey::Esc);
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::GameplayOptions,
         "the game menu has no sections"
     );
@@ -153,7 +153,7 @@ fn braces_do_nothing_on_a_hub_with_no_sections() {
     app.handle_key(GameKey::Char('}'));
     app.handle_key(GameKey::Char('{'));
     assert_eq!(app.hub_at(), before);
-    assert_eq!(app.mode, Mode::GameplayOptions);
+    assert_eq!(app.mode(), Mode::GameplayOptions);
 }
 
 #[test]
@@ -161,7 +161,7 @@ fn braces_yield_to_an_applied_filter() {
     let mut app = test_app(43009);
     app.handle_key(GameKey::Char('i'));
     app.handle_key(GameKey::Right);
-    assert_eq!(app.mode, Mode::Inventory);
+    assert_eq!(app.mode(), Mode::Inventory);
     assert!(!app.screen_claims(GameKey::Char('{')));
     app.handle_key(GameKey::Char('a'));
     assert!(app.filter_applied());
@@ -174,16 +174,16 @@ fn the_duty_table_keeps_left_and_right_for_its_columns() {
     let mut app = app_inside_a_small_base_with_programs(43010, false, 2);
     app.handle_key(GameKey::Char('b'));
     app.turn_hub_to(Hub::Base, &HubPageKey::Named("Staff"));
-    while app.mode != Mode::BaseStaff {
+    while app.mode() != Mode::BaseStaff {
         app.handle_key(GameKey::Tab);
     }
     app.handle_key(GameKey::Right);
-    assert_eq!(app.mode, Mode::BaseStaff);
+    assert_eq!(app.mode(), Mode::BaseStaff);
     let width = app.base_staff_table().columns.len();
     for col in 1..width {
         app.handle_key(GameKey::Right);
         assert_eq!(app.run.as_mut().unwrap().work_column, col);
-        assert_eq!(app.mode, Mode::BaseStaff);
+        assert_eq!(app.mode(), Mode::BaseStaff);
     }
     app.handle_key(GameKey::Right);
     assert_eq!(
@@ -191,7 +191,7 @@ fn the_duty_table_keeps_left_and_right_for_its_columns() {
         width - 1,
         "no tab beyond the last column"
     );
-    assert_eq!(app.mode, Mode::BaseStaff);
+    assert_eq!(app.mode(), Mode::BaseStaff);
     for _ in 1..width {
         app.handle_key(GameKey::Left);
         assert!(!app.hub_on_rail);
@@ -209,7 +209,7 @@ fn a_level_row_keeps_left_and_right() {
     let before = app.profile.volume_percent;
     app.handle_key(GameKey::Right);
     assert_ne!(app.profile.volume_percent, before);
-    assert_eq!(app.mode, Mode::AudioOptions);
+    assert_eq!(app.mode(), Mode::AudioOptions);
     assert!(!app.hub_on_rail);
 }
 

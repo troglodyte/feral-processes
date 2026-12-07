@@ -47,12 +47,12 @@ fn to_the_list(app: &mut App) {
 fn the_research_page_opens_research_and_esc_closes_it() {
     let mut app = test_app(501);
     open_command(&mut app, "Research");
-    assert!(matches!(app.mode, Mode::Research));
+    assert!(matches!(app.mode(), Mode::Research));
     leave_the_research_tree_view(&mut app);
     app.handle_key(GameKey::Esc);
     assert!(app.hub_on_rail, "Esc on the tab goes to the rail");
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 }
 
 /// A refused selection lands on the status line and leaves the screen open —
@@ -65,7 +65,7 @@ fn a_refused_selection_lands_on_the_status_line() {
     to_the_list(&mut app);
     pick_row(&mut app, 0);
     assert!(
-        matches!(app.mode, Mode::Research),
+        matches!(app.mode(), Mode::Research),
         "the menu stays open so the player can pick another"
     );
     assert!(app.status_line.is_some(), "a refusal has to say why");
@@ -93,7 +93,11 @@ fn capital_a_abandons_and_lowercase_a_does_nothing() {
 
     app.handle_key(GameKey::Char('A'));
     assert_eq!(active_project(&app), None, "and the uppercase one does");
-    assert_eq!(app.mode, Mode::Research, "the screen stays open either way");
+    assert_eq!(
+        app.mode(),
+        Mode::Research,
+        "the screen stays open either way"
+    );
 }
 
 /// Taking on a project that studies a program opens the picker for one, so
@@ -117,11 +121,11 @@ fn a_project_needing_a_subject_opens_the_study_picker() {
     };
     for idx in gated {
         pick_row(&mut app, idx);
-        if app.mode == Mode::PinSubject {
+        if app.mode() == Mode::PinSubject {
             break;
         }
     }
-    assert_eq!(app.mode, Mode::PinSubject, "a gated project was taken on");
+    assert_eq!(app.mode(), Mode::PinSubject, "a gated project was taken on");
     assert!(active_project(&app).is_some());
 
     app.handle_key(GameKey::Esc);
@@ -182,7 +186,11 @@ fn g_toggles_the_graph_view_and_back() {
     assert!(!app.research_graph_view);
     app.handle_key(GameKey::Char('G'));
     assert!(app.research_graph_view);
-    assert_eq!(app.mode, Mode::Research, "the toggle is not a mode change");
+    assert_eq!(
+        app.mode(),
+        Mode::Research,
+        "the toggle is not a mode change"
+    );
 }
 
 /// One selection, converted at the boundary. Toggling either way has to land
@@ -262,7 +270,7 @@ fn holding_an_arrow_at_the_edge_of_the_grid_does_nothing() {
         app.hub_on_rail,
         "Left off the first column returns to the rail"
     );
-    assert_eq!(app.mode, Mode::Research, "and the screen stays open");
+    assert_eq!(app.mode(), Mode::Research, "and the screen stays open");
 }
 
 /// `Enter` is the same door the list's row keys call, so it must refuse the
@@ -290,7 +298,7 @@ fn enter_on_an_unreachable_node_refuses_without_filing() {
         !app.game().unwrap().is_researched(&target),
         "and nothing is unlocked"
     );
-    assert_eq!(app.mode, Mode::Research, "the screen stays open");
+    assert_eq!(app.mode(), Mode::Research, "the screen stays open");
 }
 
 /// Esc in the tree returns to the rail, as Left from its left edge does;
@@ -331,7 +339,7 @@ fn active_routine_project(app: &App) -> Option<String> {
 fn the_research_page_opens_routine_research_and_esc_closes_it() {
     let mut app = test_app(560);
     open_command(&mut app, "Routine research");
-    assert!(matches!(app.mode, Mode::RoutineResearch));
+    assert!(matches!(app.mode(), Mode::RoutineResearch));
     leave_the_research_tree_view(&mut app);
     app.handle_key(GameKey::Esc);
     assert!(app.hub_on_rail, "Esc on the tab goes to the rail");
@@ -452,7 +460,7 @@ mod dev_unlock {
         app.handle_key(GameKey::Char('U'));
 
         assert!(!app.game().unwrap().is_researched(&id));
-        assert_eq!(app.mode, Mode::Research);
+        assert_eq!(app.mode(), Mode::Research);
     }
 
     #[test]
@@ -490,7 +498,7 @@ fn the_research_menu_offers_train_your_ai_only_when_available() {
     to_the_list(&mut app);
     app.handle_key(GameKey::Char('T'));
     assert!(
-        app.status_line.is_none() && app.mode == Mode::Research,
+        app.status_line.is_none() && app.mode() == Mode::Research,
         "nothing to train yet, so the key does nothing"
     );
 
@@ -517,7 +525,7 @@ fn entering_train_your_ai_opens_the_pin_subject_screen() {
     to_the_list(&mut app);
     let nodes = app.game().unwrap().research_nodes(ResearchTree::Base).len();
     pick_row(&mut app, nodes);
-    assert_eq!(app.mode, Mode::PinSubject);
+    assert_eq!(app.mode(), Mode::PinSubject);
     assert!(
         app.game()
             .unwrap()
@@ -532,7 +540,7 @@ fn capital_t_trains_the_ai_from_the_graph_too() {
     open_command(&mut app, "Research");
     assert!(app.research_graph_view);
     app.handle_key(GameKey::Char('T'));
-    assert_eq!(app.mode, Mode::PinSubject);
+    assert_eq!(app.mode(), Mode::PinSubject);
 }
 
 /// The keybar names `T` only while training is on offer, and `U` only with
@@ -541,7 +549,7 @@ fn capital_t_trains_the_ai_from_the_graph_too() {
 fn page_keys_name_t_and_u_only_when_they_work() {
     let mut app = app_in_base_with_a_research_node(530);
     open_command(&mut app, "Research");
-    assert_eq!(app.mode, Mode::Research);
+    assert_eq!(app.mode(), Mode::Research);
     assert!(app.page_keys().iter().all(|(k, _)| *k != "T"));
 
     let mut app = app_with_a_stalled_base_ai(531);
@@ -557,7 +565,7 @@ fn page_keys_name_t_and_u_only_when_they_work() {
 #[test]
 fn page_keys_label_esc_back_inside_an_open_deploy_category() {
     let mut app = test_app(532);
-    app.mode = Mode::Build;
+    app.set_mode_for_test(Mode::Build);
     assert!(app.page_keys().iter().all(|(k, _)| *k != "Esc"));
     app.run.as_mut().unwrap().build_category =
         Some(feral_processes_engine::structures::StructureCategory::Extractor);

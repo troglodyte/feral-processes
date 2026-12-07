@@ -33,7 +33,7 @@ impl App {
         if let Some(run) = &mut self.run {
             run.world_map_list_focused = false;
         }
-        self.mode = Mode::WorldMap;
+        self.go(Mode::WorldMap);
     }
 
     pub(crate) fn handle_world_map_key(&mut self, key: GameKey) {

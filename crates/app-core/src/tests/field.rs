@@ -8,21 +8,21 @@ use crate::*;
 fn a_from_playing_opens_field_routine() {
     let mut app = test_app(70);
     app.handle_key(GameKey::Char('a'));
-    assert_eq!(app.mode, Mode::FieldRoutine);
+    assert_eq!(app.mode(), Mode::FieldRoutine);
 }
 
 #[test]
 fn a_whole_party_routine_casts_immediately_and_returns_to_playing() {
     let mut app = app_with_player_routines(71, &["built:field_regen+group"], 100.0);
     app.handle_key(GameKey::Char('a'));
-    assert_eq!(app.mode, Mode::FieldRoutine);
+    assert_eq!(app.mode(), Mode::FieldRoutine);
     pick_row(&mut app, 0);
     assert_eq!(
         app.status_line, None,
         "invocation was refused with: {:?}",
         app.status_line
     );
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 
     let buffs = app.game_mut().unwrap().active_buffs();
     assert!(
@@ -35,10 +35,10 @@ fn a_whole_party_routine_casts_immediately_and_returns_to_playing() {
 fn a_one_ally_routine_opens_the_ally_picker_then_casts_on_the_pick() {
     let mut app = app_with_player_routines(72, &["built:field_mitigation"], 100.0);
     app.handle_key(GameKey::Char('a'));
-    assert_eq!(app.mode, Mode::FieldRoutine);
+    assert_eq!(app.mode(), Mode::FieldRoutine);
     pick_row(&mut app, 0);
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::FieldRoutineAlly,
         "a OneAlly routine needs a target before it can run"
     );
@@ -50,7 +50,7 @@ fn a_one_ally_routine_opens_the_ally_picker_then_casts_on_the_pick() {
         "invocation was refused with: {:?}",
         app.status_line
     );
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     assert_eq!(app.run.as_ref().unwrap().pending_field_routine, None);
 
     let buffs = app.game_mut().unwrap().active_buffs();
@@ -64,9 +64,9 @@ fn a_one_ally_routine_opens_the_ally_picker_then_casts_on_the_pick() {
 fn escape_backs_out_of_field_routine_without_casting_anything() {
     let mut app = app_with_player_routines(73, &["built:field_regen+group"], 100.0);
     app.handle_key(GameKey::Char('a'));
-    assert_eq!(app.mode, Mode::FieldRoutine);
+    assert_eq!(app.mode(), Mode::FieldRoutine);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 
     let buffs = app.game_mut().unwrap().active_buffs();
     assert!(buffs.is_empty(), "escaping must not have run anything");
@@ -77,11 +77,11 @@ fn escape_backs_out_of_the_ally_picker_to_field_routine_without_casting_anything
     let mut app = app_with_player_routines(74, &["built:field_mitigation"], 100.0);
     app.handle_key(GameKey::Char('a'));
     pick_row(&mut app, 0);
-    assert_eq!(app.mode, Mode::FieldRoutineAlly);
+    assert_eq!(app.mode(), Mode::FieldRoutineAlly);
 
     app.handle_key(GameKey::Esc);
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::FieldRoutine,
         "backs out one step, same as BattleAlly -> BattleSpecial"
     );
@@ -91,7 +91,7 @@ fn escape_backs_out_of_the_ally_picker_to_field_routine_without_casting_anything
     assert!(buffs.is_empty(), "escaping must not have run anything");
 
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 }
 
 #[test]
@@ -99,11 +99,11 @@ fn an_unaffordable_routine_is_refused_and_does_not_change_mode() {
     // A Field Mitigation costs more Power than 5.0 covers.
     let mut app = app_with_player_routines(75, &["built:field_mitigation"], 5.0);
     app.handle_key(GameKey::Char('a'));
-    assert_eq!(app.mode, Mode::FieldRoutine);
+    assert_eq!(app.mode(), Mode::FieldRoutine);
     pick_row(&mut app, 0);
 
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::FieldRoutine,
         "a refused run must not advance to the ally picker or back to Playing"
     );
@@ -118,7 +118,7 @@ fn the_ally_picker_offers_only_the_player_and_the_active_party() {
     let mut app = app_with_owned_and_wild_neighbors(76, &["built:field_mitigation"]);
     app.handle_key(GameKey::Char('a'));
     pick_row(&mut app, 0);
-    assert_eq!(app.mode, Mode::FieldRoutineAlly);
+    assert_eq!(app.mode(), Mode::FieldRoutineAlly);
 
     // Just "You": the fixture's owned program is never added to the party
     // (`party_slot: None`), and a `Creature`-scoped buff only ever ticks on
@@ -166,7 +166,7 @@ fn the_ally_picker_offers_only_the_player_and_the_active_party() {
     // picker has no second row to select.
     app.handle_key(GameKey::Down);
     assert_eq!(app.menu_selected, 0, "Down wraps back onto the one row");
-    assert_eq!(app.mode, Mode::FieldRoutineAlly);
+    assert_eq!(app.mode(), Mode::FieldRoutineAlly);
 
     // The one real row, "You", still runs fine.
     pick_row(&mut app, 0);
@@ -175,7 +175,7 @@ fn the_ally_picker_offers_only_the_player_and_the_active_party() {
         "invocation was refused with: {:?}",
         app.status_line
     );
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 
     let buffs = app.game_mut().unwrap().active_buffs();
     assert!(
@@ -190,9 +190,9 @@ fn the_ally_picker_offers_only_the_player_and_the_active_party() {
 fn only_a_cell_routine_opens_the_cell_picker() {
     let mut app = app_underground_with_routines(90, &["built:jump"]);
     app.handle_key(GameKey::Char('a'));
-    assert_eq!(app.mode, Mode::FieldRoutine);
+    assert_eq!(app.mode(), Mode::FieldRoutine);
     pick_row(&mut app, 0);
-    assert_eq!(app.mode, Mode::FieldRoutineCell);
+    assert_eq!(app.mode(), Mode::FieldRoutineCell);
     assert_eq!(app.run.as_ref().unwrap().pending_field_routine, Some(0));
     assert_eq!(
         app.run.as_ref().unwrap().field_cursor,
@@ -204,7 +204,7 @@ fn only_a_cell_routine_opens_the_cell_picker() {
     let mut app = app_underground_with_routines(91, &["built:phase"]);
     app.handle_key(GameKey::Char('a'));
     pick_row(&mut app, 0);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     assert_eq!(app.run.as_ref().unwrap().field_cursor, None);
 }
 
@@ -241,7 +241,7 @@ fn esc_backs_out_of_the_cell_picker_spending_nothing() {
     app.handle_key(GameKey::Right);
     app.handle_key(GameKey::Esc);
 
-    assert_eq!(app.mode, Mode::FieldRoutine, "Esc steps back one screen");
+    assert_eq!(app.mode(), Mode::FieldRoutine, "Esc steps back one screen");
     assert_eq!(app.run.as_ref().unwrap().pending_field_routine, None);
     assert_eq!(app.run.as_ref().unwrap().field_cursor, None);
     assert_eq!(
@@ -266,7 +266,7 @@ fn enter_commits_the_jump_the_cursor_is_aimed_at() {
         "the jump was refused with: {:?}",
         app.status_line
     );
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     assert_eq!(app.run.as_ref().unwrap().field_cursor, None);
     assert_eq!(app.run.as_ref().unwrap().pending_field_routine, None);
 }
@@ -279,7 +279,7 @@ fn the_movement_routines_are_greyed_on_the_surface() {
     app.handle_key(GameKey::Char('a'));
     pick_row(&mut app, 0);
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::FieldRoutine,
         "it must not open the cell picker"
     );
@@ -294,7 +294,7 @@ fn capital_a_toggles_auto_recast_on_the_highlighted_row_and_stays() {
     let mut app = app_with_player_routines(75, &["built:field_regen+group"], 100.0);
     app.handle_key(GameKey::Char('a'));
     app.handle_key(GameKey::Char('A'));
-    assert_eq!(app.mode, Mode::FieldRoutine);
+    assert_eq!(app.mode(), Mode::FieldRoutine);
     assert_eq!(
         app.status_line.as_deref(),
         Some("Auto-recast on for field_regen+group.")
@@ -303,7 +303,7 @@ fn capital_a_toggles_auto_recast_on_the_highlighted_row_and_stays() {
     assert_eq!(rows[0].auto_recast, Some(true));
 
     app.handle_key(GameKey::Char('A'));
-    assert_eq!(app.mode, Mode::FieldRoutine);
+    assert_eq!(app.mode(), Mode::FieldRoutine);
     assert_eq!(
         app.status_line.as_deref(),
         Some("Auto-recast off for field_regen+group.")
@@ -317,7 +317,7 @@ fn auto_recast_on_an_ineligible_row_refuses() {
     let mut app = app_with_player_routines(76, &["built:field_mitigation"], 100.0);
     app.handle_key(GameKey::Char('a'));
     app.handle_key(GameKey::Char('A'));
-    assert_eq!(app.mode, Mode::FieldRoutine);
+    assert_eq!(app.mode(), Mode::FieldRoutine);
     assert!(
         app.status_line
             .as_deref()
@@ -339,7 +339,7 @@ fn toggling_auto_recast_does_not_move_the_highlight() {
     let before = app.menu_selected;
     app.handle_key(GameKey::Char('A'));
     assert_eq!(app.menu_selected, before);
-    assert_eq!(app.mode, Mode::FieldRoutine);
+    assert_eq!(app.mode(), Mode::FieldRoutine);
 }
 
 #[test]
@@ -347,6 +347,6 @@ fn auto_recast_on_an_empty_list_does_nothing() {
     let mut app = app_with_player_routines(78, &[], 100.0);
     app.handle_key(GameKey::Char('a'));
     app.handle_key(GameKey::Char('A'));
-    assert_eq!(app.mode, Mode::FieldRoutine);
+    assert_eq!(app.mode(), Mode::FieldRoutine);
     assert_eq!(app.status_line, None);
 }

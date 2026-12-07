@@ -70,7 +70,7 @@ fn founding_a_home_bypasses_the_program_picker() {
     let mut app = test_app(879);
     open_command(&mut app, "Deploy a structure");
     app.handle_key(GameKey::Enter); // Home sorts first — see `StructureDef::category`
-    assert_eq!(app.mode, Mode::BuildDirection);
+    assert_eq!(app.mode(), Mode::BuildDirection);
 
     app.handle_key(GameKey::Up);
     // Not `Mode::Playing` yet — founding fires the base tutorial, which
@@ -79,12 +79,12 @@ fn founding_a_home_bypasses_the_program_picker() {
     // would mean Home got routed into the picker instead of committing on
     // the spot.
     assert_ne!(
-        app.mode,
+        app.mode(),
         Mode::BuildProgram,
         "Home commits directly rather than detouring through the picker"
     );
     dismiss_notifications(&mut app);
-    assert_eq!(app.mode, Mode::Playing, "back on the map once dismissed");
+    assert_eq!(app.mode(), Mode::Playing, "back on the map once dismissed");
     assert_eq!(structure_count(&mut app), 1, "the Home actually got built");
 }
 
@@ -100,7 +100,7 @@ fn structure_count(app: &mut App) -> usize {
 fn build_menu_number_key_reaches_the_direction_picker_and_can_place_a_structure() {
     let mut app = test_app(101);
     assert!(app.game().is_some(), "test game should have loaded");
-    assert!(app.mode == Mode::Playing);
+    assert!(app.mode() == Mode::Playing);
     // From the open grid: the run has no base yet, and founding one is the
     // deploy that opens it.
 
@@ -115,7 +115,7 @@ fn build_menu_number_key_reaches_the_direction_picker_and_can_place_a_structure(
 
             open_command(&mut app, "Deploy a structure");
             assert!(
-                app.mode == Mode::Build,
+                app.mode() == Mode::Build,
                 "the Build page should reach Deploy"
             );
 
@@ -124,7 +124,7 @@ fn build_menu_number_key_reaches_the_direction_picker_and_can_place_a_structure(
             }
             app.handle_key(GameKey::Enter);
             assert!(
-                app.mode == Mode::BuildDirection,
+                app.mode() == Mode::BuildDirection,
                 "picking structure {n} via Down+Enter should move to the direction picker"
             );
 
@@ -133,7 +133,7 @@ fn build_menu_number_key_reaches_the_direction_picker_and_can_place_a_structure(
             // that fires the base tutorial.
             dismiss_notifications(&mut app);
             assert!(
-                app.mode == Mode::Playing,
+                app.mode() == Mode::Playing,
                 "the direction picker should return to Playing either way"
             );
 
@@ -163,13 +163,13 @@ fn the_demolish_key_removes_the_structure_next_to_you() {
 
     app.handle_key(GameKey::Char('d'));
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::RemoveDirection,
         "the key opens a direction prompt rather than a list"
     );
 
     app.handle_key(GameKey::Right);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     assert_eq!(
         structure_count(&mut app),
         1,
@@ -190,14 +190,14 @@ fn the_demolish_key_still_asks_before_taking_down_home() {
     app.handle_key(GameKey::Char('d'));
     app.handle_key(GameKey::Up);
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::RemoveConfirm,
         "Home must reach the confirmation screen, not be demolished outright"
     );
     assert_eq!(structure_count(&mut app), 2, "nothing is gone yet");
 
     app.handle_key(GameKey::Char('n'));
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     assert_eq!(
         structure_count(&mut app),
         2,
@@ -206,7 +206,7 @@ fn the_demolish_key_still_asks_before_taking_down_home() {
 
     app.handle_key(GameKey::Char('d'));
     app.handle_key(GameKey::Up);
-    assert_eq!(app.mode, Mode::RemoveConfirm);
+    assert_eq!(app.mode(), Mode::RemoveConfirm);
     app.handle_key(GameKey::Char('y'));
     assert_eq!(
         structure_count(&mut app),
@@ -222,7 +222,7 @@ fn the_demolish_key_says_when_there_is_nothing_that_way() {
     app.handle_key(GameKey::Char('d'));
     app.handle_key(GameKey::Down);
 
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     assert_eq!(structure_count(&mut app), 2, "nothing was demolished");
     assert!(
         app.status_line
@@ -246,11 +246,11 @@ fn the_demolish_key_opens_in_the_stack_and_the_direction_refuses() {
     let before = structure_count(&mut app);
 
     app.handle_key(GameKey::Char('d'));
-    assert_eq!(app.mode, Mode::RemoveDirection);
+    assert_eq!(app.mode(), Mode::RemoveDirection);
 
     app.handle_key(GameKey::Right);
 
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     assert!(
         app.status_line.is_some(),
         "an aim with nothing under it says why"
@@ -273,7 +273,7 @@ fn enter_on_a_workable_roster_row_opens_the_staffing_picker() {
 
     app.handle_key(GameKey::Enter);
 
-    assert_eq!(app.mode, Mode::StructureAssign);
+    assert_eq!(app.mode(), Mode::StructureAssign);
 }
 
 /// Setting a standing job leaves the screen up, so the player can set both
@@ -294,7 +294,7 @@ fn a_standing_job_set_from_the_roster_sticks_and_stays_on_screen() {
         .expect("an Extractor can be kept running");
     pick_row(&mut app, toggle);
 
-    assert_eq!(app.mode, Mode::StructureAssign, "still on the toggles");
+    assert_eq!(app.mode(), Mode::StructureAssign, "still on the toggles");
     assert!(
         app.staffing().unwrap().rows[toggle].on == Some(true),
         "the instruction stuck: {:?}",
@@ -310,11 +310,11 @@ fn esc_from_the_staffing_picker_returns_to_the_roster() {
     let mut app = app_inside_a_small_base_with_programs(246, false, 1);
     open_hub_screen(&mut app, Mode::Structures);
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::StructureAssign);
+    assert_eq!(app.mode(), Mode::StructureAssign);
 
     app.handle_key(GameKey::Esc);
 
-    assert_eq!(app.mode, Mode::Structures);
+    assert_eq!(app.mode(), Mode::Structures);
 }
 
 /// Staffing is for the factory: a Home, a wall or a door takes no worker,
@@ -386,7 +386,7 @@ fn working_it_yourself_is_offered_only_from_the_next_tile() {
     far.menu_selected = node_row(&mut far);
     far.handle_key(GameKey::Enter);
     assert_eq!(
-        far.mode,
+        far.mode(),
         Mode::StructureAssign,
         "an Extractor takes a worker"
     );
@@ -416,7 +416,7 @@ fn the_roster_does_not_staff_anything_underground() {
     app.handle_key(GameKey::Enter);
 
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::Structures,
         "the picker must not even open down here"
     );
@@ -470,7 +470,7 @@ fn the_staff_screen_tells_a_party_member_from_an_unposted_staffer() {
 fn the_staff_screen_does_not_change_a_role() {
     let mut app = app_owning_distant_programs(743, 2);
     stand_in_base(&mut app);
-    app.mode = Mode::BaseStaff;
+    app.set_mode_for_test(Mode::BaseStaff);
     app.hub_on_rail = false;
     app.menu_selected = 0;
     let before: Vec<Option<ProgramRole>> =
@@ -497,7 +497,7 @@ fn the_staff_screen_does_not_change_a_role() {
 fn space_toggles_the_highlighted_cell() {
     let mut app = app_owning_distant_programs(760, 1);
     stand_in_base(&mut app);
-    app.mode = Mode::BaseStaff;
+    app.set_mode_for_test(Mode::BaseStaff);
     app.hub_on_rail = false;
     app.menu_selected = 0;
     app.run.as_mut().unwrap().work_column = 2; // Dig
@@ -564,7 +564,7 @@ fn with_a_drop_pod(mut app: App, seed: u32) -> App {
 fn space_and_a_toggle_the_drop_trooper_column() {
     let mut app = with_a_drop_pod(app_owning_distant_programs(765, 2), 765);
     stand_in_base(&mut app);
-    app.mode = Mode::BaseStaff;
+    app.set_mode_for_test(Mode::BaseStaff);
     app.hub_on_rail = false;
     app.menu_selected = 0;
     for _ in 1..app.base_staff_table().columns.len() {
@@ -606,7 +606,7 @@ fn space_and_a_toggle_the_drop_trooper_column() {
 fn right_moves_the_column_cursor_and_stops_at_the_end() {
     let mut app = app_owning_distant_programs(761, 1);
     stand_in_base(&mut app);
-    app.mode = Mode::BaseStaff;
+    app.set_mode_for_test(Mode::BaseStaff);
     app.hub_on_rail = false;
     app.run.as_mut().unwrap().work_column = 0;
 
@@ -623,7 +623,7 @@ fn right_moves_the_column_cursor_and_stops_at_the_end() {
 
     app.handle_key(GameKey::Right);
     app.handle_key(GameKey::Right);
-    assert_eq!(app.mode, Mode::BaseStaff);
+    assert_eq!(app.mode(), Mode::BaseStaff);
     assert_eq!(app.run.as_mut().unwrap().work_column, 3);
 }
 
@@ -634,7 +634,7 @@ fn right_moves_the_column_cursor_and_stops_at_the_end() {
 fn a_toggles_the_whole_highlighted_column() {
     let mut app = app_owning_distant_programs(762, 2);
     stand_in_base(&mut app);
-    app.mode = Mode::BaseStaff;
+    app.set_mode_for_test(Mode::BaseStaff);
     app.hub_on_rail = false;
     app.run.as_mut().unwrap().work_column = 1; // Guard
 
@@ -657,7 +657,7 @@ fn a_toggles_the_whole_highlighted_column() {
 fn moving_a_row_keeps_the_selection_on_the_moved_program() {
     let mut app = app_owning_distant_programs(763, 2);
     stand_in_base(&mut app);
-    app.mode = Mode::BaseStaff;
+    app.set_mode_for_test(Mode::BaseStaff);
     app.hub_on_rail = false;
     app.menu_selected = 1;
     let moved = app.base_staff_table().rows[1].program.entity;
@@ -690,7 +690,7 @@ fn moving_a_row_around_an_interleaved_away_program_follows_the_displayed_order()
     );
     app.game_mut().unwrap().add_companion(middle).unwrap();
 
-    app.mode = Mode::BaseStaff;
+    app.set_mode_for_test(Mode::BaseStaff);
     app.hub_on_rail = false;
     app.menu_selected = 0; // the top staff row, `first`
     let table = app.base_staff_table();
@@ -730,7 +730,7 @@ fn an_away_row_is_editable() {
     stand_inside_the_base(&mut app);
     let member = app.base_staff_table().rows[0].program.entity;
     app.game_mut().unwrap().add_companion(member).unwrap();
-    app.mode = Mode::BaseStaff;
+    app.set_mode_for_test(Mode::BaseStaff);
     app.hub_on_rail = false;
     app.menu_selected = 0;
     app.run.as_mut().unwrap().work_column = 0;
@@ -751,7 +751,7 @@ fn an_away_row_is_editable() {
 fn lowercase_a_does_nothing() {
     let mut app = app_owning_distant_programs(765, 1);
     stand_in_base(&mut app);
-    app.mode = Mode::BaseStaff;
+    app.set_mode_for_test(Mode::BaseStaff);
     app.menu_selected = 0;
     app.run.as_mut().unwrap().work_column = 1;
     let before = app.base_staff_table().rows[0].cells.clone();
@@ -839,13 +839,13 @@ fn v_lays_a_tile_on_mined_ground() {
 /// the compile flow uses, one screen over.
 fn open_order_quantity_page(app: &mut App) {
     open_hub_screen(app, Mode::WorkOrders);
-    assert_eq!(app.mode, Mode::WorkOrders);
+    assert_eq!(app.mode(), Mode::WorkOrders);
     // The trailing row is the one that queues another order.
     let last = app.work_order_rows().len() - 1;
     pick_row(app, last);
-    assert_eq!(app.mode, Mode::WorkOrderPick);
+    assert_eq!(app.mode(), Mode::WorkOrderPick);
     pick_row(app, 0);
-    assert_eq!(app.mode, Mode::WorkOrderQuantity);
+    assert_eq!(app.mode(), Mode::WorkOrderQuantity);
 }
 
 /// "Make me three" and "always hold three" are different errands, and the
@@ -868,7 +868,7 @@ fn the_standing_toggle_files_an_order_that_holds_a_level() {
     app.handle_key(GameKey::Char('3'));
     app.handle_key(GameKey::Enter);
 
-    assert_eq!(app.mode, Mode::WorkOrders);
+    assert_eq!(app.mode(), Mode::WorkOrders);
     let orders = app.game().unwrap().work_orders();
     assert_eq!(orders.len(), 1, "the order is filed");
     assert_eq!(orders[0].qty, 3);
@@ -893,10 +893,10 @@ fn the_standing_flag_does_not_outlive_its_order() {
     );
 
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::WorkOrderPick, "Esc backs into the picker");
+    assert_eq!(app.mode(), Mode::WorkOrderPick, "Esc backs into the picker");
     pick_row(&mut app, 0);
 
-    assert_eq!(app.mode, Mode::WorkOrderQuantity);
+    assert_eq!(app.mode(), Mode::WorkOrderQuantity);
     assert!(
         !app.run.as_mut().unwrap().standing_order,
         "and a fresh order opens as a batch"
@@ -914,7 +914,7 @@ fn app_with_two_orders(seed: u32) -> App {
             .unwrap();
     }
     open_hub_screen(&mut app, Mode::WorkOrders);
-    assert_eq!(app.mode, Mode::WorkOrders);
+    assert_eq!(app.mode(), Mode::WorkOrders);
     app
 }
 
@@ -1013,7 +1013,7 @@ fn choose_build_row(app: &mut App, id: &str) {
     }
     app.handle_key(GameKey::Enter);
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::BuildDirection,
         "the row for {id} was picked"
     );
@@ -1036,7 +1036,7 @@ fn deploying_a_depot_bypasses_the_program_picker() {
     app.handle_key(GameKey::Right);
 
     assert_ne!(
-        app.mode,
+        app.mode(),
         Mode::BuildProgram,
         "a Depot commits directly rather than detouring through the picker"
     );
@@ -1056,7 +1056,7 @@ fn choosing_a_direction_asks_which_program_to_spend() {
     let mut app = app_in_base_with_programs(870, 2);
     deploy_second_structure(&mut app);
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::BuildProgram,
         "the picker is the confirm step"
     );
@@ -1071,7 +1071,7 @@ fn picking_a_program_files_the_order() {
     let mut app = app_in_base_with_programs(871, 2);
     deploy_second_structure(&mut app);
     pick_row(&mut app, 0); // first program
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     assert!(
         app.game_mut().unwrap().adjacent_build_site(1, 0).is_some(),
         "the order is filed once a program is picked"
@@ -1083,7 +1083,7 @@ fn escaping_the_picker_files_nothing_and_spends_nothing() {
     let mut app = app_in_base_with_programs(872, 2);
     deploy_second_structure(&mut app);
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::BuildProgram,
         "precondition: the picker is actually up before Esc is asked to leave it"
     );
@@ -1142,9 +1142,9 @@ fn the_picker_lists_only_programs_deep_enough() {
 fn the_pickers_confirm_surfaces_the_engines_refusal() {
     let mut app = app_in_base_with_programs(874, 3);
     deploy_second_structure(&mut app);
-    assert_eq!(app.mode, Mode::BuildProgram);
+    assert_eq!(app.mode(), Mode::BuildProgram);
     pick_row(&mut app, 0); // files the order, spends one
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     assert!(
         app.game_mut().unwrap().adjacent_build_site(1, 0).is_some(),
         "precondition: a request now stands on the cell the next deploy wants"
@@ -1152,13 +1152,13 @@ fn the_pickers_confirm_surfaces_the_engines_refusal() {
 
     deploy_second_structure(&mut app);
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::BuildProgram,
         "precondition: the picker is up, so the refusal below is one the confirm raised"
     );
     pick_row(&mut app, 0);
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::Playing,
         "the picker always resolves back to the map, refused or not"
     );
@@ -1203,7 +1203,7 @@ fn upgrading_a_structure_asks_which_program_to_spend() {
 
     open_upgrade_picker(&mut app);
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::BuildProgram,
         "the picker is the confirm step"
     );
@@ -1227,7 +1227,7 @@ fn escaping_the_upgrade_picker_files_nothing_and_spends_nothing() {
 
     open_upgrade_picker(&mut app);
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::BuildProgram,
         "precondition: the picker is actually up before Esc is asked to leave it"
     );
@@ -1286,18 +1286,22 @@ fn the_upgrade_pickers_confirm_surfaces_the_engines_refusal() {
     // would otherwise take the screen and leave every assertion below
     // reading `Mode::Notification` for a reason this test never named.
     dismiss_notifications(&mut app);
-    assert_eq!(app.mode, Mode::Playing, "precondition: the order was filed");
+    assert_eq!(
+        app.mode(),
+        Mode::Playing,
+        "precondition: the order was filed"
+    );
 
     open_upgrade_picker(&mut app);
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::BuildProgram,
         "precondition: the picker is up"
     );
 
     pick_row(&mut app, 0);
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::Playing,
         "the picker always resolves back to the map, refused or not"
     );
@@ -1355,7 +1359,7 @@ fn upgrade_confirm_only_lists_programs_at_the_engines_own_depth() {
 
     open_upgrade_picker(&mut app);
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::BuildProgram,
         "precondition: the picker is up"
     );
@@ -1366,7 +1370,7 @@ fn upgrade_confirm_only_lists_programs_at_the_engines_own_depth() {
         "only one program is deep enough for a Mk2 — a second row must not exist, \
          so Down wraps back onto the one row"
     );
-    assert_eq!(app.mode, Mode::BuildProgram);
+    assert_eq!(app.mode(), Mode::BuildProgram);
 }
 
 /// `pending_build_kind` answers with the machine standing there, not with a
@@ -1380,7 +1384,7 @@ fn an_upgrade_picker_asks_about_the_structure_standing_there() {
 
     open_upgrade_picker(&mut app);
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::BuildProgram,
         "precondition: the picker is up"
     );
@@ -1463,10 +1467,14 @@ fn picking_a_program_in_the_study_screen_pins_it() {
     let program = app.game_mut().unwrap().base_staff()[0];
 
     open_command(&mut app, "Study a program");
-    assert_eq!(app.mode, Mode::PinSubject);
+    assert_eq!(app.mode(), Mode::PinSubject);
     pick_row(&mut app, 0);
 
-    assert_eq!(app.mode, Mode::PinSubject, "a pick stays on the Study tab");
+    assert_eq!(
+        app.mode(),
+        Mode::PinSubject,
+        "a pick stays on the Study tab"
+    );
     assert_eq!(
         app.game_mut().unwrap().program_role(program),
         Some(ProgramRole::UnderStudy),
@@ -1502,10 +1510,14 @@ fn the_study_screen_unpins_the_current_subject_through_its_one_row() {
     );
 
     open_command(&mut app, "Study a program");
-    assert_eq!(app.mode, Mode::PinSubject);
+    assert_eq!(app.mode(), Mode::PinSubject);
     pick_row(&mut app, 0);
 
-    assert_eq!(app.mode, Mode::PinSubject, "a pick stays on the Study tab");
+    assert_eq!(
+        app.mode(),
+        Mode::PinSubject,
+        "a pick stays on the Study tab"
+    );
     assert_eq!(
         app.game_mut().unwrap().program_role(program),
         Some(ProgramRole::Staff),
@@ -1584,7 +1596,7 @@ fn escaping_the_study_screen_pins_nobody() {
     open_command(&mut app, "Study a program");
     app.handle_key(GameKey::Esc);
 
-    assert_eq!(app.mode, Mode::PinSubject);
+    assert_eq!(app.mode(), Mode::PinSubject);
     assert!(app.hub_on_rail, "Esc in the Study tab goes to the rail");
     assert_eq!(
         app.game_mut().unwrap().program_role(program),
@@ -1621,7 +1633,7 @@ fn enter_on_a_line_row_and_toggling_standing_reaches_every_member() {
     let mut app = app_inside_a_base_with_a_production_line(262);
     open_hub_screen(&mut app, Mode::Structures);
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::StructureAssign, "{:?}", app.status_line);
+    assert_eq!(app.mode(), Mode::StructureAssign, "{:?}", app.status_line);
     let toggle = app
         .staffing()
         .unwrap()
@@ -1638,7 +1650,7 @@ fn enter_on_a_line_row_and_toggling_standing_reaches_every_member() {
         assert_eq!(game.standing_job(m).map(|(work, _)| work), Some(true));
     }
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Structures);
+    assert_eq!(app.mode(), Mode::Structures);
     assert_eq!(app.menu_selected, 0, "back on the line row");
 }
 
@@ -1649,7 +1661,7 @@ fn enter_on_a_line_row_and_toggling_standing_reaches_every_member() {
 fn the_deploy_menu_opens_on_categories_with_the_home_listed_directly() {
     let mut app = test_app(4101);
     open_command(&mut app, "Deploy a structure");
-    assert_eq!(app.mode, Mode::Build);
+    assert_eq!(app.mode(), Mode::Build);
     let menu = app.build_menu().expect("a game is loaded");
     let mut categories = Vec::new();
     for row in &menu.rows {
@@ -1690,7 +1702,7 @@ fn a_deploy_category_opens_its_structures_and_esc_walks_back_up() {
         })
         .expect("a fresh run has a category");
     pick_row(&mut app, row);
-    assert_eq!(app.mode, Mode::Build);
+    assert_eq!(app.mode(), Mode::Build);
     assert_eq!(app.run.as_mut().unwrap().build_category, Some(category));
     assert_eq!(app.menu_selected, 0, "the submenu opens at its top");
     let inner = app.build_menu().unwrap();
@@ -1704,7 +1716,7 @@ fn a_deploy_category_opens_its_structures_and_esc_walks_back_up() {
 
     app.handle_key(GameKey::Esc);
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::Build,
         "Esc leaves the category, not the menu"
     );
@@ -1715,7 +1727,7 @@ fn a_deploy_category_opens_its_structures_and_esc_walks_back_up() {
 
     // Back in, and through to a deploy.
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::Build);
+    assert_eq!(app.mode(), Mode::Build);
     assert_eq!(
         app.run.as_mut().unwrap().build_category,
         None,
@@ -1723,7 +1735,7 @@ fn a_deploy_category_opens_its_structures_and_esc_walks_back_up() {
     );
     pick_row(&mut app, row);
     pick_row(&mut app, 0);
-    assert_eq!(app.mode, Mode::BuildDirection);
+    assert_eq!(app.mode(), Mode::BuildDirection);
     let BuildRow::Structure(i) = inner.rows[0] else {
         unreachable!()
     };
@@ -1752,10 +1764,10 @@ fn picking_a_record_in_the_hold_screen_jails_it_and_spends_a_protocol() {
     let pets = app.game().unwrap().pet_count();
 
     open_command(&mut app, "Hold a program");
-    assert_eq!(app.mode, Mode::PinPrisoner);
+    assert_eq!(app.mode(), Mode::PinPrisoner);
     pick_row(&mut app, 0);
 
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     assert_eq!(app.status_line, None, "a pin is not a refusal");
     let game = app.game_mut().unwrap();
     assert!(game.downed_program_rows().is_empty(), "the record is spent");
@@ -1840,7 +1852,7 @@ fn the_build_menu_offers_the_machines_and_the_workbench_and_none_of_the_removed(
 fn c_beside_a_holding_cell_opens_its_hold_page() {
     let mut app = app_beside_a_holding_cell(891, vec![a_downed_record()], 1);
     open_structure_page(&mut app);
-    assert_eq!(app.mode, Mode::PinPrisoner);
+    assert_eq!(app.mode(), Mode::PinPrisoner);
     pick_row(&mut app, 0);
     assert!(app.game_mut().unwrap().downed_program_rows().is_empty());
 }

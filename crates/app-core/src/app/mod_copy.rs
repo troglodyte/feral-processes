@@ -12,11 +12,11 @@ impl App {
             if let Some(run) = &mut self.run {
                 run.mod_copy = None;
             }
-            self.mode = Mode::Inventory;
+            self.go(Mode::Inventory);
             return;
         }
         let Some(copy) = self.run.as_ref().and_then(|run| run.mod_copy.clone()) else {
-            self.mode = Mode::Inventory;
+            self.go(Mode::Inventory);
             return;
         };
         let Some(rows) = self.game().map(|g| mod_slot_rows(g, &copy)) else {
@@ -46,7 +46,7 @@ impl App {
             (GameKey::Char('R'), None) => self.refuse("That slot is empty."),
             (GameKey::Enter, None) => {
                 self.status_line = None;
-                self.mode = Mode::ModPickAffix;
+                self.go(Mode::ModPickAffix);
             }
             (GameKey::Enter, Some(_)) => self.refuse("That slot is full — press R to strip it."),
             _ => {}
@@ -57,11 +57,11 @@ impl App {
     /// stays on the picker's status line so the player can pick differently.
     pub(crate) fn handle_mod_pick_affix_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.mode = Mode::ModCopy;
+            self.go(Mode::ModCopy);
             return;
         }
         let Some(copy) = self.run.as_ref().and_then(|run| run.mod_copy.clone()) else {
-            self.mode = Mode::Inventory;
+            self.go(Mode::Inventory);
             return;
         };
         let Some(affixes) = self.game().map(|g| g.appliable_affixes(&copy)) else {
@@ -89,11 +89,11 @@ impl App {
                     run.mod_copy = Some(copy);
                 }
                 self.status_line = None;
-                self.mode = Mode::ModCopy;
+                self.go(Mode::ModCopy);
             }
             Err(e) => {
                 self.refuse(e);
-                self.mode = on_refusal;
+                self.go(on_refusal);
             }
         }
     }

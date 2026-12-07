@@ -16,7 +16,7 @@ impl App {
             self.end_walk();
             self.status_line = None;
             self.menu_selected = 0;
-            self.mode = Mode::BasinExitConfirm;
+            self.go(Mode::BasinExitConfirm);
         }
         asked
     }
@@ -25,12 +25,12 @@ impl App {
     /// row-selector shape of every other yes/no popup.
     pub(crate) fn handle_basin_exit_confirm_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.mode = Mode::Playing;
+            self.go(Mode::Playing);
             return;
         }
         match self.yes_no(key) {
             Some(true) => self.escape_basin(),
-            Some(false) => self.mode = Mode::Playing,
+            Some(false) => self.go(Mode::Playing),
             _ => {}
         }
     }
@@ -46,11 +46,11 @@ impl App {
                 run.ending_page = 0;
                 self.bank_run_score();
                 self.seal_run();
-                self.mode = Mode::Ending;
+                self.go(Mode::Ending);
             }
             Err(why) => {
                 self.status_line = Some(why);
-                self.mode = Mode::Playing;
+                self.go(Mode::Playing);
             }
         }
     }
@@ -82,13 +82,13 @@ impl App {
             run.ending_screens.clear();
             run.ending_page = 0;
         }
-        self.mode = Mode::Escaped;
+        self.go(Mode::Escaped);
     }
 
     /// Enter or Esc leaves the score card for the map.
     pub(crate) fn handle_escaped_key(&mut self, key: GameKey) {
         if matches!(key, GameKey::Enter | GameKey::Esc) {
-            self.mode = Mode::Playing;
+            self.go(Mode::Playing);
             // The escape's own achievement is waiting in the queue.
             self.show_next_notification();
         }

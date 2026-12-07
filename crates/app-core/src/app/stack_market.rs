@@ -86,12 +86,12 @@ impl App {
             return;
         }
         if key == GameKey::Esc {
-            self.mode = Mode::Playing;
+            self.go(Mode::Playing);
             return;
         }
         let Some(view) = self.game_mut().and_then(|g| g.stack_market()) else {
             // The stall was bought out by the purchase that just landed.
-            self.mode = Mode::Playing;
+            self.go(Mode::Playing);
             return;
         };
         let vis = market_visible(&view, self.filter_text());
@@ -166,11 +166,11 @@ impl App {
     /// transaction.
     fn close_if_bought_out(&mut self) {
         self.check_game_over();
-        if self.mode == Mode::GameOver {
+        if self.mode() == Mode::GameOver {
             return;
         }
         if self.game_mut().is_some_and(|g| g.stack_market().is_none()) {
-            self.mode = Mode::Playing;
+            self.go(Mode::Playing);
         }
     }
 }

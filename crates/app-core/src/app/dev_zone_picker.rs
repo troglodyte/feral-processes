@@ -31,7 +31,7 @@ impl App {
         match game.dev_warp_to_zone(zones[idx]) {
             Ok(line) => {
                 self.menu_origin = None;
-                self.mode = Mode::Playing;
+                self.go(Mode::Playing);
                 self.after_world_action(true, false, 0);
                 self.status_line = Some(line);
             }

@@ -13,7 +13,7 @@ fn at_a_board(seed: u32) -> (App, feral_processes_engine::settlements::Settlemen
     let mut app = test_app(seed);
     let (key, _) = place_settlement_east_of_player(&mut app);
     walk(&mut app, GameKey::Right);
-    assert_eq!(app.mode, Mode::Settlement);
+    assert_eq!(app.mode(), Mode::Settlement);
     app.handle_key(GameKey::Char('J'));
     (app, key)
 }
@@ -21,7 +21,7 @@ fn at_a_board(seed: u32) -> (App, feral_processes_engine::settlements::Settlemen
 #[test]
 fn j_opens_the_board_from_the_settlement_page() {
     let (app, key) = at_a_board(970);
-    assert_eq!(app.mode, Mode::SettlementBoard);
+    assert_eq!(app.mode(), Mode::SettlementBoard);
     assert_eq!(app.run.as_ref().unwrap().pending_settlement, Some(key));
 }
 
@@ -29,7 +29,7 @@ fn j_opens_the_board_from_the_settlement_page() {
 fn esc_returns_to_the_settlement_page_rather_than_the_map() {
     let (mut app, key) = at_a_board(971);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Settlement);
+    assert_eq!(app.mode(), Mode::Settlement);
     assert_eq!(app.run.as_mut().unwrap().pending_settlement, Some(key));
 }
 
@@ -46,11 +46,11 @@ fn reading_a_board_from_across_the_map_is_refused_with_a_sentence() {
     let key = place_settlement_far_from_player(&mut app);
     // The hub page opens from a distance; the board does not.
     app.run.as_mut().unwrap().pending_settlement = Some(key);
-    app.mode = Mode::Settlement;
+    app.set_mode_for_test(Mode::Settlement);
 
     app.handle_key(GameKey::Char('J'));
 
-    assert_eq!(app.mode, Mode::Settlement);
+    assert_eq!(app.mode(), Mode::Settlement);
     assert!(
         app.status_line
             .as_deref()

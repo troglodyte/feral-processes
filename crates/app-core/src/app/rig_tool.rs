@@ -27,7 +27,7 @@ impl App {
         let shown = self.show_rig_tool(rig);
         if shown {
             self.menu_selected = 0;
-            self.mode = Mode::RigTool;
+            self.go(Mode::RigTool);
         }
         shown
     }

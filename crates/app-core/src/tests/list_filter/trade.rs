@@ -16,9 +16,9 @@ const PACK: &[(&str, u32)] = &[
 
 fn trade_app(seed: u32) -> App {
     let mut app = app_at_a_trading_post(seed, PACK);
-    app.mode = Mode::Trade;
+    app.set_mode_for_test(Mode::Trade);
     pick_row(&mut app, 0);
-    assert_eq!(app.mode, Mode::TradeAction);
+    assert_eq!(app.mode(), Mode::TradeAction);
     app
 }
 
@@ -62,14 +62,14 @@ fn each_section_filters_separately() {
 fn enter_picks_the_filtered_row_of_its_own_section() {
     let mut app = filtered(1302);
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::TradeQuantity);
+    assert_eq!(app.mode(), Mode::TradeQuantity);
     let Some(TradeChoice::Sell(copy)) = app.run.as_mut().unwrap().pending_trade_choice.clone()
     else {
         panic!("first visible row is the sale");
     };
     assert_eq!(copy.item.as_str(), ids::ICE_BREAKER);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::TradeAction);
+    assert_eq!(app.mode(), Mode::TradeAction);
     assert_eq!(app.filter_text(), FILTER);
 
     app.handle_key(GameKey::Down);
@@ -106,7 +106,7 @@ fn inspect_opens_the_filtered_row_and_returns_with_the_filter() {
     let mut app = filtered(1304);
     app.handle_key(GameKey::Down);
     app.handle_key(GameKey::Char('I'));
-    assert_eq!(app.mode, Mode::ItemDescribe);
+    assert_eq!(app.mode(), Mode::ItemDescribe);
     assert_eq!(
         app.run
             .as_mut()
@@ -120,7 +120,7 @@ fn inspect_opens_the_filtered_row_and_returns_with_the_filter() {
         ids::ICE_BREAKER
     );
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::TradeAction);
+    assert_eq!(app.mode(), Mode::TradeAction);
     assert_eq!(app.filter_text(), FILTER);
     assert_eq!(app.menu_selected, 1);
 }
@@ -135,7 +135,7 @@ fn a_filter_with_no_rows_makes_every_action_do_nothing() {
         app.handle_key(key);
     }
     app.handle_key(GameKey::Char('I'));
-    assert_eq!(app.mode, Mode::TradeAction);
+    assert_eq!(app.mode(), Mode::TradeAction);
     assert_eq!(
         before,
         (held(&app, ids::CREDITS), held(&app, ids::ICE_BREAKER))
@@ -147,7 +147,7 @@ fn the_quantity_page_round_trip_keeps_the_filter() {
     let mut app = filtered(1306);
     app.handle_key(GameKey::Enter);
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::TradeAction);
+    assert_eq!(app.mode(), Mode::TradeAction);
     assert_eq!(app.filter_text(), FILTER);
 }
 
@@ -155,10 +155,10 @@ fn the_quantity_page_round_trip_keeps_the_filter() {
 fn esc_clears_the_filter_before_leaving_the_screen() {
     let mut app = filtered(1307);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::TradeAction);
+    assert_eq!(app.mode(), Mode::TradeAction);
     assert!(!app.filter_applied());
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Trade);
+    assert_eq!(app.mode(), Mode::Trade);
 }
 
 #[test]
@@ -170,17 +170,17 @@ fn a_filtered_trade_screen_inside_a_filtered_inventory_gives_the_pack_back_intac
     let row = app.menu_selected;
     // Two posts in range: `S` opens the trader picker with the sale pending.
     app.handle_key(GameKey::Char('S'));
-    assert_eq!(app.mode, Mode::Trade);
+    assert_eq!(app.mode(), Mode::Trade);
     // Take the pending sale away so the post's own list opens, as the trader
     // picker does when there is no sale to carry.
     app.run.as_mut().unwrap().pending_trade_choice = None;
     pick_row(&mut app, 0);
-    assert_eq!(app.mode, Mode::TradeAction);
+    assert_eq!(app.mode(), Mode::TradeAction);
     type_text(&mut app, FILTER);
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::TradeQuantity);
+    assert_eq!(app.mode(), Mode::TradeQuantity);
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::Inventory);
+    assert_eq!(app.mode(), Mode::Inventory);
     assert_eq!(held(&app, ids::ICE_BREAKER), 0, "the nested sale landed");
     assert_eq!(app.filter_text(), "core");
     assert_eq!(app.menu_selected, row);

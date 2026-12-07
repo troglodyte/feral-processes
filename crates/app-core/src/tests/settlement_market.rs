@@ -43,9 +43,9 @@ fn app_at_a_settlement(seed: u32) -> (App, SettlementKey) {
 fn app_at_the_market(seed: u32) -> (App, SettlementKey) {
     let (mut app, key) = app_at_a_settlement(seed);
     walk(&mut app, GameKey::Right);
-    assert_eq!(app.mode, Mode::Settlement, "the bump should open the hub");
+    assert_eq!(app.mode(), Mode::Settlement, "the bump should open the hub");
     app.handle_key(GameKey::Char('M'));
-    assert_eq!(app.mode, Mode::SettlementMarket);
+    assert_eq!(app.mode(), Mode::SettlementMarket);
     (app, key)
 }
 
@@ -96,7 +96,7 @@ fn esc_returns_to_the_settlement_page_and_clears_the_basket() {
 
     app.handle_key(GameKey::Esc);
 
-    assert_eq!(app.mode, Mode::Settlement);
+    assert_eq!(app.mode(), Mode::Settlement);
     assert_eq!(
         app.run.as_mut().unwrap().pending_settlement,
         Some(key),
@@ -122,7 +122,7 @@ fn enter_commits_the_basket_through_the_shared_core() {
 
     app.handle_key(GameKey::Enter);
 
-    assert_eq!(app.mode, Mode::SettlementMarket, "the shelf stays open");
+    assert_eq!(app.mode(), Mode::SettlementMarket, "the shelf stays open");
     assert_eq!(
         credits(&mut app, key),
         before + unit,
@@ -248,7 +248,7 @@ fn a_hostile_town_keeps_the_screen_open_and_refuses_the_basket() {
     app.handle_key(GameKey::Enter);
 
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::SettlementMarket,
         "a shut counter is a page the player stands in front of, not a closed screen"
     );

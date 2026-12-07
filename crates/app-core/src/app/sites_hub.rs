@@ -175,7 +175,7 @@ impl App {
     /// Selectable rows on the current site or traffic tab.
     pub fn sites_row_count(&mut self) -> usize {
         let site = self.held_site();
-        match (self.mode, site) {
+        match (self.mode(), site) {
             (Mode::SiteGoods, Some(RouteDestinationId::Settlement(key))) => {
                 let Some(game) = self.game_mut() else {
                     return 0;
@@ -212,14 +212,14 @@ impl App {
     pub(crate) fn launch_from_site(&mut self, to: Mode) {
         self.remember_site_tab();
         self.status_line = None;
-        self.mode = to;
+        self.go(to);
     }
 
     fn remember_site_tab(&mut self) {
         if let Some(key) = self.hub_page().cloned()
             && let Some(run) = &mut self.run
         {
-            run.site_return = Some((key, self.mode));
+            run.site_return = Some((key, self.place.mode()));
         }
     }
 
@@ -246,7 +246,7 @@ impl App {
                 self.enter_hub_at(Hub::Base, key, mode);
                 self.hub_on_rail = false;
             }
-            None => self.mode = fallback,
+            None => self.go(fallback),
         }
     }
 
@@ -282,7 +282,7 @@ impl App {
         self.menu_selected = self.menu_selected.min(rows.saturating_sub(1));
         let row = self.menu_selected;
         let site = self.held_site();
-        match self.mode {
+        match self.mode() {
             Mode::SiteStatus | Mode::SiteGoods | Mode::SiteJobs => {
                 self.town_tab_key(site, key, row)
             }
@@ -292,7 +292,7 @@ impl App {
     }
 
     fn town_tab_key(&mut self, site: Option<RouteDestinationId>, key: GameKey, row: usize) {
-        match (self.mode, site, key) {
+        match (self.mode(), site, key) {
             (Mode::SiteStatus, Some(RouteDestinationId::Settlement(k)), GameKey::Char('T')) => {
                 self.travel_from_hub(k, Game::travel_to_settlement)
             }
@@ -351,7 +351,7 @@ impl App {
         row: usize,
         rows: usize,
     ) {
-        match (self.mode, site, key) {
+        match (self.mode(), site, key) {
             (Mode::OutpostStatus, Some(RouteDestinationId::Outpost(t)), GameKey::Char('R')) => {
                 let outcome = self.game_mut().map(|g| g.repair_outpost(t));
                 if let Some(outcome) = outcome {
@@ -387,7 +387,7 @@ impl App {
     }
 
     fn traffic_tab_key(&mut self, site: Option<RouteDestinationId>, key: GameKey, row: usize) {
-        match (self.mode, site, key) {
+        match (self.mode(), site, key) {
             (Mode::OutpostStock, Some(RouteDestinationId::Outpost(t)), GameKey::Char('C')) => {
                 if !self.beside_held_site() {
                     self.refuse(TAKE_REACH_REFUSAL);
@@ -449,7 +449,7 @@ impl App {
             if let Some(run) = &mut self.run {
                 run.pending_settlement = None;
             }
-            self.mode = Mode::Playing;
+            self.go(Mode::Playing);
             self.after_world_action(true, false, 0);
         }
     }

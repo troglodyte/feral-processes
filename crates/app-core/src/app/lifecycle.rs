@@ -67,7 +67,7 @@ impl App {
         // the app.
         let creation_catalogue = CreationCatalogue::load(&assets_dir).unwrap_or_default();
         Self {
-            mode: Mode::MainMenu,
+            place: Place::new(Mode::MainMenu),
             run: None,
             status_line: profile_warning,
             log_filter: LogFilter::default(),
@@ -163,7 +163,7 @@ impl App {
             .as_mut()
             .map(|run| std::mem::take(&mut run.pending_impacts))
             .unwrap_or_default();
-        if self.mode.is_battle() {
+        if self.mode().is_battle() {
             impacts
         } else {
             Vec::new()
@@ -285,7 +285,7 @@ impl App {
                 self.status_line = icon_write_error
                     .map(|e| format!("Could not write profile: {e}"))
                     .or(warning);
-                self.mode = Mode::Playing;
+                self.go(Mode::Playing);
                 // Save immediately so the new slot shows up in the load
                 // list (and survives a crash) even before the first
                 // autosave interval elapses.
@@ -316,7 +316,7 @@ impl App {
                 // the profile already holds.
                 self.install_game(game, Some(path));
                 self.status_line = warning;
-                self.mode = Mode::Playing;
+                self.go(Mode::Playing);
             }
             Err(e) => self.status_line = Some(format!("Failed to load game: {e}")),
         }
@@ -351,17 +351,17 @@ impl App {
     pub(crate) fn leave_run(&mut self) {
         self.run = None;
         self.status_line = None;
-        self.mode = Mode::MainMenu;
+        self.go(Mode::MainMenu);
     }
 
     pub(crate) fn handle_quit_app_confirm_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.mode = Mode::MainMenu;
+            self.go(Mode::MainMenu);
             return;
         }
         match self.yes_no(key) {
             Some(true) => self.quit = true,
-            Some(false) => self.mode = Mode::MainMenu,
+            Some(false) => self.go(Mode::MainMenu),
             _ => {}
         }
     }
@@ -458,7 +458,7 @@ impl App {
     /// own page before the notification does, and the notification is not
     /// dropped, only delayed one screen further.
     pub(crate) fn show_next_notification(&mut self) {
-        if self.mode != Mode::Playing {
+        if self.mode() != Mode::Playing {
             return;
         }
         let Some(game) = self.game_mut() else { return };
@@ -467,7 +467,7 @@ impl App {
                 run.pending_level_up = Some(report);
                 run.level_up_origin = LevelUpOrigin::Map;
             }
-            self.mode = Mode::LevelUp;
+            self.go(Mode::LevelUp);
             return;
         }
         let Some(next) = game.take_notification() else {
@@ -476,7 +476,7 @@ impl App {
         if let Some(run) = &mut self.run {
             run.pending_notification = Some(next);
         }
-        self.mode = Mode::Notification;
+        self.go(Mode::Notification);
     }
 
     /// Only Esc or Enter dismisses — any key used to, and an incidental
@@ -505,13 +505,13 @@ impl App {
         if let Some(run) = &mut self.run {
             run.pending_notification = None;
         }
-        self.mode = Mode::Playing;
+        self.go(Mode::Playing);
         let next = self.game_mut().and_then(|game| game.take_notification());
         if let Some(next) = next {
             if let Some(run) = &mut self.run {
                 run.pending_notification = Some(next);
             }
-            self.mode = Mode::Notification;
+            self.go(Mode::Notification);
         }
     }
 
@@ -834,10 +834,10 @@ impl App {
         // losing round never gets a key press on the results screen, so
         // without this the fight's blow-by-blow would sit in the log the
         // history screen reads.
-        if matches!(self.mode, Mode::BattleResult | Mode::TacticalResult) {
+        if matches!(self.mode(), Mode::BattleResult | Mode::TacticalResult) {
             self.leave_battle_result();
         }
-        self.mode = Mode::GameOver;
+        self.go(Mode::GameOver);
     }
 }
 

@@ -14,9 +14,9 @@ fn item(id: &str) -> feral_processes_engine::items::ItemId {
 fn filter_screen(seed: u32, depots: i32) -> App {
     let mut app = app_beside_depots(seed, depots, 6, &[(ITEM, 4)]);
     open_structure_page(&mut app);
-    assert_eq!(app.mode, Mode::Transfer, "the Inventory page opens first");
+    assert_eq!(app.mode(), Mode::Transfer, "the Inventory page opens first");
     app.handle_key(GameKey::Tab);
-    assert_eq!(app.mode, Mode::DepotFilter);
+    assert_eq!(app.mode(), Mode::DepotFilter);
     app
 }
 
@@ -116,7 +116,7 @@ fn a_denial_lands_on_one_depot_alone() {
     assert!(!allowed(&app, ITEM));
 
     app.handle_key(GameKey::Char(']'));
-    assert_eq!(app.mode, Mode::DepotFilter, "the tab came along");
+    assert_eq!(app.mode(), Mode::DepotFilter, "the tab came along");
     assert!(
         allowed(&app, ITEM),
         "the second shelf never heard the instruction"
@@ -130,7 +130,7 @@ fn turning_back_to_inventory_comes_up_zeroed() {
     let mut app = filter_screen(3307, 1);
     app.handle_key(GameKey::ShiftTab);
 
-    assert_eq!(app.mode, Mode::Transfer);
+    assert_eq!(app.mode(), Mode::Transfer);
     assert!(app.run.as_mut().unwrap().depot_filter.is_none());
     assert!(
         app.run
@@ -175,7 +175,7 @@ fn a_machine_has_no_filter_page() {
     let mut app = app_beside_stocked_machines(3309, &[(ITEM, 6)]);
     open_structure_page(&mut app);
     for _ in 0..4 {
-        assert_ne!(app.mode, Mode::DepotFilter);
+        assert_ne!(app.mode(), Mode::DepotFilter);
         app.handle_key(GameKey::Char(']'));
     }
 }
@@ -188,12 +188,12 @@ fn an_empty_depot_and_an_empty_pack_still_open_the_picker() {
     let mut app = app_beside_depots(3310, 1, 0, &[]);
     open_structure_page(&mut app);
 
-    assert_eq!(app.mode, Mode::Transfer);
+    assert_eq!(app.mode(), Mode::Transfer);
     assert!(
         app.run.as_mut().unwrap().basket_rows.is_empty(),
         "nothing to move, and that is fine"
     );
 
     app.handle_key(GameKey::Tab);
-    assert_eq!(app.mode, Mode::DepotFilter);
+    assert_eq!(app.mode(), Mode::DepotFilter);
 }

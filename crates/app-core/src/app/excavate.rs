@@ -86,11 +86,11 @@ impl App {
                 run.excavate_cursor = None;
                 run.excavate_anchor = None;
             }
-            self.mode = Mode::Playing;
+            self.go(Mode::Playing);
             return BoxKey::Done;
         };
         let Some((cx, cy)) = self.run.as_ref().and_then(|run| run.excavate_cursor) else {
-            self.mode = Mode::Playing;
+            self.go(Mode::Playing);
             return BoxKey::Done;
         };
         let (dx, dy) = match key {
@@ -149,7 +149,7 @@ impl App {
                 // there is, and a picker of one row is a screen that does
                 // nothing.
                 if self.excavate_brush_rows().len() > 1 {
-                    self.mode = Mode::ExcavateBrush;
+                    self.go(Mode::ExcavateBrush);
                 }
             }
             BoxKey::Done | BoxKey::Unhandled(_) => {}
@@ -200,7 +200,7 @@ impl App {
 
     pub(crate) fn handle_excavate_brush_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.mode = Mode::Excavate;
+            self.go(Mode::Excavate);
             return;
         }
         let mut rows = self.excavate_brush_rows();
@@ -209,7 +209,7 @@ impl App {
                 run.excavate_brush = rows.swap_remove(idx).brush;
                 run.excavate_plot = false;
             }
-            self.mode = Mode::Excavate;
+            self.go(Mode::Excavate);
         }
     }
 
@@ -222,7 +222,7 @@ impl App {
     /// of its own. `[F]` and `[P]` appear only where they work, the keys'
     /// own "inert with nothing loaded" rule.
     pub fn plan_keybar(&self) -> Option<Vec<(String, String)>> {
-        let excavating = match self.mode {
+        let excavating = match self.mode() {
             Mode::Excavate | Mode::ExcavateBrush => true,
             Mode::Stockpile | Mode::WallBox => false,
             _ => return None,
@@ -298,7 +298,7 @@ impl App {
             if let Some(run) = &mut self.run {
                 run.pending_plot = None;
             }
-            self.mode = Mode::Playing;
+            self.go(Mode::Playing);
             return;
         }
         let mut rows = self.farm_recipe_rows();
@@ -313,6 +313,6 @@ impl App {
         {
             self.refuse(reason);
         }
-        self.mode = Mode::Playing;
+        self.go(Mode::Playing);
     }
 }

@@ -28,7 +28,7 @@ fn app_holding_honeypots(seed: u32, qty: u32) -> App {
 
     app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
-    app.mode = Mode::Playing;
+    app.set_mode_for_test(Mode::Playing);
     app
 }
 
@@ -50,7 +50,7 @@ fn held(app: &App, item: &ItemId) -> u32 {
 /// Opens the item action page on a honeypot and presses `[P]lace`.
 fn aim_a_honeypot(app: &mut App) {
     app.run.as_mut().unwrap().pending_inventory_item = Some(gear(&honeypot(), 0));
-    app.mode = Mode::InventoryItemAction;
+    app.set_mode_for_test(Mode::InventoryItemAction);
     app.handle_key(GameKey::Char('p'));
 }
 
@@ -75,11 +75,11 @@ fn a_honeypot_row_offers_place_and_ordinary_cargo_does_not() {
 fn place_opens_the_direction_prompt_and_holds_the_item() {
     let mut app = app_holding_honeypots(951, 1);
     app.run.as_mut().unwrap().pending_inventory_item = Some(gear(&honeypot(), 0));
-    app.mode = Mode::InventoryItemAction;
+    app.set_mode_for_test(Mode::InventoryItemAction);
 
     app.handle_key(GameKey::Char('p'));
 
-    assert_eq!(app.mode, Mode::TrapDirection);
+    assert_eq!(app.mode(), Mode::TrapDirection);
     assert_eq!(app.run.as_mut().unwrap().pending_trap, Some(honeypot()));
 }
 
@@ -90,7 +90,7 @@ fn a_direction_places_one_and_returns_to_the_map() {
 
     app.handle_key(GameKey::Right);
 
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     assert_eq!(
         app.run.as_mut().unwrap().pending_trap,
         None,
@@ -128,7 +128,7 @@ fn a_refused_placement_says_so_and_places_nothing() {
     aim_a_honeypot(&mut app);
     app.handle_key(GameKey::Right);
 
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     assert!(
         app.status_line.is_some(),
         "the refusal has to reach the player"
@@ -148,7 +148,7 @@ fn d_on_the_surface_opens_the_direction_prompt() {
 
     app.handle_key(GameKey::Char('d'));
 
-    assert_eq!(app.mode, Mode::RemoveDirection);
+    assert_eq!(app.mode(), Mode::RemoveDirection);
 }
 
 #[test]

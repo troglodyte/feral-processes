@@ -56,7 +56,7 @@ fn open_ground_names_only_the_ground() {
 #[test]
 fn hover_off_the_playing_screen_says_nothing() {
     let mut app = test_app(2803);
-    app.mode = Mode::Inventory;
+    app.set_mode_for_test(Mode::Inventory);
     let start = player_pos(&app);
 
     assert!(app.hover_lines(start.0, start.1).is_empty());
@@ -68,7 +68,7 @@ fn hover_off_the_playing_screen_says_nothing() {
 #[test]
 fn hover_lines_are_empty_on_a_battle_map() {
     let mut app = super::tactical::fighting(2810);
-    assert_eq!(app.mode, Mode::TacticalBattle);
+    assert_eq!(app.mode(), Mode::TacticalBattle);
     let start = player_pos(&app);
 
     assert!(app.hover_lines(start.0, start.1).is_empty());

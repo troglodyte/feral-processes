@@ -17,7 +17,7 @@ fn recipe_of(app: &App) -> Option<ItemId> {
 /// `[c]` opens the machine's hub on its shelf; `]` turns to the recipe.
 fn open_recipe(app: &mut App) {
     open_structure_page(app);
-    assert_eq!(app.mode, Mode::Transfer, "the shelf is the first page");
+    assert_eq!(app.mode(), Mode::Transfer, "the shelf is the first page");
     app.handle_key(GameKey::Tab);
 }
 
@@ -27,13 +27,17 @@ fn c_beside_a_machine_opens_its_recipe_menu() {
 
     open_recipe(&mut app);
 
-    assert_eq!(app.mode, Mode::MachineRecipe);
+    assert_eq!(app.mode(), Mode::MachineRecipe);
     assert!(app.run.as_mut().unwrap().machine_recipe.is_some());
 
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::MachineRecipe, "Esc goes to the rail first");
+    assert_eq!(
+        app.mode(),
+        Mode::MachineRecipe,
+        "Esc goes to the rail first"
+    );
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     assert!(
         app.run.as_mut().unwrap().machine_recipe.is_none(),
         "and drops it on the way out"
@@ -46,7 +50,7 @@ fn r_beside_a_machine_no_longer_opens_it() {
 
     app.handle_key(GameKey::Char('R'));
 
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     assert!(app.run.as_mut().unwrap().machine_recipe.is_none());
 }
 
@@ -68,7 +72,7 @@ fn picking_a_row_on_an_unset_machine_sets_it_without_asking() {
 
     pick_row(&mut app, 0);
 
-    assert_eq!(app.mode, Mode::MachineRecipe);
+    assert_eq!(app.mode(), Mode::MachineRecipe);
     assert_eq!(recipe_of(&app), Some(first));
 }
 
@@ -91,7 +95,7 @@ fn picking_a_row_on_a_set_machine_asks_first() {
 
     pick_row(&mut app, other);
 
-    assert_eq!(app.mode, Mode::MachineRecipeConfirm);
+    assert_eq!(app.mode(), Mode::MachineRecipeConfirm);
     assert_eq!(recipe_of(&app), Some(ItemId::from("bytecode_block")));
     let prompt = app
         .run
@@ -106,7 +110,7 @@ fn picking_a_row_on_a_set_machine_asks_first() {
 
     app.handle_key(GameKey::Char('y'));
 
-    assert_eq!(app.mode, Mode::MachineRecipe);
+    assert_eq!(app.mode(), Mode::MachineRecipe);
     assert_ne!(recipe_of(&app), Some(ItemId::from("bytecode_block")));
 }
 
@@ -127,11 +131,11 @@ fn declining_the_confirm_leaves_the_recipe() {
         .position(|r| !r.current)
         .unwrap();
     pick_row(&mut app, other);
-    assert_eq!(app.mode, Mode::MachineRecipeConfirm);
+    assert_eq!(app.mode(), Mode::MachineRecipeConfirm);
 
     app.handle_key(GameKey::Char('n'));
 
-    assert_eq!(app.mode, Mode::MachineRecipe);
+    assert_eq!(app.mode(), Mode::MachineRecipe);
     assert_eq!(recipe_of(&app), Some(ItemId::from("bytecode_block")));
     assert!(
         app.run
@@ -178,7 +182,7 @@ fn an_uppercase_letter_never_picks_a_row() {
     app.handle_key(GameKey::Char('A'));
 
     assert_eq!(recipe_of(&app), None);
-    assert_eq!(app.mode, Mode::MachineRecipe);
+    assert_eq!(app.mode(), Mode::MachineRecipe);
 }
 
 #[test]

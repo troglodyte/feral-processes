@@ -137,7 +137,7 @@ impl App {
     pub(crate) fn open_row_target(&mut self, target: Mode) {
         match target {
             Mode::Manifest => self.open_menu_manifest(),
-            target => self.mode = target,
+            target => self.go(target),
         }
     }
 
@@ -149,6 +149,7 @@ impl App {
     /// drops straight to the map — can't leave a stale origin for some
     /// unrelated screen's Esc to follow later.
     pub(crate) fn close_screen(&mut self) {
-        self.mode = self.menu_origin.take().unwrap_or(Mode::Playing);
+        let back = self.menu_origin.take().unwrap_or(Mode::Playing);
+        self.go(back);
     }
 }

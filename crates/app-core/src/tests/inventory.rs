@@ -24,10 +24,10 @@ fn erasing_asks_for_a_quantity_and_removes_exactly_that_many() {
 
     app.run.as_mut().unwrap().pending_inventory_item =
         Some(gear(&ItemId::from(ids::CORE_FRAGMENT), 0));
-    app.mode = Mode::InventoryItemAction;
+    app.set_mode_for_test(Mode::InventoryItemAction);
     app.handle_key(GameKey::Char('x'));
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::EraseQuantity,
         "[X] should ask how many, not dump the whole stack"
     );
@@ -45,7 +45,7 @@ fn erasing_asks_for_a_quantity_and_removes_exactly_that_many() {
         .map(|r| r.qty)
         .unwrap();
     assert_eq!(after, before - 3);
-    assert_eq!(app.mode, Mode::Inventory);
+    assert_eq!(app.mode(), Mode::Inventory);
 }
 
 #[test]
@@ -53,7 +53,7 @@ fn erase_all_dumps_the_whole_stack() {
     let mut app = test_app(901);
     app.run.as_mut().unwrap().pending_inventory_item =
         Some(gear(&ItemId::from(ids::CORE_FRAGMENT), 0));
-    app.mode = Mode::InventoryItemAction;
+    app.set_mode_for_test(Mode::InventoryItemAction);
     app.handle_key(GameKey::Char('x'));
     app.handle_key(GameKey::Char('a'));
 
@@ -74,11 +74,11 @@ fn escaping_the_erase_prompt_erases_nothing() {
     let before = app.game().unwrap().player_status().inventory;
     app.run.as_mut().unwrap().pending_inventory_item =
         Some(gear(&ItemId::from(ids::CORE_FRAGMENT), 0));
-    app.mode = Mode::InventoryItemAction;
+    app.set_mode_for_test(Mode::InventoryItemAction);
     app.handle_key(GameKey::Char('x'));
     app.handle_key(GameKey::Esc);
 
-    assert_eq!(app.mode, Mode::Inventory);
+    assert_eq!(app.mode(), Mode::Inventory);
     assert_eq!(app.game().unwrap().player_status().inventory, before);
 }
 
@@ -160,10 +160,10 @@ fn describe_opens_a_page_and_esc_returns_to_the_action_list() {
     let mut app = test_app(906);
     app.run.as_mut().unwrap().pending_inventory_item =
         Some(gear(&ItemId::from(ids::CORE_FRAGMENT), 0));
-    app.mode = Mode::InventoryItemAction;
+    app.set_mode_for_test(Mode::InventoryItemAction);
 
     app.handle_key(GameKey::Char('d'));
-    assert_eq!(app.mode, Mode::ItemDescribe);
+    assert_eq!(app.mode(), Mode::ItemDescribe);
     assert_eq!(
         app.run.as_mut().unwrap().pending_inventory_item,
         Some(gear(&ItemId::from(ids::CORE_FRAGMENT), 0)),
@@ -172,7 +172,7 @@ fn describe_opens_a_page_and_esc_returns_to_the_action_list() {
 
     app.handle_key(GameKey::Esc);
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::InventoryItemAction,
         "Esc should step back to the actions, not out to the inventory"
     );
@@ -199,7 +199,7 @@ fn fusing_without_enough_copies_explains_why_instead_of_ignoring_the_key() {
     let mut app = test_app(903);
     app.run.as_mut().unwrap().pending_inventory_item =
         Some(gear(&ItemId::from(ids::OVERCLOCK_CORE), 0));
-    app.mode = Mode::InventoryItemAction;
+    app.set_mode_for_test(Mode::InventoryItemAction);
     app.handle_key(GameKey::Char('u'));
 
     assert_eq!(
@@ -373,7 +373,7 @@ fn selecting_an_equipped_slot_opens_the_swap_list_instead_of_unequipping() {
 
     pick_row(&mut app, 0);
 
-    assert_eq!(app.mode, Mode::EquipSwap);
+    assert_eq!(app.mode(), Mode::EquipSwap);
     assert_eq!(
         app.run.as_mut().unwrap().pending_swap_slot,
         Some(EquipmentSlot::Weapon)
@@ -418,7 +418,7 @@ fn picking_a_swap_row_equips_it_and_returns_to_the_inventory() {
             .any(|r| r.copy.item == ItemId::from("overclock_core") && r.qty == 1),
         "the weapon that came off must land back in cargo"
     );
-    assert_eq!(app.mode, Mode::Inventory);
+    assert_eq!(app.mode(), Mode::Inventory);
     assert_eq!(app.run.as_mut().unwrap().pending_swap_slot, None);
 }
 
@@ -447,7 +447,7 @@ fn the_unequip_row_empties_the_slot() {
             .iter()
             .any(|r| r.copy.item == ItemId::from("overclock_core") && r.qty == 1)
     );
-    assert_eq!(app.mode, Mode::Inventory);
+    assert_eq!(app.mode(), Mode::Inventory);
 }
 
 #[test]
@@ -564,7 +564,7 @@ fn an_empty_slot_with_nothing_to_fill_it_stays_on_the_inventory() {
     pick_row(&mut app, 0);
 
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::Inventory,
         "an empty picker should not open at all"
     );
@@ -582,7 +582,7 @@ fn esc_returns_from_the_swap_list_to_the_inventory() {
 
     app.handle_key(GameKey::Esc);
 
-    assert_eq!(app.mode, Mode::Inventory);
+    assert_eq!(app.mode(), Mode::Inventory);
     assert_eq!(app.run.as_mut().unwrap().pending_swap_slot, None);
     assert_eq!(
         app.menu_selected, 0,
@@ -627,7 +627,7 @@ fn fusing_from_the_inventory_screen_splits_the_stack_into_two_rows() {
     // only the one item.
     app.menu_selected = 3;
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::InventoryItemAction);
+    assert_eq!(app.mode(), Mode::InventoryItemAction);
     app.handle_key(GameKey::Char('u'));
 
     let rows: Vec<(u32, u32)> = app
@@ -883,7 +883,7 @@ fn capital_u_in_the_inventory_fuses_every_matching_pair() {
     };
     assert_eq!(at(1), 2, "four copies buy two T1s in one press");
     assert_eq!(at(0), 0, "and nothing ordinary is left");
-    assert_eq!(app.mode, Mode::Inventory, "you stay in your pack");
+    assert_eq!(app.mode(), Mode::Inventory, "you stay in your pack");
     assert!(
         app.status_line
             .as_deref()
@@ -1121,7 +1121,7 @@ fn item_actions_are_inert_on_the_keys_page() {
         GameKey::Enter,
     ] {
         app.handle_key(key);
-        assert_eq!(app.mode, Mode::PhaseKeys, "{key:?} left the keys page");
+        assert_eq!(app.mode(), Mode::PhaseKeys, "{key:?} left the keys page");
     }
     assert_eq!(app.game().unwrap().player_status().inventory, before);
 }
@@ -1142,7 +1142,7 @@ fn capital_a_in_the_inventory_autofits_the_player() {
         weapon.map(|w| w.copy.item),
         Some(ItemId::from(ids::OVERCLOCK_CORE))
     );
-    assert_eq!(app.mode, Mode::Inventory, "you stay in your pack");
+    assert_eq!(app.mode(), Mode::Inventory, "you stay in your pack");
     assert!(
         app.status_line
             .as_deref()

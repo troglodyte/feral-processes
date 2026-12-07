@@ -120,7 +120,7 @@ impl App {
                     }
                     self.status_line = None;
                     self.menu_selected = 0;
-                    self.mode = Mode::SortieSquad;
+                    self.go(Mode::SortieSquad);
                 }
                 None => self.refuse("Highlight a site to send a squad to."),
             },
@@ -190,7 +190,7 @@ impl App {
                 run.dispatch_squad.clear();
             }
             self.status_line = None;
-            self.mode = Mode::Dispatch;
+            self.go(Mode::Dispatch);
             return;
         }
         if self
@@ -198,7 +198,7 @@ impl App {
             .as_ref()
             .is_none_or(|run| run.pending_dispatch_site.is_none())
         {
-            self.mode = Mode::Dispatch;
+            self.go(Mode::Dispatch);
             return;
         }
         let candidates = self.sortie_squad_candidates();
@@ -228,7 +228,7 @@ impl App {
                     .as_ref()
                     .and_then(|run| run.pending_dispatch_site.clone())
                 else {
-                    self.mode = Mode::Dispatch;
+                    self.go(Mode::Dispatch);
                     return;
                 };
                 let squad = self
@@ -244,7 +244,7 @@ impl App {
                             run.dispatch_squad.clear();
                         }
                         self.status_line = None;
-                        self.mode = Mode::Dispatch;
+                        self.go(Mode::Dispatch);
                     }
                     Err(e) => {
                         let line = sortie_refusal_line(game, e);

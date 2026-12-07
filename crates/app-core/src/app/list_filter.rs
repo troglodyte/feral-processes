@@ -82,7 +82,7 @@ impl App {
         self.list_filters
             .iter()
             .rev()
-            .find(|f| f.home == self.mode)
+            .find(|f| f.home == self.mode())
             .map_or("", |f| f.text.as_str())
     }
 
@@ -95,7 +95,7 @@ impl App {
     /// clears a filter that is applied (with none, Esc is the screen's own).
     /// Capitals stay screen actions.
     pub(crate) fn take_filter_key(&mut self, key: GameKey) -> bool {
-        if !screen(self.mode).filter_home {
+        if !screen(self.mode()).filter_home {
             return false;
         }
         match key {
@@ -112,10 +112,13 @@ impl App {
     }
 
     fn edit_filter(&mut self, edit: impl FnOnce(&mut String)) {
-        let at = self.list_filters.iter().rposition(|f| f.home == self.mode);
+        let at = self
+            .list_filters
+            .iter()
+            .rposition(|f| f.home == self.mode());
         let at = at.unwrap_or_else(|| {
             self.list_filters.push(ListFilter {
-                home: self.mode,
+                home: self.mode(),
                 text: String::new(),
                 row: 0,
             });
@@ -130,7 +133,7 @@ impl App {
 
     /// Where the highlight lands when the filter changes.
     fn first_match_row(&self) -> usize {
-        match (self.mode, game_of(&self.run)) {
+        match (self.mode(), game_of(&self.run)) {
             // The three slot rows are pinned above the items.
             (Mode::Inventory, Some(game)) => {
                 if inventory_visible(game, self.filter_text()).is_empty() {
@@ -154,7 +157,7 @@ impl App {
         let at_bench = self.craft_at_bench();
         let run = self.run.as_mut()?;
         let (game, design_draft) = (&mut run.game, &run.design_draft);
-        match self.mode {
+        match self.place.mode() {
             Mode::TradeAction => Some(trade_visible(game, structure?, &filter).total()),
             Mode::StackMarket => {
                 let view = game.stack_market()?;
@@ -177,7 +180,7 @@ impl App {
     /// back onto the list so Enter and the sell keys never act on a row
     /// that is not lit.
     pub(crate) fn clamp_filtered_highlight(&mut self) {
-        if !screen(self.mode).filter_home || !self.filter_applied() {
+        if !screen(self.mode()).filter_home || !self.filter_applied() {
             return;
         }
         if let Some(len) = self.filtered_len() {
@@ -197,7 +200,7 @@ impl App {
         {
             f.row = row_before;
         }
-        let now = self.mode;
+        let now = self.mode();
         self.list_filters.retain(|f| filter_lives(f.home, now));
         if let Some(f) = self.list_filters.iter().rev().find(|f| f.home == now) {
             let row = f.row;

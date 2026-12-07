@@ -21,13 +21,13 @@ fn y_opens_the_put_down_picker_and_a_row_puts_it_down() {
     let mut app = app_in_the_base(6101);
     give_player_items(&mut app, &[("core_fragment", 2)]);
     app.handle_key(GameKey::Char('y'));
-    assert_eq!(app.mode, Mode::PutDown);
+    assert_eq!(app.mode(), Mode::PutDown);
     assert_eq!(app.menu_selected, 0);
     let rows = app.put_down_rows();
     assert!(!rows.is_empty());
 
     pick_row(&mut app, 0);
-    assert_eq!(app.mode, Mode::Playing, "{:?}", app.status_line);
+    assert_eq!(app.mode(), Mode::Playing, "{:?}", app.status_line);
     assert_eq!(floor_count(&app), 1);
 }
 
@@ -35,9 +35,9 @@ fn y_opens_the_put_down_picker_and_a_row_puts_it_down() {
 fn esc_leaves_the_picker_without_putting_anything_down() {
     let mut app = app_in_the_base(6102);
     app.handle_key(GameKey::Char('y'));
-    assert_eq!(app.mode, Mode::PutDown);
+    assert_eq!(app.mode(), Mode::PutDown);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     assert_eq!(floor_count(&app), 0);
 }
 
@@ -61,7 +61,7 @@ fn y_with_an_empty_pack_refuses() {
     let mut app = app_in_the_base(6103);
     empty_the_pack(&mut app);
     app.handle_key(GameKey::Char('y'));
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     assert_eq!(
         app.status_line.as_deref(),
         Some("You're carrying nothing to put down.")

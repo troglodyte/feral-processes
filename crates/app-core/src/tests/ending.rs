@@ -62,7 +62,7 @@ fn story_complete(app: &App) -> bool {
 fn stepping_onto_the_exit_asks_first() {
     let mut app = app_beside_the_exit(0x3FF);
     walk(&mut app, GameKey::Right);
-    assert_eq!(app.mode, Mode::BasinExitConfirm);
+    assert_eq!(app.mode(), Mode::BasinExitConfirm);
     assert!(
         !story_complete(&app),
         "nothing happens until it is answered"
@@ -76,7 +76,7 @@ fn declining_stays_and_changes_nothing() {
         walk(&mut app, GameKey::Right);
         app.handle_key(key);
         dismiss_notifications(&mut app);
-        assert_eq!(app.mode, Mode::Playing);
+        assert_eq!(app.mode(), Mode::Playing);
         assert!(!story_complete(&app));
     }
 }
@@ -86,7 +86,7 @@ fn confirming_opens_the_ending_and_sets_the_flag() {
     let mut app = app_beside_the_exit(0x3FF);
     walk(&mut app, GameKey::Right);
     app.handle_key(GameKey::Char('y'));
-    assert_eq!(app.mode, Mode::Ending);
+    assert_eq!(app.mode(), Mode::Ending);
     assert_eq!(app.run.as_ref().unwrap().ending_page, 0);
     assert!(!app.run.as_ref().unwrap().ending_screens.is_empty());
     assert!(story_complete(&app));
@@ -111,13 +111,13 @@ fn the_ending_pages_forward_back_and_then_resumes_play() {
     app.handle_key(GameKey::Left);
     assert_eq!(app.run.as_ref().unwrap().ending_page, 0);
     for _ in 0..pages {
-        assert_eq!(app.mode, Mode::Ending);
+        assert_eq!(app.mode(), Mode::Ending);
         app.handle_key(GameKey::Enter);
     }
-    assert_eq!(app.mode, Mode::Escaped, "the score card sits before play");
+    assert_eq!(app.mode(), Mode::Escaped, "the score card sits before play");
     assert!(app.run.as_ref().unwrap().ending_screens.is_empty());
     app.handle_key(GameKey::Enter);
-    assert!(matches!(app.mode, Mode::Playing | Mode::Notification));
+    assert!(matches!(app.mode(), Mode::Playing | Mode::Notification));
 }
 
 #[test]
@@ -126,9 +126,9 @@ fn esc_skips_the_rest_of_the_ending() {
     walk(&mut app, GameKey::Right);
     app.handle_key(GameKey::Char('y'));
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Escaped);
+    assert_eq!(app.mode(), Mode::Escaped);
     app.handle_key(GameKey::Esc);
-    assert!(matches!(app.mode, Mode::Playing | Mode::Notification));
+    assert!(matches!(app.mode(), Mode::Playing | Mode::Notification));
 }
 
 #[test]
@@ -136,7 +136,7 @@ fn a_standing_exit_without_the_keys_is_refused_with_no_prompt() {
     let mut app = app_beside_the_exit(0x1FF);
     walk(&mut app, GameKey::Right);
     dismiss_notifications(&mut app);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     assert!(!story_complete(&app));
 }
 
@@ -150,7 +150,7 @@ fn play_goes_on_after_the_ending() {
     dismiss_notifications(&mut app);
     let tick = app.game().unwrap().current_tick();
     walk(&mut app, GameKey::Left);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     assert!(app.game().unwrap().current_tick() > tick);
 }
 
@@ -186,7 +186,7 @@ fn a_death_banks_the_run_score_into_the_profile_file() {
     assert!(total > 0, "ten keys have to be worth something");
     assert_eq!(banked(&app), 0);
     flatline(&mut app);
-    assert_eq!(app.mode, Mode::GameOver);
+    assert_eq!(app.mode(), Mode::GameOver);
     assert_eq!(banked(&app), card_total(&mut app));
     assert!(banked(&app) >= total);
     assert_eq!(app.profile().lifetime_score, banked(&app));
@@ -197,14 +197,14 @@ fn an_escape_then_a_death_sums_to_the_card_total() {
     let mut app = app_beside_the_exit_seeded(5602, 0x3FF);
     walk(&mut app, GameKey::Right);
     app.handle_key(GameKey::Char('y'));
-    assert_eq!(app.mode, Mode::Ending);
+    assert_eq!(app.mode(), Mode::Ending);
     let at_escape = banked(&app);
     assert!(at_escape > 0, "the escape banks on the spot");
     app.handle_key(GameKey::Esc);
     app.handle_key(GameKey::Esc);
     dismiss_notifications(&mut app);
     flatline(&mut app);
-    assert_eq!(app.mode, Mode::GameOver);
+    assert_eq!(app.mode(), Mode::GameOver);
     let total = card_total(&mut app);
     assert_eq!(banked(&app), total, "no double count, nothing dropped");
 }
@@ -228,11 +228,11 @@ fn an_escape_banks_exactly_once() {
 fn abandoning_a_run_banks_nothing() {
     let mut app = app_beside_the_exit_seeded(5604, 0x3FF);
     assert!(card_total(&mut app) > 0);
-    app.mode = Mode::QuitRunConfirm;
+    app.set_mode_for_test(Mode::QuitRunConfirm);
     app.hub_on_rail = false;
     pick_row(&mut app, 2);
     app.handle_key(GameKey::Char('y'));
-    assert_eq!(app.mode, Mode::MainMenu);
+    assert_eq!(app.mode(), Mode::MainMenu);
     assert_eq!(banked(&app), 0);
     assert_eq!(app.profile().lifetime_score, 0);
 }

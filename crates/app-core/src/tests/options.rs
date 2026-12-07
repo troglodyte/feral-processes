@@ -9,7 +9,7 @@ use feral_processes_engine::achievements::Profile;
 /// was opened from must not be read off whether a game happens to exist.
 fn open_from_main_menu(seed: u32) -> crate::App {
     let mut app = test_app(seed);
-    app.mode = Mode::MainMenu;
+    app.set_mode_for_test(Mode::MainMenu);
     app.handle_key(GameKey::Char('o'));
     app
 }
@@ -18,7 +18,7 @@ fn open_from_main_menu(seed: u32) -> crate::App {
 fn on_page(seed: u32, mode: Mode) -> crate::App {
     let mut app = test_app(seed);
     app.handle_key(GameKey::Esc);
-    while app.mode != mode {
+    while app.mode() != mode {
         app.handle_key(GameKey::Down);
     }
     app.handle_key(GameKey::Enter);
@@ -30,7 +30,7 @@ fn on_page(seed: u32, mode: Mode) -> crate::App {
 #[test]
 fn the_main_menu_opens_the_gameplay_page() {
     let app = open_from_main_menu(9001);
-    assert_eq!(app.mode, Mode::GameplayOptions);
+    assert_eq!(app.mode(), Mode::GameplayOptions);
     assert!(app.hub_on_rail);
 }
 
@@ -38,10 +38,10 @@ fn the_main_menu_opens_the_gameplay_page() {
 #[test]
 fn from_the_main_menu_the_save_page_is_absent() {
     let mut app = open_from_main_menu(9010);
-    let mut seen = vec![app.mode];
+    let mut seen = vec![app.mode()];
     for _ in 0..6 {
         app.handle_key(GameKey::Char(']'));
-        seen.push(app.mode);
+        seen.push(app.mode());
     }
     assert!(!seen.contains(&Mode::QuitRunConfirm), "{seen:?}");
     assert!(seen.contains(&Mode::AudioOptions));
@@ -52,18 +52,18 @@ fn from_the_main_menu_the_save_page_is_absent() {
 fn escape_on_the_rail_returns_to_the_main_menu() {
     let mut app = open_from_main_menu(9002);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::MainMenu);
+    assert_eq!(app.mode(), Mode::MainMenu);
 }
 
 #[test]
 fn escape_on_the_map_opens_the_menu_and_the_rail_closes_it() {
     let mut app = test_app(9011);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::GameplayOptions);
+    assert_eq!(app.mode(), Mode::GameplayOptions);
     assert!(app.hub_on_rail);
 
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     assert!(app.game().is_some());
 }
 
@@ -72,7 +72,7 @@ fn escape_while_watching_only_releases_the_camera() {
     let mut app = test_app(9012);
     app.run.as_mut().unwrap().watching = Some(crate::Entity::PLACEHOLDER);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     assert!(app.run.as_ref().unwrap().watching.is_none());
 }
 
@@ -80,7 +80,7 @@ fn escape_while_watching_only_releases_the_camera() {
 fn q_on_the_map_does_nothing() {
     let mut app = test_app(9013);
     app.handle_key(GameKey::Char('q'));
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 }
 
 #[test]
@@ -104,7 +104,7 @@ fn a_run_has_six_pages_and_every_one_is_found_by_hub_for() {
         // held, so each is found by turning to it.
         let key = kind.pages(&app)[i].key;
         app.turn_hub_to(Hub::GameMenu, &key);
-        assert_eq!(app.mode, mode);
+        assert_eq!(app.mode(), mode);
         assert_eq!(
             app.hub_at().map(|(h, p, _)| (h, p)),
             Some((Hub::GameMenu, i))
@@ -118,7 +118,7 @@ fn a_run_has_six_pages_and_every_one_is_found_by_hub_for() {
 #[test]
 fn rows_per_page_and_kind() {
     let mut app = test_app(9003);
-    app.mode = Mode::GameplayOptions;
+    app.set_mode_for_test(Mode::GameplayOptions);
     let rows = app.option_rows();
     assert_eq!(rows.len(), 3);
     assert_eq!(rows[0].key, OptionKey::TacticalBattles);
@@ -127,7 +127,7 @@ fn rows_per_page_and_kind() {
     app.profile.tactical_battles = true;
     assert_eq!(app.option_rows()[0].value, "On");
 
-    app.mode = Mode::AudioOptions;
+    app.set_mode_for_test(Mode::AudioOptions);
     let rows = app.option_rows();
     assert_eq!(rows.len(), 1);
     assert_eq!(
@@ -136,7 +136,7 @@ fn rows_per_page_and_kind() {
     );
     assert_eq!(rows[0].value, "20%");
 
-    app.mode = Mode::GraphicsOptions;
+    app.set_mode_for_test(Mode::GraphicsOptions);
     let keys: Vec<_> = app.option_rows().iter().map(|r| r.key).collect();
     assert_eq!(keys, [OptionKey::Effects, OptionKey::PerfOverlay]);
 }
@@ -173,7 +173,7 @@ fn volume_steps_by_ten_clamps_and_persists() {
     let mut app = on_page(9006, Mode::AudioOptions);
     app.handle_key(GameKey::Right);
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::AudioOptions,
         "Right must not leave a Level row"
     );
@@ -190,7 +190,7 @@ fn volume_steps_by_ten_clamps_and_persists() {
     }
     assert_eq!(app.profile.volume_percent, 0);
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::AudioOptions,
         "Left must not fall to the rail"
     );
@@ -209,9 +209,9 @@ fn square_brackets_turn_pages() {
     let mut app = test_app(9016);
     app.handle_key(GameKey::Esc);
     app.handle_key(GameKey::Char(']'));
-    assert_eq!(app.mode, Mode::AudioOptions);
+    assert_eq!(app.mode(), Mode::AudioOptions);
     app.handle_key(GameKey::Char('['));
-    assert_eq!(app.mode, Mode::GameplayOptions);
+    assert_eq!(app.mode(), Mode::GameplayOptions);
 }
 
 #[test]

@@ -8,7 +8,7 @@ use crate::*;
 type Place = (Mode, Option<(Hub, usize, usize)>, bool, usize);
 
 fn place(app: &App) -> Place {
-    (app.mode, app.hub_at(), app.hub_on_rail, app.menu_selected)
+    (app.mode(), app.hub_at(), app.hub_on_rail, app.menu_selected)
 }
 
 fn click(app: &mut App, hit: PointerHit) {
@@ -41,7 +41,7 @@ fn a_rail_entry_click_is_the_page_turn_and_focuses_the_rail() {
     click(&mut mouse, PointerHit::Page(build));
     keys(&mut kb, &[Esc, Down]);
     assert_eq!(place(&mouse), place(&kb));
-    assert_eq!(mouse.mode, Mode::Build);
+    assert_eq!(mouse.mode(), Mode::Build);
     assert!(mouse.hub_on_rail);
 }
 
@@ -64,7 +64,7 @@ fn a_tab_click_is_the_tab_key() {
     click(&mut mouse, PointerHit::Tab(2));
     keys(&mut kb, &[Tab, Tab]);
     assert_eq!(place(&mouse), place(&kb));
-    assert_eq!(mouse.mode, Mode::StaffDiscontent);
+    assert_eq!(mouse.mode(), Mode::StaffDiscontent);
     click(&mut mouse, PointerHit::Tab(3));
     keys(&mut kb, &[Tab]);
     assert_eq!(place(&mouse), place(&kb));
@@ -153,7 +153,7 @@ fn a_keycap_click_is_the_key() {
     click(&mut mouse, PointerHit::Key(Esc));
     keys(&mut kb, &[Esc]);
     assert_eq!(place(&mouse), place(&kb));
-    assert_eq!(mouse.mode, Mode::Playing);
+    assert_eq!(mouse.mode(), Mode::Playing);
 }
 
 #[test]
@@ -212,11 +212,11 @@ fn the_wheel_over_nothing_does_nothing() {
 #[test]
 fn hub_hits_do_nothing_off_a_hub() {
     let mut app = test_app(41211);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     click(&mut app, PointerHit::Row(1));
     click(&mut app, PointerHit::Tab(1));
     click(&mut app, PointerHit::Page(HubPageKey::Named("Build")));
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     assert_eq!(app.menu_selected, 0);
 }
 
@@ -297,7 +297,7 @@ fn a_rail_click_takes_left_when_only_esc_is_claimed() {
     use GameKey::*;
     let utility = feral_processes_engine::structures::StructureCategory::Utility;
     let (mut mouse, mut kb) = pair(41217, &[Char('b'), Down, Right]);
-    assert_eq!(mouse.mode, Mode::Build);
+    assert_eq!(mouse.mode(), Mode::Build);
     mouse.run.as_mut().unwrap().build_category = Some(utility);
     kb.run.as_mut().unwrap().build_category = Some(utility);
     assert!(mouse.screen_claims(Esc) && !mouse.screen_claims(Left));
@@ -309,7 +309,7 @@ fn a_rail_click_takes_left_when_only_esc_is_claimed() {
     mouse.run.as_mut().unwrap().build_category = Some(utility);
     click(&mut mouse, PointerHit::Page(HubPageKey::Named("Overview")));
     assert!(mouse.hub_on_rail);
-    assert_eq!(mouse.mode, Mode::BaseOverview, "and turned the page");
+    assert_eq!(mouse.mode(), Mode::BaseOverview, "and turned the page");
 }
 
 /// A scroll never opens anything: `→` on the game menu's Sprites page opens
@@ -319,7 +319,7 @@ fn a_rail_click_takes_left_when_only_esc_is_claimed() {
 fn the_wheel_never_activates_a_page() {
     use GameKey::*;
     let (mut mouse, kb) = pair(41219, &[Esc, Down, Down, Down]);
-    assert_eq!(mouse.mode, Mode::SpriteOptions);
+    assert_eq!(mouse.mode(), Mode::SpriteOptions);
     for notches in [-1, 1] {
         mouse.handle_pointer_event(PointerEvent {
             hover: Some(PointerHit::Region(Region::Page)),
@@ -339,12 +339,12 @@ fn a_click_on_a_tree_node_selects_it_and_a_second_click_works_it() {
     let mut app = test_app(41210);
     app.handle_key(Char('b'));
     for _ in 0..40 {
-        if app.mode == Mode::Research {
+        if app.mode() == Mode::Research {
             break;
         }
         app.handle_key(Down);
     }
-    assert_eq!(app.mode, Mode::Research);
+    assert_eq!(app.mode(), Mode::Research);
     assert!(app.research_graph_view && app.hub_on_rail);
     click(&mut app, PointerHit::Row(1));
     assert!(!app.hub_on_rail);
@@ -354,7 +354,7 @@ fn a_click_on_a_tree_node_selects_it_and_a_second_click_works_it() {
     assert_eq!(app.menu_selected, 1);
     let after = app.game().unwrap().active_research_progress();
     assert!(
-        before != after || app.status_line.is_some() || app.mode != Mode::Research,
+        before != after || app.status_line.is_some() || app.mode() != Mode::Research,
         "the second click worked the node (Enter), whatever it answered"
     );
 }

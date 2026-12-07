@@ -14,7 +14,7 @@ fn worn_plate() -> GearCopy {
 
 fn open_item_menu(app: &mut App) {
     app.run.as_mut().unwrap().pending_inventory_item = Some(worn_plate());
-    app.mode = Mode::InventoryItemAction;
+    app.set_mode_for_test(Mode::InventoryItemAction);
 }
 
 #[test]
@@ -36,11 +36,11 @@ fn the_view_opens_from_the_item_menu_mends_nothing_and_backs_out() {
     let mut app = app_at_a_refit_bench(9401, WEAR, Vec::new());
     open_item_menu(&mut app);
     app.handle_key(GameKey::Char('r'));
-    assert_eq!(app.mode, Mode::RefitCopy);
+    assert_eq!(app.mode(), Mode::RefitCopy);
     assert_eq!(app.run.as_mut().unwrap().refit_copy, Some(worn_plate()));
 
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::RefitCopy);
+    assert_eq!(app.mode(), Mode::RefitCopy);
     assert_eq!(
         app.run.as_mut().unwrap().refit_copy,
         Some(worn_plate()),
@@ -49,7 +49,7 @@ fn the_view_opens_from_the_item_menu_mends_nothing_and_backs_out() {
     assert_eq!(app.status_line, None);
 
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Inventory);
+    assert_eq!(app.mode(), Mode::Inventory);
     assert_eq!(app.run.as_mut().unwrap().refit_copy, None);
 }
 
@@ -69,8 +69,8 @@ fn a_worn_weapons_status_opens_from_its_slot_screen() {
     open_hub_screen(&mut app, Mode::Inventory);
     app.menu_selected = 0;
     pick_row(&mut app, 0);
-    assert_eq!(app.mode, Mode::EquipSwap);
+    assert_eq!(app.mode(), Mode::EquipSwap);
     app.handle_key(GameKey::Char('R'));
-    assert_eq!(app.mode, Mode::RefitCopy, "{:?}", app.status_line);
+    assert_eq!(app.mode(), Mode::RefitCopy, "{:?}", app.status_line);
     assert_eq!(app.run.as_mut().unwrap().refit_copy, Some(worn.copy));
 }

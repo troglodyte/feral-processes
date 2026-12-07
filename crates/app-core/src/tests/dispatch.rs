@@ -74,7 +74,7 @@ pub(super) fn app_at_a_relay(seed: u32, item: &ItemId, qty: u32) -> App {
     save::save_to_file(&path, &data).unwrap();
     app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
-    app.mode = Mode::Playing;
+    app.set_mode_for_test(Mode::Playing);
     app
 }
 
@@ -149,7 +149,7 @@ fn a_dispatch_ready_app(seed: u32) -> (App, ItemId, SettlementKey) {
     save::save_to_file(&path, &base_data).unwrap();
     app.set_game_for_test(Some(Game::load(&path, &assets_dir).unwrap()));
     let _ = std::fs::remove_file(&path);
-    app.mode = Mode::Playing;
+    app.set_mode_for_test(Mode::Playing);
     (app, item, key)
 }
 
@@ -161,7 +161,7 @@ fn the_sorties_tab_with_no_relay_has_no_rows() {
     open_hub_screen(&mut app, Mode::Dispatch);
     assert_eq!(app.dispatch_sites(), None, "no Relay stands yet");
     app.handle_key(GameKey::Char('S'));
-    assert_eq!(app.mode, Mode::Dispatch);
+    assert_eq!(app.mode(), Mode::Dispatch);
     assert!(
         app.status_line.is_some(),
         "S says there is no site to send to"
@@ -174,9 +174,9 @@ fn the_squad_picker_returns_to_the_sorties_tab() {
     let (mut app, _, _) = a_dispatch_ready_app(2102);
     open_hub_screen(&mut app, Mode::Dispatch);
     app.handle_key(GameKey::Char('S'));
-    assert_eq!(app.mode, Mode::SortieSquad, "{:?}", app.status_line);
+    assert_eq!(app.mode(), Mode::SortieSquad, "{:?}", app.status_line);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Dispatch);
+    assert_eq!(app.mode(), Mode::Dispatch);
     assert_eq!(app.hub_page(), Some(&HubPageKey::Named("Sorties")));
 }
 
@@ -191,7 +191,7 @@ fn s_on_a_highlighted_site_opens_the_squad_picker() {
     assert!(!sites.is_empty(), "the shipped catalogue offers a site");
     app.menu_selected = 0;
     app.handle_key(GameKey::Char('S'));
-    assert_eq!(app.mode, Mode::SortieSquad);
+    assert_eq!(app.mode(), Mode::SortieSquad);
     assert_eq!(
         app.run.as_mut().unwrap().pending_dispatch_site,
         Some(sites[0].id.clone())
@@ -207,7 +207,7 @@ fn x_toggles_a_candidate_and_enter_dispatches_the_squad() {
     let sites = app.dispatch_sites().expect("a Relay stands");
     app.menu_selected = 0;
     app.handle_key(GameKey::Char('S'));
-    assert_eq!(app.mode, Mode::SortieSquad);
+    assert_eq!(app.mode(), Mode::SortieSquad);
 
     let candidates = app.sortie_squad_candidates();
     assert!(!candidates.is_empty(), "the fixture owns a staff program");
@@ -222,7 +222,7 @@ fn x_toggles_a_candidate_and_enter_dispatches_the_squad() {
     // own guard, surfaced through the one refusal door.
     app.handle_key(GameKey::Enter);
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::SortieSquad,
         "a refused dispatch stays on the picker"
     );
@@ -242,7 +242,7 @@ fn esc_from_the_squad_picker_drops_the_pending_squad() {
     assert!(!app.run.as_mut().unwrap().dispatch_squad.is_empty());
 
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Dispatch);
+    assert_eq!(app.mode(), Mode::Dispatch);
     assert!(app.run.as_mut().unwrap().pending_dispatch_site.is_none());
     assert!(app.run.as_mut().unwrap().dispatch_squad.is_empty());
 }

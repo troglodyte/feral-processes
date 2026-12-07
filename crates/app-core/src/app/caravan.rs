@@ -311,7 +311,7 @@ impl App {
     /// basket with it and the tab says it is gone.
     fn close_if_gone(&mut self) {
         self.check_game_over();
-        if self.mode == Mode::GameOver {
+        if self.mode() == Mode::GameOver {
             return;
         }
         if self.game_mut().is_some_and(|g| g.caravan_view().is_none())

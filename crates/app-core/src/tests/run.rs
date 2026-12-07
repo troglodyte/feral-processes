@@ -458,6 +458,6 @@ fn leaving_the_arena_drops_the_run_it_staged() {
 
     app.handle_key(GameKey::Esc);
 
-    assert_eq!(app.mode, Mode::MainMenu);
+    assert_eq!(app.mode(), Mode::MainMenu);
     assert!(app.run.is_none());
 }

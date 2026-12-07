@@ -144,7 +144,7 @@ fn every_sites_tab_draws_as_many_selectable_rows_as_app_core_counts() {
     );
     let mut seen = 0;
     for _ in 0..8 {
-        if app.mode == Mode::Playing {
+        if app.mode() == Mode::Playing {
             break;
         }
         app.handle_key(GameKey::Right);
@@ -153,7 +153,7 @@ fn every_sites_tab_draws_as_many_selectable_rows_as_app_core_counts() {
             for _ in 0..6 {
                 let site = app.held_site();
                 let expect = app.sites_row_count();
-                let mode = app.mode;
+                let mode = app.mode();
                 let game = app.game_mut().unwrap();
                 let rows = site_rows(game, mode, site, 0);
                 assert_eq!(
@@ -279,7 +279,7 @@ fn no_sites_row_shows_a_tick() {
     for _ in 0..12 {
         let (_, shapes) = crate::paint::with_painter(|p| draw(&mut app, &mut fx, p, false, false));
         for line in crate::paint::painted_text(&shapes) {
-            assert!(!tick(&line), "{:?} shows a tick figure: {line}", app.mode);
+            assert!(!tick(&line), "{:?} shows a tick figure: {line}", app.mode());
         }
         app.handle_key(GameKey::Tab);
     }
@@ -329,7 +329,7 @@ fn unavailable_actions_are_still_on_the_keybar() {
     assert!(keys.iter().any(|(_, verb)| *verb == "trade"));
     app.handle_key(GameKey::Right);
     app.handle_key(GameKey::Tab);
-    assert_eq!(app.mode, TOWN_TABS[1].mode);
+    assert_eq!(app.mode(), TOWN_TABS[1].mode);
     let mut fx = Fx::new();
     let (_, shapes) = crate::paint::with_painter(|p| draw(&mut app, &mut fx, p, false, false));
     let text = crate::paint::painted_text(&shapes).join("\n");
@@ -356,8 +356,8 @@ fn every_sites_tab_draws_a_refusal_once() {
                 .iter()
                 .filter(|t| t.contains(REFUSAL))
                 .count();
-            assert_eq!(drawn, 1, "{:?} drew the refusal {drawn} times", app.mode);
-            modes.insert(format!("{:?}", app.mode));
+            assert_eq!(drawn, 1, "{:?} drew the refusal {drawn} times", app.mode());
+            modes.insert(format!("{:?}", app.mode()));
             app.handle_key(GameKey::Tab);
         }
         for _ in 0..8 {
@@ -433,12 +433,12 @@ fn every_site_page_draws_a_refusal_once() {
     // Several sites offer each tab, so `settle_hub` adopts none: walk the
     // rail with the keys instead, holding a real page.
     for _ in 0..8 {
-        if app.mode == Mode::Playing {
+        if app.mode() == Mode::Playing {
             break;
         }
         app.handle_key(GameKey::Right);
         for _ in 0..6 {
-            if !super::refusals::SITE_PAGES.contains(&app.mode) {
+            if !super::refusals::SITE_PAGES.contains(&app.mode()) {
                 break;
             }
             app.status_line = Some(super::refusals::CENSUS_REFUSAL.to_string());
@@ -448,8 +448,13 @@ fn every_site_page_draws_a_refusal_once() {
                 .iter()
                 .filter(|t| t.contains(super::refusals::CENSUS_REFUSAL))
                 .count();
-            assert_eq!(drawn, 1, "{:?} painted the refusal {drawn} times", app.mode);
-            seen.insert(format!("{:?}", app.mode));
+            assert_eq!(
+                drawn,
+                1,
+                "{:?} painted the refusal {drawn} times",
+                app.mode()
+            );
+            seen.insert(format!("{:?}", app.mode()));
             app.handle_key(GameKey::Tab);
         }
         for _ in 0..8 {

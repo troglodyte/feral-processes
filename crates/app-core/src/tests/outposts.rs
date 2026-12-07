@@ -13,7 +13,7 @@ fn bumping_an_outpost_opens_its_page_with_the_tile_set() {
 
     walk(&mut app, GameKey::Right);
 
-    assert_eq!(app.mode, Mode::OutpostVisit);
+    assert_eq!(app.mode(), Mode::OutpostVisit);
     assert_eq!(app.run.as_mut().unwrap().pending_outpost, Some(tile));
 }
 
@@ -37,11 +37,11 @@ fn esc_returns_to_playing_and_clears_the_pending_outpost() {
     let mut app = test_app(972);
     place_outpost_east_of_player(&mut app);
     walk(&mut app, GameKey::Right);
-    assert_eq!(app.mode, Mode::OutpostVisit);
+    assert_eq!(app.mode(), Mode::OutpostVisit);
 
     app.handle_key(GameKey::Esc);
 
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     assert_eq!(app.run.as_mut().unwrap().pending_outpost, None);
 }
 
@@ -53,14 +53,14 @@ fn an_unrelated_action_after_esc_does_not_reopen_the_outpost_page() {
     let mut app = test_app(973);
     place_outpost_east_of_player(&mut app);
     walk(&mut app, GameKey::Right);
-    assert_eq!(app.mode, Mode::OutpostVisit);
+    assert_eq!(app.mode(), Mode::OutpostVisit);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 
     app.handle_key(GameKey::Char('.'));
 
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::Playing,
         "an outpost bump queues no second visit, so nothing should have reopened the page"
     );
@@ -75,10 +75,10 @@ fn examining_an_outpost_opens_the_same_page() {
     let tile = place_outpost_east_of_player(&mut app);
 
     app.handle_key(GameKey::Char('x'));
-    assert_eq!(app.mode, Mode::InspectDirection);
+    assert_eq!(app.mode(), Mode::InspectDirection);
     app.handle_key(GameKey::Right);
 
-    assert_eq!(app.mode, Mode::OutpostVisit);
+    assert_eq!(app.mode(), Mode::OutpostVisit);
     assert_eq!(app.run.as_mut().unwrap().pending_outpost, Some(tile));
 }
 
@@ -90,15 +90,15 @@ fn p_then_enter_posts_a_staff_program_and_returns_to_the_visit_page() {
     let mut app = test_app(974);
     place_outpost_with_a_staff_program_east_of_player(&mut app);
     walk(&mut app, GameKey::Right);
-    assert_eq!(app.mode, Mode::OutpostVisit);
+    assert_eq!(app.mode(), Mode::OutpostVisit);
 
     app.handle_key(GameKey::Char('P'));
-    assert_eq!(app.mode, Mode::OutpostPost);
+    assert_eq!(app.mode(), Mode::OutpostPost);
     assert_eq!(app.outpost_post_candidates().len(), 1);
 
     app.handle_key(GameKey::Enter);
 
-    assert_eq!(app.mode, Mode::OutpostVisit);
+    assert_eq!(app.mode(), Mode::OutpostVisit);
     assert_eq!(
         app.outpost_report().unwrap().crew.len(),
         1,
@@ -116,7 +116,7 @@ fn esc_from_the_post_picker_posts_nobody() {
 
     app.handle_key(GameKey::Esc);
 
-    assert_eq!(app.mode, Mode::OutpostVisit);
+    assert_eq!(app.mode(), Mode::OutpostVisit);
     assert_eq!(app.outpost_report().unwrap().crew.len(), 0);
 }
 
@@ -155,7 +155,7 @@ fn outpost_post_posts_the_highlighted_candidate_on_enter() {
 
     app.handle_key(GameKey::Enter);
 
-    assert_eq!(app.mode, Mode::OutpostVisit);
+    assert_eq!(app.mode(), Mode::OutpostVisit);
     let crew = app.outpost_report().unwrap().crew;
     assert_eq!(crew.len(), 1);
     assert_eq!(crew[0].name, name);
@@ -169,13 +169,13 @@ fn outpost_letters_do_nothing() {
     walk(&mut app, GameKey::Right);
     app.handle_key(GameKey::Char('c'));
     assert_eq!(app.menu_selected, 0);
-    assert_eq!(app.mode, Mode::OutpostVisit);
+    assert_eq!(app.mode(), Mode::OutpostVisit);
 
     app.handle_key(GameKey::Char('P'));
-    assert_eq!(app.mode, Mode::OutpostPost);
+    assert_eq!(app.mode(), Mode::OutpostPost);
     let crew = app.outpost_report().unwrap().crew.len();
     app.handle_key(GameKey::Char('a'));
-    assert_eq!(app.mode, Mode::OutpostPost);
+    assert_eq!(app.mode(), Mode::OutpostPost);
     assert_eq!(app.outpost_report().unwrap().crew.len(), crew);
 }
 
@@ -190,7 +190,7 @@ fn r_refuses_at_full_integrity() {
     app.handle_key(GameKey::Char('R'));
 
     assert!(app.status_line.is_some(), "R must refuse, not act silently");
-    assert_eq!(app.mode, Mode::OutpostVisit);
+    assert_eq!(app.mode(), Mode::OutpostVisit);
 }
 
 /// `[R]` repairs a damaged outpost — design spec §8, wired in Phase 5.
@@ -224,7 +224,7 @@ fn shift_c_opens_transfer_with_the_outposts_stock() {
 
     app.handle_key(GameKey::Char('C'));
 
-    assert_eq!(app.mode, Mode::Transfer);
+    assert_eq!(app.mode(), Mode::Transfer);
     assert_eq!(
         app.run.as_mut().unwrap().transfer_source,
         TransferSource::Outpost(tile)
@@ -247,13 +247,13 @@ fn committing_a_take_spends_through_take_from_outpost_and_returns_to_the_visit_p
     place_outpost_with_stock(&mut app, &[("raw_trace", 4)]);
     walk(&mut app, GameKey::Right);
     app.handle_key(GameKey::Char('C'));
-    assert_eq!(app.mode, Mode::Transfer);
+    assert_eq!(app.mode(), Mode::Transfer);
     // Take everything on the one row.
     app.handle_key(GameKey::ShiftLeft);
 
     app.handle_key(GameKey::Enter);
 
-    assert_eq!(app.mode, Mode::OutpostVisit);
+    assert_eq!(app.mode(), Mode::OutpostVisit);
     assert_eq!(
         app.outpost_report().unwrap().stock,
         0,
@@ -272,7 +272,7 @@ fn esc_from_the_outposts_transfer_picker_returns_to_the_visit_page() {
 
     app.handle_key(GameKey::Esc);
 
-    assert_eq!(app.mode, Mode::OutpostVisit);
+    assert_eq!(app.mode(), Mode::OutpostVisit);
 }
 
 /// `C` opens transfer and lowercase `c` does nothing, so the highlight
@@ -282,15 +282,15 @@ fn lowercase_c_does_nothing_and_uppercase_c_opens_transfer() {
     let mut app = test_app(981);
     place_outpost_with_crew_and_stock(&mut app, 3, &[("raw_trace", 4)]);
     walk(&mut app, GameKey::Right);
-    assert_eq!(app.mode, Mode::OutpostVisit);
+    assert_eq!(app.mode(), Mode::OutpostVisit);
     assert_eq!(app.outpost_report().unwrap().crew.len(), 3);
 
     app.handle_key(GameKey::Char('c'));
     assert_eq!(app.menu_selected, 0);
-    assert_eq!(app.mode, Mode::OutpostVisit);
+    assert_eq!(app.mode(), Mode::OutpostVisit);
 
     app.handle_key(GameKey::Char('C'));
-    assert_eq!(app.mode, Mode::Transfer, "uppercase C must open transfer");
+    assert_eq!(app.mode(), Mode::Transfer, "uppercase C must open transfer");
 }
 
 /// `place_outpost_east_of_player` plus a fixed stock, for the transfer
@@ -337,7 +337,7 @@ fn n_on_the_visit_page_opens_the_field_and_enter_renames_and_returns() {
     let before = app.game().unwrap().current_tick();
 
     app.handle_key(GameKey::Char('N'));
-    assert_eq!(app.mode, Mode::OutpostName);
+    assert_eq!(app.mode(), Mode::OutpostName);
     let default = app.game().unwrap().outpost_destination_name(tile);
     assert_eq!(app.run.as_mut().unwrap().outpost_name.as_str(), default);
     for _ in 0..default.chars().count() {
@@ -348,7 +348,7 @@ fn n_on_the_visit_page_opens_the_field_and_enter_renames_and_returns() {
     }
     app.handle_key(GameKey::Enter);
 
-    assert_eq!(app.mode, Mode::OutpostVisit);
+    assert_eq!(app.mode(), Mode::OutpostVisit);
     assert_eq!(app.run.as_mut().unwrap().pending_outpost, Some(tile));
     let game = app.game().unwrap();
     assert_eq!(game.outpost_destination_name(tile), "Mine");
@@ -370,6 +370,6 @@ fn esc_in_the_visit_pages_name_field_leaves_the_name() {
     app.handle_key(GameKey::Char('x'));
     app.handle_key(GameKey::Esc);
 
-    assert_eq!(app.mode, Mode::OutpostVisit);
+    assert_eq!(app.mode(), Mode::OutpostVisit);
     assert_eq!(app.game().unwrap().outpost_destination_name(tile), default);
 }

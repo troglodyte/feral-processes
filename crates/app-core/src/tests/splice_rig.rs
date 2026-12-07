@@ -30,7 +30,7 @@ fn c_beside_a_rig_opens_the_screen_and_esc_closes_it() {
     let mut app = app_beside_a_splice_rig_carrying(9301, &[(LATTICE, 1)]);
 
     open_structure_page(&mut app);
-    assert_eq!(app.mode, Mode::SpliceRig);
+    assert_eq!(app.mode(), Mode::SpliceRig);
     assert_eq!(
         app.run
             .as_mut()
@@ -45,9 +45,9 @@ fn c_beside_a_rig_opens_the_screen_and_esc_closes_it() {
     );
 
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::SpliceRig, "Esc goes to the rail first");
+    assert_eq!(app.mode(), Mode::SpliceRig, "Esc goes to the rail first");
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     assert!(app.run.as_mut().unwrap().splice_rig.is_none());
 }
 
@@ -55,11 +55,11 @@ fn c_beside_a_rig_opens_the_screen_and_esc_closes_it() {
 fn c_away_from_a_rig_opens_no_splice_screen() {
     let mut app = test_app(9302);
     found_the_base(&mut app);
-    app.mode = Mode::Playing;
+    app.set_mode_for_test(Mode::Playing);
 
     open_structure_page(&mut app);
 
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     assert!(app.run.as_mut().unwrap().splice_rig.is_none());
 }
 
@@ -155,7 +155,7 @@ fn declining_the_overload_confirm_changes_nothing() {
             .is_none()
     );
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::SpliceRig,
         "Esc backs out of the question only"
     );

@@ -15,7 +15,7 @@ impl App {
         // Uppercase, so a stray lowercase `x` can never open a wipe of
         // eighteen rows' worth of spent perks.
         if key == GameKey::Char('X') {
-            self.mode = Mode::RespecPerksConfirm;
+            self.go(Mode::RespecPerksConfirm);
             return;
         }
         // Uppercase for the same reason as `X`.
@@ -37,7 +37,7 @@ impl App {
                     if let Some(run) = &mut self.run {
                         run.pending_perk_report = Some(report);
                     }
-                    self.mode = Mode::PerkBought;
+                    self.go(Mode::PerkBought);
                 }
                 Err(why) => self.refuse(why),
             }
@@ -50,7 +50,7 @@ impl App {
             if let Some(run) = &mut self.run {
                 run.pending_perk_report = None;
             }
-            self.mode = Mode::Perks;
+            self.go(Mode::Perks);
         }
     }
 
@@ -78,9 +78,9 @@ impl App {
                     let outcome = game.respec_perks();
                     self.report(outcome);
                 }
-                self.mode = Mode::Perks;
+                self.go(Mode::Perks);
             }
-            Some(false) => self.mode = Mode::Perks,
+            Some(false) => self.go(Mode::Perks),
             None => {}
         }
     }
@@ -205,7 +205,7 @@ impl App {
     /// and `Esc` when it steps back inside the page instead of to the rail.
     pub fn page_keys(&self) -> Vec<(&'static str, &'static str)> {
         let mut keys = Vec::new();
-        if self.mode == Mode::Build
+        if self.mode() == Mode::Build
             && self
                 .run
                 .as_ref()
@@ -213,10 +213,10 @@ impl App {
         {
             keys.push(("Esc", "back"));
         }
-        if self.mode == Mode::Research && self.training_offered(ResearchTree::Base) {
+        if self.mode() == Mode::Research && self.training_offered(ResearchTree::Base) {
             keys.push(("T", "train your AI"));
         }
-        if is_research_tree(self.mode) && self.dev_console_enabled() {
+        if is_research_tree(self.mode()) && self.dev_console_enabled() {
             keys.push(("U", "unlock"));
         }
         keys
@@ -233,7 +233,7 @@ impl App {
         self.report(outcome);
         if wants_subject {
             self.menu_selected = 0;
-            self.mode = Mode::PinSubject;
+            self.go(Mode::PinSubject);
         }
     }
 
@@ -246,7 +246,7 @@ impl App {
         self.report(outcome);
         if wants_subject {
             self.menu_selected = 0;
-            self.mode = Mode::PinSubject;
+            self.go(Mode::PinSubject);
         }
     }
 

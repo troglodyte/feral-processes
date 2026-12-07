@@ -86,7 +86,7 @@ fn travel_to_a_hostiles_tile_queues_a_creature_goal() {
 #[test]
 fn travel_to_off_the_playing_screen_is_refused() {
     let mut app = test_app(2703);
-    app.mode = Mode::Inventory;
+    app.set_mode_for_test(Mode::Inventory);
 
     app.travel_to(5, 5);
 
@@ -192,12 +192,12 @@ fn esc_during_a_travel_cancels_it_and_stays_on_the_map() {
 
     assert_eq!(app.run.as_ref().unwrap().walk, None);
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::Playing,
         "the Esc that cancels must not open the menu"
     );
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::GameplayOptions);
+    assert_eq!(app.mode(), Mode::GameplayOptions);
 }
 
 /// A route that doesn't exist ends the travel with the status line the

@@ -6,7 +6,7 @@
 //! it to `App::handle_pointer_event`. It owns the frame-to-frame state — the
 //! last frame's targets and the screen they were drawn under, whether the
 //! pointer is armed, the gesture in progress, the wheel's remainder — and
-//! decides nothing about what a hit means: there is no `match app.mode` here
+//! decides nothing about what a hit means: there is no `match app.mode()` here
 //! and no hub is named. That is app-core's, and it is always a key the
 //! keyboard already presses.
 //!
@@ -47,7 +47,7 @@ const HOVER_DELAY_SECS: f64 = 0.5;
 type Screen = (Mode, Option<HubPageKey>);
 
 fn screen_of(app: &App) -> Screen {
-    (app.mode, app.hub_page().copied())
+    (app.mode(), app.hub_page().copied())
 }
 
 /// What one frame's egui input says about the pointer, before any target
@@ -339,14 +339,14 @@ pub(crate) mod tests {
             )
             .ok(),
         );
-        app.mode = Mode::Playing;
+        app.set_mode_for_test(Mode::Playing);
         // Leaving a hub shows whatever notice the run had waiting.
         app.handle_key(GameKey::Esc);
         app.handle_key(GameKey::Esc);
-        while app.mode == Mode::Notification {
+        while app.mode() == Mode::Notification {
             app.handle_key(GameKey::Enter);
         }
-        app.mode = Mode::Playing;
+        app.set_mode_for_test(Mode::Playing);
         app
     }
 
@@ -477,7 +477,7 @@ pub(crate) mod tests {
     }
 
     fn place(app: &App) -> (Mode, usize) {
-        (app.mode, app.menu_selected)
+        (app.mode(), app.menu_selected)
     }
 
     /// A press then a release at `(x, y)`, from time `t`.
@@ -610,7 +610,7 @@ pub(crate) mod tests {
         let ctx = egui::Context::default();
         settled(&mut reader, &ctx, &mut app);
         click_at(&mut reader, &ctx, &mut app, 150.0, 130.0, 0.2);
-        assert_eq!(app.mode, before.0, "the first click only selects");
+        assert_eq!(app.mode(), before.0, "the first click only selects");
         click_at(&mut reader, &ctx, &mut app, 150.0, 130.0, 0.3);
         assert_ne!(place(&app), before);
         assert_eq!(place(&app), place(&twin), "select, then one Enter");
@@ -755,7 +755,7 @@ pub(crate) mod tests {
                 let painter = Painter::for_frame(&ctx, 0.0, Arc::default());
                 crate::handle_world_map_pointer(app, &ctx, &self.reader, &painter);
             });
-            if app.mode == Mode::SpritePicker {
+            if app.mode() == Mode::SpritePicker {
                 let painter = Painter::for_frame(&ctx, 0.0, Arc::default())
                     .recording_into(self.reader.sink());
                 crate::render::draw(app, &mut self.fx, &painter, false, false);
@@ -800,7 +800,7 @@ pub(crate) mod tests {
         ));
         both.settle(&mut app);
         both.click(&mut app, egui::pos2(330.0, 310.0), 0.2);
-        assert_eq!(app.mode, Mode::Playing, "the keycap closed the hub");
+        assert_eq!(app.mode(), Mode::Playing, "the keycap closed the hub");
         for _ in 0..6 {
             app.update_realtime(1.0 / app.world_speed.ticks_per_second());
         }
@@ -822,13 +822,13 @@ pub(crate) mod tests {
         for _ in 0..3 {
             app.handle_key(GameKey::Down);
         }
-        assert_eq!(app.mode, Mode::SpriteOptions);
+        assert_eq!(app.mode(), Mode::SpriteOptions);
         let mut both = Both::new(None);
         let first = egui::pos2(330.0, 310.0);
         both.target = Some((Rect::new(300.0, 300.0, 60.0, 20.0), PointerHit::Row(0)));
         both.settle(&mut app);
         both.click(&mut app, first, 0.2);
-        assert_eq!(app.mode, Mode::SpritePicker, "the first click opened it");
+        assert_eq!(app.mode(), Mode::SpritePicker, "the first click opened it");
         let row = both
             .reader
             .sink()
@@ -840,12 +840,12 @@ pub(crate) mod tests {
             .expect("the picker drew a first row");
         both.click(&mut app, row, 0.3);
         assert_eq!(
-            app.mode,
+            app.mode(),
             Mode::SpritePicker,
             "the next click opened the subject under it"
         );
         both.click(&mut app, row, 0.4);
-        assert_eq!(app.mode, Mode::SpriteEditor, "a second click opens it");
+        assert_eq!(app.mode(), Mode::SpriteEditor, "a second click opens it");
     }
 
     // ----- the map: click to walk or aim, and the hover label -----
@@ -858,7 +858,7 @@ pub(crate) mod tests {
     /// since click-to-travel needs a live run to hand `App::travel_to` to.
     fn app_on_the_map(seed: u32) -> App {
         let mut app = new_app(seed);
-        app.mode = Mode::Playing;
+        app.set_mode_for_test(Mode::Playing);
         app
     }
 

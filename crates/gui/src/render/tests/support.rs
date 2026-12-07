@@ -69,17 +69,21 @@ pub(super) fn census_app() -> feral_processes_app_core::App {
     // that page exists for the censuses that set the mode directly.
     // A fresh run can hold something an Esc dismisses first.
     for _ in 0..4 {
-        if app.mode == Mode::GameplayOptions {
+        if app.mode() == Mode::GameplayOptions {
             break;
         }
         app.handle_key(feral_processes_app_core::GameKey::Esc);
     }
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::GameplayOptions,
         "Esc never reached the game menu"
     );
     app.handle_key(feral_processes_app_core::GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing, "census app must start on the map");
+    assert_eq!(
+        app.mode(),
+        Mode::Playing,
+        "census app must start on the map"
+    );
     app
 }

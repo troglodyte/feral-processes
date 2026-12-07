@@ -154,7 +154,7 @@ fn an_unwritable_profile_path_does_not_crash_the_tick() {
 
     // Breaching fires the breach milestone, which is not what this is about.
     dismiss_notifications(&mut app);
-    assert_eq!(app.mode, Mode::Playing, "the run should still be going");
+    assert_eq!(app.mode(), Mode::Playing, "the run should still be going");
     assert!(
         app.status_line
             .as_deref()
@@ -179,13 +179,13 @@ fn an_absent_profile_file_is_an_empty_profile_not_an_error() {
 #[test]
 fn the_screen_opens_from_the_main_menu_and_esc_returns_to_it() {
     let mut app = app_with_profile(47, scratch_profile("screen"));
-    assert_eq!(app.mode, Mode::MainMenu);
+    assert_eq!(app.mode(), Mode::MainMenu);
 
     app.handle_key(GameKey::Char('a'));
-    assert_eq!(app.mode, Mode::Achievements);
+    assert_eq!(app.mode(), Mode::Achievements);
     app.handle_key(GameKey::Esc);
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::MainMenu,
         "Esc goes back to the menu it came from"
     );
@@ -214,7 +214,7 @@ fn the_screens_row_count_matches_the_report() {
         app.handle_key(GameKey::Down);
     }
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::Achievements,
         "scrolling must not leave the screen"
     );

@@ -33,7 +33,7 @@ fn starting_a_new_game_creates_a_listed_save_that_can_be_loaded_and_deleted() {
 
     app.start_new_game(DifficultyMode::Forgiving, &CharacterChoice::default());
     assert!(
-        app.mode == Mode::Playing,
+        app.mode() == Mode::Playing,
         "starting a new game should enter Playing"
     );
     let saves = app.list_saves();
@@ -49,27 +49,27 @@ fn starting_a_new_game_creates_a_listed_save_that_can_be_loaded_and_deleted() {
 
     // Back to the main menu, then load that save from the list.
     app.set_game_for_test(None);
-    app.mode = Mode::MainMenu;
+    app.set_mode_for_test(Mode::MainMenu);
     app.handle_key(GameKey::Char('l'));
     assert!(
-        app.mode == Mode::LoadGame,
+        app.mode() == Mode::LoadGame,
         "'l' should open the load list once a save exists"
     );
     pick_row(&mut app, 0);
     assert!(
-        app.mode == Mode::SaveAction,
+        app.mode() == Mode::SaveAction,
         "picking a save should open the load/delete choice"
     );
     app.handle_key(GameKey::Char('l'));
     assert!(
-        app.mode == Mode::Playing,
+        app.mode() == Mode::Playing,
         "loading should return to Playing"
     );
     assert!(app.game().is_some(), "loading should populate the game");
 
     // Delete it.
     app.set_game_for_test(None);
-    app.mode = Mode::MainMenu;
+    app.set_mode_for_test(Mode::MainMenu);
     app.handle_key(GameKey::Char('l'));
     pick_row(&mut app, 0);
     app.handle_key(GameKey::Char('x'));
@@ -122,7 +122,7 @@ fn a_flatlined_permadeath_run_cannot_be_reloaded_from_the_load_list() {
     super::support::zero_the_players_hp(&mut app, &path);
 
     app.handle_key(GameKey::Char('.'));
-    assert_eq!(app.mode, Mode::GameOver, "the run ends on the screen");
+    assert_eq!(app.mode(), Mode::GameOver, "the run ends on the screen");
 
     assert!(
         save::load_from_file(&path).unwrap().game_over.is_some(),
@@ -139,11 +139,11 @@ fn a_flatlined_permadeath_run_cannot_be_reloaded_from_the_load_list() {
 
     // And the one gesture that used to undo the death.
     app.handle_key(GameKey::Char(' '));
-    assert_eq!(app.mode, Mode::MainMenu);
+    assert_eq!(app.mode(), Mode::MainMenu);
     app.handle_key(GameKey::Char('l'));
     pick_row(&mut app, 0);
     app.handle_key(GameKey::Char('l'));
-    assert_ne!(app.mode, Mode::Playing, "a dead run does not reopen");
+    assert_ne!(app.mode(), Mode::Playing, "a dead run does not reopen");
     assert!(
         app.game().is_none(),
         "and nothing is loaded behind the screen"

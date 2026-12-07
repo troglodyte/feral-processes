@@ -35,7 +35,7 @@ fn watching_app(seed: u32) -> (App, Entity) {
 fn open_manifest(app: &mut App, entity: Entity, origin: ManifestOrigin) {
     app.run.as_mut().unwrap().pending_manifest = Some(entity);
     app.run.as_mut().unwrap().manifest_origin = origin;
-    app.mode = Mode::Manifest;
+    app.set_mode_for_test(Mode::Manifest);
 }
 
 #[test]
@@ -51,7 +51,7 @@ fn w_on_a_staff_manifest_starts_watching_and_returns_to_the_map() {
 
     assert_eq!(app.run.as_ref().unwrap().watching, Some(staff));
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::Playing,
         "watching happens on the map, so `w` drops the whole sheet rather \
          than backing into the roster it was opened from"
@@ -74,7 +74,7 @@ fn w_on_a_program_the_sim_never_walks_is_refused() {
 
     assert_eq!(app.run.as_ref().unwrap().watching, None);
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::Manifest,
         "a refused key leaves the screen it was pressed on standing"
     );
@@ -94,7 +94,7 @@ fn esc_on_the_map_hands_the_camera_back() {
     app.handle_key(GameKey::Esc);
 
     assert_eq!(app.run.as_ref().unwrap().watching, None);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 }
 
 /// Walking while the camera is somewhere else is walking blind, so a step
@@ -150,7 +150,7 @@ fn lowercase_w_no_longer_watches() {
     open_manifest(&mut app, staff, ManifestOrigin::Roster);
     app.handle_key(GameKey::Char('w'));
     assert_eq!(app.run.as_ref().unwrap().watching, None);
-    assert_eq!(app.mode, Mode::Manifest);
+    assert_eq!(app.mode(), Mode::Manifest);
 }
 
 /// The watched program is an `Entity` of the run that started the watch. A

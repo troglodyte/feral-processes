@@ -58,7 +58,7 @@ pub use app::rig_tool::RigToolScreen;
 pub use app::routine_craft::{
     BUILD_PAGE_ROWS, COMPILE_ROW, NAME_ROW, ROUTINE_NAME_MAX, RoutineDraft,
 };
-pub use app::screen::{Screen, Under, screen};
+pub use app::screen::{Place, Screen, Under, screen};
 pub use app::shortcuts::{ShortcutArea, ShortcutGroup, ShortcutSheet, shortcut_sheet_for};
 pub use app::sites_hub::{CARAVAN_TABS, OUTPOST_TABS, SORTIE_TABS, TOWN_TABS, sites_screen_keys};
 pub use app::splice_rig::SpliceRigScreen;
@@ -2636,7 +2636,9 @@ fn action_from(kind: ActionKind, c: Collected) -> Option<BattleAction> {
 }
 
 pub struct App {
-    pub mode: Mode,
+    /// The open screen. Read it through `mode()`; `go` and `enter` are the
+    /// only writers.
+    place: Place,
     /// The live run, if there is one. `leave_run` sets it to `None` and
     /// `install_game` replaces it, so nothing in it outlives its run.
     pub run: Option<Run>,

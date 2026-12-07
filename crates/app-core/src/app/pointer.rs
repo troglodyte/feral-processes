@@ -4,7 +4,7 @@
 //! (`PointerHit::MapTile`); the reader resolves the pointer to one and hands
 //! it here with the button. What the tile *means* is decided from
 //! `App::mode`, the way `handle_key` decides a key. `crates/gui` has no
-//! `match app.mode` of its own, so a gesture can never do on the screen what
+//! `match app.mode()` of its own, so a gesture can never do on the screen what
 //! it would not do here.
 //!
 //! Every gesture ends in a call the keyboard already makes — a walk is
@@ -187,7 +187,7 @@ impl App {
     /// while held, so the next press cannot join it into one undo entry.
     /// Only a press that began on a cell or swatch opens a stroke.
     fn pointer_stroke(&mut self, event: &PointerEvent) {
-        if !matches!(self.mode, Mode::SpriteEditor | Mode::CreateCharacter) {
+        if !matches!(self.mode(), Mode::SpriteEditor | Mode::CreateCharacter) {
             self.pointer_stroke = None;
             return;
         }
@@ -236,7 +236,7 @@ impl App {
     /// one, and a cursor dragged to the edge by every pointer twitch out
     /// there would fight the arrows exactly as a parked pointer would.
     fn aim_follows(&mut self, entered: Option<(i32, i32)>) {
-        if self.mode != Mode::TacticalAim {
+        if self.mode() != Mode::TacticalAim {
             return;
         }
         if let Some(cell) = entered
@@ -265,7 +265,7 @@ impl App {
     /// pane draws under — the Stack corridor, the base grid, a popup —
     /// takes nothing from the pointer.
     fn tile_click(&mut self, cell: (i32, i32), button: PointerButton) {
-        match self.mode {
+        match self.mode() {
             Mode::Playing if button == PointerButton::Primary => self.travel_to(cell.0, cell.1),
             Mode::TacticalBattle => self.tactical_board_click(cell, button),
             Mode::TacticalAim => match button {
@@ -400,7 +400,7 @@ impl App {
     /// not walk: off the player's turn, mid-walk, off the board, on the
     /// acting body's own cell, or out of reach.
     pub fn tactical_hover_path(&mut self) -> Vec<(i32, i32)> {
-        if self.mode != Mode::TacticalBattle || !self.tactical_player_turn() {
+        if self.mode() != Mode::TacticalBattle || !self.tactical_player_turn() {
             return Vec::new();
         }
         let Some(cell) = self.hovered_tile() else {

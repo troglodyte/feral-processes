@@ -19,25 +19,25 @@ fn the_fuse_picker_offers_owned_programs_parked_far_from_the_player() {
     );
 
     open_via_menu(&mut app, 'p', "Fuse two programs");
-    assert_eq!(app.mode, Mode::Fuse, "'f' should open the fuse picker");
+    assert_eq!(app.mode(), Mode::Fuse, "'f' should open the fuse picker");
 
     pick_row(&mut app, 0);
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::FuseSecond,
         "picking a distant program should advance to the second page"
     );
 
     pick_row(&mut app, 0);
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::FuseName,
         "the second page should offer the other distant program"
     );
 
     app.handle_key(GameKey::Enter);
     assert_eq!(app.status_line, None, "the fusion should not be refused");
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     assert_eq!(
         app.game_mut().unwrap().owned_pets().len(),
         1,

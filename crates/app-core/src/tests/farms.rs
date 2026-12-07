@@ -62,7 +62,7 @@ fn marking_a_plot_never_ticks_the_game() {
 fn app_beside_a_plot(seed: u32) -> App {
     let mut app = app_at_the_frontier(seed);
     mark_a_plot(&mut app);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     app
 }
 
@@ -70,10 +70,10 @@ fn app_beside_a_plot(seed: u32) -> App {
 fn c_beside_a_plot_opens_the_recipe_picker_and_a_row_sows_it() {
     let mut app = app_beside_a_plot(6003);
     open_structure_page(&mut app);
-    assert_eq!(app.mode, Mode::FarmRecipe);
+    assert_eq!(app.mode(), Mode::FarmRecipe);
     let before = tick(&app);
     pick_row(&mut app, 0);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     assert!(app.run.as_mut().unwrap().pending_plot.is_none());
     assert_eq!(
         tick(&app),
@@ -89,7 +89,7 @@ fn esc_leaves_the_recipe_picker_without_sowing() {
     open_structure_page(&mut app);
     app.handle_key(GameKey::Esc);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     assert!(app.run.as_mut().unwrap().pending_plot.is_none());
     assert!(tiles(&app).iter().all(|t| t.crop.is_none()));
 }
@@ -104,7 +104,7 @@ fn the_picker_opens_on_the_current_recipe() {
     let last = rows.len() - 1;
     pick_row(&mut app, last);
     open_structure_page(&mut app);
-    assert_eq!(app.mode, Mode::FarmRecipe);
+    assert_eq!(app.mode(), Mode::FarmRecipe);
     assert_eq!(app.farm_recipe_row(), last);
 }
 
@@ -131,7 +131,7 @@ fn c_aims_at_a_plot_from_any_side_holding_one_of_its_tiles() {
         app.handle_key(GameKey::Tab);
     }
 
-    assert_eq!(app.mode, Mode::FarmRecipe);
+    assert_eq!(app.mode(), Mode::FarmRecipe);
     assert_eq!(app.run.as_mut().unwrap().pending_plot, Some(plot));
 }
 
@@ -143,7 +143,7 @@ fn a_brush_pick_turns_the_plot_tool_off() {
     assert!(app.run.as_mut().unwrap().excavate_plot);
     app.handle_key(GameKey::Char('F'));
     pick_row(&mut app, 0);
-    assert_eq!(app.mode, Mode::Excavate);
+    assert_eq!(app.mode(), Mode::Excavate);
     assert!(!app.run.as_mut().unwrap().excavate_plot);
 }
 
@@ -175,7 +175,7 @@ fn the_stockpile_box_never_marks_a_plot_and_its_p_and_f_are_inert() {
     app.handle_key(GameKey::Char('z'));
     for k in ['P', 'F'] {
         app.handle_key(GameKey::Char(k));
-        assert_eq!(app.mode, Mode::Stockpile, "{k} opens nothing over a zone");
+        assert_eq!(app.mode(), Mode::Stockpile, "{k} opens nothing over a zone");
     }
     for k in ['h', ' ', ' '] {
         app.handle_key(GameKey::Char(k));

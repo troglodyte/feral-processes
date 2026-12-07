@@ -177,11 +177,11 @@ impl App {
     /// the cursor is in the page. The row's index is parked so Esc from its
     /// screen lands back on it.
     pub(crate) fn handle_command_page_key(&mut self, key: GameKey) {
-        let Some(rows) = self.command_rows(self.mode) else {
+        let Some(rows) = self.command_rows(self.mode()) else {
             return;
         };
         if let Some(idx) = self.selected_index(key, rows.len()) {
-            self.menu_origin = Some(self.mode);
+            self.menu_origin = Some(self.mode());
             if let Some(run) = &mut self.run {
                 run.command_return_row = Some(idx);
             }
@@ -196,7 +196,7 @@ impl App {
         let Some(game) = self.game() else {
             return;
         };
-        let rows = match self.mode {
+        let rows = match self.mode() {
             Mode::StaffWellbeing => game.staff_wellbeing().len(),
             Mode::StaffCoverage => game.need_coverage().len(),
             _ => game.discontent().len(),
@@ -214,7 +214,7 @@ impl App {
         let Some(game) = self.game() else {
             return;
         };
-        let rows = match self.mode {
+        let rows = match self.mode() {
             Mode::BaseMachines => game.machine_report().len(),
             Mode::BasePower => game.power_report().lines.len(),
             Mode::BaseStock => game.stock_report().len(),

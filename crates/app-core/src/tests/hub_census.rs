@@ -24,12 +24,12 @@ fn rail(app: &App, hub: Hub) -> Vec<(String, Vec<Mode>, bool)> {
 }
 
 fn place(app: &App) -> Place {
-    (app.mode, app.hub_at(), app.hub_on_rail)
+    (app.mode(), app.hub_at(), app.hub_on_rail)
 }
 
 fn open_from_main_menu(seed: u32) -> App {
     let mut app = test_app(seed);
-    app.mode = Mode::MainMenu;
+    app.set_mode_for_test(Mode::MainMenu);
     app.handle_key(GameKey::Char('o'));
     app
 }
@@ -276,7 +276,7 @@ fn the_nav_walks_every_hub_as_it_does_today() {
         ],
     );
     app.handle_key(Enter);
-    assert_ne!(app.mode, Mode::ManualOptions, "Enter opens the manual");
+    assert_ne!(app.mode(), Mode::ManualOptions, "Enter opens the manual");
     assert_eq!(app.hub_at(), None, "the manual is outside the hub");
     app.handle_key(Esc);
     assert_eq!(
@@ -321,12 +321,12 @@ fn a_hub_reopens_where_it_was_left() {
     app.handle_key(Right);
     app.handle_key(Tab);
     app.handle_key(Tab);
-    assert_eq!(app.mode, Mode::StaffDiscontent);
+    assert_eq!(app.mode(), Mode::StaffDiscontent);
     app.handle_key(Esc);
     app.handle_key(Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     app.handle_key(Char('b'));
-    assert_eq!(app.mode, Mode::StaffDiscontent);
+    assert_eq!(app.mode(), Mode::StaffDiscontent);
     assert!(app.hub_on_rail);
 
     // The game menu does not remember.
@@ -334,19 +334,19 @@ fn a_hub_reopens_where_it_was_left() {
     app.handle_key(Esc);
     app.handle_key(Down);
     app.handle_key(Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     app.handle_key(Esc);
-    assert_eq!(app.mode, Mode::GameplayOptions);
+    assert_eq!(app.mode(), Mode::GameplayOptions);
 
     // `c` always opens on the first structure beside, on its first tab.
     let mut app = app_between_a_depot_and_a_machine(41032);
     app.handle_key(Char('c'));
     app.handle_key(Tab);
-    assert_eq!(app.mode, Mode::MachineRecipe);
+    assert_eq!(app.mode(), Mode::MachineRecipe);
     app.handle_key(Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     app.handle_key(Char('c'));
-    assert_eq!(app.mode, Mode::Transfer);
+    assert_eq!(app.mode(), Mode::Transfer);
     assert_eq!(
         app.hub_at().map(|(h, p, _)| (h, p)),
         Some((Hub::Inventory, 3))
@@ -376,7 +376,7 @@ fn a_screen_reached_off_the_map_is_in_its_hub() {
         app.handle_key(GameKey::Down);
     }
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::BaseStock);
+    assert_eq!(app.mode(), Mode::BaseStock);
     assert_eq!(app.hub_at().map(|(_, p, _)| p), Some(stock));
 }
 
@@ -386,9 +386,9 @@ fn a_popup_over_a_hub_screen_keeps_its_parent_frame() {
     open_hub_screen(&mut app, Mode::WorkOrders);
     let last = app.work_order_rows().len() - 1;
     pick_row(&mut app, last);
-    assert_eq!(app.mode, Mode::WorkOrderPick);
+    assert_eq!(app.mode(), Mode::WorkOrderPick);
     assert_eq!(
-        app.hub_for(screen(app.mode).popup_parent.unwrap()),
+        app.hub_for(screen(app.mode()).popup_parent.unwrap()),
         Some((Hub::Base, 3, 1))
     );
     assert_eq!(app.hub_at(), None);
@@ -398,7 +398,7 @@ fn a_popup_over_a_hub_screen_keeps_its_parent_frame() {
 fn hub_for_answers_only_from_the_held_page() {
     let mut app = test_app(41060);
     app.handle_key(GameKey::Char('b'));
-    assert_eq!(app.mode, Mode::BaseOverview);
+    assert_eq!(app.mode(), Mode::BaseOverview);
     assert_eq!(app.hub_for(Mode::BaseStock), None);
     let stock = HubPageKey::Named("Stock");
     app.turn_hub_to(Hub::Base, &stock);
@@ -420,7 +420,7 @@ fn a_held_key_that_left_the_rail_is_forgotten_on_reopen() {
         hub: Hub::Base,
         key: breed,
     });
-    app.mode = Mode::Breed;
+    app.set_mode_for_test(Mode::Breed);
     assert_eq!(app.hub_at(), None);
     assert!(!app.handle_hub_nav(GameKey::Down));
 }
@@ -428,12 +428,12 @@ fn a_held_key_that_left_the_rail_is_forgotten_on_reopen() {
 #[test]
 fn settle_adopts_only_an_unambiguous_page() {
     let mut app = test_app(41062);
-    app.mode = Mode::DownedPrograms;
+    app.set_mode_for_test(Mode::DownedPrograms);
     app.settle_hub();
     assert_eq!(app.hub_at(), Some((Hub::Inventory, 2, 0)));
 
     let mut app = test_app(41063);
-    app.mode = Mode::Transfer;
+    app.set_mode_for_test(Mode::Transfer);
     app.settle_hub();
     assert_eq!(app.hub_at(), None);
 }
@@ -444,7 +444,7 @@ fn landing_on_the_map_clears_the_held_page() {
     app.handle_key(GameKey::Char('b'));
     assert!(app.hub_page().is_some());
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     assert!(app.hub_place.is_none());
     assert_eq!(app.hub_page(), None);
 }
@@ -585,13 +585,13 @@ fn compile_beside_a_bench_is_pinned_and_each_hub_keeps_its_own() {
         }
         app.handle_key(GameKey::Char(']'));
     }
-    while app.mode != Mode::Craft {
+    while app.mode() != Mode::Craft {
         app.handle_key(GameKey::Tab);
     }
     assert_eq!(app.hub_at().map(|(hub, ..)| hub), Some(Hub::Inventory));
     app.handle_key(GameKey::Esc);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 
     // ...and b's is Production's tab.
     open_hub_screen(&mut app, Mode::Craft);

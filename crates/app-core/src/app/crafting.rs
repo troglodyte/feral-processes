@@ -73,7 +73,7 @@ impl App {
                 run.craft_quantity_input.clear();
                 run.careful_craft = false;
             }
-            self.mode = Mode::CraftQuantity;
+            self.go(Mode::CraftQuantity);
         }
     }
 
@@ -118,7 +118,7 @@ impl App {
                     run.pending_craft = None;
                     run.craft_quantity_input.clear();
                 }
-                self.mode = Mode::Craft;
+                self.go(Mode::Craft);
             }
             GameKey::Backspace => {
                 if let Some(run) = &mut self.run {
@@ -151,7 +151,7 @@ impl App {
             GameKey::Char('f') | GameKey::Char('F') => {
                 let Some(result) = self.run.as_mut().and_then(|run| run.pending_craft.take())
                 else {
-                    self.mode = self.compile_exit_mode();
+                    self.go(self.compile_exit_mode());
                     return;
                 };
                 if let Some(run) = &mut self.run {
@@ -162,14 +162,14 @@ impl App {
             GameKey::Char('m') | GameKey::Char('M') => {
                 let Some(result) = self.run.as_mut().and_then(|run| run.pending_craft.take())
                 else {
-                    self.mode = self.compile_exit_mode();
+                    self.go(self.compile_exit_mode());
                     return;
                 };
                 if let Some(run) = &mut self.run {
                     run.craft_quantity_input.clear();
                 }
                 let Some(game) = game_of(&self.run) else {
-                    self.mode = self.compile_exit_mode();
+                    self.go(self.compile_exit_mode());
                     return;
                 };
                 // Nothing affordable still commits one, so the refusal is
@@ -186,7 +186,7 @@ impl App {
             GameKey::Enter => {
                 let Some(result) = self.run.as_mut().and_then(|run| run.pending_craft.take())
                 else {
-                    self.mode = self.compile_exit_mode();
+                    self.go(self.compile_exit_mode());
                     return;
                 };
                 let quantity = self.craft_quantity();
@@ -219,7 +219,7 @@ impl App {
             run.pending_craft = None;
             run.craft_quantity_input.clear();
             self.status_line = None;
-            self.mode = self.compile_exit_mode();
+            self.go(self.compile_exit_mode());
             return;
         }
         let reasons: Vec<String> = outcome
@@ -276,11 +276,11 @@ impl App {
     /// and "spend a frame of it."
     fn commit_craft(&mut self, result: ItemId, quantity: u32) {
         if quantity == 0 {
-            self.mode = self.compile_exit_mode();
+            self.go(self.compile_exit_mode());
             return;
         }
         let Some(run) = &mut self.run else {
-            self.mode = self.compile_exit_mode();
+            self.go(self.compile_exit_mode());
             return;
         };
         let outcome = run
@@ -290,9 +290,9 @@ impl App {
         self.report(outcome);
         if armed {
             self.clear_compile();
-            self.mode = Mode::Compiling;
+            self.go(Mode::Compiling);
         } else {
-            self.mode = self.compile_exit_mode();
+            self.go(self.compile_exit_mode());
         }
     }
 
@@ -303,7 +303,7 @@ impl App {
     /// unit already finished and refunds the one in flight.
     pub(crate) fn handle_compiling_key(&mut self, _key: GameKey) {
         self.abort_compile();
-        self.mode = self.compile_exit_mode();
+        self.go(self.compile_exit_mode());
     }
 
     /// Disarms the batch and its screen state, refunding the unit in flight.

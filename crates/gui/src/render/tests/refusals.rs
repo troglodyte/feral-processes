@@ -80,7 +80,7 @@ pub(super) const SITE_PAGES: [Mode; 5] = [
 
 /// How many times `mode` paints `CENSUS_REFUSAL` with it set.
 fn refusals_drawn(app: &mut feral_processes_app_core::App, fx: &mut Fx, mode: Mode) -> usize {
-    app.mode = mode;
+    app.set_mode_for_test(mode);
     app.settle_hub();
     app.status_line = Some(CENSUS_REFUSAL.to_string());
     let (_, shapes) = crate::paint::with_painter(|p| draw(app, fx, p, false, false));
@@ -133,7 +133,7 @@ fn every_screen_draws_a_refusal_exactly_once() {
 fn a_refusal_sits_between_the_title_and_the_first_row() {
     let mut app = census_app();
     let mut fx = Fx::new();
-    app.mode = Mode::Research;
+    app.set_mode_for_test(Mode::Research);
     // The list's popup: the graph draws no highlighted rows.
     app.research_graph_view = false;
     app.status_line = Some(CENSUS_REFUSAL.to_string());
@@ -162,7 +162,7 @@ fn a_refusal_sits_between_the_title_and_the_first_row() {
 fn a_refusal_over_the_tree_in_the_hub_is_drawn_once_above_the_tree() {
     let mut app = census_app();
     let mut fx = Fx::new();
-    app.mode = Mode::Research;
+    app.set_mode_for_test(Mode::Research);
     app.research_graph_view = true;
     app.hub_on_rail = true;
     app.status_line = Some(CENSUS_REFUSAL.to_string());
@@ -193,7 +193,7 @@ fn a_refusal_over_the_tree_in_the_hub_is_drawn_once_above_the_tree() {
 fn an_empty_program_picker_says_why_it_is_empty() {
     let mut app = census_app();
     let mut fx = Fx::new();
-    app.mode = Mode::BuildProgram;
+    app.set_mode_for_test(Mode::BuildProgram);
     app.run.as_mut().unwrap().pending_build =
         Some(feral_processes_app_core::PendingBuild::Deploy {
             structure: "extractor".to_string(),
@@ -249,7 +249,7 @@ fn an_upgrade_prompt_names_the_real_structure_it_would_spend_a_program_on() {
         .find(|s| s.label.starts_with("Extractor"))
         .expect("the fixture placed an Extractor within scan range")
         .entity;
-    app.mode = Mode::BuildProgram;
+    app.set_mode_for_test(Mode::BuildProgram);
     app.run.as_mut().unwrap().pending_build =
         Some(feral_processes_app_core::PendingBuild::Upgrade {
             structure,
@@ -277,7 +277,7 @@ fn a_screen_with_nothing_refused_draws_no_refusal() {
     let mut app = census_app();
     let mut fx = Fx::new();
     for mode in [Mode::Playing, Mode::Research, Mode::Inventory, Mode::Battle] {
-        app.mode = mode;
+        app.set_mode_for_test(mode);
         app.status_line = None;
         let (_, shapes) = crate::paint::with_painter(|p| draw(&mut app, &mut fx, p, false, false));
         assert!(

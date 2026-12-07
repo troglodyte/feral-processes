@@ -29,14 +29,14 @@ fn hold(app: &mut App, part: &Subroutine, n: u32) {
 fn open_page(app: &mut App, target: Mode) {
     app.handle_key(GameKey::Char('c'));
     for _ in 0..12 {
-        if app.mode == target {
+        if app.mode() == target {
             break;
         }
         app.handle_key(GameKey::Down);
     }
-    assert_eq!(app.mode, target, "the rail reaches {target:?}");
+    assert_eq!(app.mode(), target, "the rail reaches {target:?}");
     app.handle_key(GameKey::Right);
-    assert_eq!(app.mode, target);
+    assert_eq!(app.mode(), target);
 }
 
 fn type_text(app: &mut App, text: &str) {
@@ -66,14 +66,14 @@ fn building_a_routine_through_the_screen_compiles_and_installs_it() {
 
     // Core row -> pick Heal v1.0 (first option that is Heal).
     pick_row(&mut app, 0);
-    assert_eq!(app.mode, Mode::RoutineBuildPick);
+    assert_eq!(app.mode(), Mode::RoutineBuildPick);
     let options = app
         .game()
         .unwrap()
         .build_part_options("Core", &app.run.as_ref().unwrap().routine_draft.parts);
     let at = options.iter().position(|o| o.part == heal()).unwrap();
     pick_row(&mut app, at);
-    assert_eq!(app.mode, Mode::RoutineBuild);
+    assert_eq!(app.mode(), Mode::RoutineBuild);
     assert_eq!(app.run.as_mut().unwrap().routine_draft.parts, vec![heal()]);
 
     // Area row -> Group.
@@ -91,7 +91,7 @@ fn building_a_routine_through_the_screen_compiles_and_installs_it() {
 
     // Name row, type, Enter back.
     pick_row(&mut app, NAME_ROW);
-    assert_eq!(app.mode, Mode::RoutineBuildName);
+    assert_eq!(app.mode(), Mode::RoutineBuildName);
     assert_eq!(
         app.run.as_mut().unwrap().routine_draft.name.as_str(),
         "Heal",
@@ -102,7 +102,7 @@ fn building_a_routine_through_the_screen_compiles_and_installs_it() {
     }
     type_text(&mut app, "Mend All");
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::RoutineBuild);
+    assert_eq!(app.mode(), Mode::RoutineBuild);
     assert_eq!(
         app.run.as_mut().unwrap().routine_draft.name.as_str(),
         "Mend All"
@@ -125,7 +125,7 @@ fn a_row_the_core_does_not_take_refuses_with_the_reason() {
     let mut app = app_at_a_workbench(80_003);
     open_page(&mut app, Mode::RoutineBuild);
     pick_row(&mut app, 1);
-    assert_eq!(app.mode, Mode::RoutineBuild, "no list opens");
+    assert_eq!(app.mode(), Mode::RoutineBuild, "no list opens");
     assert_eq!(app.status_line.as_deref(), Some("Pick a Core first."));
 }
 
@@ -169,7 +169,7 @@ fn the_name_field_stops_at_its_limit_and_backspace_deletes() {
         ROUTINE_NAME_MAX - 1
     );
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::RoutineBuild);
+    assert_eq!(app.mode(), Mode::RoutineBuild);
 }
 
 #[test]
@@ -185,7 +185,11 @@ fn the_name_field_edits_where_the_cursor_is() {
         app.run.as_mut().unwrap().routine_draft.name.as_str(),
         "Mend"
     );
-    assert_eq!(app.mode, Mode::RoutineBuildName, "Left stays in the field");
+    assert_eq!(
+        app.mode(),
+        Mode::RoutineBuildName,
+        "Left stays in the field"
+    );
 }
 
 #[test]
@@ -223,7 +227,7 @@ fn the_install_list_offers_built_routines_and_installs_one() {
     // Free a slot: the starter Patch is in slot 2, so pop it out first.
     let id = game.build_routine("Spare", &[heal()]).unwrap();
     app.handle_key(GameKey::Esc);
-    app.mode = Mode::Playing;
+    app.set_mode_for_test(Mode::Playing);
     open_via_menu(&mut app, 'p', "Install a routine");
     pick_row(&mut app, 0); // You
     let game = app.game_mut().unwrap();
@@ -242,9 +246,9 @@ fn the_install_list_offers_built_routines_and_installs_one() {
         .position(|s| s.ability.is_none())
         .expect("a free slot");
     pick_row(&mut app, free);
-    assert_eq!(app.mode, Mode::RoutineInstall);
+    assert_eq!(app.mode(), Mode::RoutineInstall);
     pick_row(&mut app, 0);
-    assert_eq!(app.mode, Mode::Routines);
+    assert_eq!(app.mode(), Mode::Routines);
     let game = app.game_mut().unwrap();
     assert!(
         game.routine_view(player)
@@ -259,14 +263,14 @@ fn the_part_list_and_name_field_keep_the_workbench_hub_open() {
     let mut app = app_at_a_workbench(80_010);
     open_page(&mut app, Mode::RoutineBuild);
     pick_row(&mut app, 0);
-    assert_eq!(app.mode, Mode::RoutineBuildPick);
+    assert_eq!(app.mode(), Mode::RoutineBuildPick);
     assert!(app.held_structure().is_some(), "the list keeps the hub");
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::RoutineBuild);
+    assert_eq!(app.mode(), Mode::RoutineBuild);
     assert!(app.hub_at().is_some(), "back on a live hub page");
 
     pick_row(&mut app, NAME_ROW);
-    assert_eq!(app.mode, Mode::RoutineBuildName);
+    assert_eq!(app.mode(), Mode::RoutineBuildName);
     assert!(
         app.held_structure().is_some(),
         "the name field keeps the hub"
@@ -282,14 +286,14 @@ fn damage() -> Subroutine {
 /// Opens `row`'s part list and picks `part` from it.
 fn choose(app: &mut App, row: usize, part: Subroutine) {
     pick_row(app, row);
-    assert_eq!(app.mode, Mode::RoutineBuildPick);
+    assert_eq!(app.mode(), Mode::RoutineBuildPick);
     let options = app
         .game()
         .unwrap()
         .build_part_options(part.slot(), &app.run.as_ref().unwrap().routine_draft.parts);
     let at = options.iter().position(|o| o.part == part).unwrap();
     pick_row(app, at);
-    assert_eq!(app.mode, Mode::RoutineBuild);
+    assert_eq!(app.mode(), Mode::RoutineBuild);
 }
 
 #[test]
@@ -304,7 +308,7 @@ fn leaving_a_part_list_or_the_name_field_keeps_the_highlight_on_its_row() {
     assert_eq!(app.menu_selected, 2, "a pick comes back to its row");
     pick_row(&mut app, 2);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::RoutineBuild);
+    assert_eq!(app.mode(), Mode::RoutineBuild);
     assert_eq!(app.menu_selected, 2, "Esc comes back to its row");
     pick_row(&mut app, NAME_ROW);
     app.handle_key(GameKey::Enter);

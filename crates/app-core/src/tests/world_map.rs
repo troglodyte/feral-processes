@@ -8,7 +8,7 @@ use feral_processes_engine::views::WorldMapMarkKind;
 fn open(seed: u32) -> App {
     let mut app = test_app(seed);
     app.handle_key(GameKey::Char('g'));
-    assert_eq!(app.mode, Mode::WorldMap);
+    assert_eq!(app.mode(), Mode::WorldMap);
     app
 }
 
@@ -43,14 +43,14 @@ fn arrows_pan_and_p_recentres() {
     );
     app.handle_key(GameKey::Char('P'));
     assert_eq!(app.run.as_mut().unwrap().world_map_center, home);
-    assert_eq!(app.mode, Mode::WorldMap);
+    assert_eq!(app.mode(), Mode::WorldMap);
 }
 
 #[test]
 fn esc_returns_to_playing() {
     let mut app = open(912);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 }
 
 #[test]
@@ -81,7 +81,7 @@ fn tab_moves_focus_to_the_list_where_up_down_move_the_highlight_and_the_centre_s
     let last = app.world_map_marks().len() - 1;
     assert_eq!(app.menu_selected, last, "wraps");
     assert_eq!(app.run.as_mut().unwrap().world_map_center, home);
-    assert_eq!(app.mode, Mode::WorldMap);
+    assert_eq!(app.mode(), Mode::WorldMap);
 }
 
 #[test]
@@ -173,7 +173,7 @@ fn enter_is_inert_on_the_map() {
     app.handle_key(GameKey::Tab);
     app.handle_key(GameKey::Down);
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::WorldMap);
+    assert_eq!(app.mode(), Mode::WorldMap);
     assert_eq!(app.menu_selected, 1);
     assert_eq!(app.run.as_mut().unwrap().world_map_center, home);
 }
@@ -196,7 +196,7 @@ fn an_empty_list_survives_tab_up_down_enter_c() {
     }
     assert_eq!(app.run.as_mut().unwrap().world_map_center, home);
     assert_eq!(app.menu_selected, 0);
-    assert_eq!(app.mode, Mode::WorldMap);
+    assert_eq!(app.mode(), Mode::WorldMap);
 }
 
 #[test]
@@ -214,7 +214,7 @@ fn c_on_a_target_row_sets_the_compass() {
         app.game_mut().unwrap().compass_bearing().map(|r| r.target),
         Some(target)
     );
-    assert_eq!(app.mode, Mode::WorldMap);
+    assert_eq!(app.mode(), Mode::WorldMap);
 }
 
 #[test]
@@ -245,7 +245,7 @@ fn clicking_a_marked_chunk_selects_its_row() {
         app.world_map_marks()[app.menu_selected].chunk,
         marks[last].chunk
     );
-    assert_eq!(app.mode, Mode::WorldMap);
+    assert_eq!(app.mode(), Mode::WorldMap);
 }
 
 #[test]

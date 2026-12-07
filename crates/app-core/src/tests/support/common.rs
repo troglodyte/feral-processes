@@ -134,14 +134,14 @@ pub(crate) fn override_biome_stretch_east(
     let tick = 1.0 / app.world_speed.ticks_per_second();
     for _ in 0..20 {
         app.update_realtime(tick);
-        if app.mode == Mode::Notification {
+        if app.mode() == Mode::Notification {
             app.handle_key(GameKey::Esc);
         } else {
             break;
         }
     }
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::Playing,
         "override_biome_stretch_east could not settle the run back onto Mode::Playing"
     );
@@ -208,20 +208,24 @@ pub(crate) fn put_in_pack(app: &mut App, item: &str, qty: u32) {
 /// Reaches the manual's index the only way the player can: the game menu's
 /// Manual page, from the map (Esc) or the main menu (`[O]`).
 pub(crate) fn open_manual(app: &mut App) {
-    if app.mode == Mode::MainMenu {
+    if app.mode() == Mode::MainMenu {
         app.handle_key(GameKey::Char('o'));
     } else {
         app.handle_key(GameKey::Esc);
     }
     for _ in 0..8 {
-        if app.mode == Mode::ManualOptions {
+        if app.mode() == Mode::ManualOptions {
             break;
         }
         app.handle_key(GameKey::Down);
     }
-    assert_eq!(app.mode, Mode::ManualOptions, "no Manual page in the menu");
+    assert_eq!(
+        app.mode(),
+        Mode::ManualOptions,
+        "no Manual page in the menu"
+    );
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::Help);
+    assert_eq!(app.mode(), Mode::Help);
 }
 
 /// The pointer resting on map tile `cell`, or on nothing: the event the

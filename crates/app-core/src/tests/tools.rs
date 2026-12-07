@@ -68,11 +68,11 @@ fn the_inventory_hub_opens_the_tools_page_and_esc_backs_all_the_way_out() {
     open_hub_screen(&mut app, Mode::Tools);
 
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Tools);
+    assert_eq!(app.mode(), Mode::Tools);
     assert!(app.hub_on_rail);
 
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 }
 
 /// The starter tool is installed from turn one, so the page always has a row
@@ -98,7 +98,7 @@ fn down_past_the_last_row_wraps_onto_it() {
 
     app.handle_key(GameKey::Down);
 
-    assert_eq!(app.mode, Mode::Tools, "the screen holds");
+    assert_eq!(app.mode(), Mode::Tools, "the screen holds");
     assert_eq!(
         app.menu_selected, 0,
         "row 2 does not exist, so the highlight must not move"

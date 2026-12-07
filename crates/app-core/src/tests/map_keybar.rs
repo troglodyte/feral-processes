@@ -128,7 +128,7 @@ fn a_popup_over_a_watched_map_does_not_offer_to_stop_watching() {
     assert!(app.watch_center().is_some(), "fixture is not watching");
 
     app.handle_key(GameKey::Char('i'));
-    assert_ne!(app.mode, Mode::Playing);
+    assert_ne!(app.mode(), Mode::Playing);
     assert_eq!(
         app.run.as_ref().unwrap().watching,
         Some(staff),
@@ -164,7 +164,7 @@ fn a_walk_in_progress_takes_over_the_bar() {
 fn the_excavate_plan_keeps_its_own_bar() {
     let mut app = app_in_base(5107);
     app.handle_key(GameKey::Char('m'));
-    assert_eq!(app.mode, Mode::Excavate);
+    assert_eq!(app.mode(), Mode::Excavate);
     assert_eq!(app.map_keybar(), vec![app.plan_keybar().unwrap()]);
 }
 

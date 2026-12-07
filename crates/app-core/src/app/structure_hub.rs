@@ -255,34 +255,34 @@ impl App {
                 if let Some(run) = &mut self.run {
                     run.pending_plot = Some(entity);
                 }
-                self.mode = Mode::FarmRecipe;
+                self.go(Mode::FarmRecipe);
             }
             StructurePage::Rebuild => {
                 if let Some(run) = &mut self.run {
                     run.pending_build = Some(PendingBuild::Rebuild { site: entity });
                 }
-                self.mode = Mode::BuildProgram;
+                self.go(Mode::BuildProgram);
             }
-            StructurePage::Build => self.mode = Mode::RoutineBuild,
-            StructurePage::Weapon => self.mode = Mode::WeaponBuild,
-            StructurePage::Salvage => self.mode = Mode::WeaponSalvage,
-            StructurePage::Compile => self.mode = Mode::Craft,
-            StructurePage::Built => self.mode = Mode::BuiltRoutines,
+            StructurePage::Build => self.go(Mode::RoutineBuild),
+            StructurePage::Weapon => self.go(Mode::WeaponBuild),
+            StructurePage::Salvage => self.go(Mode::WeaponSalvage),
+            StructurePage::Compile => self.go(Mode::Craft),
+            StructurePage::Built => self.go(Mode::BuiltRoutines),
             StructurePage::Breed => {
                 if let Some(run) = &mut self.run {
                     run.pending_breed_bay = Some(entity);
                 }
-                self.mode = Mode::Breed;
+                self.go(Mode::Breed);
             }
-            StructurePage::Hold => self.mode = Mode::PinPrisoner,
+            StructurePage::Hold => self.go(Mode::PinPrisoner),
             StructurePage::Info => {
                 if let Some(run) = &mut self.run {
                     run.pending_structure_manifest = Some(entity);
                 }
-                self.mode = Mode::StructureManifest;
+                self.go(Mode::StructureManifest);
             }
         }
-        self.menu_selected = if self.mode == Mode::FarmRecipe {
+        self.menu_selected = if self.mode() == Mode::FarmRecipe {
             self.farm_recipe_row()
         } else {
             0
@@ -318,14 +318,14 @@ impl App {
         let Some(held) = self.held_structure() else {
             return;
         };
-        let shown = screen(self.mode).popup_parent.unwrap_or(self.mode);
+        let shown = screen(self.mode()).popup_parent.unwrap_or(self.mode());
         let Some(game) = self.game() else { return };
         let here = game
             .adjacent_structures()
             .into_iter()
             .find(|s| s.entity == held);
         let Some(here) = here else {
-            if self.mode == Mode::Compiling {
+            if self.mode() == Mode::Compiling {
                 self.abort_compile();
             }
             self.drop_page_state();

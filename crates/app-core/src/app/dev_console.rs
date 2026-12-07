@@ -225,7 +225,7 @@ impl App {
     pub(crate) fn handle_dev_console_key(&mut self, key: GameKey) {
         let rows = Self::dev_console_rows();
         match key {
-            GameKey::Esc => self.mode = Mode::Playing,
+            GameKey::Esc => self.go(Mode::Playing),
             GameKey::Up => self.menu_selected = self.menu_selected.saturating_sub(1),
             GameKey::Down => {
                 self.menu_selected = (self.menu_selected + 1).min(rows.len().saturating_sub(1))
@@ -343,9 +343,9 @@ impl App {
     /// Esc (`close_screen`) comes back to it.
     fn open_dev_picker(&mut self, picker: Mode) {
         self.status_line = None;
-        self.menu_origin = Some(self.mode);
+        self.menu_origin = Some(self.mode());
         self.dev_console_row = self.menu_selected;
-        self.mode = picker;
+        self.go(picker);
     }
 
     /// Esc from a picker: back to the keypad on the row that opened it.

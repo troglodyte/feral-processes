@@ -35,7 +35,7 @@ fn amounts(app: &App) -> Vec<i64> {
 fn picker(seed: u32) -> App {
     let mut app = app_beside_stocked_machines(seed, &ITEMS);
     open_structure_page(&mut app);
-    assert_eq!(app.mode, Mode::Transfer);
+    assert_eq!(app.mode(), Mode::Transfer);
     app
 }
 
@@ -77,7 +77,7 @@ fn depot_capacity() -> u32 {
 fn depot_picker(seed: u32, filled: u32, pack: &[(&str, u32)]) -> App {
     let mut app = app_beside_depots(seed, 1, filled, pack);
     open_structure_page(&mut app);
-    assert_eq!(app.mode, Mode::Transfer);
+    assert_eq!(app.mode(), Mode::Transfer);
     app
 }
 
@@ -99,7 +99,7 @@ fn c_opens_the_transfer_window_with_an_empty_basket() {
 
     open_structure_page(&mut app);
 
-    assert_eq!(app.mode, Mode::Transfer);
+    assert_eq!(app.mode(), Mode::Transfer);
     assert_eq!(app.run.as_mut().unwrap().basket_rows.len(), 1);
     assert_eq!(
         app.run.as_mut().unwrap().basket_rows[0]
@@ -126,7 +126,7 @@ fn opening_the_transfer_window_spends_no_turn() {
 
     open_structure_page(&mut app);
 
-    assert_eq!(app.mode, Mode::Transfer);
+    assert_eq!(app.mode(), Mode::Transfer);
     assert_eq!(app.game().unwrap().current_tick(), before);
     assert_eq!(
         app.status_line.as_deref(),
@@ -141,7 +141,7 @@ fn c_beside_an_empty_machine_opens_an_empty_window() {
 
     open_structure_page(&mut app);
 
-    assert_eq!(app.mode, Mode::Transfer);
+    assert_eq!(app.mode(), Mode::Transfer);
     assert!(app.run.as_mut().unwrap().basket_rows.is_empty());
 }
 
@@ -434,7 +434,7 @@ fn lowercase_a_and_n_do_nothing() {
     app.handle_key(GameKey::Char('A'));
     app.handle_key(GameKey::Char('n'));
     assert_eq!(amounts(&app), vec![6, 2], "and lowercase n clears nothing");
-    assert_eq!(app.mode, Mode::Transfer);
+    assert_eq!(app.mode(), Mode::Transfer);
 }
 
 /// Up and Down move the cursor and wrap, through `menu_selected` — the field
@@ -467,7 +467,7 @@ fn enter_moves_both_halves_and_spends_one_turn() {
     app.handle_key(GameKey::ShiftRight);
     app.handle_key(GameKey::Enter);
 
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     let game = app.game().unwrap();
     assert_eq!(game.current_tick(), before + 1, "one commit, one turn");
     let offer = game.transfer_offer_at(at);
@@ -494,7 +494,7 @@ fn enter_on_an_empty_basket_moves_nothing() {
 
     app.handle_key(GameKey::Enter);
 
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     assert_eq!(app.game().unwrap().current_tick(), before);
     assert_eq!(app.game().unwrap().transfer_offer_at(at), offer);
 }
@@ -510,13 +510,13 @@ fn esc_moves_nothing_and_spends_no_turn() {
     app.handle_key(GameKey::Char('9'));
     app.handle_key(GameKey::Esc);
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::Transfer,
         "the first Esc only reaches the rail"
     );
     app.handle_key(GameKey::Esc);
 
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     assert_eq!(app.game().unwrap().current_tick(), before);
     assert_eq!(app.game().unwrap().transfer_offer_at(at), offer);
 }
@@ -731,7 +731,7 @@ fn c_opens_the_transfer_for_a_downed_program_with_no_shelf_beside() {
 
     open_structure_page(&mut app);
 
-    assert_eq!(app.mode, Mode::Transfer);
+    assert_eq!(app.mode(), Mode::Transfer);
 }
 
 /// `c` beside a Refit Bench opens the picker with a row for the cores in the
@@ -741,7 +741,7 @@ fn c_beside_a_refit_bench_lets_the_basket_put_cores_up_to_its_capacity() {
     let mut app = app_beside_a_refit_bench_carrying(982, 25);
 
     open_structure_page(&mut app);
-    assert_eq!(app.mode, Mode::Transfer);
+    assert_eq!(app.mode(), Mode::Transfer);
     let row = row_of(&app, "annealed_core");
     assert_eq!(
         app.run.as_mut().unwrap().basket_rows[row]

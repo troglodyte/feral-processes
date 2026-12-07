@@ -15,7 +15,7 @@ impl App {
             if let Some(run) = &mut self.run {
                 run.pending_routine_holder = Some(holders[idx].entity);
             }
-            self.mode = Mode::Routines;
+            self.go(Mode::Routines);
         }
     }
 
@@ -24,11 +24,11 @@ impl App {
             if let Some(run) = &mut self.run {
                 run.pending_routine_holder = None;
             }
-            self.mode = Mode::RoutineTarget;
+            self.go(Mode::RoutineTarget);
             return;
         }
         let Some(entity) = self.run.as_ref().and_then(|run| run.pending_routine_holder) else {
-            self.mode = Mode::RoutineTarget;
+            self.go(Mode::RoutineTarget);
             return;
         };
         // Collecting through `as_ref().map` ends the borrow here —
@@ -45,7 +45,7 @@ impl App {
             self.report(outcome);
             return;
         }
-        self.mode = Mode::RoutineInstall;
+        self.go(Mode::RoutineInstall);
     }
 
     /// Writes a built routine into the slot chosen in `Mode::Routines`.
@@ -53,11 +53,11 @@ impl App {
     /// Workbench, so there is nothing to detour to from here.
     pub(crate) fn handle_routine_install_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.mode = Mode::Routines;
+            self.go(Mode::Routines);
             return;
         }
         let Some(entity) = self.run.as_ref().and_then(|run| run.pending_routine_holder) else {
-            self.mode = Mode::RoutineTarget;
+            self.go(Mode::RoutineTarget);
             return;
         };
         let Some(built) = self.game().map(|g| g.built_routine_rows()) else {
@@ -68,7 +68,7 @@ impl App {
             let Some(game) = self.game_mut() else { return };
             let outcome = game.install_built(entity, &id);
             self.report(outcome);
-            self.mode = Mode::Routines;
+            self.go(Mode::Routines);
         }
     }
 
@@ -83,7 +83,7 @@ impl App {
             if let Some(run) = &mut self.run {
                 run.pending_extract_program = Some(programs[idx].entity);
             }
-            self.mode = Mode::ExtractPick;
+            self.go(Mode::ExtractPick);
         }
     }
 
@@ -92,7 +92,7 @@ impl App {
             if let Some(run) = &mut self.run {
                 run.pending_extract_program = None;
             }
-            self.mode = Mode::Extract;
+            self.go(Mode::Extract);
             return;
         }
         let Some(program) = self
@@ -100,7 +100,7 @@ impl App {
             .as_ref()
             .and_then(|run| run.pending_extract_program)
         else {
-            self.mode = Mode::Extract;
+            self.go(Mode::Extract);
             return;
         };
         let Some(game) = self.game() else { return };
@@ -109,7 +109,7 @@ impl App {
             if let Some(run) = &mut self.run {
                 run.pending_extract_index = Some(idx);
             }
-            self.mode = Mode::ExtractConfirm;
+            self.go(Mode::ExtractConfirm);
         }
     }
 
@@ -123,7 +123,7 @@ impl App {
                 .and_then(|run| run.pending_extract_program),
             self.run.as_ref().and_then(|run| run.pending_extract_index),
         ) else {
-            self.mode = Mode::Extract;
+            self.go(Mode::Extract);
             return;
         };
         let confirmed = match key {
@@ -136,7 +136,7 @@ impl App {
                 if let Some(run) = &mut self.run {
                     run.pending_extract_index = None;
                 }
-                self.mode = Mode::ExtractPick;
+                self.go(Mode::ExtractPick);
                 return;
             }
             Some(true) => {}
@@ -145,7 +145,7 @@ impl App {
             run.pending_extract_program = None;
             run.pending_extract_index = None;
         }
-        self.mode = Mode::Playing;
+        self.go(Mode::Playing);
         let Some(game) = self.game_mut() else { return };
         let outcome = game.extract_routine(program, index);
         self.report(outcome);

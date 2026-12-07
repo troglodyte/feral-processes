@@ -194,7 +194,7 @@ impl App {
                     run.pending_rename = None;
                     run.rename_input.clear();
                 }
-                self.mode = self.roster_mode();
+                self.go(self.roster_mode());
             }
             GameKey::Backspace => {
                 if let Some(run) = &mut self.run {
@@ -220,7 +220,7 @@ impl App {
                     .unwrap_or_default();
                 let Some(entity) = self.run.as_mut().and_then(|run| run.pending_rename.take())
                 else {
-                    self.mode = self.roster_mode();
+                    self.go(self.roster_mode());
                     return;
                 };
                 let Some(game) = self.game_mut() else { return };
@@ -229,7 +229,7 @@ impl App {
                 // species name. `None` here would mean "leave it alone".
                 let outcome = game.rename_companion(entity, Some(name));
                 self.report(outcome);
-                self.mode = self.roster_mode();
+                self.go(self.roster_mode());
             }
             _ => {}
         }
@@ -257,7 +257,7 @@ impl App {
         // The roster's highlight indexes a different list from the three
         // slots, and can sit well past their end.
         self.menu_selected = 0;
-        self.mode = Mode::CompanionEquip;
+        self.go(Mode::CompanionEquip);
     }
 
     /// Opens the highlighted program's stat sheet — the same manifest the
@@ -280,7 +280,7 @@ impl App {
             run.manifest_origin = ManifestOrigin::Roster;
         }
         self.status_line = None;
-        self.mode = Mode::Manifest;
+        self.go(Mode::Manifest);
     }
 
     /// Opens what the highlighted program remembers.
@@ -300,7 +300,7 @@ impl App {
         run.memories_origin = origin;
         run.memories_return_row = row;
         self.status_line = None;
-        self.mode = Mode::CompanionMemories;
+        self.go(Mode::CompanionMemories);
     }
 
     /// What `pending_memory_program` remembers. Nothing on it is picked, so
@@ -315,10 +315,10 @@ impl App {
             }
             self.status_line = None;
             self.menu_selected = self.run.as_ref().map_or(0, |run| run.memories_return_row);
-            self.mode = self
+            self.go(self
                 .run
                 .as_ref()
-                .map_or(Mode::Companion, |run| run.memories_origin);
+                .map_or(Mode::Companion, |run| run.memories_origin));
             return;
         }
         // The rows the renderer draws, `memory_report`'s own count: a
@@ -342,11 +342,11 @@ impl App {
                 run.pending_equip_program = None;
             }
             self.status_line = None;
-            self.mode = self.roster_mode();
+            self.go(self.roster_mode());
             return;
         }
         let Some(program) = self.run.as_ref().and_then(|run| run.pending_equip_program) else {
-            self.mode = self.roster_mode();
+            self.go(self.roster_mode());
             return;
         };
         // The same three rows the inventory leads with, so they answer `[I]`
@@ -385,7 +385,7 @@ impl App {
             run.pending_swap_target = Some(program);
         }
         self.menu_selected = 0;
-        self.mode = Mode::EquipSwap;
+        self.go(Mode::EquipSwap);
     }
 
     fn begin_rename(&mut self) {
@@ -396,7 +396,7 @@ impl App {
         };
         run.rename_input = run.game.custom_name(pet).unwrap_or_default();
         run.pending_rename = Some(pet);
-        self.mode = Mode::RenamePet;
+        self.go(Mode::RenamePet);
     }
 
     /// Takes the highlighted program in hand as a weapon, or puts it down if
@@ -461,7 +461,7 @@ impl App {
             if let Some(run) = &mut self.run {
                 run.pending_fuse_first = Some(candidates[idx].entity);
             }
-            self.mode = Mode::FuseSecond;
+            self.go(Mode::FuseSecond);
         }
     }
 
@@ -479,7 +479,7 @@ impl App {
             if let Some(run) = &mut self.run {
                 run.pending_develop_target = Some(programs[idx].entity);
             }
-            self.mode = Mode::DevelopProgram;
+            self.go(Mode::DevelopProgram);
         }
     }
 
@@ -507,9 +507,9 @@ impl App {
                     let outcome = game.respec_talents(target);
                     self.report(outcome);
                 }
-                self.mode = Mode::DevelopProgram;
+                self.go(Mode::DevelopProgram);
             }
-            Some(false) => self.mode = Mode::DevelopProgram,
+            Some(false) => self.go(Mode::DevelopProgram),
             None => {}
         }
     }
@@ -519,11 +519,11 @@ impl App {
             if let Some(run) = &mut self.run {
                 run.pending_develop_target = None;
             }
-            self.mode = Mode::Develop;
+            self.go(Mode::Develop);
             return;
         }
         let Some(target) = self.run.as_ref().and_then(|run| run.pending_develop_target) else {
-            self.mode = Mode::Develop;
+            self.go(Mode::Develop);
             return;
         };
         if matches!(key, GameKey::Char('r') | GameKey::Char('R')) {
@@ -535,7 +535,7 @@ impl App {
         // Uppercase for `handle_perks_key`'s reason — lowercase letters label
         // rows — and not `R`, which the kernel ring above already holds.
         if key == GameKey::Char('X') {
-            self.mode = Mode::RespecTalentsConfirm;
+            self.go(Mode::RespecTalentsConfirm);
             return;
         }
         // The ladder's pickable rows are the next untaken tier's choices —
@@ -584,7 +584,7 @@ impl App {
             if let Some(run) = &mut self.run {
                 run.pending_refactor_target = Some(programs[idx].entity);
             }
-            self.mode = Mode::RefactorItem;
+            self.go(Mode::RefactorItem);
         }
     }
 
@@ -596,7 +596,7 @@ impl App {
             if let Some(run) = &mut self.run {
                 run.pending_refactor_target = None;
             }
-            self.mode = Mode::Refactor;
+            self.go(Mode::Refactor);
             return;
         }
         let Some(target) = self
@@ -604,7 +604,7 @@ impl App {
             .as_ref()
             .and_then(|run| run.pending_refactor_target)
         else {
-            self.mode = Mode::Refactor;
+            self.go(Mode::Refactor);
             return;
         };
         let Some(offered) = self.game().map(|g| g.companion_upgrades()) else {
@@ -652,7 +652,7 @@ impl App {
             return;
         }
         let Some(first) = self.run.as_ref().and_then(|run| run.pending_fuse_first) else {
-            self.mode = Mode::Playing;
+            self.go(Mode::Playing);
             return;
         };
         let Some(game) = self.game_mut() else { return };
@@ -666,7 +666,7 @@ impl App {
                 run.pending_fuse_second = Some(candidates[idx].entity);
                 run.fuse_name_input.clear();
             }
-            self.mode = Mode::FuseName;
+            self.go(Mode::FuseName);
         }
     }
 
@@ -683,7 +683,7 @@ impl App {
                     run.pending_fuse_second = None;
                     run.fuse_name_input.clear();
                 }
-                self.mode = Mode::FuseSecond;
+                self.go(Mode::FuseSecond);
             }
             GameKey::Backspace => {
                 if let Some(run) = &mut self.run {
@@ -710,7 +710,7 @@ impl App {
                         .as_mut()
                         .and_then(|run| run.pending_fuse_second.take()),
                 ) else {
-                    self.mode = Mode::Playing;
+                    self.go(Mode::Playing);
                     return;
                 };
                 let name = self
@@ -725,7 +725,7 @@ impl App {
                 let Some(game) = self.game_mut() else { return };
                 let outcome = game.fuse_companions(first, second, name);
                 self.report(outcome);
-                self.mode = Mode::Playing;
+                self.go(Mode::Playing);
             }
             _ => {}
         }

@@ -21,7 +21,7 @@ fn press(app: &mut App, keys: &[GameKey]) {
 /// `i`, then Right off the rail, onto the Items page's rows.
 fn open_items_in_page(app: &mut App) {
     press(app, &[GameKey::Char('i'), GameKey::Right]);
-    assert_eq!(app.mode, Mode::Inventory);
+    assert_eq!(app.mode(), Mode::Inventory);
     assert!(!app.hub_on_rail);
 }
 
@@ -43,11 +43,11 @@ fn highlight_pack_row(app: &mut App, item: &str) {
 fn open_item_action(app: &mut App, item: &str) {
     highlight_pack_row(app, item);
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::InventoryItemAction);
+    assert_eq!(app.mode(), Mode::InventoryItemAction);
 }
 
 fn assert_on_items_in_page(app: &App) {
-    assert_eq!(app.mode, Mode::Inventory);
+    assert_eq!(app.mode(), Mode::Inventory);
     assert!(!app.hub_on_rail, "the cursor is still in the Items page");
 }
 
@@ -80,7 +80,7 @@ fn the_inventory_hub_lists_its_fixed_entries_in_rail_order() {
 fn i_opens_on_items_with_the_cursor_on_the_rail() {
     let mut app = test_app(9500);
     app.handle_key(GameKey::Char('i'));
-    assert_eq!(app.mode, Mode::Inventory);
+    assert_eq!(app.mode(), Mode::Inventory);
     assert!(app.hub_on_rail);
 }
 
@@ -90,12 +90,12 @@ fn rail_up_and_down_wrap_across_the_entries() {
     app.handle_key(GameKey::Char('i'));
     for expected in RAIL[1..].iter().chain(&RAIL[..1]) {
         app.handle_key(GameKey::Down);
-        assert_eq!(app.mode, *expected);
+        assert_eq!(app.mode(), *expected);
         assert!(app.hub_on_rail);
     }
     app.handle_key(GameKey::Up);
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::DownedPrograms,
         "Up from the first page wraps"
     );
@@ -106,13 +106,13 @@ fn brackets_turn_inventory_pages_from_the_rail_and_from_a_page() {
     let mut app = test_app(9502);
     app.handle_key(GameKey::Char('i'));
     app.handle_key(GameKey::Char(']'));
-    assert_eq!(app.mode, Mode::Companion);
+    assert_eq!(app.mode(), Mode::Companion);
     app.handle_key(GameKey::Char('['));
     app.handle_key(GameKey::Char('['));
-    assert_eq!(app.mode, Mode::DownedPrograms);
+    assert_eq!(app.mode(), Mode::DownedPrograms);
     app.handle_key(GameKey::Right);
     app.handle_key(GameKey::Char(']'));
-    assert_eq!(app.mode, Mode::Inventory);
+    assert_eq!(app.mode(), Mode::Inventory);
 }
 
 #[test]
@@ -123,10 +123,10 @@ fn right_and_enter_move_into_the_page_and_esc_steps_out_by_halves() {
         app.handle_key(into);
         assert!(!app.hub_on_rail, "{into:?} enters the page");
         app.handle_key(GameKey::Esc);
-        assert_eq!(app.mode, Mode::Inventory);
+        assert_eq!(app.mode(), Mode::Inventory);
         assert!(app.hub_on_rail, "Esc in a page goes to the rail");
         app.handle_key(GameKey::Esc);
-        assert_eq!(app.mode, Mode::Playing, "Esc on the rail leaves");
+        assert_eq!(app.mode(), Mode::Playing, "Esc on the rail leaves");
     }
 }
 
@@ -139,7 +139,7 @@ fn the_manifests_rail_entry_opens_the_manifest_and_esc_returns_to_it() {
         let mut app = test_app(9504);
         app.handle_key(GameKey::Char('i'));
         app.handle_key(GameKey::ShiftTab);
-        assert_eq!(app.mode, Mode::ManifestIntro, "the last tab of You");
+        assert_eq!(app.mode(), Mode::ManifestIntro, "the last tab of You");
         assert!(
             Hub::Inventory
                 .kind()
@@ -147,7 +147,7 @@ fn the_manifests_rail_entry_opens_the_manifest_and_esc_returns_to_it() {
                 .contains(&("Enter", "open"))
         );
         app.handle_key(into);
-        assert_eq!(app.mode, Mode::Manifest, "{into:?} opens the sheet");
+        assert_eq!(app.mode(), Mode::Manifest, "{into:?} opens the sheet");
         assert_eq!(
             app.run.as_ref().unwrap().manifest_origin,
             ManifestOrigin::Menu
@@ -155,10 +155,10 @@ fn the_manifests_rail_entry_opens_the_manifest_and_esc_returns_to_it() {
         let first = app.manifest_subjects()[0];
         assert_eq!(app.run.as_ref().unwrap().pending_manifest, Some(first));
         app.handle_key(GameKey::Esc);
-        assert_eq!(app.mode, Mode::ManifestIntro);
+        assert_eq!(app.mode(), Mode::ManifestIntro);
         assert!(app.hub_on_rail);
         app.handle_key(GameKey::Esc);
-        assert_eq!(app.mode, Mode::Playing);
+        assert_eq!(app.mode(), Mode::Playing);
     }
 }
 
@@ -167,14 +167,14 @@ fn i_reopens_on_the_last_inventory_page_and_b_keeps_its_own_slot() {
     let mut app = test_app(9504);
     app.handle_key(GameKey::Char('i'));
     press(&mut app, &[GameKey::Down, GameKey::Down, GameKey::Esc]);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 
     app.handle_key(GameKey::Char('b'));
-    assert_eq!(app.mode, Mode::BaseOverview, "b did not inherit i's page");
+    assert_eq!(app.mode(), Mode::BaseOverview, "b did not inherit i's page");
     app.handle_key(GameKey::Esc);
 
     app.handle_key(GameKey::Char('i'));
-    assert_eq!(app.mode, Mode::DownedPrograms);
+    assert_eq!(app.mode(), Mode::DownedPrograms);
     assert!(app.hub_on_rail);
 }
 
@@ -182,14 +182,14 @@ fn i_reopens_on_the_last_inventory_page_and_b_keeps_its_own_slot() {
 fn capital_d_on_the_map_opens_downed_in_the_page_and_esc_esc_reaches_the_map() {
     let mut app = test_app(9505);
     app.handle_key(GameKey::Char('D'));
-    assert_eq!(app.mode, Mode::DownedPrograms);
+    assert_eq!(app.mode(), Mode::DownedPrograms);
     assert!(!app.hub_on_rail);
 
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::DownedPrograms);
+    assert_eq!(app.mode(), Mode::DownedPrograms);
     assert!(app.hub_on_rail);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 }
 
 #[test]
@@ -197,7 +197,7 @@ fn capital_d_on_items_turns_to_downed_in_the_page_without_a_menu_origin() {
     let mut app = test_app(9506);
     open_items_in_page(&mut app);
     app.handle_key(GameKey::Char('D'));
-    assert_eq!(app.mode, Mode::DownedPrograms);
+    assert_eq!(app.mode(), Mode::DownedPrograms);
     assert!(!app.hub_on_rail);
     assert_eq!(app.menu_origin, None);
 }
@@ -222,7 +222,7 @@ fn esc_in_a_downed_drill_down_goes_back_to_the_list_not_the_rail() {
 
     app.handle_key(GameKey::Esc);
     assert_eq!(app.run.as_mut().unwrap().pending_downed_program_index, None);
-    assert_eq!(app.mode, Mode::DownedPrograms);
+    assert_eq!(app.mode(), Mode::DownedPrograms);
     assert!(!app.hub_on_rail, "the list, not the rail");
 
     app.handle_key(GameKey::Esc);
@@ -252,7 +252,7 @@ fn enter_opens_the_downed_drill_down_and_left_steps_back_to_the_list() {
 
     app.handle_key(GameKey::Left);
     assert_eq!(app.run.as_mut().unwrap().pending_downed_program_index, None);
-    assert_eq!(app.mode, Mode::DownedPrograms);
+    assert_eq!(app.mode(), Mode::DownedPrograms);
     assert!(!app.hub_on_rail, "the list, not the rail");
 }
 
@@ -266,7 +266,7 @@ fn a_page_turn_out_of_the_drill_down_drops_the_pick() {
     );
 
     press(&mut app, &[GameKey::Char(']'), GameKey::Char('[')]);
-    assert_eq!(app.mode, Mode::DownedPrograms);
+    assert_eq!(app.mode(), Mode::DownedPrograms);
     assert_eq!(
         app.run.as_mut().unwrap().pending_downed_program_index,
         None,
@@ -283,7 +283,7 @@ fn leaving_the_hub_from_a_drill_down_does_not_keep_the_pick_for_the_return() {
     );
     press(&mut app, &[GameKey::Esc, GameKey::Esc, GameKey::Char('i')]);
     app.handle_key(GameKey::Char('['));
-    assert_eq!(app.mode, Mode::DownedPrograms);
+    assert_eq!(app.mode(), Mode::DownedPrograms);
     assert_eq!(app.run.as_mut().unwrap().pending_downed_program_index, None);
 }
 
@@ -292,7 +292,7 @@ fn the_tools_page_is_entered_on_the_rail_and_swallows_actions_there() {
     let mut app = test_app(9509);
     app.handle_key(GameKey::Char('i'));
     app.handle_key(GameKey::Tab);
-    assert_eq!(app.mode, Mode::Tools);
+    assert_eq!(app.mode(), Mode::Tools);
     assert!(app.hub_on_rail);
     let status = app.status_line.clone();
     app.handle_key(GameKey::Char('F'));
@@ -306,11 +306,11 @@ fn tools_esc_goes_to_the_rail_then_the_map() {
         &mut app,
         &[GameKey::Char('i'), GameKey::Tab, GameKey::Right],
     );
-    assert_eq!(app.mode, Mode::Tools);
+    assert_eq!(app.mode(), Mode::Tools);
     app.handle_key(GameKey::Esc);
     assert!(app.hub_on_rail);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 }
 
 #[test]
@@ -325,7 +325,7 @@ fn phase_keys_is_a_read_only_page_whose_highlight_walks_ten_rows() {
             GameKey::Right,
         ],
     );
-    assert_eq!(app.mode, Mode::PhaseKeys);
+    assert_eq!(app.mode(), Mode::PhaseKeys);
     app.handle_key(GameKey::Up);
     assert_eq!(app.menu_selected, 9);
     let before = app.game().unwrap().player_status().inventory.clone();
@@ -338,7 +338,7 @@ fn phase_keys_is_a_read_only_page_whose_highlight_walks_ten_rows() {
         GameKey::Enter,
     ] {
         app.handle_key(key);
-        assert_eq!(app.mode, Mode::PhaseKeys, "{key:?} left the keys page");
+        assert_eq!(app.mode(), Mode::PhaseKeys, "{key:?} left the keys page");
     }
     assert_eq!(app.game().unwrap().player_status().inventory, before);
 }
@@ -356,7 +356,7 @@ fn esc_from_the_mod_bench_lands_on_items_in_the_page() {
     let mut app = app_at_a_mod_bench(9513, 10);
     open_item_action(&mut app, "nullsteel_plate");
     app.handle_key(GameKey::Char('m'));
-    assert_eq!(app.mode, Mode::ModCopy);
+    assert_eq!(app.mode(), Mode::ModCopy);
     app.handle_key(GameKey::Esc);
     assert_on_items_in_page(&app);
 }
@@ -366,7 +366,7 @@ fn esc_from_the_refit_bench_lands_on_items_in_the_page() {
     let mut app = app_at_a_refit_bench(9514, 4, Vec::new());
     open_item_action(&mut app, "nullsteel_plate");
     app.handle_key(GameKey::Char('r'));
-    assert_eq!(app.mode, Mode::RefitCopy);
+    assert_eq!(app.mode(), Mode::RefitCopy);
     app.handle_key(GameKey::Esc);
     assert_on_items_in_page(&app);
 }
@@ -376,7 +376,7 @@ fn esc_from_describe_opened_with_capital_i_lands_on_items_in_the_page() {
     let mut app = app_at_a_mod_bench(9515, 10);
     highlight_pack_row(&mut app, "nullsteel_plate");
     app.handle_key(GameKey::Char('I'));
-    assert_eq!(app.mode, Mode::ItemDescribe);
+    assert_eq!(app.mode(), Mode::ItemDescribe);
     app.handle_key(GameKey::Esc);
     assert_on_items_in_page(&app);
 }
@@ -386,7 +386,7 @@ fn finishing_a_sale_lands_on_items_in_the_page() {
     let mut app = app_at_a_trading_post(9516, &[(ids::CORE_FRAGMENT, 5)]);
     open_item_action(&mut app, ids::CORE_FRAGMENT);
     app.handle_key(GameKey::Char('s'));
-    assert_eq!(app.mode, Mode::TradeQuantity);
+    assert_eq!(app.mode(), Mode::TradeQuantity);
     app.handle_key(GameKey::Enter);
     assert_on_items_in_page(&app);
 }
@@ -398,7 +398,7 @@ fn esc_from_an_equip_swap_opened_on_items_lands_on_items_in_the_page() {
     // Row 1 is the armor slot, where the plate in the pack can be worn.
     app.menu_selected = 1;
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::EquipSwap);
+    assert_eq!(app.mode(), Mode::EquipSwap);
     app.handle_key(GameKey::Esc);
     assert_on_items_in_page(&app);
 }
@@ -408,11 +408,11 @@ fn an_equip_swap_opened_from_a_companion_still_returns_to_the_companion() {
     let mut app = app_with_companions_and_cargo(9518, 1, &[("overclock_core", 1)]);
     open_via_menu(&mut app, 'p', "Companions");
     app.handle_key(GameKey::Char('E'));
-    assert_eq!(app.mode, Mode::CompanionEquip);
+    assert_eq!(app.mode(), Mode::CompanionEquip);
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::EquipSwap);
+    assert_eq!(app.mode(), Mode::EquipSwap);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::CompanionEquip);
+    assert_eq!(app.mode(), Mode::CompanionEquip);
 }
 
 #[test]

@@ -48,7 +48,7 @@ impl App {
         let shown = self.show_machine_recipe(machine);
         if shown {
             self.menu_selected = 0;
-            self.mode = Mode::MachineRecipe;
+            self.go(Mode::MachineRecipe);
         }
         shown
     }
@@ -137,7 +137,7 @@ impl App {
             // The confirm's two rows are picked from the top, and a cursor
             // left on a deep recipe row would sit past them.
             self.menu_selected = 0;
-            self.mode = Mode::MachineRecipeConfirm;
+            self.go(Mode::MachineRecipeConfirm);
         }
     }
 
@@ -154,7 +154,7 @@ impl App {
         {
             screen.pending = None;
         }
-        self.mode = Mode::MachineRecipe;
+        self.go(Mode::MachineRecipe);
         self.revalidate_machine_recipe();
         self.after_tick();
     }
@@ -169,7 +169,7 @@ impl App {
             .and_then(|run| run.machine_recipe.as_ref())
             .and_then(|s| s.pending.clone());
         let Some(item) = pending else {
-            self.mode = Mode::MachineRecipe;
+            self.go(Mode::MachineRecipe);
             return;
         };
         if key == GameKey::Esc {
@@ -194,6 +194,6 @@ impl App {
                 .and_then(|item| screen.view.rows.iter().position(|r| r.item == item))
                 .unwrap_or(0);
         }
-        self.mode = Mode::MachineRecipe;
+        self.go(Mode::MachineRecipe);
     }
 }

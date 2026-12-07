@@ -43,7 +43,7 @@ impl App {
             confirm: None,
         });
         self.menu_selected = 0;
-        self.mode = Mode::SpliceRig;
+        self.go(Mode::SpliceRig);
     }
 
     fn refresh_splice_rig(&mut self) {

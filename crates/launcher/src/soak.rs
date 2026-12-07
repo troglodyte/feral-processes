@@ -167,7 +167,7 @@ pub fn walk(app: &mut App, save: &Path, keys: &[GameKey]) -> SoakReport {
     // `ESCAPE_AFTER` counts against.
     let mut stuck = 0;
     for &key in keys {
-        if app.mode == Mode::Playing {
+        if app.mode() == Mode::Playing {
             stuck = 0;
         } else {
             stuck += 1;
@@ -180,12 +180,12 @@ pub fn walk(app: &mut App, save: &Path, keys: &[GameKey]) -> SoakReport {
         app.handle_key(key);
         pressed += 1;
 
-        if app.quit || app.mode == Mode::MainMenu {
+        if app.quit || app.mode() == Mode::MainMenu {
             ticks += tick(app).saturating_sub(segment_start);
             app.quit = false;
             app.load_game(save.to_path_buf());
             reloads += 1;
-            if app.mode != Mode::Playing {
+            if app.mode() != Mode::Playing {
                 break;
             }
             segment_start = tick(app);
@@ -293,7 +293,7 @@ mod tests {
             let (mut app, scratch) = soak_app(&name);
             app.load_game(save.clone());
             assert_eq!(
-                app.mode,
+                app.mode(),
                 Mode::Playing,
                 "the {name} template did not load: {:?}",
                 app.status_line
@@ -302,7 +302,7 @@ mod tests {
             // Seeded off the index so each template walks a different stream
             // while the whole suite stays reproducible.
             let report = walk(&mut app, &save, &key_sequence(n as u64, SUITE_STEPS));
-            let ended_in = app.mode;
+            let ended_in = app.mode();
 
             let _ = std::fs::remove_file(&save);
             let _ = std::fs::remove_dir_all(&scratch);

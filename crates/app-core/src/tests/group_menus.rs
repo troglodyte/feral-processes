@@ -11,7 +11,7 @@ fn labels(rows: &[GroupMenuRow]) -> Vec<&'static str> {
 fn b_opens_the_hub() {
     let mut app = test_app(4001);
     app.handle_key(GameKey::Char('b'));
-    assert_eq!(app.mode, Mode::BaseOverview);
+    assert_eq!(app.mode(), Mode::BaseOverview);
 }
 
 /// The party pages are deliberately almost all non-surface — managing what you
@@ -22,7 +22,7 @@ fn the_party_hub_survives_going_underground() {
     let rows = labels(&party_rows(&mut app));
     assert!(rows.contains(&"Read a manifest"), "{rows:?}");
     open_via_menu(&mut app, 'p', "Perks");
-    assert_eq!(app.mode, Mode::Perks);
+    assert_eq!(app.mode(), Mode::Perks);
 }
 
 /// Fusion consumes both programs, so one companion is not enough to make the
@@ -32,7 +32,7 @@ fn fuse_needs_two_programs_to_be_offered() {
     let mut app = app_owning_a_program_and_an_extractor(4006, &[]);
     let rows = labels(&party_rows(&mut app));
     open_via_menu(&mut app, 'p', "Companions");
-    assert_eq!(app.mode, Mode::Companion, "one program is enough");
+    assert_eq!(app.mode(), Mode::Companion, "one program is enough");
     assert!(
         !rows.contains(&"Fuse two programs"),
         "one program has nothing to fuse with: {rows:?}"
@@ -63,18 +63,18 @@ fn esc_from_a_screen_opened_by_a_hub_tab_returns_to_it() {
     let mut app = test_app(4008);
     stand_in_base(&mut app);
     open_command(&mut app, "Deploy a structure");
-    assert_eq!(app.mode, Mode::Build);
+    assert_eq!(app.mode(), Mode::Build);
     pick_row(&mut app, 0);
-    assert_eq!(app.mode, Mode::BuildDirection);
+    assert_eq!(app.mode(), Mode::BuildDirection);
 
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Build, "Esc walks back up one level");
+    assert_eq!(app.mode(), Mode::Build, "Esc walks back up one level");
     assert!(app.hub_at().is_some(), "onto the Deploy tab of the hub");
     assert!(!app.hub_on_rail);
     app.handle_key(GameKey::Esc);
     assert!(app.hub_on_rail, "the next goes to the rail");
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing, "and out to the map from there");
+    assert_eq!(app.mode(), Mode::Playing, "and out to the map from there");
 }
 
 /// A screen reached straight from the map has no menu to return to, and Esc
@@ -83,9 +83,9 @@ fn esc_from_a_screen_opened_by_a_hub_tab_returns_to_it() {
 fn esc_from_a_screen_opened_from_the_map_returns_to_the_map() {
     let mut app = test_app(4009);
     app.handle_key(GameKey::Char('i'));
-    assert_eq!(app.mode, Mode::Inventory);
+    assert_eq!(app.mode(), Mode::Inventory);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 }
 
 /// Completing an action drops to the map rather than back into the menu —
@@ -97,19 +97,19 @@ fn completing_an_action_lands_on_the_map_and_forgets_the_menu() {
     stand_in_base(&mut app);
     open_command(&mut app, "Deploy a structure");
     pick_row(&mut app, 0);
-    assert_eq!(app.mode, Mode::BuildDirection);
+    assert_eq!(app.mode(), Mode::BuildDirection);
     app.handle_key(GameKey::Char('l'));
     // Founding fires the base tutorial; it is not the menu the origin
     // belongs to.
     dismiss_notifications(&mut app);
-    assert_eq!(app.mode, Mode::Playing, "placing ends on the map");
+    assert_eq!(app.mode(), Mode::Playing, "placing ends on the map");
 
     // The stale-origin trap: a completely unrelated screen, opened from the
     // map, must still Esc back to the map.
     app.handle_key(GameKey::Char('i'));
     app.handle_key(GameKey::Esc);
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::Playing,
         "the pack was opened from the map, not from a command page"
     );
@@ -122,7 +122,7 @@ fn esc_from_a_group_menu_returns_to_the_map() {
         let mut app = test_app(4011);
         app.handle_key(GameKey::Char(key));
         app.handle_key(GameKey::Esc);
-        assert_eq!(app.mode, Mode::Playing, "{key} menu should close");
+        assert_eq!(app.mode(), Mode::Playing, "{key} menu should close");
     }
 }
 
@@ -142,7 +142,7 @@ fn the_retired_map_keys_do_nothing() {
         let mut app = test_app(4012);
         app.handle_key(GameKey::Char(key));
         assert_eq!(
-            app.mode,
+            app.mode(),
             Mode::Playing,
             "{key} was retired and must not still open a screen"
         );
@@ -155,11 +155,11 @@ fn the_retired_map_keys_do_nothing() {
 fn i_opens_the_pack_and_x_inspects() {
     let mut app = test_app(4013);
     app.handle_key(GameKey::Char('i'));
-    assert_eq!(app.mode, Mode::Inventory);
+    assert_eq!(app.mode(), Mode::Inventory);
 
     let mut app = test_app(4013);
     app.handle_key(GameKey::Char('x'));
-    assert_eq!(app.mode, Mode::InspectDirection);
+    assert_eq!(app.mode(), Mode::InspectDirection);
 }
 
 /// The party-side action deliberately left flat, because it is pressed
@@ -170,7 +170,7 @@ fn the_hot_keys_stayed_on_the_map() {
     let mut app = test_app(4014);
     app.handle_key(GameKey::Char('a'));
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::FieldRoutine,
         "'a' should still be a map key"
     );
@@ -190,7 +190,7 @@ fn u_opens_the_compass_and_never_a_way_home() {
     let mut app = test_app(4015);
     let before = app.game().unwrap().current_tick();
     app.handle_key(GameKey::Char('u'));
-    assert_eq!(app.mode, Mode::Compass);
+    assert_eq!(app.mode(), Mode::Compass);
     assert_eq!(
         app.game().unwrap().current_tick(),
         before,
@@ -206,11 +206,11 @@ fn t_opens_the_trader_list_on_the_field_and_refuses_underground() {
     found_the_base(&mut app);
     stand_in_base(&mut app);
     app.handle_key(GameKey::Char('t'));
-    assert_eq!(app.mode, Mode::Trade);
+    assert_eq!(app.mode(), Mode::Trade);
 
     let mut stack = app_underground(4016);
     stack.handle_key(GameKey::Char('t'));
-    assert_eq!(stack.mode, Mode::Playing);
+    assert_eq!(stack.mode(), Mode::Playing);
     assert!(
         stack.status_line.is_some(),
         "the refusal has to say something, not fail silently"
@@ -272,7 +272,7 @@ fn esc_clamps_the_parked_row_when_the_page_shrank_under_it() {
         .expect("a program is enough to develop");
     assert!(develop > 0, "precondition: the parked row is not the first");
     pick_row(&mut app, develop);
-    assert_eq!(app.mode, Mode::Develop);
+    assert_eq!(app.mode(), Mode::Develop);
 
     // Every program leaves the party, so the page keeps only "Read a
     // manifest" (the player is still a subject).
@@ -291,7 +291,7 @@ fn esc_clamps_the_parked_row_when_the_page_shrank_under_it() {
 
     app.handle_key(GameKey::Esc);
 
-    assert_eq!(app.mode, Mode::PartyPrograms);
+    assert_eq!(app.mode(), Mode::PartyPrograms);
     assert!(
         app.menu_selected < after.max(1),
         "highlight {} is past the {after} rows the page now has",

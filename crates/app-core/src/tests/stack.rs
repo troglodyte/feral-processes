@@ -171,26 +171,26 @@ fn the_menu_keys_still_open_their_screens_underground() {
     // Stack — see `Game::require_surface`.
     let mut app = app_underground(303);
     app.handle_key(GameKey::Char('i'));
-    assert_eq!(app.mode, Mode::Inventory);
+    assert_eq!(app.mode(), Mode::Inventory);
     // And the party pages still reach their screens from down there — the
     // rows are non-surface, so none of them are filtered out.
     let mut app = app_underground(303);
     open_via_menu(&mut app, 'p', "Install a routine");
-    assert_eq!(app.mode, Mode::RoutineTarget);
+    assert_eq!(app.mode(), Mode::RoutineTarget);
 }
 
 #[test]
 fn g_opens_the_map_underground_and_any_key_closes_it() {
     let mut app = app_underground(707);
     app.handle_key(GameKey::Char('g'));
-    assert_eq!(app.mode, Mode::FrameMap);
+    assert_eq!(app.mode(), Mode::FrameMap);
     assert!(
         app.game().unwrap().frame_map().is_some(),
         "the map screen must have a map to draw"
     );
 
     app.handle_key(GameKey::Char('z'));
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
 }
 
 /// Reading your own map is not an action. The Stack advancing a turn every
@@ -223,7 +223,7 @@ fn g_opens_the_world_map_on_the_surface() {
 
     app.handle_key(GameKey::Char('g'));
 
-    assert_eq!(app.mode, Mode::WorldMap);
+    assert_eq!(app.mode(), Mode::WorldMap);
     assert_eq!(app.game().unwrap().message_log(200).len(), ticks);
 }
 
@@ -253,13 +253,13 @@ fn surfacing_hands_movement_back_to_the_zone_map() {
     // `Position` pinned to the entrance and starting no surface battle.
     for key in [GameKey::Right, GameKey::Down, GameKey::Left, GameKey::Up] {
         walk(&mut app, key);
-        if app.game().unwrap().player_status().position != before || app.mode == Mode::Battle {
+        if app.game().unwrap().player_status().position != before || app.mode() == Mode::Battle {
             return;
         }
     }
     panic!(
         "no direction reached the zone map after surfacing (mode={:?})",
-        app.mode
+        app.mode()
     );
 }
 
@@ -310,7 +310,7 @@ fn links_available_reports_only_what_the_cell_underfoot_offers() {
 fn an_encounter_underground_opens_the_battle_screen() {
     let mut app = app_underground(606);
     for i in 0..600 {
-        if app.mode == Mode::Battle {
+        if app.mode() == Mode::Battle {
             assert!(
                 app.game().unwrap().has_active_battle(),
                 "Mode::Battle without a battle behind it"
@@ -344,7 +344,7 @@ fn o_reaches_adopt_orphan_underground() {
     let mut app = app_underground(505);
     app.handle_key(GameKey::Char('o'));
 
-    assert_eq!(app.mode, Mode::Playing, "'o' must not open a screen");
+    assert_eq!(app.mode(), Mode::Playing, "'o' must not open a screen");
     assert_eq!(
         app.status_line.as_deref(),
         Some("There's nothing like that here."),
@@ -370,7 +370,7 @@ fn shift_z_listens_underground_and_costs_a_turn() {
 
     app.handle_key(GameKey::Char('Z'));
 
-    assert_eq!(app.mode, Mode::Playing, "'Z' must not open a screen");
+    assert_eq!(app.mode(), Mode::Playing, "'Z' must not open a screen");
     let game = app.game().unwrap();
     assert!(
         game.current_tick() > before,
@@ -393,7 +393,7 @@ fn shift_z_on_the_surface_does_nothing() {
 
     app.handle_key(GameKey::Char('Z'));
 
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     assert_eq!(
         app.game().unwrap().current_tick(),
         before,
@@ -407,10 +407,10 @@ fn shift_z_on_the_surface_does_nothing() {
 fn x_underground_opens_a_cell_description() {
     let mut app = app_underground(606);
     app.handle_key(GameKey::Char('x'));
-    assert_eq!(app.mode, Mode::InspectDirection);
+    assert_eq!(app.mode(), Mode::InspectDirection);
 
     app.handle_key(GameKey::Up);
-    assert_eq!(app.mode, Mode::CellDescribe);
+    assert_eq!(app.mode(), Mode::CellDescribe);
     let text = app
         .run
         .as_ref()
@@ -430,7 +430,7 @@ fn x_underground_opens_a_cell_description() {
 
     // A plain popup: any key leaves, and the text goes with it.
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     assert!(app.run.as_ref().unwrap().pending_description.is_none());
 }
 

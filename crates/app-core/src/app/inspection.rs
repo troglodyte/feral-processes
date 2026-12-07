@@ -33,7 +33,7 @@ impl App {
             };
             run.pending_description = game.describe_view_direction(dir);
             self.status_line = None;
-            self.mode = Mode::CellDescribe;
+            self.go(Mode::CellDescribe);
             return;
         }
         let dir = match key {
@@ -49,12 +49,12 @@ impl App {
                 run.pending_manifest = Some(entity);
                 run.manifest_origin = ManifestOrigin::Map;
                 self.status_line = None;
-                self.mode = Mode::Manifest;
+                self.go(Mode::Manifest);
             }
             Some(InspectTarget::Structure(entity)) => {
                 run.pending_structure_manifest = Some(entity);
                 self.status_line = None;
-                self.mode = Mode::StructureManifest;
+                self.go(Mode::StructureManifest);
             }
             // A trader gets its own line rather than a manifest: it has no
             // `Stats` for a sheet to draw and nothing may target one as a
@@ -64,7 +64,7 @@ impl App {
             Some(InspectTarget::Caravan(entity)) => {
                 run.pending_description = game.caravan_blurb(entity);
                 self.status_line = None;
-                self.mode = Mode::CellDescribe;
+                self.go(Mode::CellDescribe);
             }
             // A build site takes the caravan's shape and for the caravan's
             // reason: there is no structure standing there yet, so a
@@ -74,7 +74,7 @@ impl App {
             Some(InspectTarget::BuildSite(entity)) => {
                 run.pending_description = game.build_site_blurb(entity);
                 self.status_line = None;
-                self.mode = Mode::CellDescribe;
+                self.go(Mode::CellDescribe);
             }
             // A settlement gets the shape `Caravan` and `BuildSite` above
             // don't: it has a page of its own, `Mode::Settlement`, the same
@@ -85,7 +85,7 @@ impl App {
             Some(InspectTarget::Settlement(entity)) => {
                 run.pending_settlement = game.settlement_key(entity);
                 self.status_line = None;
-                self.mode = Mode::Settlement;
+                self.go(Mode::Settlement);
             }
             // An outpost takes `Settlement`'s own shape one fixture over —
             // its own page, `Mode::OutpostVisit`, the same one a bump opens.
@@ -94,7 +94,7 @@ impl App {
             Some(InspectTarget::Outpost(tile)) => {
                 run.pending_outpost = Some(tile);
                 self.status_line = None;
-                self.mode = Mode::OutpostVisit;
+                self.go(Mode::OutpostVisit);
             }
             // Nothing standing there — but on the field the ray may still
             // have run into a wall, and a wall is now something with a name.
@@ -112,11 +112,11 @@ impl App {
                             run.pending_description = Some(text);
                         }
                         self.status_line = None;
-                        self.mode = Mode::CellDescribe;
+                        self.go(Mode::CellDescribe);
                     }
                     None => {
                         self.refuse("Nothing in that direction.");
-                        self.mode = Mode::Playing;
+                        self.go(Mode::Playing);
                     }
                 }
             }
@@ -146,7 +146,7 @@ impl App {
             // A standing bay puts this page on the base report's rail, so
             // the cursor starts in the page, not on a rail it never saw.
             self.hub_on_rail = false;
-            self.mode = Mode::Breed;
+            self.go(Mode::Breed);
             return;
         }
         // The hub's Info page is left by the hub's own keys, not by any key.
@@ -182,7 +182,7 @@ impl App {
             'W' => {
                 let outcome = game.work_structure(entity);
                 self.report(outcome);
-                self.mode = Mode::Playing;
+                self.go(Mode::Playing);
             }
             'U' => self.upgrade_found(found),
             _ => self.demolish_found(found),
@@ -226,7 +226,7 @@ impl App {
                     run.pending_settlement = None;
                 }
                 self.status_line = None;
-                self.mode = Mode::Playing;
+                self.go(Mode::Playing);
             }
             // The reach check is asked *here* rather than left to the
             // screen, because `x` opens this page from anywhere inside
@@ -254,7 +254,7 @@ impl App {
                 if let Some(run) = &mut self.run {
                     run.settlement_amounts.clear();
                 }
-                self.mode = Mode::SettlementMarket;
+                self.go(Mode::SettlementMarket);
             }
             // `[J]` for jobs, and the same reach check for the same reason:
             // `Game::settlement_board` answers `None` from across the map,
@@ -269,7 +269,7 @@ impl App {
                     return;
                 }
                 self.menu_selected = 0;
-                self.mode = Mode::SettlementBoard;
+                self.go(Mode::SettlementBoard);
             }
             // `[G]` for a gift, and **no reach check of its own**, unlike
             // `[M]` and `[J]` above. Those two open a *screen* whose view
@@ -303,7 +303,7 @@ impl App {
                     if let Some(run) = &mut self.run {
                         run.pending_settlement = None;
                     }
-                    self.mode = Mode::Playing;
+                    self.go(Mode::Playing);
                     // **`after_world_action` itself, not a copy of it** —
                     // `finish_compile`'s rule, and travel is the same kind
                     // of path: its ticks are ordinary game ticks and can
@@ -339,7 +339,7 @@ impl App {
             run.manifest_origin = ManifestOrigin::Menu;
         }
         self.status_line = None;
-        self.mode = Mode::Manifest;
+        self.go(Mode::Manifest);
     }
 
     /// Unlike the popup this replaced, the manifest doesn't close on any key
@@ -354,7 +354,7 @@ impl App {
         // sheet and the dossier cannot be about two different bodies.
         if key == GameKey::Char('D') {
             self.status_line = None;
-            self.mode = Mode::Dossier;
+            self.go(Mode::Dossier);
             return;
         }
         if key == GameKey::Char('R') {
@@ -557,7 +557,7 @@ impl App {
             run.memories_return_row = self.menu_selected;
         }
         self.status_line = None;
-        self.mode = Mode::CompanionMemories;
+        self.go(Mode::CompanionMemories);
     }
 
     /// The dossier is a page, not a menu: Esc and the rail keys are bound, and
@@ -567,7 +567,7 @@ impl App {
     pub(crate) fn handle_dossier_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
             self.status_line = None;
-            self.mode = Mode::Manifest;
+            self.go(Mode::Manifest);
             return;
         }
         self.manifest_nav_key(key);
@@ -604,7 +604,7 @@ impl App {
             run.manifest_tab = ManifestTab::Stats;
         }
         self.status_line = None;
-        self.mode = Mode::Playing;
+        self.go(Mode::Playing);
     }
 
     /// Where the map's camera is centred, or `None` when it is on the party.
@@ -648,7 +648,7 @@ impl App {
                 if let Some(run) = &mut self.run {
                     run.pending_manifest = None;
                 }
-                self.mode = Mode::Playing;
+                self.go(Mode::Playing);
             }
             ManifestOrigin::Menu => {
                 if let Some(run) = &mut self.run {
@@ -662,7 +662,7 @@ impl App {
                 {
                     self.menu_selected = row;
                 }
-                self.mode = self.roster_mode();
+                self.go(self.roster_mode());
             }
         }
     }

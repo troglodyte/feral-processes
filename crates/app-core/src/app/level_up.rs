@@ -35,7 +35,7 @@ impl App {
             }
             GameKey::Enter => {
                 self.open_stat_allocation(StatOwner::Player, AllocationOrigin::LevelUp);
-                if self.mode == Mode::AllocateStats {
+                if self.mode() == Mode::AllocateStats {
                     self.keep_level_up();
                 }
             }
@@ -65,10 +65,10 @@ impl App {
             .unwrap_or_default();
         match origin {
             LevelUpOrigin::Map => {
-                self.mode = Mode::Playing;
+                self.go(Mode::Playing);
                 self.show_next_notification();
             }
-            LevelUpOrigin::Manifest => self.mode = Mode::Manifest,
+            LevelUpOrigin::Manifest => self.go(Mode::Manifest),
         }
     }
 
@@ -86,7 +86,7 @@ impl App {
             self.menu_origin = Some(Mode::Manifest);
         }
         self.hub_on_rail = false;
-        self.mode = Mode::Perks;
+        self.go(Mode::Perks);
     }
 
     /// Whether `L` on your own Manifest would reopen the page: one was
@@ -124,6 +124,6 @@ impl App {
             run.level_up_origin = LevelUpOrigin::Manifest;
         }
         self.status_line = None;
-        self.mode = Mode::LevelUp;
+        self.go(Mode::LevelUp);
     }
 }

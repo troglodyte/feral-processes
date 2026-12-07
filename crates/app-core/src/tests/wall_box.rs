@@ -52,7 +52,7 @@ fn picking_the_wall_opens_the_box_cursor_on_the_party() {
 
     pick_structure(&mut app, "wall");
 
-    assert_eq!(app.mode, Mode::WallBox);
+    assert_eq!(app.mode(), Mode::WallBox);
     assert_eq!(app.run.as_mut().unwrap().excavate_cursor, Some((3, 1)));
     assert_eq!(app.run.as_mut().unwrap().excavate_anchor, None);
 }
@@ -70,9 +70,9 @@ fn two_spaces_file_a_row_of_walls_and_spend_no_tick() {
 
     // Three cells, less the party's own.
     assert_eq!(filed_walls(&app), 2);
-    assert_eq!(app.mode, Mode::WallBox, "the mode stays open");
+    assert_eq!(app.mode(), Mode::WallBox, "the mode stays open");
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Build);
+    assert_eq!(app.mode(), Mode::Build);
     assert_eq!(app.game().unwrap().current_tick(), before);
 }
 
@@ -84,9 +84,9 @@ fn esc_from_the_wall_box_returns_to_the_deploy_tab() {
     pick_structure(&mut app, "wall");
     app.handle_key(GameKey::Char(' '));
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::WallBox, "the first Esc lifts the anchor");
+    assert_eq!(app.mode(), Mode::WallBox, "the first Esc lifts the anchor");
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Build);
+    assert_eq!(app.mode(), Mode::Build);
     assert_eq!(app.hub_at().map(|(hub, ..)| hub), Some(Hub::Base));
 }
 
@@ -96,5 +96,5 @@ fn a_door_still_asks_for_a_direction() {
 
     pick_structure(&mut app, "door");
 
-    assert_eq!(app.mode, Mode::BuildDirection);
+    assert_eq!(app.mode(), Mode::BuildDirection);
 }

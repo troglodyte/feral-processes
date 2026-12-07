@@ -136,10 +136,10 @@ fn w_out_in_the_field_with_no_site_known_opens_the_overview() {
     app.enter_hub_at(Hub::Base, HubPageKey::Named("Staff"), Mode::StaffCoverage);
     app.hub_on_rail = true;
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     let before = tick(&app);
     app.handle_key(GameKey::Char('w'));
-    assert_eq!(app.mode, Mode::BaseOverview);
+    assert_eq!(app.mode(), Mode::BaseOverview);
     assert_eq!(app.hub_page(), Some(&HubPageKey::Named("Overview")));
     assert_eq!(app.status_line, None);
     assert_eq!(tick(&app), before);
@@ -153,7 +153,7 @@ fn w_away_from_every_site_opens_on_the_first_town() {
     app.handle_key(GameKey::Char('w'));
     assert_eq!(app.hub_page(), Some(&site(TOWN_B)), "Alder leads TOWNS");
     assert!(app.hub_on_rail);
-    assert_eq!(app.mode, Mode::SiteStatus);
+    assert_eq!(app.mode(), Mode::SiteStatus);
 }
 
 #[test]
@@ -184,7 +184,7 @@ fn w_beside_an_outpost_opens_on_its_own_tabs() {
         app.hub_page(),
         Some(&HubPageKey::Site(RouteDestinationId::Outpost((0, -2))))
     );
-    assert_eq!(app.mode, Mode::OutpostStatus);
+    assert_eq!(app.mode(), Mode::OutpostStatus);
 }
 
 #[test]
@@ -217,16 +217,16 @@ fn every_site_page_walks_its_tabs_with_tab() {
     app.handle_key(GameKey::Char('w'));
     app.handle_key(GameKey::Right);
     assert!(!app.hub_on_rail);
-    let mut seen = vec![app.mode];
+    let mut seen = vec![app.mode()];
     for _ in 1..TOWN_TABS.len() {
         app.handle_key(GameKey::Tab);
-        seen.push(app.mode);
+        seen.push(app.mode());
     }
     assert_eq!(seen, TOWN_TABS.iter().map(|t| t.mode).collect::<Vec<_>>());
-    assert_eq!(app.mode, Mode::SiteLog);
+    assert_eq!(app.mode(), Mode::SiteLog);
     app.handle_key(GameKey::Left);
     assert!(app.hub_on_rail);
-    assert_eq!(app.mode, Mode::SiteLog);
+    assert_eq!(app.mode(), Mode::SiteLog);
 }
 
 #[test]
@@ -235,9 +235,9 @@ fn turning_pages_keeps_the_site_when_tabs_share_a_mode() {
     app.handle_key(GameKey::Char('w'));
     app.handle_key(GameKey::Right);
     app.handle_key(GameKey::Tab);
-    assert_eq!(app.mode, Mode::SiteGoods);
+    assert_eq!(app.mode(), Mode::SiteGoods);
     app.handle_key(GameKey::Char(']'));
-    assert_eq!(app.mode, Mode::SiteStatus);
+    assert_eq!(app.mode(), Mode::SiteStatus);
     assert_eq!(
         app.hub_page(),
         Some(&HubPageKey::Site(RouteDestinationId::Settlement(TOWN_A)))
@@ -266,7 +266,7 @@ fn no_sites_page_advances_the_game() {
             GameKey::PageDown,
         ] {
             app.handle_key(key);
-            assert_eq!(tick(&app), before, "{key:?} on {:?}", app.mode);
+            assert_eq!(tick(&app), before, "{key:?} on {:?}", app.mode());
         }
     }
 }
@@ -279,14 +279,14 @@ fn caravans_has_its_own_three_tabs_and_sorties_follows() {
         app.handle_key(GameKey::Down);
     }
     assert_eq!(app.hub_page(), Some(&HubPageKey::Named("Caravans")));
-    assert_eq!(app.mode, Mode::CaravanSchedule);
+    assert_eq!(app.mode(), Mode::CaravanSchedule);
     app.handle_key(GameKey::Tab);
-    assert_eq!(app.mode, Mode::RoutesInFlight);
+    assert_eq!(app.mode(), Mode::RoutesInFlight);
     app.handle_key(GameKey::Tab);
-    assert_eq!(app.mode, Mode::Caravan);
+    assert_eq!(app.mode(), Mode::Caravan);
     app.handle_key(GameKey::Down);
     assert_eq!(app.hub_page(), Some(&HubPageKey::Named("Sorties")));
-    assert_eq!(app.mode, Mode::Dispatch);
+    assert_eq!(app.mode(), Mode::Dispatch);
 }
 
 #[test]
@@ -301,7 +301,7 @@ fn a_site_that_left_the_rail_reopens_on_the_first_page() {
         Some(HubPageKey::Site(RouteDestinationId::Outpost(_)))
     ));
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing);
+    assert_eq!(app.mode(), Mode::Playing);
     set_sites(&mut app, &[(TOWN_B, "Alder", FAR_TILE)], &[]);
     app.handle_key(GameKey::Char('b'));
     assert_eq!(
@@ -323,7 +323,7 @@ fn a_held_site_that_vanishes_falls_back_to_the_first_page() {
         assert_eq!(app.hub_at(), None);
         assert_eq!(app.held_site(), None);
         app.handle_key(key);
-        assert_eq!(app.mode, Mode::BaseOverview, "{key:?}");
+        assert_eq!(app.mode(), Mode::BaseOverview, "{key:?}");
         assert_eq!(app.hub_page(), Some(&HubPageKey::Named("Overview")));
     }
 }
@@ -407,9 +407,9 @@ fn esc_from_the_market_returns_to_the_goods_tab_of_that_town() {
     let mut app = app_beside_birch(7120);
     open_beside(&mut app, Mode::SiteGoods);
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::SettlementMarket, "{:?}", app.status_line);
+    assert_eq!(app.mode(), Mode::SettlementMarket, "{:?}", app.status_line);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::SiteGoods);
+    assert_eq!(app.mode(), Mode::SiteGoods);
     assert_eq!(app.hub_page(), Some(&site(TOWN_B)));
     assert!(!app.hub_on_rail);
 }
@@ -428,11 +428,11 @@ fn opening_the_market_from_the_hub_remembers_the_shelf() {
 fn esc_from_the_market_opened_on_the_visit_page_still_returns_there() {
     let mut app = app_beside_birch(7122);
     app.run.as_mut().unwrap().pending_settlement = Some(TOWN_B);
-    app.mode = Mode::Settlement;
+    app.set_mode_for_test(Mode::Settlement);
     app.handle_key(GameKey::Char('M'));
-    assert_eq!(app.mode, Mode::SettlementMarket);
+    assert_eq!(app.mode(), Mode::SettlementMarket);
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Settlement);
+    assert_eq!(app.mode(), Mode::Settlement);
 }
 
 #[test]
@@ -440,10 +440,10 @@ fn the_board_returns_to_the_jobs_tab() {
     let mut app = app_beside_birch(7123);
     open_beside(&mut app, Mode::SiteJobs);
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::SettlementBoard);
+    assert_eq!(app.mode(), Mode::SettlementBoard);
     app.handle_key(GameKey::Esc);
     assert_eq!(
-        (app.mode, app.hub_page()),
+        (app.mode(), app.hub_page()),
         (Mode::SiteJobs, Some(&site(TOWN_B)))
     );
 }
@@ -455,10 +455,10 @@ fn route_cargo_returns_to_its_routes_tab() {
     app.enter_hub_at(Hub::Base, site(TOWN_A), Mode::SiteRoutes);
     app.hub_on_rail = false;
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::RouteCargo, "{:?}", app.status_line);
+    assert_eq!(app.mode(), Mode::RouteCargo, "{:?}", app.status_line);
     app.handle_key(GameKey::Esc);
     assert_eq!(
-        (app.mode, app.hub_page()),
+        (app.mode(), app.hub_page()),
         (Mode::SiteRoutes, Some(&site(TOWN_A)))
     );
     assert!(!app.hub_on_rail);
@@ -476,16 +476,19 @@ fn the_post_picker_and_the_take_return_to_their_tabs() {
     let post = HubPageKey::Site(RouteDestinationId::Outpost(tile));
     open_beside(&mut app, Mode::OutpostCrew);
     app.handle_key(GameKey::Char('P'));
-    assert_eq!(app.mode, Mode::OutpostPost, "{:?}", app.status_line);
+    assert_eq!(app.mode(), Mode::OutpostPost, "{:?}", app.status_line);
     app.handle_key(GameKey::Esc);
-    assert_eq!((app.mode, app.hub_page()), (Mode::OutpostCrew, Some(&post)));
+    assert_eq!(
+        (app.mode(), app.hub_page()),
+        (Mode::OutpostCrew, Some(&post))
+    );
 
     app.enter_hub_at(Hub::Base, post, Mode::OutpostStock);
     app.handle_key(GameKey::Char('C'));
-    assert_eq!(app.mode, Mode::Transfer, "{:?}", app.status_line);
+    assert_eq!(app.mode(), Mode::Transfer, "{:?}", app.status_line);
     app.handle_key(GameKey::Esc);
     assert_eq!(
-        (app.mode, app.hub_page()),
+        (app.mode(), app.hub_page()),
         (Mode::OutpostStock, Some(&post))
     );
 }
@@ -498,7 +501,7 @@ fn an_at_site_action_is_refused_on_another_sites_entry() {
     app.hub_on_rail = false;
     let before = tick(&app);
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::SiteGoods);
+    assert_eq!(app.mode(), Mode::SiteGoods);
     assert_eq!(
         app.status_line.as_deref(),
         Some(crate::app::sites_hub::WALK_TO_TRADE)
@@ -518,7 +521,7 @@ fn base_actions_work_beside_a_site_next_to_the_floor() {
     app.enter_hub_at(Hub::Base, site(TOWN_A), Mode::SiteRoutes);
     app.hub_on_rail = false;
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::RouteCargo);
+    assert_eq!(app.mode(), Mode::RouteCargo);
 }
 
 #[test]
@@ -596,7 +599,7 @@ fn every_refusal_lands_on_the_status_line_and_spends_nothing() {
         let before = tick(&app);
         app.handle_key(key);
         assert!(app.status_line.is_some(), "{tab:?} {key:?} said nothing");
-        assert_eq!(app.mode, tab, "{tab:?} {key:?} left the tab");
+        assert_eq!(app.mode(), tab, "{tab:?} {key:?} left the tab");
         assert_eq!(tick(&app), before, "{tab:?} {key:?} spent a tick");
     }
 }
@@ -605,11 +608,11 @@ fn every_refusal_lands_on_the_status_line_and_spends_nothing() {
 fn a_new_route_off_base_is_refused() {
     let mut app = test_app(7132);
     set_sites(&mut app, &[(TOWN_A, "Alder", FAR_TILE)], &[]);
-    app.mode = Mode::SiteRoutes;
+    app.set_mode_for_test(Mode::SiteRoutes);
     app.enter_hub_at(Hub::Base, site(TOWN_A), Mode::SiteRoutes);
     app.hub_on_rail = false;
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::SiteRoutes);
+    assert_eq!(app.mode(), Mode::SiteRoutes);
     assert!(app.status_line.is_some());
 }
 
@@ -630,7 +633,7 @@ fn right_builds_a_manifest_and_enter_dispatches_the_route() {
     let item = ItemId::from("cache_grain");
     open_routes_tab(&mut app, site(TOWN_A), Mode::SiteRoutes);
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::RouteCargo);
+    assert_eq!(app.mode(), Mode::RouteCargo);
 
     let basket = app.route_cargo_basket().expect("the site is pending");
     let row = basket
@@ -646,7 +649,7 @@ fn right_builds_a_manifest_and_enter_dispatches_the_route() {
     assert!(basket.quote > 0, "two units must quote for something");
 
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::SiteRoutes, "back on the tab it came from");
+    assert_eq!(app.mode(), Mode::SiteRoutes, "back on the tab it came from");
     assert!(
         app.run
             .as_mut()
@@ -675,7 +678,7 @@ fn t_toggles_standing_and_an_empty_basket_is_refused() {
     app.handle_key(GameKey::Char('T'));
     assert!(app.run.as_mut().unwrap().route_standing);
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::RouteCargo);
+    assert_eq!(app.mode(), Mode::RouteCargo);
     assert!(app.status_line.is_some());
 }
 
@@ -688,7 +691,7 @@ fn an_outpost_route_has_no_manifest_and_dispatches_from_its_stock_tab() {
     open_routes_tab(&mut app, post, Mode::OutpostStock);
     assert_eq!(app.outpost_stock_split(), (0, 0));
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::RouteCargo);
+    assert_eq!(app.mode(), Mode::RouteCargo);
     let basket = app.route_cargo_basket().expect("the site is pending");
     assert!(basket.stock.is_empty(), "an outpost leg carries no cargo");
     assert_eq!(
@@ -697,7 +700,7 @@ fn an_outpost_route_has_no_manifest_and_dispatches_from_its_stock_tab() {
     );
     app.handle_key(GameKey::Enter);
     assert_eq!(
-        (app.mode, app.hub_page()),
+        (app.mode(), app.hub_page()),
         (Mode::OutpostStock, Some(&post))
     );
     assert_eq!(app.outpost_stock_split(), (0, 1));
@@ -731,7 +734,7 @@ fn arriving_within_reach_opens_the_town_page() {
     app.handle_key(GameKey::Char('T'));
     assert_eq!(app.status_line, None, "the trip was refused");
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::Settlement,
         "arriving in reach opens the page"
     );
@@ -747,7 +750,7 @@ fn travel_below_allied_refuses_and_stays_on_the_tab() {
     let before = app.game().unwrap().player_status().position;
     app.handle_key(GameKey::Char('T'));
     assert_eq!(app.game().unwrap().player_status().position, before);
-    assert_eq!(app.mode, Mode::SiteStatus);
+    assert_eq!(app.mode(), Mode::SiteStatus);
     assert!(app.status_line.is_some());
 }
 
@@ -786,7 +789,7 @@ fn an_unvisited_allied_town_takes_a_route_from_the_base() {
     let (mut app, key) = app_at_base_with_an_unvisited_ally(7151);
     open_routes_tab(&mut app, site(key), Mode::SiteRoutes);
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::RouteCargo, "{:?}", app.status_line);
+    assert_eq!(app.mode(), Mode::RouteCargo, "{:?}", app.status_line);
     let basket = app.route_cargo_basket().expect("the site is pending");
     let row = basket
         .stock
@@ -796,7 +799,7 @@ fn an_unvisited_allied_town_takes_a_route_from_the_base() {
     app.menu_selected = row;
     app.handle_key(GameKey::Right);
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::SiteRoutes, "{:?}", app.status_line);
+    assert_eq!(app.mode(), Mode::SiteRoutes, "{:?}", app.status_line);
     assert!(
         app.game()
             .unwrap()
@@ -828,7 +831,7 @@ fn an_unvisited_town_refuses_its_beside_only_actions_from_the_base() {
     let (mut app, key) = app_at_base_with_an_unvisited_ally(7153);
     open_routes_tab(&mut app, site(key), Mode::SiteGoods);
     app.handle_key(GameKey::Enter);
-    assert_eq!(app.mode, Mode::SiteGoods);
+    assert_eq!(app.mode(), Mode::SiteGoods);
     assert_eq!(
         app.status_line.as_deref(),
         Some(crate::app::sites_hub::WALK_TO_TRADE)
@@ -856,7 +859,7 @@ fn n_opens_the_field_holding_the_current_name() {
 
     app.handle_key(GameKey::Char('N'));
 
-    assert_eq!(app.mode, Mode::OutpostName);
+    assert_eq!(app.mode(), Mode::OutpostName);
     assert_eq!(app.run.as_mut().unwrap().outpost_name.as_str(), "Quarry");
     app.handle_key(GameKey::Backspace);
     assert_eq!(
@@ -884,7 +887,7 @@ fn renaming_from_sites_returns_to_that_outposts_status_tab() {
     app.handle_key(GameKey::Enter);
 
     assert_eq!(
-        (app.mode, app.hub_page()),
+        (app.mode(), app.hub_page()),
         (Mode::OutpostStatus, Some(&page))
     );
     let game = app.game().unwrap();
@@ -908,7 +911,7 @@ fn esc_in_the_sites_name_field_keeps_the_name_and_returns() {
     app.handle_key(GameKey::Esc);
 
     assert_eq!(
-        (app.mode, app.hub_page()),
+        (app.mode(), app.hub_page()),
         (Mode::OutpostStatus, Some(&page))
     );
     assert_eq!(app.game().unwrap().outpost_destination_name(tile), name);
@@ -947,7 +950,7 @@ fn refused_off_site(seed: u32, page: HubPageKey, tab: Mode, key: GameKey) -> Str
         .clone();
     let before = tick(&app);
     app.handle_key(key);
-    assert_eq!(app.mode, tab, "{tab:?} {key:?} left the tab");
+    assert_eq!(app.mode(), tab, "{tab:?} {key:?} left the tab");
     assert_eq!(tick(&app), before, "{tab:?} {key:?} spent a tick");
     let line = app.status_line.clone().expect("the door says why");
     assert!(
@@ -1081,7 +1084,7 @@ fn an_outpost_inside_a_towns_reach_still_answers_its_doors() {
             "{tab:?} {key:?} refused on reach at the outpost: {line}"
         );
         if let Some(opens) = opens {
-            assert_eq!(app.mode, opens, "{tab:?} {key:?}: {line}");
+            assert_eq!(app.mode(), opens, "{tab:?} {key:?}: {line}");
             app.handle_key(GameKey::Esc);
         }
     }

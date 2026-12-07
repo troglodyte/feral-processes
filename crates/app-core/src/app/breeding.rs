@@ -51,7 +51,7 @@ impl App {
             if let Some(run) = &mut self.run {
                 run.pending_breed_first = Some(parent);
             }
-            self.mode = Mode::BreedSecond;
+            self.go(Mode::BreedSecond);
         }
     }
 
@@ -66,14 +66,14 @@ impl App {
                 run.pending_breed_first = None;
             }
             self.status_line = None;
-            self.mode = Mode::Breed;
+            self.go(Mode::Breed);
             return;
         }
         if let Some(parent) = self.pick_parent(key, Some(first)) {
             if let Some(run) = &mut self.run {
                 run.pending_breed_second = Some(parent);
             }
-            self.mode = Mode::BreedConfirm;
+            self.go(Mode::BreedConfirm);
         }
     }
 
@@ -93,7 +93,7 @@ impl App {
                     run.pending_breed_second = None;
                 }
                 self.status_line = None;
-                self.mode = Mode::BreedSecond;
+                self.go(Mode::BreedSecond);
             }
             GameKey::Enter => {
                 let Some(game) = self.game_mut() else { return };

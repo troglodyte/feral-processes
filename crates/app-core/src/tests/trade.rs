@@ -8,9 +8,9 @@ use crate::*;
 /// Opens the trade screen on the fixture's Black Market: `t`'s picker, then
 /// its only nearby trader.
 fn open_the_trading_post(app: &mut App) {
-    app.mode = Mode::Trade;
+    app.set_mode_for_test(Mode::Trade);
     pick_row(app, 0);
-    assert_eq!(app.mode, Mode::TradeAction);
+    assert_eq!(app.mode(), Mode::TradeAction);
 }
 
 fn held(app: &App, item: &str) -> u32 {
@@ -58,18 +58,18 @@ fn selling_from_the_inventory_lands_back_in_the_inventory() {
     let mut app = app_at_a_trading_post(923, &[(ids::CORE_FRAGMENT, 5)]);
     app.run.as_mut().unwrap().pending_inventory_item =
         Some(gear(&ItemId::from(ids::CORE_FRAGMENT), 0));
-    app.mode = Mode::InventoryItemAction;
+    app.set_mode_for_test(Mode::InventoryItemAction);
 
     app.handle_key(GameKey::Char('s'));
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::TradeQuantity,
         "one trader in range, so the picker should be skipped"
     );
     app.handle_key(GameKey::Enter);
 
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::Inventory,
         "a sale begun in the inventory returns to the inventory"
     );
@@ -85,10 +85,10 @@ fn selling_an_item_lands_back_on_the_traders_list() {
     open_the_trading_post(&mut app);
 
     pick_row(&mut app, 0);
-    assert_eq!(app.mode, Mode::TradeQuantity);
+    assert_eq!(app.mode(), Mode::TradeQuantity);
     app.handle_key(GameKey::Enter);
 
-    assert_eq!(app.mode, Mode::TradeAction, "the visit continues");
+    assert_eq!(app.mode(), Mode::TradeAction, "the visit continues");
     assert!(
         app.run.as_mut().unwrap().pending_trade_structure.is_some(),
         "staying on the list means staying with the trader that drew it"
@@ -123,7 +123,7 @@ fn the_sell_list_hides_credits_and_offers_the_salvage() {
 
     pick_row(&mut app, 0);
 
-    assert_eq!(app.mode, Mode::TradeQuantity);
+    assert_eq!(app.mode(), Mode::TradeQuantity);
     assert!(
         matches!(&app.run.as_mut().unwrap().pending_trade_choice, Some(TradeChoice::Sell(copy))
             if copy.item.as_str() == ids::CORE_FRAGMENT),
@@ -142,10 +142,10 @@ fn selling_a_program_lands_back_on_the_traders_list() {
     assert_eq!(programs.len(), 1, "the fixture owns exactly one program");
 
     app.run.as_mut().unwrap().pending_trade_program = Some(programs[0].clone());
-    app.mode = Mode::TradeProgramConfirm;
+    app.set_mode_for_test(Mode::TradeProgramConfirm);
     app.handle_key(GameKey::Char('y'));
 
-    assert_eq!(app.mode, Mode::TradeAction);
+    assert_eq!(app.mode(), Mode::TradeAction);
     assert!(app.run.as_mut().unwrap().pending_trade_structure.is_some());
     assert!(held(&app, ids::CREDITS) > 4, "the program sold");
 }
@@ -160,7 +160,7 @@ fn selling_a_program_lands_back_on_the_traders_list() {
 #[test]
 fn escaping_the_program_sale_confirmation_sells_nothing() {
     let mut app = test_app(910);
-    app.mode = Mode::TradeProgramConfirm;
+    app.set_mode_for_test(Mode::TradeProgramConfirm);
     app.run.as_mut().unwrap().pending_trade_program = Some(ProgramSaleOption {
         entity: Entity::from_raw_u32(1).unwrap(),
         name: "Sparkgrub".to_string(),
@@ -175,7 +175,7 @@ fn escaping_the_program_sale_confirmation_sells_nothing() {
 
     app.handle_key(GameKey::Esc);
 
-    assert_eq!(app.mode, Mode::TradeAction);
+    assert_eq!(app.mode(), Mode::TradeAction);
     assert!(
         app.run.as_mut().unwrap().pending_trade_program.is_none(),
         "backing out has to drop the pending sale, not leave it armed"
@@ -187,7 +187,7 @@ fn escaping_the_program_sale_confirmation_sells_nothing() {
 #[test]
 fn declining_the_program_sale_confirmation_sells_nothing() {
     let mut app = test_app(911);
-    app.mode = Mode::TradeProgramConfirm;
+    app.set_mode_for_test(Mode::TradeProgramConfirm);
     app.run.as_mut().unwrap().pending_trade_program = Some(ProgramSaleOption {
         entity: Entity::from_raw_u32(1).unwrap(),
         name: "Sparkgrub".to_string(),
@@ -202,7 +202,7 @@ fn declining_the_program_sale_confirmation_sells_nothing() {
 
     app.handle_key(GameKey::Char('n'));
 
-    assert_eq!(app.mode, Mode::TradeAction);
+    assert_eq!(app.mode(), Mode::TradeAction);
     assert!(app.run.as_mut().unwrap().pending_trade_program.is_none());
 }
 
@@ -260,7 +260,7 @@ fn capital_s_sells_one_unit_from_the_highlighted_row() {
     app.handle_key(GameKey::Char('S'));
 
     assert_eq!(held(&app, ids::CORE_FRAGMENT), 4, "exactly one unit moves");
-    assert_eq!(app.mode, Mode::TradeAction, "the visit continues");
+    assert_eq!(app.mode(), Mode::TradeAction, "the visit continues");
 
     app.handle_key(GameKey::Char('S'));
     assert_eq!(held(&app, ids::CORE_FRAGMENT), 3, "presses accumulate");
@@ -293,7 +293,7 @@ fn capital_b_buys_one_unit_from_the_highlighted_row() {
 
     assert_eq!(held(&app, ids::POWER_CELL), 2, "exactly one unit moves");
     assert!(held(&app, ids::CREDITS) < 500, "and was paid for");
-    assert_eq!(app.mode, Mode::TradeAction, "the visit continues");
+    assert_eq!(app.mode(), Mode::TradeAction, "the visit continues");
 
     app.handle_key(GameKey::Char('B'));
     assert_eq!(held(&app, ids::POWER_CELL), 3, "presses accumulate");
@@ -310,7 +310,7 @@ fn the_wrong_direction_key_transacts_nothing_and_says_why() {
     app.handle_key(GameKey::Char('B'));
 
     assert_eq!(held(&app, ids::CORE_FRAGMENT), 5, "nothing moved");
-    assert_eq!(app.mode, Mode::TradeAction);
+    assert_eq!(app.mode(), Mode::TradeAction);
     assert!(
         app.status_line.is_some(),
         "a key that did nothing must say why"
@@ -335,7 +335,7 @@ fn capital_s_on_a_program_row_still_asks_for_confirmation() {
     app.handle_key(GameKey::Char('S'));
 
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::TradeProgramConfirm,
         "a program sale must be confirmed, however it was reached"
     );
@@ -362,7 +362,7 @@ fn capital_s_in_the_inventory_sells_one_to_the_only_trader_in_range() {
     app.handle_key(GameKey::Char('S'));
 
     assert_eq!(held(&app, ids::CORE_FRAGMENT), 4);
-    assert_eq!(app.mode, Mode::Inventory, "you stay in your pack");
+    assert_eq!(app.mode(), Mode::Inventory, "you stay in your pack");
 }
 
 /// With nowhere to sell, `[S]ell` is not offered on the action page either
@@ -375,7 +375,7 @@ fn capital_s_in_the_inventory_needs_a_trader_in_range() {
 
     app.handle_key(GameKey::Char('S'));
 
-    assert_eq!(app.mode, Mode::Inventory);
+    assert_eq!(app.mode(), Mode::Inventory);
     assert!(
         app.status_line.is_some(),
         "a key that did nothing must say why"
@@ -402,7 +402,7 @@ fn capital_s_on_the_currency_is_refused_by_the_engine() {
     app.handle_key(GameKey::Char('S'));
 
     assert_eq!(held(&app, ids::CREDITS), 4, "the money is not merchandise");
-    assert_eq!(app.mode, Mode::Inventory);
+    assert_eq!(app.mode(), Mode::Inventory);
     assert!(
         app.status_line
             .as_ref()
@@ -422,7 +422,7 @@ fn capital_s_with_two_traders_in_range_asks_which_one() {
 
     app.handle_key(GameKey::Char('S'));
 
-    assert_eq!(app.mode, Mode::Trade, "the trader picker opens");
+    assert_eq!(app.mode(), Mode::Trade, "the trader picker opens");
     assert!(
         matches!(&app.run.as_mut().unwrap().pending_trade_choice, Some(TradeChoice::Sell(copy))
             if copy.item.as_str() == ids::CORE_FRAGMENT),
@@ -452,7 +452,7 @@ fn the_sell_list_hides_a_banked_item() {
 
     pick_row(&mut app, 0);
 
-    assert_eq!(app.mode, Mode::TradeQuantity);
+    assert_eq!(app.mode(), Mode::TradeQuantity);
     assert!(
         matches!(&app.run.as_mut().unwrap().pending_trade_choice, Some(TradeChoice::Sell(copy))
             if copy.item.as_str() == ids::CORE_FRAGMENT),
@@ -468,7 +468,7 @@ fn on_the_sale_confirm() -> App {
     open_the_trading_post(&mut app);
     app.handle_key(GameKey::Up); // wraps to the last row: the program
     app.handle_key(GameKey::Char('S'));
-    assert_eq!(app.mode, Mode::TradeProgramConfirm);
+    assert_eq!(app.mode(), Mode::TradeProgramConfirm);
     app
 }
 
@@ -482,7 +482,7 @@ fn the_sale_confirm_opens_on_no_and_enter_sells_nothing() {
 
     app.handle_key(GameKey::Enter);
 
-    assert_eq!(app.mode, Mode::TradeAction);
+    assert_eq!(app.mode(), Mode::TradeAction);
     assert_eq!(held(&app, ids::CREDITS), credits);
 }
 
@@ -492,7 +492,7 @@ fn up_then_enter_sells_the_program() {
     app.handle_key(GameKey::Up);
     app.handle_key(GameKey::Enter);
 
-    assert_eq!(app.mode, Mode::TradeAction);
+    assert_eq!(app.mode(), Mode::TradeAction);
     assert!(held(&app, ids::CREDITS) > 4, "the program sold");
 }
 
@@ -502,6 +502,6 @@ fn an_unrelated_key_leaves_the_sale_confirm_open() {
 
     app.handle_key(GameKey::Char('k'));
 
-    assert_eq!(app.mode, Mode::TradeProgramConfirm);
+    assert_eq!(app.mode(), Mode::TradeProgramConfirm);
     assert!(app.run.as_mut().unwrap().pending_trade_program.is_some());
 }

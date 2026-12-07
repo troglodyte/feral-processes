@@ -51,7 +51,7 @@ impl App {
         if let Some(run) = &mut self.run {
             run.pending_inspect = Some(GearInspect { copy, wearer, from });
         }
-        self.mode = Mode::ItemDescribe;
+        self.go(Mode::ItemDescribe);
     }
 
     /// Inspects whatever `wearer` has in `slot`, or says there is nothing
@@ -150,7 +150,7 @@ impl App {
         // same page, in it, so Esc means the same from both.
         // The cursor is already in the page here, so it needs no moving.
         if key == GameKey::Char('D') {
-            self.mode = Mode::DownedPrograms;
+            self.go(Mode::DownedPrograms);
             return;
         }
 
@@ -171,7 +171,7 @@ impl App {
             if let Some(run) = &mut self.run {
                 run.pending_inventory_item = Some(row.copy.clone());
             }
-            self.mode = Mode::InventoryItemAction;
+            self.go(Mode::InventoryItemAction);
         }
     }
 
@@ -205,7 +205,7 @@ impl App {
         // The inventory's highlight indexes a different list from this one,
         // and can sit well past its end.
         self.menu_selected = 0;
-        self.mode = Mode::EquipSwap;
+        self.go(Mode::EquipSwap);
     }
 
     /// Picks a replacement for `pending_swap_slot`, or empties it.
@@ -221,7 +221,7 @@ impl App {
     /// the inventory can never inherit a program from an earlier one.
     pub(crate) fn handle_equip_swap_key(&mut self, key: GameKey) {
         let Some(slot) = self.run.as_ref().and_then(|run| run.pending_swap_slot) else {
-            self.mode = Mode::Inventory;
+            self.go(Mode::Inventory);
             return;
         };
         if self.take_filter_key(key) {
@@ -237,8 +237,8 @@ impl App {
             }
             app.menu_selected = Self::slot_row(slot);
             match target {
-                Some(_) => app.mode = Mode::CompanionEquip,
-                None => app.mode = Mode::Inventory,
+                Some(_) => app.go(Mode::CompanionEquip),
+                None => app.go(Mode::Inventory),
             }
         };
         if key == GameKey::Esc {
@@ -265,7 +265,7 @@ impl App {
                     // on this slot's row as backing out of here would.
                     self.menu_selected = Self::slot_row(slot);
                     self.status_line = None;
-                    self.mode = Mode::RefitCopy;
+                    self.go(Mode::RefitCopy);
                 }
             }
             return;
@@ -329,7 +329,7 @@ impl App {
                     run.pending_trade_choice = Some(TradeChoice::Sell(copy));
                     run.trade_origin = TradeOrigin::Inventory;
                 }
-                self.mode = Mode::Trade;
+                self.go(Mode::Trade);
             }
         }
     }
@@ -339,7 +339,7 @@ impl App {
             if let Some(run) = &mut self.run {
                 run.pending_inventory_item = None;
             }
-            self.mode = Mode::Inventory;
+            self.go(Mode::Inventory);
             return;
         }
         let Some(copy) = self
@@ -347,12 +347,12 @@ impl App {
             .as_ref()
             .and_then(|run| run.pending_inventory_item.clone())
         else {
-            self.mode = Mode::Inventory;
+            self.go(Mode::Inventory);
             return;
         };
         let actions: Vec<char> = {
             let Some(game) = self.game_mut() else {
-                self.mode = Mode::Inventory;
+                self.go(Mode::Inventory);
                 return;
             };
             inventory_item_actions(game, &copy.item)
@@ -371,7 +371,7 @@ impl App {
                 run.pending_erase = Some(copy);
                 run.erase_quantity_input.clear();
             }
-            self.mode = Mode::EraseQuantity;
+            self.go(Mode::EraseQuantity);
             if let Some(run) = &mut self.run {
                 run.pending_inventory_item = None;
             }
@@ -393,7 +393,7 @@ impl App {
                 run.pending_inventory_item = None;
             }
             self.status_line = None;
-            self.mode = Mode::ModCopy;
+            self.go(Mode::ModCopy);
             return;
         }
         if idx.map(|i| actions[i]) == Some('r') {
@@ -402,7 +402,7 @@ impl App {
                 run.pending_inventory_item = None;
             }
             self.status_line = None;
-            self.mode = Mode::RefitCopy;
+            self.go(Mode::RefitCopy);
             return;
         }
         if idx.map(|i| actions[i]) == Some('p') {
@@ -411,7 +411,7 @@ impl App {
                 run.pending_inventory_item = None;
             }
             self.status_line = None;
-            self.mode = Mode::TrapDirection;
+            self.go(Mode::TrapDirection);
             return;
         }
         if idx.map(|i| actions[i]) == Some('c') {
@@ -421,7 +421,7 @@ impl App {
             if let Some(run) = &mut self.run {
                 run.pending_inventory_item = None;
             }
-            self.mode = Mode::Inventory;
+            self.go(Mode::Inventory);
             return;
         }
         let Some(game) = self.game_mut() else { return };
@@ -445,7 +445,7 @@ impl App {
         if let Some(run) = &mut self.run {
             run.pending_inventory_item = None;
         }
-        self.mode = Mode::Inventory;
+        self.go(Mode::Inventory);
     }
 
     /// Starts a sale of `item` from the inventory rather than from the
@@ -475,15 +475,15 @@ impl App {
                 if let Some(run) = &mut self.run {
                     run.pending_trade_choice = None;
                 }
-                self.mode = Mode::Inventory;
+                self.go(Mode::Inventory);
             }
             [only] => {
                 if let Some(run) = &mut self.run {
                     run.pending_trade_structure = Some(only.entity);
                 }
-                self.mode = Mode::TradeQuantity;
+                self.go(Mode::TradeQuantity);
             }
-            _ => self.mode = Mode::Trade,
+            _ => self.go(Mode::Trade),
         }
     }
 
@@ -492,12 +492,13 @@ impl App {
         // Back to whichever screen opened it. `pending_inspect` is taken
         // rather than read, so a later page cannot inherit this one's return
         // mode the way `pending_swap_target` must not outlive its picker.
-        self.mode = self
+        let back = self
             .run
             .as_mut()
             .and_then(|run| run.pending_inspect.take())
             .map(|inspect| inspect.from)
             .unwrap_or(Mode::InventoryItemAction);
+        self.go(back);
     }
 
     /// Second page of the erase flow: how many units of `pending_erase` to
@@ -505,7 +506,7 @@ impl App {
     /// behavior. An empty input on Enter means 1.
     pub(crate) fn handle_erase_quantity_key(&mut self, key: GameKey) {
         let Some(copy) = self.run.as_ref().and_then(|run| run.pending_erase.clone()) else {
-            self.mode = Mode::Inventory;
+            self.go(Mode::Inventory);
             return;
         };
         let stack_qty = self
@@ -530,7 +531,7 @@ impl App {
                     run.pending_erase = None;
                     run.erase_quantity_input.clear();
                 }
-                self.mode = Mode::Inventory;
+                self.go(Mode::Inventory);
             }
             GameKey::Backspace => {
                 if let Some(run) = &mut self.run {
@@ -565,7 +566,7 @@ impl App {
             run.pending_erase = None;
             run.erase_quantity_input.clear();
         }
-        self.mode = Mode::Inventory;
+        self.go(Mode::Inventory);
         if quantity == 0 {
             return;
         }

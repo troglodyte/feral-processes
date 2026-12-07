@@ -618,7 +618,7 @@ pub fn draw(app: &mut App, fx: &mut Fx, painter: &Painter, reveal: bool, shortcu
     // Where an arm draws two things, the underlying one takes `None`.
     let held = app.status_line.clone();
     let refusal = held.as_deref();
-    match app.mode {
+    match app.mode() {
         Mode::MainMenu => draw_main_menu(app, refusal, painter, &m),
         // Drawn over the menu it was opened from, so the row `q` was pressed
         // on stays visible behind the question.
@@ -1009,12 +1009,12 @@ pub fn draw(app: &mut App, fx: &mut Fx, painter: &Painter, reveal: bool, shortcu
         | Mode::AllocateStats
         | Mode::BasinExitConfirm
         | Mode::ManifestIntro => {
-            debug_assert_eq!(screen(app.mode).under, Under::Map);
+            debug_assert_eq!(screen(app.mode()).under, Under::Map);
             // The map is the one surface that is not a popup and still has
             // somewhere to put a refusal: its own log pane. So it takes the
             // message when it *is* the screen, and `None` when one of the
             // ~60 modes below is about to draw a popup over it.
-            let on_the_map = if app.mode == Mode::Playing {
+            let on_the_map = if app.mode() == Mode::Playing {
                 refusal
             } else {
                 None
@@ -1027,7 +1027,7 @@ pub fn draw(app: &mut App, fx: &mut Fx, painter: &Painter, reveal: bool, shortcu
         shortcuts::draw_shortcuts(&sheet, painter, &m);
     }
     if let Some(status) = &app.status_line
-        && screen(app.mode).banner
+        && screen(app.mode()).banner
     {
         draw_status_banner(status, painter, &m);
     }
@@ -1100,7 +1100,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
     let selected = app.menu_selected;
     // Cloned off `app` before `app.game` is borrowed, `command_rows`' reason,
     // and only where it is read: a preview is a few numbers per perk.
-    let perk_previews = match app.mode {
+    let perk_previews = match app.mode() {
         Mode::Perks => app
             .run
             .as_ref()
@@ -1131,15 +1131,15 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
     let refit_copy = app.run.as_ref().and_then(|run| run.refit_copy.clone());
     let pending_inspect = app.run.as_ref().and_then(|run| run.pending_inspect.clone());
     // Rows off `app` before `app.game` is borrowed, `command_rows`' reason.
-    let allocation_rows = match app.mode {
+    let allocation_rows = match app.mode() {
         Mode::AllocateStats => points::allocate_stats_rows(app),
         _ => Vec::new(),
     };
-    let allocation_title = match app.mode {
+    let allocation_title = match app.mode() {
         Mode::AllocateStats => points::allocate_stats_title(app),
         _ => String::new(),
     };
-    let staffing = match app.mode {
+    let staffing = match app.mode() {
         Mode::StructureAssign => app.staffing(),
         _ => None,
     };
@@ -1147,7 +1147,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
     // `command_rows`' reason one line up: the handler resolves a row number
     // against these two lists, so a renderer with its own copy would act on a
     // different contract from the one under the highlight.
-    let (contract_active, contract_offers, contract_reach) = match app.mode {
+    let (contract_active, contract_offers, contract_reach) = match app.mode() {
         Mode::Contracts | Mode::ContractsHeld => {
             let (active, offers) = app.contract_sections();
             (active, offers, app.broker_reach())
@@ -1155,7 +1155,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         _ => (Vec::new(), Vec::new(), BrokerReach::NoBroker),
     };
     // The town board's own pair, `contract_sections`' rule one vendor over.
-    let (town_active, town_offers) = match app.mode {
+    let (town_active, town_offers) = match app.mode() {
         Mode::SettlementBoard => app.settlement_board_sections(),
         _ => (Vec::new(), Vec::new()),
     };
@@ -1163,21 +1163,21 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
     // screen and the structure roster already work: a renderer that rebuilt
     // these lists itself would be right until the first hidden row and then
     // draw a different one from the one under the highlight.
-    let work_orders = match app.mode {
+    let work_orders = match app.mode() {
         Mode::WorkOrders => app.work_order_rows(),
         _ => Vec::new(),
     };
-    let orderable = match app.mode {
+    let orderable = match app.mode() {
         Mode::WorkOrderPick => app.orderable_items(),
         _ => Vec::new(),
     };
-    let base_staff = match app.mode {
+    let base_staff = match app.mode() {
         Mode::BaseStaff => Some(app.base_staff_table()),
         _ => None,
     };
     // `command_rows` reads the party's surroundings, so like the lists above
     // it is taken before `game` borrows the app.
-    let commands = app.command_rows(app.mode);
+    let commands = app.command_rows(app.mode());
     let list_filter = app.filter_text().to_owned();
     let site = app.held_site();
     let app_screens = base_report::AppScreens {
@@ -1199,7 +1199,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
     // Cloned out for `transfer_entries`' reason: the screen reads `App`,
     // and `game` below borrows `app.game_mut()`. It is one Depot's rows, so
     // the clone is the item catalogue once per frame rather than per row.
-    let depot_filter = match app.mode {
+    let depot_filter = match app.mode() {
         Mode::DepotFilter => app.run.as_ref().and_then(|run| run.depot_filter.clone()),
         _ => None,
     };
@@ -1214,36 +1214,36 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         .as_ref()
         .map(|run| run.design_draft.clone())
         .unwrap_or_default();
-    let splice_rig = match app.mode {
+    let splice_rig = match app.mode() {
         Mode::SpliceRig => app.run.as_ref().and_then(|run| run.splice_rig.clone()),
         _ => None,
     };
-    let rig_tool = match app.mode {
+    let rig_tool = match app.mode() {
         Mode::RigTool => app.run.as_ref().and_then(|run| run.rig_tool.clone()),
         _ => None,
     };
-    let machine_recipe = match app.mode {
+    let machine_recipe = match app.mode() {
         Mode::MachineRecipe | Mode::MachineRecipeConfirm => {
             app.run.as_ref().and_then(|run| run.machine_recipe.clone())
         }
         _ => None,
     };
-    let excavate_brush = match app.mode {
+    let excavate_brush = match app.mode() {
         Mode::ExcavateBrush => app.excavate_brush_rows(),
         _ => Vec::new(),
     };
-    let farm_recipe = match app.mode {
+    let farm_recipe = match app.mode() {
         Mode::FarmRecipe => app.farm_recipe_rows(),
         _ => Vec::new(),
     };
-    let put_down = match app.mode {
+    let put_down = match app.mode() {
         Mode::PutDown => app.put_down_rows(),
         _ => Vec::new(),
     };
     // The name is resolved here rather than in the renderer, because a
     // carrier row has no `ItemId` to look one up by: its label is the
     // engine's own sentence, and the table is a table of *names* either way.
-    let transfer_entries: Vec<(String, i64, u32, u32)> = match app.mode {
+    let transfer_entries: Vec<(String, i64, u32, u32)> = match app.mode() {
         Mode::Transfer => app
             .run
             .iter()
@@ -1279,11 +1279,11 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
     // it cannot run once `game` below holds `app.game_mut()` — and computed
     // through app-core rather than here, so the figure the screen draws is
     // the figure the keys clamp against.
-    let trader_absence = match app.mode {
+    let trader_absence = match app.mode() {
         Mode::Caravan => app.trader_absence(),
         _ => None,
     };
-    let caravan = match app.mode {
+    let caravan = match app.mode() {
         Mode::Caravan => app.game_mut().and_then(|g| g.caravan_view()).map(|view| {
             let cells = (0..view.offers.len() + view.sells.len())
                 .map(|row| {
@@ -1302,7 +1302,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
     // `caravan`'s shape exactly, one door over: `App::settlement_ceiling`
     // takes `&self`, so it has to run before `game` below takes `&mut
     // app.game`.
-    let settlement_market = match app.mode {
+    let settlement_market = match app.mode() {
         Mode::SettlementMarket => app
             .run
             .as_ref()
@@ -1328,34 +1328,34 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
     // The hub's sortie list, `settlement_market`'s reason one rung up:
     // `App::dispatch_sites`/`dispatch_trip_reports` take `&mut self`,
     // so they have to run before `game` below takes `app.game_mut()`.
-    let dispatch_sections = match app.mode {
+    let dispatch_sections = match app.mode() {
         Mode::Dispatch => app.dispatch_sites(),
         _ => None,
     };
-    let dispatch_trips = match app.mode {
+    let dispatch_trips = match app.mode() {
         Mode::Dispatch => app.dispatch_trip_reports(),
         _ => (Vec::new(), Vec::new()),
     };
-    let sortie_squad_site = match app.mode {
+    let sortie_squad_site = match app.mode() {
         Mode::SortieSquad => app.sortie_squad_site(),
         _ => None,
     };
-    let sortie_squad_candidates = match app.mode {
+    let sortie_squad_candidates = match app.mode() {
         Mode::SortieSquad => app.sortie_squad_candidates(),
         _ => Vec::new(),
     };
-    let sortie_squad_cost = match app.mode {
+    let sortie_squad_cost = match app.mode() {
         Mode::SortieSquad => app.sortie_squad_cost(),
         _ => Vec::new(),
     };
-    let route_cargo_basket = match app.mode {
+    let route_cargo_basket = match app.mode() {
         Mode::RouteCargo => app.route_cargo_basket(),
         _ => None,
     };
     // What the program picker is about to spend a program on. An upgrade's
     // structure is named off `App::upgradeable_structures`, which takes
     // `&mut self` and so cannot run once `game` below holds `app.game_mut()`.
-    let build_commit = match app.mode {
+    let build_commit = match app.mode() {
         Mode::BuildProgram => build_commit(app),
         _ => None,
     };
@@ -1365,14 +1365,14 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
     let craft_quantity = app.craft_quantity();
     // `App::outpost_post_candidates` takes `&self`, `sortie_squad_candidates`'s
     // own reason for running before `game` below takes `app.game_mut()`.
-    let outpost_post_candidates = match app.mode {
+    let outpost_post_candidates = match app.mode() {
         Mode::OutpostPost => app.outpost_post_candidates(),
         _ => Vec::new(),
     };
     // The frame the current mode sits in, and the one under a popup child,
     // taken off the `App` for the reason the rows above are.
-    let hub_frame = base_report::HubFrame::of(app, app.mode);
-    let popup_parent = screen(app.mode)
+    let hub_frame = base_report::HubFrame::of(app, app.mode());
+    let popup_parent = screen(app.mode())
         .popup_parent
         .and_then(|p| base_report::HubFrame::of(app, p));
     let on_rail = app.hub_on_rail;
@@ -1381,28 +1381,29 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
     // Read ahead of `game` for the reason the rows above are. The two dev
     // pickers' rows are views off `&App`, taken only on their own modes.
     let dev_console = app.dev_console_enabled();
-    let dev_item_rows = match app.mode {
+    let dev_item_rows = match app.mode() {
         Mode::DevItemPicker => app.dev_item_rows(),
         _ => Vec::new(),
     };
-    let dev_zone_rows = match app.mode {
+    let dev_zone_rows = match app.mode() {
         Mode::DevZonePicker => app.dev_zone_rows(),
         _ => Vec::new(),
     };
-    let dev_row_labels: Vec<String> = match app.mode {
+    let dev_row_labels: Vec<String> = match app.mode() {
         Mode::DevConsole => App::dev_console_rows()
             .iter()
             .map(|r| app.dev_row_label(r))
             .collect(),
         _ => Vec::new(),
     };
+    let mode = app.mode();
     let Some(run) = app.run.as_mut() else {
         return;
     };
     let game = &mut run.game;
     // The Workbench's build pages: the parts on the left, what they make
     // on the right.
-    let split_rows = hub_frame.as_ref().and_then(|_| match app.mode {
+    let split_rows = hub_frame.as_ref().and_then(|_| match mode {
         Mode::RoutineBuild => Some(routine_craft::build_page_rows(
             game,
             &routine_draft,
@@ -1416,20 +1417,18 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         _ => None,
     });
     if let (Some(frame), Some((rows, side))) = (&hub_frame, split_rows) {
-        base_report::draw_hub_split_page(
-            frame, app.mode, &rows, &side, on_rail, refusal, painter, m,
-        );
+        base_report::draw_hub_split_page(frame, mode, &rows, &side, on_rail, refusal, painter, m);
         return;
     }
     // The research tree view is a page of the hub like any other: it draws
     // in the frame's content rect, key bar and refusal line included.
     if let Some(frame) = &hub_frame
         && graph_view
-        && let Some(tree) = research_tree_of(app.mode)
+        && let Some(tree) = research_tree_of(mode)
     {
         base_report::draw_hub_custom(
             frame,
-            app.mode,
+            mode,
             on_rail,
             refusal,
             painter,
@@ -1445,7 +1444,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
     // A hub page whose screen is also a popup: the same rows, in the hub's
     // frame instead. Every other hub screen is drawn by `draw_base_report`,
     // further down.
-    let page_rows = hub_frame.as_ref().and_then(|_| match app.mode {
+    let page_rows = hub_frame.as_ref().and_then(|_| match mode {
         Mode::Transfer => Some((
             transfer::body_rows(&transfer_entries, basket_room, selected),
             None,
@@ -1533,7 +1532,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         // frame, and claims every arrow once the cursor is in it
         // (`App::screen_claims`).
         Mode::Research | Mode::RoutineResearch | Mode::AffixResearch | Mode::WeaponResearch => {
-            let tree = research_tree_of(app.mode).expect("the arm names a research mode");
+            let tree = research_tree_of(mode).expect("the arm names a research mode");
             let (_, rows) = progression::research_page_rows(game, tree, selected, dev_console);
             Some((rows, None))
         }
@@ -1542,7 +1541,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
     if let (Some(frame), Some((rows, nothing_qualifies))) = (&hub_frame, page_rows) {
         base_report::draw_hub_page(
             frame,
-            app.mode,
+            mode,
             &rows,
             on_rail,
             refusal.or(nothing_qualifies.as_deref()),
@@ -1551,7 +1550,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         );
         return;
     }
-    match app.mode {
+    match mode {
         Mode::DevConsole => draw_dev_console(&dev_row_labels, selected, refusal, painter, m),
         Mode::DevItemPicker => dev_pickers::draw_dev_item_picker(
             &dev_item_rows,

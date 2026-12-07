@@ -11,7 +11,7 @@ fn open_player_manifest(app: &mut App) -> Option<Entity> {
     let player = app.game().unwrap().player_entity();
     app.run.as_mut().unwrap().pending_manifest = Some(player);
     app.run.as_mut().unwrap().manifest_origin = ManifestOrigin::Map;
-    app.mode = Mode::Manifest;
+    app.set_mode_for_test(Mode::Manifest);
     Some(player)
 }
 
@@ -23,14 +23,14 @@ fn d_opens_the_dossier_and_esc_returns_to_the_manifest() {
     let mut app = test_app(7301);
     let subject = open_player_manifest(&mut app);
     app.handle_key(GameKey::Char('D'));
-    assert_eq!(app.mode, Mode::Dossier);
+    assert_eq!(app.mode(), Mode::Dossier);
     assert_eq!(
         app.run.as_ref().unwrap().pending_manifest,
         subject,
         "the subject must not move"
     );
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Manifest);
+    assert_eq!(app.mode(), Mode::Manifest);
     assert_eq!(app.run.as_ref().unwrap().pending_manifest, subject);
 }
 
@@ -41,7 +41,7 @@ fn lowercase_d_does_nothing_in_the_dossier() {
     let mut app = app_owning_distant_programs(7302, 1);
     let me = open_player_manifest(&mut app);
     app.handle_key(GameKey::Char('d'));
-    assert_eq!(app.mode, Mode::Manifest, "never the dossier");
+    assert_eq!(app.mode(), Mode::Manifest, "never the dossier");
     assert_eq!(
         app.run.as_ref().unwrap().pending_manifest,
         me,
@@ -58,7 +58,7 @@ fn the_dossier_pages_and_stays_the_dossier() {
     open_player_manifest(&mut app);
     app.handle_key(GameKey::Char('D'));
     app.handle_key(GameKey::Down);
-    assert_eq!(app.mode, Mode::Dossier);
+    assert_eq!(app.mode(), Mode::Dossier);
     assert_eq!(
         app.run.as_ref().unwrap().pending_manifest,
         Some(subjects[1])
@@ -69,7 +69,7 @@ fn the_dossier_pages_and_stays_the_dossier() {
         Some(subjects[0])
     );
     app.handle_key(GameKey::Up);
-    assert_eq!(app.mode, Mode::Dossier);
+    assert_eq!(app.mode(), Mode::Dossier);
     assert_eq!(
         app.run.as_ref().unwrap().pending_manifest,
         Some(subjects[2]),
@@ -82,7 +82,7 @@ fn the_dossier_pages_and_stays_the_dossier() {
             Some(subjects[2]),
             "[{c}] jumped"
         );
-        assert_eq!(app.mode, Mode::Dossier);
+        assert_eq!(app.mode(), Mode::Dossier);
     }
 }
 

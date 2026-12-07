@@ -98,7 +98,7 @@ fn taking_an_offer_away_from_the_base_says_where_to_go() {
         said.contains("base"),
         "the refusal has to name the errand, not just decline: {said:?}"
     );
-    assert_eq!(app.mode, Mode::Contracts, "the tab stays open");
+    assert_eq!(app.mode(), Mode::Contracts, "the tab stays open");
 }
 
 #[test]
@@ -108,9 +108,9 @@ fn esc_on_either_tab_goes_to_the_rail_then_closes_the_hub() {
         open_hub_screen(&mut app, tab);
         app.handle_key(GameKey::Esc);
         assert!(app.hub_on_rail, "Esc on the page goes to the rail");
-        assert_eq!(app.mode, tab);
+        assert_eq!(app.mode(), tab);
         app.handle_key(GameKey::Esc);
-        assert_eq!(app.mode, Mode::Playing);
+        assert_eq!(app.mode(), Mode::Playing);
     }
 }
 
@@ -123,7 +123,7 @@ fn picking_an_offer_accepts_it_and_the_tab_stays_open() {
 
     pick_row(&mut app, 0);
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::Contracts,
         "the tab stays open so several can be taken in one visit"
     );
@@ -196,14 +196,14 @@ fn abandoning_the_highlighted_held_contract_drops_it() {
     assert_eq!(app.game().unwrap().active_contracts().len(), 1);
 
     app.handle_key(GameKey::ShiftTab);
-    assert_eq!(app.mode, Mode::ContractsHeld);
+    assert_eq!(app.mode(), Mode::ContractsHeld);
     app.handle_key(GameKey::Char('A'));
     assert!(
         app.game().unwrap().active_contracts().is_empty(),
         "status: {:?}",
         app.status_line
     );
-    assert_eq!(app.mode, Mode::ContractsHeld);
+    assert_eq!(app.mode(), Mode::ContractsHeld);
 }
 
 /// `[A]` is the Held tab's key: on the Board it names no contract you hold,
@@ -235,7 +235,7 @@ fn a_refusal_reports_why_and_leaves_the_tab_open() {
         "status: {:?}",
         app.status_line
     );
-    assert_eq!(app.mode, Mode::Contracts);
+    assert_eq!(app.mode(), Mode::Contracts);
 }
 
 /// A town's job is one contract wherever it is read: on Contracts → Held
@@ -297,7 +297,7 @@ fn a_new_run_opens_on_the_first_missions_briefing() {
     app.handle_key(GameKey::Char('.'));
 
     assert_eq!(
-        app.mode,
+        app.mode(),
         Mode::Notification,
         "the briefing takes the screen"
     );
@@ -321,5 +321,5 @@ fn a_new_run_opens_on_the_first_missions_briefing() {
     );
 
     app.handle_key(GameKey::Esc);
-    assert_eq!(app.mode, Mode::Playing, "and Esc returns to the map");
+    assert_eq!(app.mode(), Mode::Playing, "and Esc returns to the map");
 }

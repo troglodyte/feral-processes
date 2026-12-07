@@ -83,6 +83,7 @@ impl App {
             help_stack: Vec::new(),
             quit: false,
             menu_origin: None,
+            menu_origin_sheet: None,
             hub_place: None,
             hub_rail_seen: None,
             quit_unsaved_pending: false,
@@ -650,15 +651,15 @@ impl App {
     }
 
     /// Whose stat sheet `Mode::Manifest` is showing.
-    pub fn pending_manifest(&self) -> Option<Entity> {
-        self.run.as_ref()?.pending_manifest
+    pub fn manifest_subject(&self) -> Option<Entity> {
+        self.place.manifest_sheet().map(|s| s.subject)
     }
 
     /// Which face of an owned program's sheet is up.
     pub fn manifest_tab(&self) -> ManifestTab {
-        self.run
-            .as_ref()
-            .map_or_else(ManifestTab::default, |run| run.manifest_tab)
+        self.place
+            .manifest_sheet()
+            .map_or_else(ManifestTab::default, |s| s.tab)
     }
 
     /// The program the map's camera is following, if any.

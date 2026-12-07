@@ -472,7 +472,7 @@ fn open_own_manifest(app: &mut App) {
     open_via_menu(app, 'p', "Read a manifest");
     assert_eq!(app.mode(), Mode::Manifest, "{:?}", app.status_line);
     let player = app.game().unwrap().player_entity();
-    assert_eq!(app.run.as_ref().unwrap().pending_manifest, Some(player));
+    assert_eq!(app.manifest_subject(), Some(player));
 }
 
 /// Sets the player's banked stat and Perk Points through the save,
@@ -608,7 +608,7 @@ fn l_on_a_programs_sheet_does_nothing() {
 
     app.handle_key(GameKey::Right);
     let player = app.game().unwrap().player_entity();
-    assert_ne!(app.run.as_ref().unwrap().pending_manifest, Some(player));
+    assert_ne!(app.manifest_subject(), Some(player));
     app.handle_key(GameKey::Char('L'));
 
     assert_eq!(app.mode(), Mode::Manifest);

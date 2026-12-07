@@ -497,6 +497,7 @@ impl App {
         // unrelated screen's Esc back to a menu the player long since left.
         if self.mode() == Mode::Playing {
             self.menu_origin = None;
+            self.menu_origin_sheet = None;
             if let Some(run) = &mut self.run {
                 run.command_return_row = None;
                 run.site_return = None;

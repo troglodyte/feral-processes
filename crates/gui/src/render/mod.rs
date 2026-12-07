@@ -1085,7 +1085,9 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         _ => Vec::new(),
     };
     let graph_view = app.research_graph_view;
-    let pending_manifest = app.run.as_ref().and_then(|run| run.pending_manifest);
+    let pending_manifest = app.manifest_subject();
+    let cell_describe = app.cell_describe().cloned();
+    let memories_program = app.memories().map(|s| s.program);
     let manifest_tab = app.manifest_tab();
     let manifest_is_own = app.manifest_is_own();
     let level_up_reopenable = app.level_up_reopenable();
@@ -1671,18 +1673,19 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
             // Only advertise ←/→ when they actually do something. A wild
             // program reached via `x` is not in the owned list, so cycling
             // from it is a no-op and the footer must not claim otherwise.
-            let subjects = game.manifest_subjects();
-            let nav = ManifestNav {
-                cyclable: subjects.len() > 1
-                    && pending_manifest.is_some_and(|e| subjects.contains(&e)),
-                // Only advertise `W` when it will work, `cyclable`'s rule:
-                // the roster reaches every program you own, including the
-                // ones whose tile is the one they were beaten on.
-                watchable: pending_manifest.is_some_and(|e| game.watch_position(e).is_some()),
-                tab: manifest_tab,
-                level_up: manifest_is_own.then_some(level_up_reopenable),
-            };
-            draw_manifest(game, pending_manifest, nav, refusal, painter, m)
+            if let Some(subject) = pending_manifest {
+                let subjects = game.manifest_subjects();
+                let nav = ManifestNav {
+                    cyclable: subjects.len() > 1 && subjects.contains(&subject),
+                    // Only advertise `W` when it will work, `cyclable`'s rule:
+                    // the roster reaches every program you own, including the
+                    // ones whose tile is the one they were beaten on.
+                    watchable: game.watch_position(subject).is_some(),
+                    tab: manifest_tab,
+                    level_up: manifest_is_own.then_some(level_up_reopenable),
+                };
+                draw_manifest(game, subject, nav, refusal, painter, m)
+            }
         }
         Mode::StructureManifest => {
             if let Some(entity) = structure_sheet {
@@ -1690,7 +1693,9 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
             }
         }
         Mode::CellDescribe => {
-            stack::draw_cell_describe(run.pending_description.as_deref(), refusal, painter, m)
+            if let Some(screen) = &cell_describe {
+                stack::draw_cell_describe(screen.text.as_deref(), refusal, painter, m)
+            }
         }
         Mode::Settlement => {
             if let Some(key) = settlement_key {
@@ -1733,15 +1738,16 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
                 draw_companion_equip(game, gear.program, selected, refusal, painter, m)
             }
         }
-        Mode::CompanionMemories => draw_companion_memories(
-            game,
-            run.pending_memory_program,
-            selected,
-            refusal,
-            painter,
-            m,
-        ),
-        Mode::Dossier => draw_dossier(game, run.pending_manifest, refusal, painter, m),
+        Mode::CompanionMemories => {
+            if let Some(program) = memories_program {
+                draw_companion_memories(game, program, selected, refusal, painter, m)
+            }
+        }
+        Mode::Dossier => {
+            if let Some(subject) = pending_manifest {
+                draw_dossier(game, subject, refusal, painter, m)
+            }
+        }
         Mode::EquipSwap => {
             if let Some(swap) = &equip_swap {
                 let picker = SwapPicker {

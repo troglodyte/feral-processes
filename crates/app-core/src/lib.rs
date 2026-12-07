@@ -50,7 +50,7 @@ pub use app::gear_craft::{
 pub use app::group_menu::GroupMenuRow;
 pub use app::hub::HubTab;
 pub use app::hub::{FixedPage, Hub, HubKind, HubPage, HubPageKey};
-pub use app::inspection::StructureManifestScreen;
+pub use app::inspection::{CellDescribeScreen, ManifestScreen, StructureManifestScreen};
 pub use app::inventory::{EquipSwapScreen, EraseScreen, ItemActionScreen};
 pub use app::inventory::{equip_swap_visible, inventory_visible};
 pub use app::inventory_hub::{
@@ -65,6 +65,7 @@ pub use app::map_keybar::{KeyGroup, MapLocale, locale_keybar};
 pub use app::mod_copy::ModCopyScreen;
 pub use app::notification::NotificationScreen;
 pub use app::outposts::{OutpostPostRow, OutpostScreen};
+pub use app::party::{MemoriesOrigin, MemoriesScreen};
 pub use app::party_screens::{CompanionEquipScreen, DevelopScreen, RefactorScreen, RenameScreen};
 pub use app::pointer::{Direction, PointerEvent, PointerHit, Region};
 pub use app::progression::PerkBoughtScreen;
@@ -2704,6 +2705,10 @@ pub struct App {
     ///
     /// Always a group menu.
     menu_origin: Option<Mode>,
+    /// The sheet `menu_origin` names when it is `Mode::Manifest`, held by
+    /// value because a sheet holds data and `go` cannot reopen it. Written
+    /// only with `menu_origin` (`open_level_up_perks`) and consumed with it.
+    menu_origin_sheet: Option<ManifestScreen>,
     /// The hub that is open and its page's key, checked against `mode` on
     /// every read (ADR 0043). `None` whenever the player is not in a hub.
     hub_place: Option<app::hub::HubPlace>,

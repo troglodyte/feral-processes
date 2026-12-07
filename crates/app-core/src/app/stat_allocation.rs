@@ -26,7 +26,7 @@ use feral_processes_engine::progression::{DerivedBase, DerivedStats, StatBonus, 
 use feral_processes_engine::tuning::CREATION_COST_PER_ATTRIBUTE_POINT;
 use feral_processes_engine::views::DuelComparison;
 
-use crate::{App, CreationRow, GameKey, LevelUpOrigin, Mode, ScreenState};
+use crate::{App, CreationRow, GameKey, LevelUpOrigin, ManifestScreen, Mode, ScreenState};
 
 /// What the points are for, which decides their price and whether the
 /// screen may be left with some unspent.
@@ -247,7 +247,10 @@ pub enum AllocationOrigin {
     /// sheet, whose subject and tab are still `App`'s. `parked` is the
     /// roster row the sheet was holding in `menu_selected`, which the
     /// screen's own cursor borrows meanwhile.
-    Manifest { parked: usize },
+    Manifest {
+        parked: usize,
+        sheet: ManifestScreen,
+    },
 }
 
 impl Default for AllocationOrigin {
@@ -413,9 +416,9 @@ impl App {
         self.status_line = None;
         self.menu_selected = 0;
         match (origin, committed) {
-            (AllocationOrigin::Manifest { parked }, _) => {
+            (AllocationOrigin::Manifest { parked, sheet }, _) => {
                 self.menu_selected = parked;
-                self.go(Mode::Manifest);
+                self.enter(ScreenState::Manifest(sheet));
             }
             (AllocationOrigin::Perks, _) => self.go(Mode::Perks),
             (AllocationOrigin::LevelUp(origin), true) if perk_points > 0 => {

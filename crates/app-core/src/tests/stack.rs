@@ -412,11 +412,8 @@ fn x_underground_opens_a_cell_description() {
     app.handle_key(GameKey::Up);
     assert_eq!(app.mode(), Mode::CellDescribe);
     let text = app
-        .run
-        .as_ref()
-        .unwrap()
-        .pending_description
-        .clone()
+        .cell_describe()
+        .and_then(|c| c.text.clone())
         .expect("the key always answers");
     assert!(!text.is_empty());
     // `{bearing}` never showing up here is not asserted: the shipped bank
@@ -431,7 +428,7 @@ fn x_underground_opens_a_cell_description() {
     // A plain popup: any key leaves, and the text goes with it.
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode(), Mode::Playing);
-    assert!(app.run.as_ref().unwrap().pending_description.is_none());
+    assert!(app.cell_describe().is_none());
 }
 
 /// The charge a rest is bought with, out of the player's pack.

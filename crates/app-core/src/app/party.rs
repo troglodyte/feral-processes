@@ -2,6 +2,32 @@
 
 use crate::*;
 
+/// Where Esc on the memories page goes: the roster (or the held member's
+/// page) when `R` was pressed there, the sheet when it was pressed on one.
+/// The sheet is held by value, because a screen that holds data cannot be
+/// reopened by `go`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MemoriesOrigin {
+    Roster(Mode),
+    Sheet(ManifestScreen),
+}
+
+/// `Mode::CompanionMemories`: the program whose memories are on show, picked
+/// with `R` on the roster or a sheet.
+///
+/// Its own subject rather than the gear page's program reused, for
+/// `GearInspect`'s reason: a page whose subject is inherited from another
+/// page's field is a distinct failure per axis.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MemoriesScreen {
+    pub program: Entity,
+    pub origin: MemoriesOrigin,
+    /// The highlight the page was opened from, parked while the page uses
+    /// `menu_selected` as its scroll position (the history screen's
+    /// mechanism) and put back on Esc.
+    pub return_row: usize,
+}
+
 impl App {
     /// Lists every tamed program you own, wherever it is. **The page is
     /// always on the rail, not `Locality::Base`**, though the join and the
@@ -264,12 +290,11 @@ impl App {
         let Some(program) = game.owned_pets().get(row).map(|p| p.entity) else {
             return;
         };
-        if let Some(run) = &mut self.run {
-            run.pending_manifest = Some(program);
-            run.manifest_origin = ManifestOrigin::Roster;
-        }
         self.status_line = None;
-        self.go(Mode::Manifest);
+        self.enter(ScreenState::Manifest(ManifestScreen::new(
+            program,
+            ManifestOrigin::Roster,
+        )));
     }
 
     /// Opens what the highlighted program remembers.
@@ -281,44 +306,48 @@ impl App {
     fn open_companion_memories(&mut self) {
         let row = self.menu_selected;
         let origin = self.roster_mode();
-        let Some(run) = &mut self.run else { return };
-        let Some(program) = run.game.owned_pets().get(row).map(|p| p.entity) else {
+        let Some(program) = self
+            .game_mut()
+            .and_then(|g| g.owned_pets().get(row).map(|p| p.entity))
+        else {
             return;
         };
-        run.pending_memory_program = Some(program);
-        run.memories_origin = origin;
-        run.memories_return_row = row;
         self.status_line = None;
-        self.go(Mode::CompanionMemories);
+        self.enter(ScreenState::Memories(MemoriesScreen {
+            program,
+            origin: MemoriesOrigin::Roster(origin),
+            return_row: row,
+        }));
     }
 
-    /// What `pending_memory_program` remembers. Nothing on it is picked, so
+    /// What the program on the page remembers. Nothing on it is picked, so
     /// Esc and scrolling are its only keys: Up/Down move `menu_selected`,
     /// which the page draws as its scroll position exactly as the history
-    /// screen does. The roster's row is parked in `memories_return_row` for
-    /// the page's duration and restored on Esc.
+    /// screen does. The roster's row is parked in `return_row` for the
+    /// page's duration and restored on Esc.
     pub(crate) fn handle_companion_memories_key(&mut self, key: GameKey) {
+        let Some(&MemoriesScreen {
+            program,
+            origin,
+            return_row,
+        }) = self.place.memories()
+        else {
+            return;
+        };
         if key == GameKey::Esc {
-            if let Some(run) = &mut self.run {
-                run.pending_memory_program = None;
-            }
             self.status_line = None;
-            self.menu_selected = self.run.as_ref().map_or(0, |run| run.memories_return_row);
-            self.go(self
-                .run
-                .as_ref()
-                .map_or(Mode::Companion, |run| run.memories_origin));
+            self.menu_selected = return_row;
+            match origin {
+                MemoriesOrigin::Roster(mode) => self.go(mode),
+                MemoriesOrigin::Sheet(sheet) => self.enter(ScreenState::Manifest(sheet)),
+            }
             return;
         }
         // The rows the renderer draws, `memory_report`'s own count: a
         // highlight past the last entry would scroll to nothing.
-        let rows = match (
-            self.game(),
-            self.run.as_ref().and_then(|run| run.pending_memory_program),
-        ) {
-            (Some(game), Some(program)) => game.memory_report(program).len(),
-            _ => 0,
-        };
+        let rows = self
+            .game()
+            .map_or(0, |game| game.memory_report(program).len());
         self.scroll(key, rows);
     }
 

@@ -150,6 +150,10 @@ impl App {
     /// unrelated screen's Esc to follow later.
     pub(crate) fn close_screen(&mut self) {
         let back = self.menu_origin.take().unwrap_or(Mode::Playing);
-        self.go(back);
+        // A sheet holds data, so the origin that names it carries it too.
+        match self.menu_origin_sheet.take() {
+            Some(sheet) if back == Mode::Manifest => self.enter(ScreenState::Manifest(sheet)),
+            _ => self.go(back),
+        }
     }
 }

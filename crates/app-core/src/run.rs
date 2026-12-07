@@ -93,17 +93,6 @@ pub struct Run {
     /// more: a fight the player did not open hands-off is a fight they can
     /// lose a companion in before they have read the board.
     pub tactical_auto: bool,
-    /// Whose stat sheet `Mode::Manifest` is showing — the player, a program
-    /// you own, or the wild one `Mode::Direction` (examining) just found.
-    pub pending_manifest: Option<Entity>,
-    /// Which face of an owned program's sheet is up. Reset by
-    /// `leave_manifest`; paging between programs keeps it.
-    pub manifest_tab: ManifestTab,
-    /// What `Mode::CellDescribe` is showing. Held rather than re-derived per
-    /// frame because the paragraph is a function of the party's *facing* at
-    /// the moment `x` was pressed, and the popup must not change under the
-    /// player if something later moves them.
-    pub pending_description: Option<String>,
     /// The latest level-up page, kept once it closes so `L` on your own
     /// Manifest can show it again while points are left to spend. The
     /// engine hands each report over once, so this is the only copy. Not
@@ -115,24 +104,6 @@ pub struct Run {
     /// `Mode::Perks`, so no route into the page (rail turn, `p`, a return
     /// from a sub-screen) shows a stale list.
     pub perk_previews: Vec<Option<PerkPreview>>,
-    /// Which screen `Mode::Manifest` was opened from, and so where Esc goes
-    /// back to. See `ManifestOrigin`.
-    pub manifest_origin: ManifestOrigin,
-    /// The program `Mode::CompanionMemories` is showing the memories of,
-    /// picked with `R` on the roster.
-    ///
-    /// Its own field rather than the gear page's program reused, for
-    /// `GearInspect`'s reason: a page whose subject is inherited from
-    /// another page's field is a distinct failure per axis, and the two are
-    /// set by different keys and cleared at different times.
-    pub pending_memory_program: Option<Entity>,
-    /// Where Esc on `Mode::CompanionMemories` goes: the roster when `R` was
-    /// pressed there, the manifest when it was pressed on a sheet.
-    pub memories_origin: Mode,
-    /// The highlight the page was opened from, parked while the page uses
-    /// `menu_selected` as its scroll position (the history screen's
-    /// mechanism) and put back on Esc.
-    pub memories_return_row: usize,
     /// The routine the Workbench's build page is designing.
     pub routine_draft: RoutineDraft,
     /// The weapon the Workbench's Build weapon page is designing.
@@ -187,15 +158,8 @@ impl Run {
             tactical_target: None,
             tactical_carry: 0.0,
             tactical_auto: false,
-            pending_manifest: None,
-            manifest_tab: ManifestTab::default(),
-            pending_description: None,
             last_level_up: None,
             perk_previews: Vec::new(),
-            manifest_origin: ManifestOrigin::default(),
-            pending_memory_program: None,
-            memories_origin: Mode::Companion,
-            memories_return_row: 0,
             routine_draft: RoutineDraft::default(),
             design_draft: DesignDraft::default(),
             hub_last: [const { None }; Hub::ALL.len()],

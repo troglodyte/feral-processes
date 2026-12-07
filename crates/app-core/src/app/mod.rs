@@ -46,7 +46,7 @@ mod menus;
 pub mod mod_copy;
 pub mod notification;
 pub(crate) mod outposts;
-mod party;
+pub(crate) mod party;
 pub mod party_screens;
 mod playing;
 pub(crate) mod pointer;

@@ -8,10 +8,10 @@ use super::support::*;
 use crate::*;
 
 fn open_stats_tab(app: &mut App, program: Entity) {
-    app.run.as_mut().unwrap().pending_manifest = Some(program);
-    app.run.as_mut().unwrap().manifest_origin = ManifestOrigin::Roster;
-    app.run.as_mut().unwrap().manifest_tab = ManifestTab::Stats;
-    app.set_mode_for_test(Mode::Manifest);
+    app.enter(ScreenState::Manifest(ManifestScreen::new(
+        program,
+        ManifestOrigin::Roster,
+    )));
 }
 
 fn banked(app: &App, program: Entity) -> u32 {
@@ -84,8 +84,8 @@ fn esc_keeps_the_points_and_returns_to_the_same_sheet() {
     app.handle_key(GameKey::Esc);
 
     assert_eq!(app.mode(), Mode::Manifest);
-    assert_eq!(app.run.as_ref().unwrap().pending_manifest, Some(program));
-    assert_eq!(app.run.as_ref().unwrap().manifest_tab, ManifestTab::Stats);
+    assert_eq!(app.manifest_subject(), Some(program));
+    assert_eq!(app.manifest_tab(), ManifestTab::Stats);
     assert_eq!(app.menu_selected, 2, "the roster's parked row survives");
     assert_eq!(banked(&app, program), 3);
 }
@@ -114,7 +114,7 @@ fn committing_spends_on_the_program_and_not_the_player() {
     app.handle_key(GameKey::Enter);
 
     assert_eq!(app.mode(), Mode::Manifest);
-    assert_eq!(app.run.as_ref().unwrap().pending_manifest, Some(program));
+    assert_eq!(app.manifest_subject(), Some(program));
     assert_eq!(banked(&app, program), 0);
     let after = app
         .game()

@@ -502,7 +502,7 @@ fn m_reads_the_highlighted_programs_manifest_and_esc_returns_to_the_roster() {
 
     assert_eq!(app.mode(), Mode::Manifest);
     assert_eq!(
-        app.run.as_ref().unwrap().pending_manifest,
+        app.manifest_subject(),
         Some(roster[1]),
         "the sheet is the highlighted program's, not the first row's"
     );
@@ -529,7 +529,7 @@ fn paging_the_sheet_moves_the_rosters_highlight_to_match() {
     let roster = roster(&mut app);
     open_roster(&mut app);
     app.handle_key(GameKey::Char('M'));
-    assert_eq!(app.run.as_ref().unwrap().pending_manifest, Some(roster[0]));
+    assert_eq!(app.manifest_subject(), Some(roster[0]));
 
     // The subjects are the player first, then the roster — so two steps
     // forward from the first program is the second one.
@@ -540,7 +540,7 @@ fn paging_the_sheet_moves_the_rosters_highlight_to_match() {
     for _ in 0..steps {
         app.handle_key(GameKey::Right);
     }
-    assert_eq!(app.run.as_ref().unwrap().pending_manifest, Some(roster[1]));
+    assert_eq!(app.manifest_subject(), Some(roster[1]));
 
     app.handle_key(GameKey::Esc);
 
@@ -564,7 +564,7 @@ fn paging_onto_the_player_leaves_the_rosters_highlight_alone() {
     app.handle_key(GameKey::Char('M'));
 
     let player = app.game_mut().unwrap().manifest_subjects()[0];
-    while app.run.as_ref().unwrap().pending_manifest != Some(player) {
+    while app.manifest_subject() != Some(player) {
         app.handle_key(GameKey::Right);
     }
 
@@ -593,10 +593,7 @@ fn r_on_the_roster_opens_the_highlighted_programs_memories() {
     app.handle_key(GameKey::Char('R'));
 
     assert_eq!(app.mode(), Mode::CompanionMemories);
-    assert_eq!(
-        app.run.as_mut().unwrap().pending_memory_program,
-        Some(programs[1])
-    );
+    assert_eq!(app.memories().map(|m| m.program), Some(programs[1]));
 }
 
 /// Esc backs into the roster and leaves the highlight where it was — the
@@ -613,7 +610,7 @@ fn esc_backs_out_of_the_memories_page_and_keeps_the_highlight() {
 
     assert_eq!(app.mode(), Mode::Companion);
     assert_eq!(
-        app.run.as_mut().unwrap().pending_memory_program,
+        app.memories().map(|m| m.program),
         None,
         "the subject is released"
     );
@@ -633,7 +630,7 @@ fn the_memories_page_scrolls_without_losing_the_rosters_row() {
 
     let rows = {
         let game = app.game().unwrap();
-        game.memory_report(app.run.as_ref().unwrap().pending_memory_program.unwrap())
+        game.memory_report(app.memories().map(|m| m.program).unwrap())
             .len()
     };
     assert!(
@@ -666,7 +663,7 @@ fn r_with_the_highlight_past_the_roster_opens_nothing() {
     app.handle_key(GameKey::Char('R'));
 
     assert_eq!(app.mode(), Mode::Companion);
-    assert_eq!(app.run.as_mut().unwrap().pending_memory_program, None);
+    assert_eq!(app.memories().map(|m| m.program), None);
 }
 
 /// The two subjects are independent — `GearInspect`'s rule, at the one place
@@ -681,7 +678,7 @@ fn the_memories_page_and_the_gear_page_hold_separate_subjects() {
     app.handle_key(GameKey::Char('E'));
     assert_eq!(app.companion_equip().map(|s| s.program), Some(programs[0]));
     assert_eq!(
-        app.run.as_mut().unwrap().pending_memory_program,
+        app.memories().map(|m| m.program),
         None,
         "gear sets only its own"
     );
@@ -689,10 +686,7 @@ fn the_memories_page_and_the_gear_page_hold_separate_subjects() {
 
     app.handle_key(GameKey::Down);
     app.handle_key(GameKey::Char('R'));
-    assert_eq!(
-        app.run.as_mut().unwrap().pending_memory_program,
-        Some(programs[1])
-    );
+    assert_eq!(app.memories().map(|m| m.program), Some(programs[1]));
     assert!(
         app.companion_equip().is_none(),
         "and the gear page's subject was released by its own Esc"
@@ -714,19 +708,13 @@ fn r_on_a_manifest_opens_its_memories_and_esc_returns_to_the_sheet() {
 
     app.handle_key(GameKey::Char('R'));
     assert_eq!(app.mode(), Mode::CompanionMemories);
-    assert_eq!(
-        app.run.as_mut().unwrap().pending_memory_program,
-        Some(programs[1])
-    );
+    assert_eq!(app.memories().map(|m| m.program), Some(programs[1]));
 
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode(), Mode::Manifest, "back to the sheet it came from");
+    assert_eq!(app.manifest_subject(), Some(programs[1]));
     assert_eq!(
-        app.run.as_ref().unwrap().pending_manifest,
-        Some(programs[1])
-    );
-    assert_eq!(
-        app.run.as_mut().unwrap().pending_memory_program,
+        app.memories().map(|m| m.program),
         None,
         "the subject is released"
     );
@@ -741,14 +729,15 @@ fn r_on_a_manifest_opens_its_memories_and_esc_returns_to_the_sheet() {
 #[test]
 fn r_on_the_players_manifest_is_refused() {
     let mut app = app_with_companions_in_the_party(785, 1);
-    app.run.as_mut().unwrap().pending_manifest = Some(app.game().unwrap().player_entity());
-    app.run.as_mut().unwrap().manifest_origin = ManifestOrigin::Map;
-    app.set_mode_for_test(Mode::Manifest);
+    app.enter(ScreenState::Manifest(ManifestScreen::new(
+        app.game().unwrap().player_entity(),
+        ManifestOrigin::Map,
+    )));
 
     app.handle_key(GameKey::Char('R'));
 
     assert_eq!(app.mode(), Mode::Manifest);
-    assert_eq!(app.run.as_mut().unwrap().pending_memory_program, None);
+    assert_eq!(app.memories().map(|m| m.program), None);
     assert!(app.status_line.is_some(), "the refusal is a sentence");
 }
 

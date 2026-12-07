@@ -4,11 +4,12 @@
 
 use crate::{
     AllocationFor, AllocationOrigin, AllocationScreen, App, BattlePickScreen, BoxScreen, BoxTool,
-    BreedScreen, BuildProgramScreen, CaravanScreen, CompanionEquipScreen, CompilingScreen,
-    CraftQuantityScreen, DepotFilterScreen, DevelopScreen, DirectionScreen, DownedScreen,
-    EndingPages, Entity, EquipSwapScreen, EraseScreen, ExtractScreen, FarmRecipeScreen,
-    FieldRoutineScreen, FuseScreen, Game, GearCopy, GearInspect, ItemActionScreen,
-    ItemDescribeScreen, LevelUpOrigin, LevelUpScreen, MENU_SCAN_RADIUS, MachineRecipeScreen,
+    BreedScreen, BuildProgramScreen, CaravanScreen, CellDescribeScreen, CompanionEquipScreen,
+    CompilingScreen, CraftQuantityScreen, DepotFilterScreen, DevelopScreen, DirectionScreen,
+    DownedScreen, EndingPages, Entity, EquipSwapScreen, EraseScreen, ExtractScreen,
+    FarmRecipeScreen, FieldRoutineScreen, FuseScreen, Game, GearCopy, GearInspect,
+    ItemActionScreen, ItemDescribeScreen, LevelUpOrigin, LevelUpScreen, MENU_SCAN_RADIUS,
+    MachineRecipeScreen, ManifestOrigin, ManifestScreen, MemoriesOrigin, MemoriesScreen,
     ModCopyScreen, Mode, NotificationScreen, OutpostScreen, PendingBuild, PerkBoughtScreen,
     QuantityInput, RefactorScreen, RefitCopyScreen, RemoveConfirmScreen, RenameScreen,
     RigToolScreen, RouteCargoScreen, RouteDestinationId, RoutinesScreen, ScreenState,
@@ -340,6 +341,23 @@ pub fn sample_state(mode: Mode, game: &mut Game) -> Option<ScreenState> {
                 structure: game.structure_report().into_iter().next()?.entity,
             })
         }
+        Mode::Manifest | Mode::Dossier => {
+            // The player's own sheet: always there to read.
+            let sheet = ManifestScreen::new(game.player_entity(), ManifestOrigin::Map);
+            if mode == Mode::Dossier {
+                ScreenState::Dossier(sheet)
+            } else {
+                ScreenState::Manifest(sheet)
+            }
+        }
+        Mode::CompanionMemories => ScreenState::Memories(MemoriesScreen {
+            program: *pets.first()?,
+            origin: MemoriesOrigin::Roster(Mode::Companion),
+            return_row: 0,
+        }),
+        Mode::CellDescribe => ScreenState::CellDescribe(CellDescribeScreen {
+            text: Some("You see a wall.".into()),
+        }),
         _ => return None,
     })
 }

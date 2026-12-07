@@ -111,19 +111,18 @@ pub(super) fn draw_companion_equip(
 /// holds that the last row can be scrolled to.
 pub(super) fn draw_companion_memories(
     game: &mut Game,
-    program: Option<Entity>,
+    program: Entity,
     selected: usize,
     refusal: Option<&str>,
     painter: &Painter,
     m: &Metrics,
 ) {
-    let name = program.and_then(|p| {
-        game.owned_pets()
-            .into_iter()
-            .find(|row| row.entity == p)
-            .map(|row| row.name)
-    });
-    let (Some(program), Some(name)) = (program, name) else {
+    let name = game
+        .owned_pets()
+        .into_iter()
+        .find(|row| row.entity == program)
+        .map(|row| row.name);
+    let Some(name) = name else {
         draw_popup(
             "Memories",
             PopupSize::Small,

@@ -8,15 +8,15 @@
 
 use crate::{
     AllocationScreen, App, BattlePickScreen, BoxScreen, BreedScreen, BuildProgramScreen,
-    CaravanScreen, CompanionEquipScreen, CompilingScreen, CraftQuantityScreen, DepotFilterScreen,
-    DevelopScreen, DirectionScreen, DownedScreen, EndingPages, EquipSwapScreen, EraseScreen,
-    ExtractScreen, FarmRecipeScreen, FieldRoutineScreen, FuseScreen, ItemActionScreen,
-    ItemDescribeScreen, LevelUpScreen, MachineRecipeScreen, ModCopyScreen, Mode,
-    NotificationScreen, OutpostScreen, PerkBoughtScreen, RefactorScreen, RefitCopyScreen,
-    RemoveConfirmScreen, RenameScreen, RigToolScreen, RouteCargoScreen, RoutinesScreen,
-    SettlementScreen, SiphonScreen, SortieSquadScreen, SpliceRigScreen, StaffScreen,
-    StructureManifestScreen, TacticalAimScreen, TacticalEmulateScreen, TradeScreen, TransferScreen,
-    WorkOrderScreen, WorldMapScreen,
+    CaravanScreen, CellDescribeScreen, CompanionEquipScreen, CompilingScreen, CraftQuantityScreen,
+    DepotFilterScreen, DevelopScreen, DirectionScreen, DownedScreen, EndingPages, EquipSwapScreen,
+    EraseScreen, ExtractScreen, FarmRecipeScreen, FieldRoutineScreen, FuseScreen, ItemActionScreen,
+    ItemDescribeScreen, LevelUpScreen, MachineRecipeScreen, ManifestScreen, MemoriesScreen,
+    ModCopyScreen, Mode, NotificationScreen, OutpostScreen, PerkBoughtScreen, RefactorScreen,
+    RefitCopyScreen, RemoveConfirmScreen, RenameScreen, RigToolScreen, RouteCargoScreen,
+    RoutinesScreen, SettlementScreen, SiphonScreen, SortieSquadScreen, SpliceRigScreen,
+    StaffScreen, StructureManifestScreen, TacticalAimScreen, TacticalEmulateScreen, TradeScreen,
+    TransferScreen, WorkOrderScreen, WorldMapScreen,
 };
 
 /// The data a screen holds while it is open. A mode that holds nothing is
@@ -74,6 +74,10 @@ pub enum ScreenState {
     TacticalEmulate(TacticalEmulateScreen),
     Allocation(Box<AllocationScreen>),
     StructureManifest(StructureManifestScreen),
+    Manifest(ManifestScreen),
+    Dossier(ManifestScreen),
+    Memories(MemoriesScreen),
+    CellDescribe(CellDescribeScreen),
 }
 
 impl ScreenState {
@@ -128,6 +132,10 @@ impl ScreenState {
             ScreenState::TacticalEmulate(_) => Some(Mode::TacticalEmulate),
             ScreenState::Allocation(_) => Some(Mode::AllocateStats),
             ScreenState::StructureManifest(_) => Some(Mode::StructureManifest),
+            ScreenState::Manifest(_) => Some(Mode::Manifest),
+            ScreenState::Dossier(_) => Some(Mode::Dossier),
+            ScreenState::Memories(_) => Some(Mode::CompanionMemories),
+            ScreenState::CellDescribe(_) => Some(Mode::CellDescribe),
         }
     }
 }
@@ -307,6 +315,10 @@ held! {
     TacticalEmulate(TacticalEmulateScreen): tactical_emulate;
     Allocation(Box<AllocationScreen>): allocation;
     StructureManifest(StructureManifestScreen): structure_manifest_screen;
+    Manifest(ManifestScreen): manifest_screen;
+    Dossier(ManifestScreen): dossier_screen;
+    Memories(MemoriesScreen): memories;
+    CellDescribe(CellDescribeScreen): cell_describe;
 }
 
 held_mut! {
@@ -338,6 +350,31 @@ held_mut! {
     Ending(EndingPages): ending_mut;
     TacticalAim(TacticalAimScreen): tactical_aim_mut;
     Allocation(Box<AllocationScreen>): allocation_mut;
+}
+
+impl Place {
+    /// The sheet on show, on the manifest or on its dossier: one subject,
+    /// one face, paged by the same keys.
+    pub(crate) fn manifest_sheet(&self) -> Option<&ManifestScreen> {
+        match &self.state {
+            ScreenState::Manifest(s) | ScreenState::Dossier(s) => Some(s),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn manifest_sheet_mut(&mut self) -> Option<&mut ManifestScreen> {
+        match &mut self.state {
+            ScreenState::Manifest(s) | ScreenState::Dossier(s) => Some(s),
+            _ => None,
+        }
+    }
+}
+
+impl App {
+    /// The sheet on show, on the manifest or on its dossier.
+    pub fn manifest_sheet(&self) -> Option<&ManifestScreen> {
+        self.place.manifest_sheet()
+    }
 }
 
 impl App {
@@ -658,7 +695,11 @@ pub fn screen(mode: Mode) -> Screen {
             holds_state: true,
             ..MAP
         },
-        Mode::StructureManifest => Screen {
+        Mode::Manifest
+        | Mode::Dossier
+        | Mode::CompanionMemories
+        | Mode::CellDescribe
+        | Mode::StructureManifest => Screen {
             holds_state: true,
             ..MAP
         },
@@ -734,13 +775,9 @@ pub fn screen(mode: Mode) -> Screen {
         | Mode::DevZonePicker
         | Mode::WorkOrders
         | Mode::BaseStaff
-        | Mode::Manifest
-        | Mode::Dossier
-        | Mode::CellDescribe
         | Mode::PhaseKeys
         | Mode::Tools
         | Mode::Companion
-        | Mode::CompanionMemories
         | Mode::Fuse
         | Mode::RoutineTarget
         | Mode::FieldRoutine

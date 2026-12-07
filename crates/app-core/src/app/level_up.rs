@@ -12,9 +12,9 @@ pub enum LevelUpOrigin {
     /// notification through.
     #[default]
     Map,
-    /// Reopened with `L` on your own Manifest: back to the sheet, which is
-    /// still `pending_manifest`'s.
-    Manifest,
+    /// Reopened with `L` on your own Manifest: back to the sheet, held here
+    /// by value.
+    Manifest(ManifestScreen),
 }
 
 /// `Mode::LevelUp`: the report on show and where the flow goes back to. The
@@ -73,7 +73,7 @@ impl App {
                 self.go(Mode::Playing);
                 self.show_next_notification();
             }
-            LevelUpOrigin::Manifest => self.go(Mode::Manifest),
+            LevelUpOrigin::Manifest(sheet) => self.enter(ScreenState::Manifest(sheet)),
         }
     }
 
@@ -83,8 +83,9 @@ impl App {
     /// `Mode::Playing` rather than back to a page it can no longer answer
     /// for; from the sheet it goes back to the sheet.
     pub(crate) fn open_level_up_perks(&mut self, origin: LevelUpOrigin) {
-        if origin == LevelUpOrigin::Manifest {
+        if let LevelUpOrigin::Manifest(sheet) = origin {
             self.menu_origin = Some(Mode::Manifest);
+            self.menu_origin_sheet = Some(sheet);
         }
         self.hub_on_rail = false;
         self.go(Mode::Perks);
@@ -111,6 +112,9 @@ impl App {
         if !self.level_up_reopenable() {
             return;
         }
+        let Some(&sheet) = self.place.manifest_screen() else {
+            return;
+        };
         let (Some(game), Some(mut report)) = (
             self.game(),
             self.run.as_ref().and_then(|run| run.last_level_up.clone()),
@@ -123,7 +127,7 @@ impl App {
         self.status_line = None;
         self.enter(ScreenState::LevelUp(LevelUpScreen {
             report,
-            origin: LevelUpOrigin::Manifest,
+            origin: LevelUpOrigin::Manifest(sheet),
         }));
     }
 }

@@ -33,9 +33,7 @@ fn watching_app(seed: u32) -> (App, Entity) {
 /// Opens `entity`'s manifest the way the roster does, without walking the
 /// menus to get there.
 fn open_manifest(app: &mut App, entity: Entity, origin: ManifestOrigin) {
-    app.run.as_mut().unwrap().pending_manifest = Some(entity);
-    app.run.as_mut().unwrap().manifest_origin = origin;
-    app.set_mode_for_test(Mode::Manifest);
+    app.enter(ScreenState::Manifest(ManifestScreen::new(entity, origin)));
 }
 
 #[test]

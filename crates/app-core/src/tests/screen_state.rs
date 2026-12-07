@@ -118,6 +118,10 @@ const HELD: &[Mode] = &[
     Mode::TacticalEmulate,
     Mode::AllocateStats,
     Mode::StructureManifest,
+    Mode::Manifest,
+    Mode::Dossier,
+    Mode::CompanionMemories,
+    Mode::CellDescribe,
 ];
 
 /// Modes that open on a bare `go` and may also be handed state.
@@ -206,6 +210,10 @@ fn a_state_names_a_mode_whose_row_holds_state() {
         a_sample(Mode::TacticalEmulate),
         a_sample(Mode::AllocateStats),
         a_sample(Mode::StructureManifest),
+        a_sample(Mode::Manifest),
+        a_sample(Mode::Dossier),
+        a_sample(Mode::CompanionMemories),
+        a_sample(Mode::CellDescribe),
     ];
     for state in states {
         let mode = state.mode().expect("a held state names its screen");
@@ -439,4 +447,61 @@ fn the_info_page_does_not_survive_a_turn_away_and_back() {
         app.structure_manifest_screen().is_some(),
         "and the way back names the structure again"
     );
+}
+
+/// A side trip holds the whole sheet, so Esc re-opens it as it was: the
+/// subject, the face and where the sheet's own Esc goes.
+#[test]
+fn the_dossier_and_the_memories_page_return_to_the_sheet_as_it_was() {
+    let mut app = app_owning_distant_programs(7130, 2);
+    let programs: Vec<Entity> = app
+        .game_mut()
+        .unwrap()
+        .owned_pets()
+        .iter()
+        .map(|p| p.entity)
+        .collect();
+    let sheet = ManifestScreen {
+        subject: programs[1],
+        tab: ManifestTab::Social,
+        origin: ManifestOrigin::Roster,
+    };
+    app.enter(ScreenState::Manifest(sheet));
+
+    app.handle_key(GameKey::Char('D'));
+    assert_eq!(app.mode(), Mode::Dossier);
+    assert!(
+        app.manifest_screen().is_none(),
+        "the dossier holds the sheet now"
+    );
+    app.handle_key(GameKey::Esc);
+    assert_eq!(app.mode(), Mode::Manifest);
+    assert_eq!(app.manifest_sheet(), Some(&sheet));
+
+    app.handle_key(GameKey::Char('R'));
+    assert_eq!(app.mode(), Mode::CompanionMemories);
+    app.handle_key(GameKey::Esc);
+    assert_eq!(app.mode(), Mode::Manifest);
+    assert_eq!(app.manifest_sheet(), Some(&sheet));
+}
+
+/// The perks page a reopened level-up report opens returns to the sheet it
+/// came from through `menu_origin`, which names a mode and so cannot carry
+/// the sheet itself.
+#[test]
+fn the_perks_page_opened_from_a_sheet_returns_to_that_sheet() {
+    let mut app = app_owning_distant_programs(7131, 1);
+    let player = app.game().unwrap().player_entity();
+    let sheet = ManifestScreen {
+        subject: player,
+        tab: ManifestTab::Stats,
+        origin: ManifestOrigin::Menu,
+    };
+    app.open_level_up_perks(LevelUpOrigin::Manifest(sheet));
+    assert_eq!(app.mode(), Mode::Perks);
+
+    app.close_screen();
+
+    assert_eq!(app.mode(), Mode::Manifest);
+    assert_eq!(app.manifest_sheet(), Some(&sheet));
 }

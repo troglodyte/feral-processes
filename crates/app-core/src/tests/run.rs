@@ -54,10 +54,6 @@ fn dirty_the_run(app: &mut App) {
 /// The per-screen state the player leaves half-filled, every field set to
 /// something a fresh run never starts at.
 fn dirty_the_screens(run: &mut Run) {
-    run.pending_manifest = Some(Entity::PLACEHOLDER);
-    run.manifest_tab = ManifestTab::Score;
-    run.manifest_origin = ManifestOrigin::Menu;
-    run.pending_description = Some("a description".into());
     run.perk_previews.push(None);
     run.build_category = Some(feral_processes_engine::structures::StructureCategory::Home);
     run.work_column = 2;
@@ -68,16 +64,9 @@ fn dirty_the_screens(run: &mut Run) {
     run.routine_draft.row = 3;
     run.design_draft.name.set("half a name");
     run.design_draft.row = 3;
-    run.pending_memory_program = Some(Entity::PLACEHOLDER);
-    run.memories_origin = Mode::Manifest;
-    run.memories_return_row = 4;
 }
 
 fn assert_screens_start_clean(run: &Run) {
-    assert_eq!(run.pending_manifest, None);
-    assert_eq!(run.manifest_tab, ManifestTab::default());
-    assert_eq!(run.manifest_origin, ManifestOrigin::default());
-    assert_eq!(run.pending_description, None);
     assert!(run.last_level_up.is_none());
     assert!(run.perk_previews.is_empty());
     assert_eq!(run.build_category, None);
@@ -87,9 +76,6 @@ fn assert_screens_start_clean(run: &Run) {
     assert_eq!(run.command_return_row, None);
     assert_eq!(run.routine_draft, RoutineDraft::default());
     assert_eq!(run.design_draft, DesignDraft::default());
-    assert_eq!(run.pending_memory_program, None);
-    assert_eq!(run.memories_origin, Mode::Companion);
-    assert_eq!(run.memories_return_row, 0);
 }
 
 #[test]

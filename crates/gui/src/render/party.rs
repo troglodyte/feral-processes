@@ -651,15 +651,12 @@ fn rename_help() -> [String; 2] {
 /// when the player has emptied it — which is what clears the name.
 pub(super) fn draw_rename_menu(
     game: &mut Game,
-    target: Option<Entity>,
+    target: Entity,
     name_input: &str,
     refusal: Option<&str>,
     painter: &Painter,
     m: &Metrics,
 ) {
-    let Some(target) = target else {
-        return;
-    };
     let pets = game.owned_pets();
     let subject = pets
         .iter()
@@ -731,15 +728,12 @@ pub(super) fn draw_refactor(
 /// line instead.
 pub(super) fn draw_refactor_item(
     game: &mut Game,
-    target: Option<Entity>,
+    target: Entity,
     selected: usize,
     refusal: Option<&str>,
     painter: &Painter,
     m: &Metrics,
 ) {
-    let Some(target) = target else {
-        return;
-    };
     let subject = game
         .owned_pets()
         .into_iter()

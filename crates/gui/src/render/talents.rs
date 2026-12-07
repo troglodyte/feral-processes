@@ -50,15 +50,12 @@ pub(super) fn draw_develop(
 /// already learned where to look for.
 pub(super) fn draw_develop_program(
     game: &mut Game,
-    target: Option<Entity>,
+    target: Entity,
     selected: usize,
     refusal: Option<&str>,
     painter: &Painter,
     m: &Metrics,
 ) {
-    let Some(target) = target else {
-        return;
-    };
     let Some(subject) = game.owned_pets().into_iter().find(|p| p.entity == target) else {
         return;
     };

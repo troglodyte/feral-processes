@@ -88,7 +88,7 @@ fn extracting_from_a_program_with_two_routines_salvages_the_picked_one() {
     pick_row(&mut app, 0);
     assert_eq!(app.mode(), Mode::ExtractPick);
     let offered = {
-        let program = app.run.as_ref().unwrap().pending_extract_program.unwrap();
+        let program = app.extract().unwrap().program;
         app.game().unwrap().extractable_routines(program)
     };
     assert_eq!(offered.len(), 2, "both routines should be on offer");
@@ -218,4 +218,47 @@ fn a_digit_leaves_the_extract_confirm_open() {
 
     assert_eq!(app.mode(), Mode::ExtractConfirm);
     assert_eq!(app.game_mut().unwrap().owned_pets().len(), before);
+}
+
+/// A child page holds its parent's pick, so Esc from the install list lands
+/// on the same holder's panel rather than the holder picker.
+#[test]
+fn esc_from_the_install_list_returns_to_the_same_holders_panel() {
+    let mut app = app_with_player_routines(65, &["decompile", "sandbox"], 100.0);
+    open_via_menu(&mut app, 'p', "Install a routine");
+    pick_row(&mut app, 0);
+    let holder = app.routines().unwrap().holder;
+    pick_row(&mut app, 1);
+    pick_row(&mut app, 1);
+    assert_eq!(app.mode(), Mode::RoutineInstall);
+
+    app.handle_key(GameKey::Esc);
+
+    assert_eq!(app.mode(), Mode::Routines);
+    assert_eq!(app.routines().map(|s| s.holder), Some(holder));
+    app.handle_key(GameKey::Esc);
+    assert_eq!(app.mode(), Mode::RoutineTarget);
+    assert!(app.routines().is_none(), "the holder is forgotten with it");
+}
+
+/// Declining the confirm goes back to the routine pick with the program
+/// still held, and the pick itself is forgotten.
+#[test]
+fn declining_an_extraction_keeps_the_program_and_drops_the_routine() {
+    let mut app = app_owning_a_program_and_an_extractor(66, &[FALLBACK_ABILITY_ID, "sandbox"]);
+    open_via_menu(&mut app, 'p', "Extract a routine");
+    pick_row(&mut app, 0);
+    let program = app.extract().unwrap().program;
+    pick_row(&mut app, 1);
+    assert_eq!(app.mode(), Mode::ExtractConfirm);
+    assert_eq!(app.extract().unwrap().index, Some(1));
+
+    app.handle_key(GameKey::Char('n'));
+
+    assert_eq!(app.mode(), Mode::ExtractPick);
+    let held = app.extract().unwrap();
+    assert_eq!((held.program, held.index), (program, None));
+    app.handle_key(GameKey::Esc);
+    assert_eq!(app.mode(), Mode::Extract);
+    assert!(app.extract().is_none());
 }

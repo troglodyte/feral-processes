@@ -7,7 +7,8 @@
 //! until it has a row; most share one with their kin.
 
 use crate::{
-    App, BreedScreen, DepotFilterScreen, FuseScreen, MachineRecipeScreen, Mode, RigToolScreen,
+    App, BreedScreen, DepotFilterScreen, DevelopScreen, ExtractScreen, FuseScreen,
+    MachineRecipeScreen, Mode, RefactorScreen, RenameScreen, RigToolScreen, RoutinesScreen,
     SiphonScreen, SpliceRigScreen,
 };
 
@@ -26,6 +27,11 @@ pub enum ScreenState {
     Siphon(SiphonScreen),
     Fuse(FuseScreen),
     Breed(BreedScreen),
+    Rename(RenameScreen),
+    Routines(RoutinesScreen),
+    Refactor(RefactorScreen),
+    Develop(DevelopScreen),
+    Extract(ExtractScreen),
 }
 
 impl ScreenState {
@@ -40,6 +46,11 @@ impl ScreenState {
             ScreenState::Siphon(_) => Some(Mode::Siphon),
             ScreenState::Fuse(s) => Some(s.mode()),
             ScreenState::Breed(s) => Some(s.mode()),
+            ScreenState::Rename(_) => Some(Mode::RenamePet),
+            ScreenState::Routines(s) => Some(s.mode()),
+            ScreenState::Refactor(_) => Some(Mode::RefactorItem),
+            ScreenState::Develop(s) => Some(s.mode()),
+            ScreenState::Extract(s) => Some(s.mode()),
         }
     }
 }
@@ -173,6 +184,11 @@ held! {
     Siphon(SiphonScreen): siphon;
     Fuse(FuseScreen): fuse;
     Breed(BreedScreen): breed;
+    Rename(RenameScreen): rename;
+    Routines(RoutinesScreen): routines;
+    Refactor(RefactorScreen): refactor;
+    Develop(DevelopScreen): develop;
+    Extract(ExtractScreen): extract;
 }
 
 held_mut! {
@@ -182,6 +198,10 @@ held_mut! {
     SpliceRig(SpliceRigScreen): splice_rig_mut;
     Fuse(FuseScreen): fuse_mut;
     Breed(BreedScreen): breed_mut;
+    Rename(RenameScreen): rename_mut;
+    Routines(RoutinesScreen): routines_mut;
+    Develop(DevelopScreen): develop_mut;
+    Extract(ExtractScreen): extract_mut;
 }
 
 impl App {
@@ -399,10 +419,21 @@ pub fn screen(mode: Mode) -> Screen {
             popup_parent: Some(Mode::Craft),
             ..MAP
         },
-        Mode::TradeProgramConfirm
-        | Mode::RespecPerksConfirm
-        | Mode::RespecTalentsConfirm
-        | Mode::ExtractConfirm => Screen { opens_on: 1, ..MAP },
+        Mode::TradeProgramConfirm | Mode::RespecPerksConfirm => Screen { opens_on: 1, ..MAP },
+        Mode::RespecTalentsConfirm | Mode::ExtractConfirm => Screen {
+            opens_on: 1,
+            holds_state: true,
+            ..MAP
+        },
+        Mode::RenamePet
+        | Mode::RefactorItem
+        | Mode::DevelopProgram
+        | Mode::ExtractPick
+        | Mode::Routines
+        | Mode::RoutineInstall => Screen {
+            holds_state: true,
+            ..MAP
+        },
         Mode::WorkOrderPick | Mode::WorkOrderQuantity => Screen {
             popup_parent: Some(Mode::WorkOrders),
             ..MAP
@@ -492,10 +523,7 @@ pub fn screen(mode: Mode) -> Screen {
         | Mode::CompanionEquip
         | Mode::CompanionMemories
         | Mode::Fuse
-        | Mode::RenamePet
         | Mode::RoutineTarget
-        | Mode::Routines
-        | Mode::RoutineInstall
         | Mode::FieldRoutine
         | Mode::FieldRoutineAlly
         | Mode::Excavate
@@ -504,11 +532,8 @@ pub fn screen(mode: Mode) -> Screen {
         | Mode::Stockpile
         | Mode::WallBox
         | Mode::Refactor
-        | Mode::RefactorItem
         | Mode::Develop
-        | Mode::DevelopProgram
         | Mode::Extract
-        | Mode::ExtractPick
         | Mode::Trade
         | Mode::TradeQuantity
         | Mode::Dispatch

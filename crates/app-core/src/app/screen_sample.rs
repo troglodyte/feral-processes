@@ -3,8 +3,9 @@
 //! variant is named in one place.
 
 use crate::{
-    App, BreedScreen, DepotFilterScreen, Entity, FuseScreen, Game, MachineRecipeScreen, Mode,
-    RigToolScreen, ScreenState, SiphonScreen, SpliceRigScreen, screen,
+    App, BreedScreen, DepotFilterScreen, DevelopScreen, Entity, ExtractScreen, FuseScreen, Game,
+    MachineRecipeScreen, Mode, RefactorScreen, RenameScreen, RigToolScreen, RoutinesScreen,
+    ScreenState, SiphonScreen, SpliceRigScreen, screen,
 };
 use feral_processes_engine::items::ItemId;
 use feral_processes_engine::views::{DepotFilterView, MachineRecipeView, RigToolView};
@@ -86,6 +87,25 @@ pub fn sample_state(mode: Mode, game: &mut Game) -> Option<ScreenState> {
                 second,
             })
         }
+        Mode::RenamePet => ScreenState::Rename(RenameScreen {
+            pet: *pets.first()?,
+            input: String::new(),
+        }),
+        Mode::Routines | Mode::RoutineInstall => ScreenState::Routines(RoutinesScreen {
+            holder: *pets.first()?,
+            installing: mode == Mode::RoutineInstall,
+        }),
+        Mode::RefactorItem => ScreenState::Refactor(RefactorScreen {
+            target: *pets.first()?,
+        }),
+        Mode::DevelopProgram | Mode::RespecTalentsConfirm => ScreenState::Develop(DevelopScreen {
+            target: *pets.first()?,
+            respec: mode == Mode::RespecTalentsConfirm,
+        }),
+        Mode::ExtractPick | Mode::ExtractConfirm => ScreenState::Extract(ExtractScreen {
+            program: *pets.first()?,
+            index: (mode == Mode::ExtractConfirm).then_some(0),
+        }),
         _ => return None,
     })
 }

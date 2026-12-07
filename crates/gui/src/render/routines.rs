@@ -64,13 +64,12 @@ pub(super) fn routine_slot_rows(slots: &[RoutineSlotView], selected: usize) -> V
 
 pub(super) fn draw_routines(
     game: &Game,
-    holder: Option<Entity>,
+    holder: Entity,
     selected: usize,
     refusal: Option<&str>,
     painter: &Painter,
     m: &Metrics,
 ) {
-    let Some(holder) = holder else { return };
     let mut rows = routine_slot_rows(&game.routine_view(holder), selected);
     push_key_footer(&mut rows, &["Enter choose", "Esc back"]);
     draw_popup("Routines", PopupSize::Large, &rows, refusal, painter, m);
@@ -193,13 +192,12 @@ pub(super) fn extract_pick_rows(offered: &[ExtractableRoutineView], selected: us
 
 pub(super) fn draw_extract_pick(
     game: &Game,
-    program: Option<Entity>,
+    program: Entity,
     selected: usize,
     refusal: Option<&str>,
     painter: &Painter,
     m: &Metrics,
 ) {
-    let Some(program) = program else { return };
     let mut rows = extract_pick_rows(&game.extractable_routines(program), selected);
     push_key_footer(&mut rows, &["Enter choose", "Esc cancel"]);
     draw_popup("Extract", PopupSize::Large, &rows, refusal, painter, m);
@@ -207,16 +205,13 @@ pub(super) fn draw_extract_pick(
 
 pub(super) fn draw_extract_confirm(
     game: &Game,
-    program: Option<Entity>,
-    index: Option<usize>,
+    program: Entity,
+    index: usize,
     selected: usize,
     refusal: Option<&str>,
     painter: &Painter,
     m: &Metrics,
 ) {
-    let (Some(program), Some(index)) = (program, index) else {
-        return;
-    };
     let offered = game.extractable_routines(program);
     let Some(kept) = offered.get(index) else {
         return;

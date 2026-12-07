@@ -1206,6 +1206,11 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
     let siphon = app.siphon().map(|s| s.siphon);
     let fuse = app.fuse().cloned();
     let breed = app.breed().cloned();
+    let rename = app.rename().cloned();
+    let routines = app.routines().cloned();
+    let refactor = app.refactor().cloned();
+    let develop = app.develop().cloned();
+    let extract = app.extract().cloned();
     let routine_draft = app
         .run
         .as_ref()
@@ -1819,14 +1824,11 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
                 draw_breed_confirm_menu(game, first, second, refusal, painter, m)
             }
         }
-        Mode::RenamePet => draw_rename_menu(
-            game,
-            run.pending_rename,
-            &run.rename_input,
-            refusal,
-            painter,
-            m,
-        ),
+        Mode::RenamePet => {
+            if let Some(rename) = &rename {
+                draw_rename_menu(game, rename.pet, &rename.input, refusal, painter, m)
+            }
+        }
         Mode::TacticalResult => {
             tactical::draw_tactical_result(&game.battle_outcomes(), refusal, painter, m)
         }
@@ -1852,51 +1854,39 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
             draw_field_routine_ally(game, pending_field_routine, selected, refusal, painter, m)
         }
         Mode::RoutineTarget => draw_routine_target(game, selected, refusal, painter, m),
-        Mode::Routines => draw_routines(
-            game,
-            run.pending_routine_holder,
-            selected,
-            refusal,
-            painter,
-            m,
-        ),
+        Mode::Routines => {
+            if let Some(routines) = &routines {
+                draw_routines(game, routines.holder, selected, refusal, painter, m)
+            }
+        }
         Mode::RoutineInstall => draw_routine_install(game, selected, refusal, painter, m),
         Mode::Refactor => draw_refactor(game, selected, refusal, painter, m),
         Mode::Develop => draw_develop(game, selected, refusal, painter, m),
-        Mode::DevelopProgram => draw_develop_program(
-            game,
-            run.pending_develop_target,
-            selected,
-            refusal,
-            painter,
-            m,
-        ),
-        Mode::RefactorItem => draw_refactor_item(
-            game,
-            run.pending_refactor_target,
-            selected,
-            refusal,
-            painter,
-            m,
-        ),
+        Mode::DevelopProgram => {
+            if let Some(develop) = &develop {
+                draw_develop_program(game, develop.target, selected, refusal, painter, m)
+            }
+        }
+        Mode::RefactorItem => {
+            if let Some(refactor) = &refactor {
+                draw_refactor_item(game, refactor.target, selected, refusal, painter, m)
+            }
+        }
         Mode::Extract => draw_extract(game, selected, refusal, painter, m),
-        Mode::ExtractPick => draw_extract_pick(
-            game,
-            run.pending_extract_program,
-            selected,
-            refusal,
-            painter,
-            m,
-        ),
-        Mode::ExtractConfirm => draw_extract_confirm(
-            game,
-            run.pending_extract_program,
-            run.pending_extract_index,
-            selected,
-            refusal,
-            painter,
-            m,
-        ),
+        Mode::ExtractPick => {
+            if let Some(extract) = &extract {
+                draw_extract_pick(game, extract.program, selected, refusal, painter, m)
+            }
+        }
+        Mode::ExtractConfirm => {
+            if let Some(feral_processes_app_core::ExtractScreen {
+                program,
+                index: Some(index),
+            }) = &extract
+            {
+                draw_extract_confirm(game, *program, *index, selected, refusal, painter, m)
+            }
+        }
         Mode::StackMarket => draw_stack_market(game, &list_filter, selected, refusal, painter, m),
         Mode::SortieSquad => draw_sortie_squad(
             sortie_squad_site.as_ref(),
@@ -1946,8 +1936,8 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
             draw_respec_confirm(&quote, "perk", selected, refusal, painter, m)
         }
         Mode::RespecTalentsConfirm => {
-            if let Some(target) = run.pending_develop_target {
-                let quote = game.respec_quote(RespecSubject::Talents(target));
+            if let Some(develop) = &develop {
+                let quote = game.respec_quote(RespecSubject::Talents(develop.target));
                 draw_respec_confirm(&quote, "talent", selected, refusal, painter, m);
             }
         }

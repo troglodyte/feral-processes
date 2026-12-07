@@ -66,13 +66,6 @@ fn dirty_the_run(app: &mut App) {
 /// The per-screen state the player leaves half-filled, every field set to
 /// something a fresh run never starts at.
 fn dirty_the_screens(run: &mut Run) {
-    run.pending_rename = Some(Entity::PLACEHOLDER);
-    run.rename_input = "half a name".into();
-    run.pending_routine_holder = Some(Entity::PLACEHOLDER);
-    run.pending_refactor_target = Some(Entity::PLACEHOLDER);
-    run.pending_develop_target = Some(Entity::PLACEHOLDER);
-    run.pending_extract_program = Some(Entity::PLACEHOLDER);
-    run.pending_extract_index = Some(1);
     run.pending_field_routine = Some(1);
     run.field_cursor = Some((1, 1));
     run.pending_manifest = Some(Entity::PLACEHOLDER);
@@ -179,13 +172,6 @@ fn dirty_the_screens(run: &mut Run) {
 }
 
 fn assert_screens_start_clean(run: &Run) {
-    assert_eq!(run.pending_rename, None);
-    assert!(run.rename_input.is_empty());
-    assert_eq!(run.pending_routine_holder, None);
-    assert_eq!(run.pending_refactor_target, None);
-    assert_eq!(run.pending_develop_target, None);
-    assert_eq!(run.pending_extract_program, None);
-    assert_eq!(run.pending_extract_index, None);
     assert_eq!(run.pending_field_routine, None);
     assert_eq!(run.field_cursor, None);
     assert_eq!(run.pending_manifest, None);

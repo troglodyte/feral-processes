@@ -46,7 +46,12 @@ const HELD: &[Mode] = &[
     Mode::Siphon,
     Mode::FuseSecond,
     Mode::FuseName,
+    Mode::BreedSecond,
+    Mode::BreedConfirm,
 ];
+
+/// Modes that open on a bare `go` and may also be handed state.
+const MAY_HOLD: &[Mode] = &[Mode::Breed];
 
 #[test]
 fn the_table_marks_exactly_the_screens_that_hold_state() {
@@ -55,6 +60,11 @@ fn the_table_marks_exactly_the_screens_that_hold_state() {
             screen(*mode).holds_state,
             HELD.contains(mode),
             "{mode:?}'s row and `HELD` disagree"
+        );
+        assert_eq!(
+            screen(*mode).may_hold_state,
+            MAY_HOLD.contains(mode),
+            "{mode:?}'s row and `MAY_HOLD` disagree"
         );
     }
 }
@@ -70,10 +80,16 @@ fn a_state_names_a_mode_whose_row_holds_state() {
         a_sample(Mode::Siphon),
         a_sample(Mode::FuseSecond),
         a_sample(Mode::FuseName),
+        a_sample(Mode::Breed),
+        a_sample(Mode::BreedSecond),
+        a_sample(Mode::BreedConfirm),
     ];
     for state in states {
         let mode = state.mode().expect("a held state names its screen");
-        assert!(screen(mode).holds_state, "{mode:?}");
+        assert!(
+            screen(mode).holds_state || screen(mode).may_hold_state,
+            "{mode:?}"
+        );
     }
 }
 
@@ -202,7 +218,7 @@ fn a_screen_that_holds_data_has_a_sample_and_the_rest_have_none() {
     for &mode in Mode::ALL {
         assert_eq!(
             sample_state(mode, game).is_some(),
-            screen(mode).holds_state,
+            screen(mode).holds_state || screen(mode).may_hold_state,
             "{mode:?}"
         );
     }

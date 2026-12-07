@@ -7,8 +7,8 @@
 //! until it has a row; most share one with their kin.
 
 use crate::{
-    App, DepotFilterScreen, FuseScreen, MachineRecipeScreen, Mode, RigToolScreen, SiphonScreen,
-    SpliceRigScreen,
+    App, BreedScreen, DepotFilterScreen, FuseScreen, MachineRecipeScreen, Mode, RigToolScreen,
+    SiphonScreen, SpliceRigScreen,
 };
 
 /// The data a screen holds while it is open. A mode that holds nothing is
@@ -25,6 +25,7 @@ pub enum ScreenState {
     SpliceRig(SpliceRigScreen),
     Siphon(SiphonScreen),
     Fuse(FuseScreen),
+    Breed(BreedScreen),
 }
 
 impl ScreenState {
@@ -38,6 +39,7 @@ impl ScreenState {
             ScreenState::SpliceRig(_) => Some(Mode::SpliceRig),
             ScreenState::Siphon(_) => Some(Mode::Siphon),
             ScreenState::Fuse(s) => Some(s.mode()),
+            ScreenState::Breed(s) => Some(s.mode()),
         }
     }
 }
@@ -95,8 +97,8 @@ impl Place {
             .mode()
             .expect("`enter` takes the state of a screen that holds data");
         debug_assert!(
-            screen(mode).holds_state,
-            "{mode:?} has no row marked `holds_state`"
+            screen(mode).holds_state || screen(mode).may_hold_state,
+            "{mode:?} has no row marked `holds_state` or `may_hold_state`"
         );
         *self = Self { mode, state };
     }
@@ -170,6 +172,7 @@ held! {
     SpliceRig(SpliceRigScreen): splice_rig;
     Siphon(SiphonScreen): siphon;
     Fuse(FuseScreen): fuse;
+    Breed(BreedScreen): breed;
 }
 
 held_mut! {
@@ -178,6 +181,7 @@ held_mut! {
     MachineRecipe(MachineRecipeScreen): machine_recipe_mut;
     SpliceRig(SpliceRigScreen): splice_rig_mut;
     Fuse(FuseScreen): fuse_mut;
+    Breed(BreedScreen): breed_mut;
 }
 
 impl App {
@@ -274,6 +278,11 @@ pub struct Screen {
     /// Its data lives in a `ScreenState` variant, so `App::enter` opens it
     /// and `App::go` refuses to.
     pub holds_state: bool,
+    /// It opens on a bare `go` as well, and `enter` may hand it state: a
+    /// page that is a hub page with no data of its own, or with a pick made
+    /// elsewhere (the Breed page, the Downed Programs list and its drill-down).
+    /// Reached by a hub's page turn it holds nothing and reads the world.
+    pub may_hold_state: bool,
     pub under: Under,
 }
 
@@ -286,6 +295,7 @@ const OWN: Screen = Screen {
     opens_on: 0,
     popup_parent: None,
     holds_state: false,
+    may_hold_state: false,
     under: Under::Nothing,
 };
 
@@ -432,6 +442,11 @@ pub fn screen(mode: Mode) -> Screen {
         },
         Mode::BreedSecond | Mode::BreedConfirm => Screen {
             popup_parent: Some(Mode::Breed),
+            holds_state: true,
+            ..MAP
+        },
+        Mode::Breed => Screen {
+            may_hold_state: true,
             ..MAP
         },
         Mode::Playing
@@ -477,7 +492,6 @@ pub fn screen(mode: Mode) -> Screen {
         | Mode::CompanionEquip
         | Mode::CompanionMemories
         | Mode::Fuse
-        | Mode::Breed
         | Mode::RenamePet
         | Mode::RoutineTarget
         | Mode::Routines

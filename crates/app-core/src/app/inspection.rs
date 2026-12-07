@@ -141,12 +141,11 @@ impl App {
         {
             if let Some(run) = &mut self.run {
                 run.pending_structure_manifest = None;
-                run.pending_breed_bay = Some(bay);
             }
             // A standing bay puts this page on the base report's rail, so
             // the cursor starts in the page, not on a rail it never saw.
             self.hub_on_rail = false;
-            self.go(Mode::Breed);
+            self.enter(ScreenState::Breed(BreedScreen::at_bay(bay)));
             return;
         }
         // The hub's Info page is left by the hub's own keys, not by any key.

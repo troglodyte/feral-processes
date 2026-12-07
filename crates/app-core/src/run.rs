@@ -153,13 +153,6 @@ pub struct Run {
     /// coordinates. `None` outside that mode — a routine needing no cell
     /// never sets it, and Esc and a committed jump both clear it.
     pub field_cursor: Option<(i32, i32)>,
-    /// The Breeding Bay whose sheet opened `Mode::Breed`, held across the
-    /// three pages because the sheet's own subject is dropped on leaving it.
-    pub pending_breed_bay: Option<Entity>,
-    /// The first parent picked in `Mode::Breed`.
-    pub pending_breed_first: Option<Entity>,
-    /// The second parent picked in `Mode::BreedSecond`.
-    pub pending_breed_second: Option<Entity>,
     /// Whose stat sheet `Mode::Manifest` is showing — the player, a program
     /// you own, or the wild one `Mode::InspectDirection` just found.
     pub pending_manifest: Option<Entity>,
@@ -555,9 +548,6 @@ impl Run {
             pending_extract_index: None,
             pending_field_routine: None,
             field_cursor: None,
-            pending_breed_bay: None,
-            pending_breed_first: None,
-            pending_breed_second: None,
             pending_manifest: None,
             manifest_tab: ManifestTab::default(),
             pending_structure_manifest: None,

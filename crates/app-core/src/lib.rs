@@ -18,6 +18,7 @@ pub const KEY_HINT_SEP: &str = "  ·  ";
 
 pub use app::arena::{ArenaRow, ArenaRowKind, DevTemplates};
 pub use app::base_report::{BASE_REPORT_PAGES, base_page_flag};
+pub use app::breeding::BreedScreen;
 pub use app::building::{
     BuildMenu, BuildRow, Roster, RosterRow, StaffAction, StaffRow, Staffing, WorkOrderRow,
     roster_rows,
@@ -2024,7 +2025,7 @@ modes! {
     /// programs in `Mode::Fuse`/`Mode::FuseSecond`; Enter actually runs the
     /// fusion.
     FuseName,
-    /// Picking the first parent for a Breeding Bay (`Run::pending_breed_bay`).
+    /// Picking the first parent for a Breeding Bay (`BreedScreen::bay`).
     /// Reached with `B` from the bay's structure sheet while it has a free
     /// slot. A program still resting from its last breeding is listed but
     /// refuses with the engine's own reason.

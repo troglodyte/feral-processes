@@ -7,7 +7,7 @@ pub(super) const CENSUS_REFUSAL: &str = "Requires Zone 3 first.";
 /// Each draws nothing at all here, so the census can say where a refusal
 /// must *not* appear on them but not where it must. Their `draw_popup`
 /// calls are threaded the same way every other one is.
-const NEEDS_PENDING_STATE: [Mode; 40] = [
+const NEEDS_PENDING_STATE: [Mode; 38] = [
     // A member's page needs a held member, which a fresh run has not got.
     Mode::PartyMember,
     // The Sites tabs are shared by every site, so `settle_hub` cannot adopt
@@ -44,8 +44,6 @@ const NEEDS_PENDING_STATE: [Mode; 40] = [
     // nothing, same as every other pending-state screen here.
     Mode::Compiling,
     Mode::EraseQuantity,
-    Mode::BreedSecond,
-    Mode::BreedConfirm,
     Mode::RenamePet,
     Mode::Routines,
     Mode::FieldRoutineAlly,

@@ -21,7 +21,7 @@ fn b_on_a_bay_sheet_opens_the_first_parent_page() {
     let bay = open_the_bay_sheet(&mut app);
     app.handle_key(GameKey::Char('B'));
     assert_eq!(app.mode(), Mode::Breed);
-    assert_eq!(app.run.as_ref().unwrap().pending_breed_bay, Some(bay));
+    assert_eq!(app.breed().and_then(|s| s.bay), Some(bay));
 }
 
 #[test]
@@ -47,7 +47,7 @@ fn b_on_a_sheet_that_is_not_a_bay_just_closes_it() {
     app.set_mode_for_test(Mode::StructureManifest);
     app.handle_key(GameKey::Char('B'));
     assert_eq!(app.mode(), Mode::Playing);
-    assert_eq!(app.run.as_ref().unwrap().pending_breed_bay, None);
+    assert_eq!(app.breed().and_then(|s| s.bay), None);
 }
 
 #[test]
@@ -65,7 +65,7 @@ fn a_resting_program_is_refused_with_the_engines_reason() {
     pick_row(&mut app, resting);
     assert_eq!(app.mode(), Mode::Breed, "a resting program is not picked");
     assert_eq!(app.status_line.as_deref(), Some("ready later"));
-    assert_eq!(app.run.as_ref().unwrap().pending_breed_first, None);
+    assert_eq!(app.breed().and_then(|s| s.first), None);
 }
 
 fn app_first_resting(app: &mut App) -> Entity {
@@ -89,10 +89,10 @@ fn esc_backs_out_one_page_at_a_time_and_spends_nothing() {
 
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode(), Mode::BreedSecond);
-    assert_eq!(app.run.as_ref().unwrap().pending_breed_second, None);
+    assert_eq!(app.breed().and_then(|s| s.second), None);
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode(), Mode::Breed);
-    assert_eq!(app.run.as_ref().unwrap().pending_breed_first, None);
+    assert_eq!(app.breed().and_then(|s| s.first), None);
     // The sheet's B lands on the base report's Breed page, so Esc is that
     // hub's: the rail, then out.
     app.handle_key(GameKey::Esc);
@@ -124,7 +124,7 @@ fn confirming_breeds_and_consumes_the_seed() {
         "parents on their way",
         "confirming starts a visit, not an incubation"
     );
-    assert_eq!(app.run.as_ref().unwrap().pending_breed_first, None);
+    assert_eq!(app.breed().and_then(|s| s.first), None);
 }
 
 fn breed_on_base_rail(app: &App) -> bool {
@@ -195,7 +195,7 @@ fn a_missing_seed_is_refused_on_the_first_pick() {
     app.handle_key(GameKey::Char('B'));
     pick_row(&mut app, 0);
     assert_eq!(app.mode(), Mode::Breed);
-    assert_eq!(app.run.as_ref().unwrap().pending_breed_first, None);
+    assert_eq!(app.breed().and_then(|s| s.first), None);
     assert_eq!(app.status_line.as_deref(), Some("no breeding seed"));
 }
 
@@ -231,7 +231,7 @@ fn c_beside_a_bay_opens_its_breed_page() {
     let mut app = app_with_a_breeding_bay(8109, 1, false);
     let bay = open_the_bay_in_the_hub(&mut app);
     assert_eq!(app.mode(), Mode::Breed);
-    assert_eq!(app.run.as_ref().unwrap().pending_breed_bay, Some(bay));
+    assert_eq!(app.breed().and_then(|s| s.bay), Some(bay));
     assert!(app.hub_at().is_some(), "the picker is a page of the hub");
 }
 
@@ -295,4 +295,31 @@ fn the_bays_info_tab_names_b_only_while_a_slot_is_free() {
     assert_eq!(app.mode(), Mode::StructureManifest);
     let keys = Hub::Inventory.kind().extra_keys(&app);
     assert!(keys.iter().all(|(k, _)| *k != "B"), "{keys:?}");
+}
+
+/// A child page holds its parent's picks, so stepping back restores them:
+/// the bay stays through every page, and the first parent through the
+/// second's.
+#[test]
+fn stepping_back_keeps_the_bay_and_the_earlier_pick() {
+    let mut app = app_with_a_breeding_bay(8112, 1, false);
+    let bay = open_the_bay_in_the_hub(&mut app);
+    pick_row(&mut app, 0);
+    let first = app.breed().and_then(|s| s.first).expect("a first pick");
+    pick_row(&mut app, 0);
+    assert_eq!(app.mode(), Mode::BreedConfirm);
+    assert_eq!(app.breed().and_then(|s| s.bay), Some(bay));
+
+    app.handle_key(GameKey::Esc);
+    assert_eq!(app.mode(), Mode::BreedSecond);
+    let held = app.breed().expect("the second page holds its state");
+    assert_eq!(
+        (held.bay, held.first, held.second),
+        (Some(bay), Some(first), None)
+    );
+
+    app.handle_key(GameKey::Esc);
+    assert_eq!(app.mode(), Mode::Breed);
+    let held = app.breed().expect("the first page keeps the bay");
+    assert_eq!((held.bay, held.first), (Some(bay), None));
 }

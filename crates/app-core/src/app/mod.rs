@@ -7,7 +7,7 @@ pub(crate) mod arena;
 pub(crate) mod base_report;
 mod basket;
 mod battle;
-mod breeding;
+pub mod breeding;
 pub(crate) mod building;
 pub(crate) mod canvas_editor;
 pub(crate) mod caravan;

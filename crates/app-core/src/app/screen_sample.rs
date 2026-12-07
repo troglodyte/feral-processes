@@ -3,8 +3,8 @@
 //! variant is named in one place.
 
 use crate::{
-    App, DepotFilterScreen, Entity, FuseScreen, Game, MachineRecipeScreen, Mode, RigToolScreen,
-    ScreenState, SiphonScreen, SpliceRigScreen, screen,
+    App, BreedScreen, DepotFilterScreen, Entity, FuseScreen, Game, MachineRecipeScreen, Mode,
+    RigToolScreen, ScreenState, SiphonScreen, SpliceRigScreen, screen,
 };
 use feral_processes_engine::items::ItemId;
 use feral_processes_engine::views::{DepotFilterView, MachineRecipeView, RigToolView};
@@ -68,6 +68,24 @@ pub fn sample_state(mode: Mode, game: &mut Game) -> Option<ScreenState> {
             },
             name: String::new(),
         }),
+        Mode::Breed | Mode::BreedSecond | Mode::BreedConfirm => {
+            let first = (mode != Mode::Breed)
+                .then(|| pets.first().copied())
+                .flatten();
+            let second = (mode == Mode::BreedConfirm)
+                .then(|| pets.get(1).copied())
+                .flatten();
+            if (mode != Mode::Breed && first.is_none())
+                || (mode == Mode::BreedConfirm && second.is_none())
+            {
+                return None;
+            }
+            ScreenState::Breed(BreedScreen {
+                bay: None,
+                first,
+                second,
+            })
+        }
         _ => return None,
     })
 }

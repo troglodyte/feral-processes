@@ -268,12 +268,7 @@ impl App {
             StructurePage::Salvage => self.go(Mode::WeaponSalvage),
             StructurePage::Compile => self.go(Mode::Craft),
             StructurePage::Built => self.go(Mode::BuiltRoutines),
-            StructurePage::Breed => {
-                if let Some(run) = &mut self.run {
-                    run.pending_breed_bay = Some(entity);
-                }
-                self.go(Mode::Breed);
-            }
+            StructurePage::Breed => self.enter(ScreenState::Breed(BreedScreen::at_bay(entity))),
             StructurePage::Hold => self.go(Mode::PinPrisoner),
             StructurePage::Info => {
                 if let Some(run) = &mut self.run {
@@ -360,9 +355,6 @@ impl App {
         self.clear_basket();
         if let Some(run) = &mut self.run {
             run.pending_plot = None;
-            run.pending_breed_bay = None;
-            run.pending_breed_first = None;
-            run.pending_breed_second = None;
             run.pending_structure_manifest = None;
         }
         self.drop_routine_craft_state();

@@ -6,8 +6,10 @@ use crate::*;
 impl App {
     /// Esc leaves; every other key is ignored.
     pub(crate) fn handle_refit_copy_key(&mut self, key: GameKey) {
-        if key == GameKey::Esc || self.refit_copy.is_none() {
-            self.refit_copy = None;
+        if key == GameKey::Esc || self.run.as_ref().is_none_or(|run| run.refit_copy.is_none()) {
+            if let Some(run) = &mut self.run {
+                run.refit_copy = None;
+            }
             self.mode = Mode::Inventory;
         }
     }

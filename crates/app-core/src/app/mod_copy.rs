@@ -9,11 +9,13 @@ impl App {
     /// lettered list follows.
     pub(crate) fn handle_mod_copy_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.mod_copy = None;
+            if let Some(run) = &mut self.run {
+                run.mod_copy = None;
+            }
             self.mode = Mode::Inventory;
             return;
         }
-        let Some(copy) = self.mod_copy.clone() else {
+        let Some(copy) = self.run.as_ref().and_then(|run| run.mod_copy.clone()) else {
             self.mode = Mode::Inventory;
             return;
         };
@@ -58,7 +60,7 @@ impl App {
             self.mode = Mode::ModCopy;
             return;
         }
-        let Some(copy) = self.mod_copy.clone() else {
+        let Some(copy) = self.run.as_ref().and_then(|run| run.mod_copy.clone()) else {
             self.mode = Mode::Inventory;
             return;
         };
@@ -83,7 +85,9 @@ impl App {
     fn finish_mod(&mut self, outcome: Result<(GearCopy, String), String>, on_refusal: Mode) {
         match outcome {
             Ok((copy, _)) => {
-                self.mod_copy = Some(copy);
+                if let Some(run) = &mut self.run {
+                    run.mod_copy = Some(copy);
+                }
                 self.status_line = None;
                 self.mode = Mode::ModCopy;
             }

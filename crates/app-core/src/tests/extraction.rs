@@ -30,7 +30,11 @@ fn pressing_uppercase_d_opens_the_downed_programs_screen_from_the_pack() {
 
     assert_eq!(app.mode, Mode::DownedPrograms);
     assert!(
-        app.pending_downed_program_index.is_none(),
+        app.run
+            .as_mut()
+            .unwrap()
+            .pending_downed_program_index
+            .is_none(),
         "opening the screen lands on the list, not a program's tool page"
     );
 }
@@ -54,7 +58,7 @@ fn lowercase_d_does_nothing_in_the_pack() {
         "lowercase d must neither open the downed programs screen nor pick a row"
     );
     assert_eq!(app.filter_text(), "d", "the letter is filter text");
-    assert_eq!(app.pending_inventory_item, None);
+    assert_eq!(app.run.as_mut().unwrap().pending_inventory_item, None);
 }
 
 /// The store is a top-level screen, not a pocket of the pack: a body downs
@@ -71,7 +75,11 @@ fn pressing_uppercase_d_on_the_map_opens_the_downed_programs_screen() {
 
     assert_eq!(app.mode, Mode::DownedPrograms);
     assert!(
-        app.pending_downed_program_index.is_none(),
+        app.run
+            .as_mut()
+            .unwrap()
+            .pending_downed_program_index
+            .is_none(),
         "opening the screen lands on the list, not a program's tool page"
     );
 }
@@ -140,7 +148,11 @@ fn an_out_of_range_row_is_ignored_on_an_empty_store() {
 
     assert_eq!(app.mode, Mode::DownedPrograms, "the list page holds");
     assert!(
-        app.pending_downed_program_index.is_none(),
+        app.run
+            .as_mut()
+            .unwrap()
+            .pending_downed_program_index
+            .is_none(),
         "there was no row 1 to pick"
     );
 }
@@ -156,7 +168,7 @@ fn picking_a_row_opens_the_tool_page_and_esc_backs_out_to_the_list() {
     pick_row(&mut app, 0);
 
     assert_eq!(
-        app.pending_downed_program_index,
+        app.run.as_mut().unwrap().pending_downed_program_index,
         Some(0),
         "the first row names index 0 in Game::downed_program_rows"
     );
@@ -170,7 +182,11 @@ fn picking_a_row_opens_the_tool_page_and_esc_backs_out_to_the_list() {
         "Esc backs out one page, not out of the screen"
     );
     assert!(
-        app.pending_downed_program_index.is_none(),
+        app.run
+            .as_mut()
+            .unwrap()
+            .pending_downed_program_index
+            .is_none(),
         "and forgets which program was picked, or the next visit reopens its tool page"
     );
 }
@@ -182,7 +198,10 @@ fn picking_a_tool_extracts_the_program_and_returns_to_the_list() {
     open_hub_screen(&mut app, Mode::Inventory);
     app.handle_key(GameKey::Char('D'));
     pick_row(&mut app, 0);
-    assert_eq!(app.pending_downed_program_index, Some(0));
+    assert_eq!(
+        app.run.as_mut().unwrap().pending_downed_program_index,
+        Some(0)
+    );
     let game = app.game().unwrap();
     assert_eq!(
         game.installed_tools()
@@ -201,7 +220,11 @@ fn picking_a_tool_extracts_the_program_and_returns_to_the_list() {
         "extracting returns to the list, not out of the screen"
     );
     assert!(
-        app.pending_downed_program_index.is_none(),
+        app.run
+            .as_mut()
+            .unwrap()
+            .pending_downed_program_index
+            .is_none(),
         "the tool page for a now-extracted program is gone"
     );
     assert!(
@@ -242,15 +265,22 @@ fn the_screen_is_the_players_own_hands_and_a_row_pays_the_pack() {
 
     app.handle_key(GameKey::Char('Q'));
     assert!(
-        app.pending_downed_program_index.is_none(),
+        app.run
+            .as_mut()
+            .unwrap()
+            .pending_downed_program_index
+            .is_none(),
         "`Q` is unbound on the list page, and must not pick a row there"
     );
 
     pick_row(&mut app, 0);
-    assert_eq!(app.pending_downed_program_index, Some(0));
+    assert_eq!(
+        app.run.as_mut().unwrap().pending_downed_program_index,
+        Some(0)
+    );
     app.handle_key(GameKey::Char('L'));
     assert_eq!(
-        app.pending_downed_program_index,
+        app.run.as_mut().unwrap().pending_downed_program_index,
         Some(0),
         "`L` is unbound on the tool page, and must not pick a tool row there"
     );

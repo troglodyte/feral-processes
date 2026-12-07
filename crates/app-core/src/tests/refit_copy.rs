@@ -13,7 +13,7 @@ fn worn_plate() -> GearCopy {
 }
 
 fn open_item_menu(app: &mut App) {
-    app.pending_inventory_item = Some(worn_plate());
+    app.run.as_mut().unwrap().pending_inventory_item = Some(worn_plate());
     app.mode = Mode::InventoryItemAction;
 }
 
@@ -37,16 +37,20 @@ fn the_view_opens_from_the_item_menu_mends_nothing_and_backs_out() {
     open_item_menu(&mut app);
     app.handle_key(GameKey::Char('r'));
     assert_eq!(app.mode, Mode::RefitCopy);
-    assert_eq!(app.refit_copy, Some(worn_plate()));
+    assert_eq!(app.run.as_mut().unwrap().refit_copy, Some(worn_plate()));
 
     app.handle_key(GameKey::Enter);
     assert_eq!(app.mode, Mode::RefitCopy);
-    assert_eq!(app.refit_copy, Some(worn_plate()), "Enter is not a refit");
+    assert_eq!(
+        app.run.as_mut().unwrap().refit_copy,
+        Some(worn_plate()),
+        "Enter is not a refit"
+    );
     assert_eq!(app.status_line, None);
 
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode, Mode::Inventory);
-    assert_eq!(app.refit_copy, None);
+    assert_eq!(app.run.as_mut().unwrap().refit_copy, None);
 }
 
 /// Wear lands only on what is worn, so the equipment row has to reach the
@@ -68,5 +72,5 @@ fn a_worn_weapons_status_opens_from_its_slot_screen() {
     assert_eq!(app.mode, Mode::EquipSwap);
     app.handle_key(GameKey::Char('R'));
     assert_eq!(app.mode, Mode::RefitCopy, "{:?}", app.status_line);
-    assert_eq!(app.refit_copy, Some(worn.copy));
+    assert_eq!(app.run.as_mut().unwrap().refit_copy, Some(worn.copy));
 }

@@ -21,17 +21,25 @@ impl App {
         // Only reached with a program picked: the hub nav takes Esc and Left
         // on the list itself and steps them to the rail.
         if matches!(key, GameKey::Esc | GameKey::Left) {
-            self.pending_downed_program_index = None;
+            if let Some(run) = &mut self.run {
+                run.pending_downed_program_index = None;
+            }
             self.menu_selected = 0;
             return;
         }
-        match self.pending_downed_program_index {
+        match self
+            .run
+            .as_ref()
+            .and_then(|run| run.pending_downed_program_index)
+        {
             None => {
                 let Some(len) = self.game().map(|g| g.downed_program_rows().len()) else {
                     return;
                 };
                 if let Some(idx) = self.selected_index(key, len) {
-                    self.pending_downed_program_index = Some(idx);
+                    if let Some(run) = &mut self.run {
+                        run.pending_downed_program_index = Some(idx);
+                    }
                     self.menu_selected = 0;
                 }
             }
@@ -61,7 +69,9 @@ impl App {
                 // and on a refusal (game over, a battle opening under the
                 // player) the tool page for it is no longer a page worth
                 // being on.
-                self.pending_downed_program_index = None;
+                if let Some(run) = &mut self.run {
+                    run.pending_downed_program_index = None;
+                }
                 self.menu_selected = 0;
             }
         }

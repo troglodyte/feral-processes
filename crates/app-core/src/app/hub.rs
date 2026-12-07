@@ -552,7 +552,11 @@ impl App {
     }
 
     fn in_downed_drill_down(&self) -> bool {
-        self.mode == Mode::DownedPrograms && self.pending_downed_program_index.is_some()
+        self.mode == Mode::DownedPrograms
+            && self
+                .run
+                .as_ref()
+                .is_some_and(|run| run.pending_downed_program_index.is_some())
     }
 }
 

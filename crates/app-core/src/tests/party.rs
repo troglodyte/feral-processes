@@ -348,7 +348,7 @@ fn e_on_the_roster_opens_the_highlighted_programs_slots_and_esc_backs_out() {
 
     assert_eq!(app.mode, Mode::CompanionEquip);
     assert_eq!(
-        app.pending_equip_program,
+        app.run.as_mut().unwrap().pending_equip_program,
         Some(program),
         "the page is about the program under the highlight"
     );
@@ -367,9 +367,12 @@ fn picking_a_slot_opens_the_picker_for_the_program_and_esc_returns_to_its_slots(
     pick_row(&mut app, 0);
 
     assert_eq!(app.mode, Mode::EquipSwap);
-    assert_eq!(app.pending_swap_slot, Some(EquipmentSlot::Weapon));
     assert_eq!(
-        app.pending_swap_target,
+        app.run.as_mut().unwrap().pending_swap_slot,
+        Some(EquipmentSlot::Weapon)
+    );
+    assert_eq!(
+        app.run.as_mut().unwrap().pending_swap_target,
         Some(program),
         "the picker has to know whose slot it is filling"
     );
@@ -381,7 +384,8 @@ fn picking_a_slot_opens_the_picker_for_the_program_and_esc_returns_to_its_slots(
         "Esc returns where the picker was opened from, not to the inventory"
     );
     assert_eq!(
-        app.pending_swap_target, None,
+        app.run.as_mut().unwrap().pending_swap_target,
+        None,
         "every exit from the picker clears the target"
     );
 }
@@ -412,7 +416,7 @@ fn choosing_a_row_equips_the_program_and_not_the_player() {
         Mode::CompanionEquip,
         "back to the program's slots"
     );
-    assert_eq!(app.pending_swap_target, None);
+    assert_eq!(app.run.as_mut().unwrap().pending_swap_target, None);
 }
 
 #[test]
@@ -585,7 +589,10 @@ fn r_on_the_roster_opens_the_highlighted_programs_memories() {
     app.handle_key(GameKey::Char('R'));
 
     assert_eq!(app.mode, Mode::CompanionMemories);
-    assert_eq!(app.pending_memory_program, Some(programs[1]));
+    assert_eq!(
+        app.run.as_mut().unwrap().pending_memory_program,
+        Some(programs[1])
+    );
 }
 
 /// Esc backs into the roster and leaves the highlight where it was — the
@@ -601,7 +608,11 @@ fn esc_backs_out_of_the_memories_page_and_keeps_the_highlight() {
     app.handle_key(GameKey::Esc);
 
     assert_eq!(app.mode, Mode::Companion);
-    assert_eq!(app.pending_memory_program, None, "the subject is released");
+    assert_eq!(
+        app.run.as_mut().unwrap().pending_memory_program,
+        None,
+        "the subject is released"
+    );
     assert_eq!(app.menu_selected, 1, "and the roster is where it was left");
 }
 
@@ -618,7 +629,7 @@ fn the_memories_page_scrolls_without_losing_the_rosters_row() {
 
     let rows = {
         let game = app.game().unwrap();
-        game.memory_report(app.pending_memory_program.unwrap())
+        game.memory_report(app.run.as_ref().unwrap().pending_memory_program.unwrap())
             .len()
     };
     assert!(
@@ -651,7 +662,7 @@ fn r_with_the_highlight_past_the_roster_opens_nothing() {
     app.handle_key(GameKey::Char('R'));
 
     assert_eq!(app.mode, Mode::Companion);
-    assert_eq!(app.pending_memory_program, None);
+    assert_eq!(app.run.as_mut().unwrap().pending_memory_program, None);
 }
 
 /// The two subjects are independent — `GearInspect`'s rule, at the one place
@@ -664,15 +675,26 @@ fn the_memories_page_and_the_gear_page_hold_separate_subjects() {
     open_roster(&mut app);
 
     app.handle_key(GameKey::Char('E'));
-    assert_eq!(app.pending_equip_program, Some(programs[0]));
-    assert_eq!(app.pending_memory_program, None, "gear sets only its own");
+    assert_eq!(
+        app.run.as_mut().unwrap().pending_equip_program,
+        Some(programs[0])
+    );
+    assert_eq!(
+        app.run.as_mut().unwrap().pending_memory_program,
+        None,
+        "gear sets only its own"
+    );
     app.handle_key(GameKey::Esc);
 
     app.handle_key(GameKey::Down);
     app.handle_key(GameKey::Char('R'));
-    assert_eq!(app.pending_memory_program, Some(programs[1]));
     assert_eq!(
-        app.pending_equip_program, None,
+        app.run.as_mut().unwrap().pending_memory_program,
+        Some(programs[1])
+    );
+    assert_eq!(
+        app.run.as_mut().unwrap().pending_equip_program,
+        None,
         "and the gear page's subject was released by its own Esc"
     );
 }
@@ -692,7 +714,10 @@ fn r_on_a_manifest_opens_its_memories_and_esc_returns_to_the_sheet() {
 
     app.handle_key(GameKey::Char('R'));
     assert_eq!(app.mode, Mode::CompanionMemories);
-    assert_eq!(app.pending_memory_program, Some(programs[1]));
+    assert_eq!(
+        app.run.as_mut().unwrap().pending_memory_program,
+        Some(programs[1])
+    );
 
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode, Mode::Manifest, "back to the sheet it came from");
@@ -700,7 +725,11 @@ fn r_on_a_manifest_opens_its_memories_and_esc_returns_to_the_sheet() {
         app.run.as_ref().unwrap().pending_manifest,
         Some(programs[1])
     );
-    assert_eq!(app.pending_memory_program, None, "the subject is released");
+    assert_eq!(
+        app.run.as_mut().unwrap().pending_memory_program,
+        None,
+        "the subject is released"
+    );
 
     app.handle_key(GameKey::Esc);
     assert_eq!(app.mode, Mode::Companion);
@@ -719,7 +748,7 @@ fn r_on_the_players_manifest_is_refused() {
     app.handle_key(GameKey::Char('R'));
 
     assert_eq!(app.mode, Mode::Manifest);
-    assert_eq!(app.pending_memory_program, None);
+    assert_eq!(app.run.as_mut().unwrap().pending_memory_program, None);
     assert!(app.status_line.is_some(), "the refusal is a sentence");
 }
 
@@ -874,7 +903,8 @@ fn an_autofit_refusal_reaches_the_status_line() {
     open_roster(&mut app);
     app.handle_key(GameKey::Char('E'));
     // A wearer the player does not own: `check_wearer` refuses it.
-    app.pending_equip_program = Some(feral_processes_engine::Entity::PLACEHOLDER);
+    app.run.as_mut().unwrap().pending_equip_program =
+        Some(feral_processes_engine::Entity::PLACEHOLDER);
 
     app.handle_key(GameKey::Char('A'));
 

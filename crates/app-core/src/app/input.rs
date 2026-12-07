@@ -489,7 +489,9 @@ impl App {
         // turn it would reopen as the extraction popup over a store that may
         // have changed meanwhile.
         if self.mode != mode_before && self.mode != Mode::DownedPrograms {
-            self.pending_downed_program_index = None;
+            if let Some(run) = &mut self.run {
+                run.pending_downed_program_index = None;
+            }
         }
         // The Perks page is reached by a rail turn, `p`, and the return from
         // every sub-screen, none of which can be left to remember the
@@ -504,8 +506,9 @@ impl App {
         // basket is dropped here; a gear look returns to it and keeps it.
         let inspecting_from_caravan = self.mode == Mode::ItemDescribe
             && self
-                .pending_inspect
+                .run
                 .as_ref()
+                .and_then(|run| run.pending_inspect.as_ref())
                 .is_some_and(|i| i.from == Mode::Caravan);
         if self.mode != Mode::Caravan && !inspecting_from_caravan {
             self.caravan_amounts.clear();

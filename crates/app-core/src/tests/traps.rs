@@ -49,7 +49,7 @@ fn held(app: &App, item: &ItemId) -> u32 {
 
 /// Opens the item action page on a honeypot and presses `[P]lace`.
 fn aim_a_honeypot(app: &mut App) {
-    app.pending_inventory_item = Some(gear(&honeypot(), 0));
+    app.run.as_mut().unwrap().pending_inventory_item = Some(gear(&honeypot(), 0));
     app.mode = Mode::InventoryItemAction;
     app.handle_key(GameKey::Char('p'));
 }
@@ -74,7 +74,7 @@ fn a_honeypot_row_offers_place_and_ordinary_cargo_does_not() {
 #[test]
 fn place_opens_the_direction_prompt_and_holds_the_item() {
     let mut app = app_holding_honeypots(951, 1);
-    app.pending_inventory_item = Some(gear(&honeypot(), 0));
+    app.run.as_mut().unwrap().pending_inventory_item = Some(gear(&honeypot(), 0));
     app.mode = Mode::InventoryItemAction;
 
     app.handle_key(GameKey::Char('p'));

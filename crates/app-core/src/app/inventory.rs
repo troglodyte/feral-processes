@@ -48,7 +48,9 @@ impl App {
     /// screen's subject, wearer or return mode would describe the wrong copy,
     /// price it for the wrong body, or strand the player a screen out.
     pub(crate) fn open_gear_inspect(&mut self, copy: GearCopy, wearer: Option<Entity>, from: Mode) {
-        self.pending_inspect = Some(GearInspect { copy, wearer, from });
+        if let Some(run) = &mut self.run {
+            run.pending_inspect = Some(GearInspect { copy, wearer, from });
+        }
         self.mode = Mode::ItemDescribe;
     }
 
@@ -166,7 +168,9 @@ impl App {
             return;
         }
         if let Some(row) = pack_row(idx) {
-            self.pending_inventory_item = Some(row.copy.clone());
+            if let Some(run) = &mut self.run {
+                run.pending_inventory_item = Some(row.copy.clone());
+            }
             self.mode = Mode::InventoryItemAction;
         }
     }
@@ -195,7 +199,9 @@ impl App {
             self.refuse(line);
             return;
         }
-        self.pending_swap_slot = Some(slot);
+        if let Some(run) = &mut self.run {
+            run.pending_swap_slot = Some(slot);
+        }
         // The inventory's highlight indexes a different list from this one,
         // and can sit well past its end.
         self.menu_selected = 0;
@@ -214,17 +220,21 @@ impl App {
     /// *every* exit, the commit path included, so a later swap opened from
     /// the inventory can never inherit a program from an earlier one.
     pub(crate) fn handle_equip_swap_key(&mut self, key: GameKey) {
-        let Some(slot) = self.pending_swap_slot else {
+        let Some(slot) = self.run.as_ref().and_then(|run| run.pending_swap_slot) else {
             self.mode = Mode::Inventory;
             return;
         };
         if self.take_filter_key(key) {
             return;
         }
-        let target = self.pending_swap_target;
+        let target = self.run.as_ref().and_then(|run| run.pending_swap_target);
         let done = |app: &mut Self| {
-            app.pending_swap_slot = None;
-            app.pending_swap_target = None;
+            if let Some(run) = &mut app.run {
+                run.pending_swap_slot = None;
+            }
+            if let Some(run) = &mut app.run {
+                run.pending_swap_target = None;
+            }
             app.menu_selected = Self::slot_row(slot);
             match target {
                 Some(_) => app.mode = Mode::CompanionEquip,
@@ -247,8 +257,12 @@ impl App {
                 (Some(_), _) => self.refuse("Only your own slots open the refit status."),
                 (None, None) => self.refuse("That slot is empty."),
                 (None, Some(copy)) => {
-                    self.refit_copy = Some(copy);
-                    self.pending_swap_slot = None;
+                    if let Some(run) = &mut self.run {
+                        run.refit_copy = Some(copy);
+                    }
+                    if let Some(run) = &mut self.run {
+                        run.pending_swap_slot = None;
+                    }
                     // Esc from the bench returns to the inventory, so land
                     // on this slot's row as backing out of here would.
                     self.menu_selected = Self::slot_row(slot);
@@ -322,11 +336,17 @@ impl App {
 
     pub(crate) fn handle_inventory_item_action_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.pending_inventory_item = None;
+            if let Some(run) = &mut self.run {
+                run.pending_inventory_item = None;
+            }
             self.mode = Mode::Inventory;
             return;
         }
-        let Some(copy) = self.pending_inventory_item.clone() else {
+        let Some(copy) = self
+            .run
+            .as_ref()
+            .and_then(|run| run.pending_inventory_item.clone())
+        else {
             self.mode = Mode::Inventory;
             return;
         };
@@ -347,10 +367,16 @@ impl App {
                 _ => None,
             });
         if idx.map(|i| actions[i]) == Some('x') {
-            self.pending_erase = Some(copy);
-            self.erase_quantity_input.clear();
+            if let Some(run) = &mut self.run {
+                run.pending_erase = Some(copy);
+            }
+            if let Some(run) = &mut self.run {
+                run.erase_quantity_input.clear();
+            }
             self.mode = Mode::EraseQuantity;
-            self.pending_inventory_item = None;
+            if let Some(run) = &mut self.run {
+                run.pending_inventory_item = None;
+            }
             return;
         }
         if idx.map(|i| actions[i]) == Some('s') {
@@ -364,15 +390,23 @@ impl App {
             return;
         }
         if idx.map(|i| actions[i]) == Some('m') {
-            self.mod_copy = Some(copy);
-            self.pending_inventory_item = None;
+            if let Some(run) = &mut self.run {
+                run.mod_copy = Some(copy);
+            }
+            if let Some(run) = &mut self.run {
+                run.pending_inventory_item = None;
+            }
             self.status_line = None;
             self.mode = Mode::ModCopy;
             return;
         }
         if idx.map(|i| actions[i]) == Some('r') {
-            self.refit_copy = Some(copy);
-            self.pending_inventory_item = None;
+            if let Some(run) = &mut self.run {
+                run.refit_copy = Some(copy);
+            }
+            if let Some(run) = &mut self.run {
+                run.pending_inventory_item = None;
+            }
             self.status_line = None;
             self.mode = Mode::RefitCopy;
             return;
@@ -381,7 +415,9 @@ impl App {
             if let Some(run) = &mut self.run {
                 run.pending_trap = Some(copy.item.clone());
             }
-            self.pending_inventory_item = None;
+            if let Some(run) = &mut self.run {
+                run.pending_inventory_item = None;
+            }
             self.status_line = None;
             self.mode = Mode::TrapDirection;
             return;
@@ -390,7 +426,9 @@ impl App {
             let Some(game) = self.game_mut() else { return };
             game.use_item(&copy.item);
             self.status_line = None;
-            self.pending_inventory_item = None;
+            if let Some(run) = &mut self.run {
+                run.pending_inventory_item = None;
+            }
             self.mode = Mode::Inventory;
             return;
         }
@@ -412,7 +450,9 @@ impl App {
             Ok(msg) => self.status_line = msg,
             Err(e) => self.refuse(e),
         }
-        self.pending_inventory_item = None;
+        if let Some(run) = &mut self.run {
+            run.pending_inventory_item = None;
+        }
         self.mode = Mode::Inventory;
     }
 
@@ -455,8 +495,9 @@ impl App {
         // rather than read, so a later page cannot inherit this one's return
         // mode the way `pending_swap_target` must not outlive its picker.
         self.mode = self
-            .pending_inspect
-            .take()
+            .run
+            .as_mut()
+            .and_then(|run| run.pending_inspect.take())
             .map(|inspect| inspect.from)
             .unwrap_or(Mode::InventoryItemAction);
     }
@@ -465,7 +506,7 @@ impl App {
     /// destroy. `[A]` erases the whole stack, matching the pre-cap
     /// behavior. An empty input on Enter means 1.
     pub(crate) fn handle_erase_quantity_key(&mut self, key: GameKey) {
-        let Some(copy) = self.pending_erase.clone() else {
+        let Some(copy) = self.run.as_ref().and_then(|run| run.pending_erase.clone()) else {
             self.mode = Mode::Inventory;
             return;
         };
@@ -480,26 +521,39 @@ impl App {
                     .unwrap_or(0)
             })
             .unwrap_or(0);
+        let typed = self
+            .run
+            .as_ref()
+            .map(|run| run.erase_quantity_input.clone())
+            .unwrap_or_default();
         match key {
             GameKey::Esc => {
-                self.pending_erase = None;
-                self.erase_quantity_input.clear();
+                if let Some(run) = &mut self.run {
+                    run.pending_erase = None;
+                }
+                if let Some(run) = &mut self.run {
+                    run.erase_quantity_input.clear();
+                }
                 self.mode = Mode::Inventory;
             }
             GameKey::Backspace => {
-                self.erase_quantity_input.pop();
+                if let Some(run) = &mut self.run {
+                    run.erase_quantity_input.pop();
+                }
             }
-            GameKey::Char(c) if c.is_ascii_digit() && self.erase_quantity_input.len() < 4 => {
-                self.erase_quantity_input.push(c);
+            GameKey::Char(c) if c.is_ascii_digit() && typed.len() < 4 => {
+                if let Some(run) = &mut self.run {
+                    run.erase_quantity_input.push(c);
+                }
             }
             GameKey::Char('a') | GameKey::Char('A') => {
                 self.commit_erase(copy, stack_qty);
             }
             GameKey::Enter => {
-                let quantity: u32 = if self.erase_quantity_input.is_empty() {
+                let quantity: u32 = if typed.is_empty() {
                     1
                 } else {
-                    self.erase_quantity_input.parse().unwrap_or(0)
+                    typed.parse().unwrap_or(0)
                 };
                 self.commit_erase(copy.clone(), quantity);
             }
@@ -511,8 +565,12 @@ impl App {
     /// quantity of 0 is a silent no-op rather than a round-trip to the
     /// engine for an error, matching `commit_craft`.
     fn commit_erase(&mut self, copy: GearCopy, quantity: u32) {
-        self.pending_erase = None;
-        self.erase_quantity_input.clear();
+        if let Some(run) = &mut self.run {
+            run.pending_erase = None;
+        }
+        if let Some(run) = &mut self.run {
+            run.erase_quantity_input.clear();
+        }
         self.mode = Mode::Inventory;
         if quantity == 0 {
             return;

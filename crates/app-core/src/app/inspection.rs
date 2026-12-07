@@ -546,9 +546,15 @@ impl App {
             self.refuse("Only a program you own carries memories.");
             return;
         };
-        self.pending_memory_program = Some(program);
-        self.memories_origin = Mode::Manifest;
-        self.memories_return_row = self.menu_selected;
+        if let Some(run) = &mut self.run {
+            run.pending_memory_program = Some(program);
+        }
+        if let Some(run) = &mut self.run {
+            run.memories_origin = Mode::Manifest;
+        }
+        if let Some(run) = &mut self.run {
+            run.memories_return_row = self.menu_selected;
+        }
         self.status_line = None;
         self.mode = Mode::CompanionMemories;
     }

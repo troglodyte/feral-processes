@@ -252,7 +252,9 @@ impl App {
         let Some(program) = game.owned_pets().get(row).map(|p| p.entity) else {
             return;
         };
-        self.pending_equip_program = Some(program);
+        if let Some(run) = &mut self.run {
+            run.pending_equip_program = Some(program);
+        }
         self.status_line = None;
         // The roster's highlight indexes a different list from the three
         // slots, and can sit well past their end.
@@ -293,13 +295,14 @@ impl App {
     /// indexes nothing with it, and the parked row is what Esc comes back to.
     fn open_companion_memories(&mut self) {
         let row = self.menu_selected;
-        let Some(game) = self.game_mut() else { return };
-        let Some(program) = game.owned_pets().get(row).map(|p| p.entity) else {
+        let origin = self.roster_mode();
+        let Some(run) = &mut self.run else { return };
+        let Some(program) = run.game.owned_pets().get(row).map(|p| p.entity) else {
             return;
         };
-        self.pending_memory_program = Some(program);
-        self.memories_origin = self.roster_mode();
-        self.memories_return_row = self.menu_selected;
+        run.pending_memory_program = Some(program);
+        run.memories_origin = origin;
+        run.memories_return_row = row;
         self.status_line = None;
         self.mode = Mode::CompanionMemories;
     }
@@ -311,15 +314,23 @@ impl App {
     /// the page's duration and restored on Esc.
     pub(crate) fn handle_companion_memories_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.pending_memory_program = None;
+            if let Some(run) = &mut self.run {
+                run.pending_memory_program = None;
+            }
             self.status_line = None;
-            self.menu_selected = self.memories_return_row;
-            self.mode = self.memories_origin;
+            self.menu_selected = self.run.as_ref().map_or(0, |run| run.memories_return_row);
+            self.mode = self
+                .run
+                .as_ref()
+                .map_or(Mode::Companion, |run| run.memories_origin);
             return;
         }
         // The rows the renderer draws, `memory_report`'s own count: a
         // highlight past the last entry would scroll to nothing.
-        let rows = match (self.game(), self.pending_memory_program) {
+        let rows = match (
+            self.game(),
+            self.run.as_ref().and_then(|run| run.pending_memory_program),
+        ) {
             (Some(game), Some(program)) => game.memory_report(program).len(),
             _ => 0,
         };
@@ -331,12 +342,14 @@ impl App {
     /// set so the swap lands on the program rather than the player.
     pub(crate) fn handle_companion_equip_key(&mut self, key: GameKey) {
         if key == GameKey::Esc {
-            self.pending_equip_program = None;
+            if let Some(run) = &mut self.run {
+                run.pending_equip_program = None;
+            }
             self.status_line = None;
             self.mode = self.roster_mode();
             return;
         }
-        let Some(program) = self.pending_equip_program else {
+        let Some(program) = self.run.as_ref().and_then(|run| run.pending_equip_program) else {
             self.mode = self.roster_mode();
             return;
         };
@@ -371,8 +384,12 @@ impl App {
             self.refuse(line);
             return;
         }
-        self.pending_swap_slot = Some(slot);
-        self.pending_swap_target = Some(program);
+        if let Some(run) = &mut self.run {
+            run.pending_swap_slot = Some(slot);
+        }
+        if let Some(run) = &mut self.run {
+            run.pending_swap_target = Some(program);
+        }
         self.menu_selected = 0;
         self.mode = Mode::EquipSwap;
     }

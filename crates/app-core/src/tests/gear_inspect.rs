@@ -25,7 +25,13 @@ fn inspect_opens_from_the_swap_picker_and_esc_returns_to_it() {
     app.handle_key(GameKey::Char('I'));
 
     assert_eq!(app.mode, Mode::ItemDescribe);
-    let inspect = app.pending_inspect.clone().expect("the page has a subject");
+    let inspect = app
+        .run
+        .as_mut()
+        .unwrap()
+        .pending_inspect
+        .clone()
+        .expect("the page has a subject");
     assert_eq!(inspect.copy, gear(&ItemId::from("crash_handler"), 0));
     assert_eq!(inspect.from, Mode::EquipSwap);
 
@@ -52,7 +58,12 @@ fn inspect_opens_straight_from_the_cargo_list() {
 
     assert_eq!(app.mode, Mode::ItemDescribe);
     assert_eq!(
-        app.pending_inspect.as_ref().map(|i| i.copy.item.clone()),
+        app.run
+            .as_mut()
+            .unwrap()
+            .pending_inspect
+            .as_ref()
+            .map(|i| i.copy.item.clone()),
         Some(ItemId::from("crash_handler"))
     );
     app.handle_key(GameKey::Esc);
@@ -71,7 +82,12 @@ fn inspect_on_a_slot_row_reads_what_is_worn() {
 
     assert_eq!(app.mode, Mode::ItemDescribe);
     assert_eq!(
-        app.pending_inspect.as_ref().map(|i| i.copy.item.clone()),
+        app.run
+            .as_mut()
+            .unwrap()
+            .pending_inspect
+            .as_ref()
+            .map(|i| i.copy.item.clone()),
         Some(ItemId::from("crash_handler")),
         "the slot row is about the weapon in it"
     );
@@ -101,7 +117,7 @@ fn inspect_on_an_empty_slot_says_so() {
 fn inspect_from_a_programs_slots_measures_it_for_that_program() {
     let mut app = app_with_companions_and_cargo(944, 1, &[("crash_handler", 1)]);
     let program = app.game_mut().unwrap().owned_pets()[0].entity;
-    app.pending_equip_program = Some(program);
+    app.run.as_mut().unwrap().pending_equip_program = Some(program);
     app.mode = Mode::CompanionEquip;
     app.menu_selected = 0;
     app.handle_key(GameKey::Enter);
@@ -109,7 +125,13 @@ fn inspect_from_a_programs_slots_measures_it_for_that_program() {
 
     app.handle_key(GameKey::Char('I'));
 
-    let inspect = app.pending_inspect.clone().expect("the page has a subject");
+    let inspect = app
+        .run
+        .as_mut()
+        .unwrap()
+        .pending_inspect
+        .clone()
+        .expect("the page has a subject");
     assert_eq!(
         inspect.wearer,
         Some(program),
@@ -134,7 +156,7 @@ fn the_unequip_row_has_nothing_to_inspect() {
     app.handle_key(GameKey::Char('I'));
 
     assert_eq!(app.mode, Mode::EquipSwap, "the picker stays open");
-    assert!(app.pending_inspect.is_none());
+    assert!(app.run.as_mut().unwrap().pending_inspect.is_none());
 }
 
 /// A trader's shelves name gear the player does not own yet, which is
@@ -153,7 +175,12 @@ fn inspect_opens_from_a_traders_shelf() {
 
     assert_eq!(app.mode, Mode::ItemDescribe);
     assert_eq!(
-        app.pending_inspect.as_ref().map(|i| i.copy.item.clone()),
+        app.run
+            .as_mut()
+            .unwrap()
+            .pending_inspect
+            .as_ref()
+            .map(|i| i.copy.item.clone()),
         Some(ItemId::from("crash_handler"))
     );
     app.handle_key(GameKey::Esc);
@@ -165,13 +192,20 @@ fn inspect_opens_from_a_traders_shelf() {
 #[test]
 fn describe_and_inspect_are_the_same_page() {
     let mut app = test_app(947);
-    app.pending_inventory_item = Some(gear(&ItemId::from(ids::CORE_FRAGMENT), 0));
+    app.run.as_mut().unwrap().pending_inventory_item =
+        Some(gear(&ItemId::from(ids::CORE_FRAGMENT), 0));
     app.mode = Mode::InventoryItemAction;
 
     app.handle_key(GameKey::Char('d'));
 
     assert_eq!(app.mode, Mode::ItemDescribe);
-    let inspect = app.pending_inspect.clone().expect("the page has a subject");
+    let inspect = app
+        .run
+        .as_mut()
+        .unwrap()
+        .pending_inspect
+        .clone()
+        .expect("the page has a subject");
     assert_eq!(inspect.copy.item, ItemId::from(ids::CORE_FRAGMENT));
     assert_eq!(inspect.from, Mode::InventoryItemAction);
 }
@@ -182,7 +216,7 @@ fn describe_and_inspect_are_the_same_page() {
 fn inspect_on_a_programs_slot_row_reads_what_that_program_wears() {
     let mut app = app_with_companions_and_cargo(948, 1, &[("crash_handler", 1)]);
     let program = app.game_mut().unwrap().owned_pets()[0].entity;
-    app.pending_equip_program = Some(program);
+    app.run.as_mut().unwrap().pending_equip_program = Some(program);
     app.mode = Mode::CompanionEquip;
     app.menu_selected = 0;
     // Put the weapon on the program, so the slot row has something in it.
@@ -194,7 +228,13 @@ fn inspect_on_a_programs_slot_row_reads_what_that_program_wears() {
     app.handle_key(GameKey::Char('I'));
 
     assert_eq!(app.mode, Mode::ItemDescribe);
-    let inspect = app.pending_inspect.clone().expect("the page has a subject");
+    let inspect = app
+        .run
+        .as_mut()
+        .unwrap()
+        .pending_inspect
+        .clone()
+        .expect("the page has a subject");
     assert_eq!(inspect.copy.item, ItemId::from("crash_handler"));
     assert_eq!(inspect.wearer, Some(program), "priced for the program");
     app.handle_key(GameKey::Esc);

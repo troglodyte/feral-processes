@@ -289,6 +289,61 @@ pub struct Run {
     /// The ability index picked in `Mode::BattleSpecial`, awaiting a group
     /// from `Mode::BattleTarget` before it becomes a `BattleAction::Special`.
     pub pending_special_ability: Option<usize>,
+    /// The cargo row picked on `Mode::Inventory`, as `(item, fusion tier)`
+    /// — a fused copy and its ordinary spares are separate rows and every
+    /// action on one has to say which it meant.
+    pub pending_inventory_item: Option<GearCopy>,
+    /// The copy `Mode::ModCopy` is editing. Re-keyed from the copy each
+    /// apply or strip hands back, because a modded copy is a different
+    /// ledger key from the one the screen was opened on.
+    pub mod_copy: Option<GearCopy>,
+    /// The copy `Mode::RefitCopy` is showing.
+    pub refit_copy: Option<GearCopy>,
+    /// What `Mode::ItemDescribe` is showing, and where Esc goes — see
+    /// `GearInspect`. Set by every `[I]` and by `[d]` on the action list,
+    /// so the page has one subject however it was reached.
+    pub pending_inspect: Option<GearInspect>,
+    /// The equipment slot picked on `Mode::Inventory` or
+    /// `Mode::CompanionEquip`, awaiting a replacement (or an unequip) from
+    /// `Mode::EquipSwap`.
+    pub pending_swap_slot: Option<EquipmentSlot>,
+    /// Who the pending swap is *for*. `None` means the player, which is what
+    /// keeps the inventory screen's flow untouched; the roster sets it to the
+    /// program whose slot page opened the picker. Cleared on every exit from
+    /// `Mode::EquipSwap`, including the commit path — it says which picker is
+    /// open, not which program the slot page is about, and
+    /// `pending_equip_program` is the field that outlives it.
+    pub pending_swap_target: Option<Entity>,
+    /// The program `Mode::CompanionEquip` is showing the slots of, picked
+    /// with `E` on the roster.
+    pub pending_equip_program: Option<Entity>,
+    /// The program `Mode::CompanionMemories` is showing the memories of,
+    /// picked with `R` on the roster.
+    ///
+    /// Its own field rather than `pending_equip_program` reused, for
+    /// `GearInspect`'s reason: a page whose subject is inherited from
+    /// another page's field is a distinct failure per axis, and the two are
+    /// set by different keys and cleared at different times.
+    pub pending_memory_program: Option<Entity>,
+    /// Where Esc on `Mode::CompanionMemories` goes: the roster when `R` was
+    /// pressed there, the manifest when it was pressed on a sheet.
+    pub memories_origin: Mode,
+    /// The highlight the page was opened from, parked while the page uses
+    /// `menu_selected` as its scroll position (the history screen's
+    /// mechanism) and put back on Esc.
+    pub memories_return_row: usize,
+    /// The inventory item picked for erasure, awaiting a quantity from
+    /// `Mode::EraseQuantity`.
+    pub pending_erase: Option<GearCopy>,
+    /// Digits typed so far on the erase-quantity page.
+    pub erase_quantity_input: String,
+    /// Which held program's tool page `Mode::DownedPrograms` is showing —
+    /// an index into `Game::downed_program_rows`, not an `Entity`, since a
+    /// `DownedProgram` is a plain value in a `Vec` rather than a spawned
+    /// body. `None` is the list page; `Some` is the tool-and-yield page for
+    /// that row. Session state, not save state — cleared on Esc or on an
+    /// extraction attempt of either outcome, never carried past the mode.
+    pub pending_downed_program_index: Option<usize>,
 }
 
 impl Run {
@@ -365,6 +420,19 @@ impl Run {
             pending_battle_action: None,
             pending_party_attack: false,
             pending_special_ability: None,
+            pending_inventory_item: None,
+            mod_copy: None,
+            refit_copy: None,
+            pending_inspect: None,
+            pending_swap_slot: None,
+            pending_swap_target: None,
+            pending_equip_program: None,
+            pending_memory_program: None,
+            memories_origin: Mode::Companion,
+            memories_return_row: 0,
+            pending_erase: None,
+            erase_quantity_input: String::new(),
+            pending_downed_program_index: None,
             game,
         }
     }

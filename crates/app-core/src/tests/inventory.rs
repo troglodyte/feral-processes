@@ -22,7 +22,8 @@ fn erasing_asks_for_a_quantity_and_removes_exactly_that_many() {
         .map(|r| r.qty)
         .unwrap();
 
-    app.pending_inventory_item = Some(gear(&ItemId::from(ids::CORE_FRAGMENT), 0));
+    app.run.as_mut().unwrap().pending_inventory_item =
+        Some(gear(&ItemId::from(ids::CORE_FRAGMENT), 0));
     app.mode = Mode::InventoryItemAction;
     app.handle_key(GameKey::Char('x'));
     assert_eq!(
@@ -50,7 +51,8 @@ fn erasing_asks_for_a_quantity_and_removes_exactly_that_many() {
 #[test]
 fn erase_all_dumps_the_whole_stack() {
     let mut app = test_app(901);
-    app.pending_inventory_item = Some(gear(&ItemId::from(ids::CORE_FRAGMENT), 0));
+    app.run.as_mut().unwrap().pending_inventory_item =
+        Some(gear(&ItemId::from(ids::CORE_FRAGMENT), 0));
     app.mode = Mode::InventoryItemAction;
     app.handle_key(GameKey::Char('x'));
     app.handle_key(GameKey::Char('a'));
@@ -70,7 +72,8 @@ fn erase_all_dumps_the_whole_stack() {
 fn escaping_the_erase_prompt_erases_nothing() {
     let mut app = test_app(902);
     let before = app.game().unwrap().player_status().inventory;
-    app.pending_inventory_item = Some(gear(&ItemId::from(ids::CORE_FRAGMENT), 0));
+    app.run.as_mut().unwrap().pending_inventory_item =
+        Some(gear(&ItemId::from(ids::CORE_FRAGMENT), 0));
     app.mode = Mode::InventoryItemAction;
     app.handle_key(GameKey::Char('x'));
     app.handle_key(GameKey::Esc);
@@ -155,13 +158,14 @@ fn a_plain_resource_offers_only_describe_and_erase() {
 #[test]
 fn describe_opens_a_page_and_esc_returns_to_the_action_list() {
     let mut app = test_app(906);
-    app.pending_inventory_item = Some(gear(&ItemId::from(ids::CORE_FRAGMENT), 0));
+    app.run.as_mut().unwrap().pending_inventory_item =
+        Some(gear(&ItemId::from(ids::CORE_FRAGMENT), 0));
     app.mode = Mode::InventoryItemAction;
 
     app.handle_key(GameKey::Char('d'));
     assert_eq!(app.mode, Mode::ItemDescribe);
     assert_eq!(
-        app.pending_inventory_item,
+        app.run.as_mut().unwrap().pending_inventory_item,
         Some(gear(&ItemId::from(ids::CORE_FRAGMENT), 0)),
         "the page needs to still know which item it is describing"
     );
@@ -193,7 +197,8 @@ fn the_describe_page_reads_the_authored_ron_description() {
 #[test]
 fn fusing_without_enough_copies_explains_why_instead_of_ignoring_the_key() {
     let mut app = test_app(903);
-    app.pending_inventory_item = Some(gear(&ItemId::from(ids::OVERCLOCK_CORE), 0));
+    app.run.as_mut().unwrap().pending_inventory_item =
+        Some(gear(&ItemId::from(ids::OVERCLOCK_CORE), 0));
     app.mode = Mode::InventoryItemAction;
     app.handle_key(GameKey::Char('u'));
 
@@ -369,7 +374,10 @@ fn selecting_an_equipped_slot_opens_the_swap_list_instead_of_unequipping() {
     pick_row(&mut app, 0);
 
     assert_eq!(app.mode, Mode::EquipSwap);
-    assert_eq!(app.pending_swap_slot, Some(EquipmentSlot::Weapon));
+    assert_eq!(
+        app.run.as_mut().unwrap().pending_swap_slot,
+        Some(EquipmentSlot::Weapon)
+    );
     assert_eq!(
         app.game()
             .unwrap()
@@ -411,7 +419,7 @@ fn picking_a_swap_row_equips_it_and_returns_to_the_inventory() {
         "the weapon that came off must land back in cargo"
     );
     assert_eq!(app.mode, Mode::Inventory);
-    assert_eq!(app.pending_swap_slot, None);
+    assert_eq!(app.run.as_mut().unwrap().pending_swap_slot, None);
 }
 
 #[test]
@@ -575,7 +583,7 @@ fn esc_returns_from_the_swap_list_to_the_inventory() {
     app.handle_key(GameKey::Esc);
 
     assert_eq!(app.mode, Mode::Inventory);
-    assert_eq!(app.pending_swap_slot, None);
+    assert_eq!(app.run.as_mut().unwrap().pending_swap_slot, None);
     assert_eq!(
         app.menu_selected, 0,
         "Esc should leave the highlight back on the slot it came from"

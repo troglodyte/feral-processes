@@ -56,7 +56,8 @@ fn sell_is_offered_from_the_inventory_only_with_a_trading_post_in_range() {
 #[test]
 fn selling_from_the_inventory_lands_back_in_the_inventory() {
     let mut app = app_at_a_trading_post(923, &[(ids::CORE_FRAGMENT, 5)]);
-    app.pending_inventory_item = Some(gear(&ItemId::from(ids::CORE_FRAGMENT), 0));
+    app.run.as_mut().unwrap().pending_inventory_item =
+        Some(gear(&ItemId::from(ids::CORE_FRAGMENT), 0));
     app.mode = Mode::InventoryItemAction;
 
     app.handle_key(GameKey::Char('s'));

@@ -86,6 +86,24 @@ fn dirty_the_screens(run: &mut Run) {
             body: Vec::new(),
         });
     run.ending_page = 1;
+    let copy = GearCopy::plain(ItemId::from("core_fragment"));
+    run.pending_inventory_item = Some(copy.clone());
+    run.mod_copy = Some(copy.clone());
+    run.refit_copy = Some(copy.clone());
+    run.pending_inspect = Some(GearInspect {
+        copy: copy.clone(),
+        wearer: Some(Entity::PLACEHOLDER),
+        from: Mode::Caravan,
+    });
+    run.pending_swap_slot = Some(EquipmentSlot::Weapon);
+    run.pending_swap_target = Some(Entity::PLACEHOLDER);
+    run.pending_equip_program = Some(Entity::PLACEHOLDER);
+    run.pending_memory_program = Some(Entity::PLACEHOLDER);
+    run.memories_origin = Mode::Manifest;
+    run.memories_return_row = 4;
+    run.pending_erase = Some(copy);
+    run.erase_quantity_input = "12".into();
+    run.pending_downed_program_index = Some(1);
     run.pending_battle_action = Some(ActionKind::Special);
     run.pending_party_attack = true;
     run.pending_special_ability = Some(1);
@@ -137,6 +155,19 @@ fn assert_screens_start_clean(run: &Run) {
     assert!(run.pending_perk_report.is_none());
     assert!(run.ending_screens.is_empty());
     assert_eq!(run.ending_page, 0);
+    assert_eq!(run.pending_inventory_item, None);
+    assert_eq!(run.mod_copy, None);
+    assert_eq!(run.refit_copy, None);
+    assert_eq!(run.pending_inspect, None);
+    assert_eq!(run.pending_swap_slot, None);
+    assert_eq!(run.pending_swap_target, None);
+    assert_eq!(run.pending_equip_program, None);
+    assert_eq!(run.pending_memory_program, None);
+    assert_eq!(run.memories_origin, Mode::Companion);
+    assert_eq!(run.memories_return_row, 0);
+    assert_eq!(run.pending_erase, None);
+    assert!(run.erase_quantity_input.is_empty());
+    assert_eq!(run.pending_downed_program_index, None);
     assert_eq!(run.pending_battle_action, None);
     assert!(!run.pending_party_attack);
     assert_eq!(run.pending_special_ability, None);

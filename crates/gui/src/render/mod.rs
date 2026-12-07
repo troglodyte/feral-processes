@@ -1004,16 +1004,22 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
     let manifest_is_own = app.manifest_is_own();
     let level_up_reopenable = app.level_up_reopenable();
     let pending_field_routine = app.run.as_ref().and_then(|run| run.pending_field_routine);
-    let pending_downed_program = app.pending_downed_program_index;
+    let pending_downed_program = app
+        .run
+        .as_ref()
+        .and_then(|run| run.pending_downed_program_index);
     let pending_structure = app
         .run
         .as_ref()
         .and_then(|run| run.pending_structure.clone());
     let build_category = app.build_category;
-    let pending_item = app.pending_inventory_item.clone();
-    let mod_copy = app.mod_copy.clone();
-    let refit_copy = app.refit_copy.clone();
-    let pending_inspect = app.pending_inspect.clone();
+    let pending_item = app
+        .run
+        .as_ref()
+        .and_then(|run| run.pending_inventory_item.clone());
+    let mod_copy = app.run.as_ref().and_then(|run| run.mod_copy.clone());
+    let refit_copy = app.run.as_ref().and_then(|run| run.refit_copy.clone());
+    let pending_inspect = app.run.as_ref().and_then(|run| run.pending_inspect.clone());
     // Rows off `app` before `app.game` is borrowed, `command_rows`' reason.
     let allocation_rows = match app.mode {
         Mode::AllocateStats => points::allocate_stats_rows(app),
@@ -1512,8 +1518,8 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         }
         Mode::EraseQuantity => draw_erase_quantity(
             game,
-            app.pending_erase.clone(),
-            &app.erase_quantity_input,
+            run.pending_erase.clone(),
+            &run.erase_quantity_input,
             refusal,
             painter,
             m,
@@ -1614,7 +1620,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         }
         Mode::CompanionEquip => draw_companion_equip(
             game,
-            app.pending_equip_program,
+            run.pending_equip_program,
             selected,
             refusal,
             painter,
@@ -1622,7 +1628,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         ),
         Mode::CompanionMemories => draw_companion_memories(
             game,
-            app.pending_memory_program,
+            run.pending_memory_program,
             selected,
             refusal,
             painter,
@@ -1632,8 +1638,8 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
         Mode::EquipSwap => draw_equip_swap(
             game,
             SwapPicker {
-                slot: app.pending_swap_slot,
-                target: app.pending_swap_target,
+                slot: run.pending_swap_slot,
+                target: run.pending_swap_target,
                 filter: &list_filter,
             },
             selected,

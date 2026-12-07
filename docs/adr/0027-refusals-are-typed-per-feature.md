@@ -1,8 +1,8 @@
 # 0027 Refusals are typed per feature
 
-- Status: Proposed
-- Decided by: Claude — proposed, awaiting the user
-- Date: 2026-10-22
+- Status: Agreed
+- Decided by: Claude, delegated by the user
+- Date: 2026-10-22 (agreed 2026-12-07)
 - Pattern: Refusal enum
 - Depends on: [0017](0017-game-is-the-entire-api.md), [0020](0020-functional-core-imperative-shell.md)
 

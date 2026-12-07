@@ -1,8 +1,8 @@
 # 0013 A `Run` struct on `App`
 
-- Status: Proposed
-- Decided by: Claude — proposed, awaiting the user
-- Date: 2026-10-21
+- Status: Agreed
+- Decided by: Claude, delegated by the user
+- Date: 2026-10-21 (agreed 2026-12-07)
 - Pattern: Aggregate with one lifetime
 
 ## Context

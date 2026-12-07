@@ -1,8 +1,8 @@
 # 0007 Back-navigation is a stack
 
-- Status: Proposed
-- Decided by: Claude — proposed, awaiting the user
-- Date: 2026-10-16 (reworded 2026-10-21)
+- Status: Agreed
+- Decided by: Claude, delegated by the user
+- Date: 2026-10-16 (reworded 2026-10-21; agreed 2026-12-07)
 - Pattern: Navigation stack
 - Depends on: [0014](0014-per-screen-state-and-one-screen-table.md)
 

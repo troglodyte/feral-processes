@@ -1,8 +1,8 @@
 # 0028 Announcements fire on a crossing
 
-- Status: Proposed
-- Decided by: Claude — proposed, awaiting the user
-- Date: 2026-10-22
+- Status: Agreed
+- Decided by: Claude, delegated by the user
+- Date: 2026-10-22 (agreed 2026-12-07)
 - Pattern: Edge trigger
 - Depends on: [0020](0020-functional-core-imperative-shell.md)
 

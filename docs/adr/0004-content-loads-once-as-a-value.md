@@ -1,8 +1,8 @@
 # 0004 Content loads once, as a value
 
-- Status: Proposed
-- Decided by: Claude — proposed, awaiting the user
-- Date: 2026-10-16 (revised 2026-10-21)
+- Status: Agreed
+- Decided by: Claude, delegated by the user
+- Date: 2026-10-16 (revised 2026-10-21; agreed 2026-12-07)
 - Pattern: Ports and adapters
 
 ## Context

@@ -171,7 +171,7 @@ impl Hub {
         }
     }
 
-    /// Index into `App::hub_last`.
+    /// Index into `Run::hub_last`.
     pub(crate) fn slot(self) -> usize {
         self as usize
     }

@@ -119,7 +119,7 @@ pub(crate) fn no_candidates_refusal(tier: u32, last_program: bool) -> String {
 /// What the program picker is about to spend a program on: the name the
 /// prompt puts in front of the player, and which kind of order it is.
 ///
-/// Assembled in `build_commit` rather than read off `App::pending_build`
+/// Assembled in `build_commit` rather than read off `Run::pending_build`
 /// here, because the two orders name themselves from different places — a
 /// deploy's name is a `StructureDef`, an upgrade's is the roster row it was
 /// picked off — and neither is on `PendingBuild`. Carrying the finished name

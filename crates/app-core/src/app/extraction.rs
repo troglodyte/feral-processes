@@ -7,7 +7,7 @@
 use crate::*;
 
 impl App {
-    /// Two phases sharing one `Mode`, `App::pending_downed_program_index`
+    /// Two phases sharing one `Mode`, `Run::pending_downed_program_index`
     /// the whole difference — `None` is the list, `Some(index)` is that
     /// row's tool-and-yield page. Not `Mode::Develop`'s two-`Mode` shape:
     /// there is no per-tier ladder here to keep apart from the list.

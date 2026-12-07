@@ -258,7 +258,7 @@ pub struct Run {
     /// opening the mode puts it on the party's own cell and leaving clears
     /// it.
     ///
-    /// A different coordinate space from `App::field_cursor` above, which is
+    /// A different coordinate space from `Run::field_cursor` above, which is
     /// in Stack frame coordinates. Nothing converts between them and nothing
     /// should: the two modes are reachable from different locales.
     pub excavate_cursor: Option<(i32, i32)>,

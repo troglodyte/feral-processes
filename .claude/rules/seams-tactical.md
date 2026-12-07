@@ -151,7 +151,7 @@ One sentence each, the rule alone. The trap is in the `seams` skill; the argumen
 - **Auto-attack and `[R]` invoke through `tactical_intent`'s party arm,
   gated on `Game::in_party` and `ability_unavailable`** — the arena passes
   `PartyTurns::SwingOnly` instead, so its numbers stay comparable, and
-  `App::tactical_auto` is cleared by any key and by the fight ending.
+  `Run::tactical_auto` is cleared by any key and by the fight ending.
 - **`Game::decision_temperature` is the one door every tactical AI entry
   point reads**, and `tactical_ai_turn_at` is a test hook, not a fifth door.
 - **A tamper ages on the tampered body's own hand-on, never in

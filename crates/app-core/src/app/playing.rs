@@ -57,7 +57,7 @@ fn stepped_paced(game: &mut Game, dx: i32, dy: i32, bite: &mut i32) -> (bool, u3
     (acted, owed)
 }
 
-/// Which keys hand the map's camera back to the party — see `App::watching`.
+/// Which keys hand the map's camera back to the party — see `Run::watching`.
 ///
 /// Esc is the advertised way out. The movement keys are here because
 /// walking while the camera sits somewhere else is walking blind, and the

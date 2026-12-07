@@ -39,7 +39,7 @@ pub(super) struct AppScreens<'a> {
     pub(super) on_rail: bool,
     /// The current screen's rows when it is a command page.
     pub(super) commands: Option<&'a [GroupMenuRow]>,
-    /// `App::perk_previews`, one per perk, for the Perks page.
+    /// `Run::perk_previews`, one per perk, for the Perks page.
     pub(super) perk_previews: &'a [Option<PerkPreview>],
     /// What was typed to filter the current screen's list, or `""`.
     pub(super) list_filter: &'a str,

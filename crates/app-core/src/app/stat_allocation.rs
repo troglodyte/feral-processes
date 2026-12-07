@@ -5,7 +5,7 @@
 //! while the player spends - the pool, which attributes are offered, the
 //! opening values and the catalogue - and its methods take the `spent` map,
 //! which lives where the caller keeps it: `CharacterChoice::stats` for
-//! creation, `App::allocation_spent` for a level-up. Neither caller
+//! creation, `Run::allocation_spent` for a level-up. Neither caller
 //! re-implements the ceiling rule or the preview.
 //!
 //! **The preview is `progression::derive` called**, once on the opening

@@ -78,7 +78,7 @@ pub(crate) fn draw_playing_base(
     let travel = app.travel_goal();
     // Before the `game` borrow, like `plan` and `log_filter` above — and
     // this one is a *read that releases*: `App::watch_center` drops
-    // `App::watching` the moment the engine stops answering, which is the
+    // `Run::watching` the moment the engine stops answering, which is the
     // single rule behind "the program was dissolved, dispatched, taken into
     // the party, or the party left base space".
     let watch = app.watch_center();

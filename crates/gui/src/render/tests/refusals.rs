@@ -212,10 +212,10 @@ const NEEDS_PENDING_STATE: [Mode; 42] = [
     Mode::BuiltRoutines,
     Mode::WeaponBuild,
     Mode::WeaponSalvage,
-    // Drawn off `App::mod_copy`, which the census app never sets.
+    // Drawn off `Run::mod_copy`, which the census app never sets.
     Mode::ModCopy,
     Mode::ModPickAffix,
-    // Drawn off `App::refit_copy`, which the census app never sets.
+    // Drawn off `Run::refit_copy`, which the census app never sets.
     Mode::RefitCopy,
     // Drawn off `pending_develop_target`, which the census app never
     // sets — the same omission `Mode::FuseSecond` below is here for.

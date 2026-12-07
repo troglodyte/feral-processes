@@ -77,7 +77,7 @@ pub struct RouteCargoBasket {
     pub destination_name: String,
     pub stock: Vec<StockRow>,
     /// `(amount, ceiling)` per `stock` row, index-aligned with
-    /// `App::route_cargo_amounts` exactly.
+    /// `Run::route_cargo_amounts` exactly.
     pub cells: Vec<(u32, u32)>,
     /// What the basket, as built, would sell for — `Game::route_manifest_quote`,
     /// so this can never quote a different figure from the sale it previews.
@@ -153,7 +153,7 @@ impl App {
             .collect()
     }
 
-    /// The board row `App::pending_dispatch_site` names, re-resolved off the
+    /// The board row `Run::pending_dispatch_site` names, re-resolved off the
     /// live board rather than cached — the board is derived and can rotate
     /// under a page left open, `sortie_board`'s own three-state rule.
     pub fn sortie_squad_site(&mut self) -> Option<SortieRow> {

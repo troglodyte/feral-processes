@@ -137,7 +137,7 @@ A pattern not listed here, or listed only as (Proposed), is not yet agreed: it n
 | Loader that skips and warns | [0016](0016-shipped-assets-deny-unknown-fields.md), [0019](0019-content-defaults-to-rust.md) | `SpeciesDb::load_dir` |
 | Command-query separation | [0005](0005-engine-queries-take-self-not-mut-self.md) | `World::try_query` in `Game` floor and farm reads |
 | Parameter object | [0015](0015-engine-reads-no-environment.md) | none yet (proposed `DevFlags`) |
-| Aggregate with one lifetime | [0013](0013-a-run-struct-on-app.md) | none yet (proposed `Run`) |
+| Aggregate with one lifetime | [0013](0013-a-run-struct-on-app.md) | `Run` in `crates/app-core/src/run.rs` |
 | State, data travels with the mode | [0014](0014-per-screen-state-and-one-screen-table.md) | `RigToolScreen`, `DepotFilterScreen` |
 | Navigation stack | [0007](0007-navigation-is-a-stack.md) | none yet |
 | Refusal enum | [0027](0027-refusals-are-typed-per-feature.md) | `SortieRefusal`, `ContractRefusal` |

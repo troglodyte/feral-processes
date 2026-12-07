@@ -430,7 +430,7 @@ impl App {
         self.mode = Mode::BuildProgram;
     }
 
-    /// Confirms the order `App::pending_build` describes by spending the
+    /// Confirms the order `Run::pending_build` describes by spending the
     /// picked program on it — `Mode::BuildProgram`, reached from
     /// `Mode::BuildDirection` (a deploy) or `U` on a structure's Info
     /// tab (an upgrade).

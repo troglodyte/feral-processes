@@ -1,5 +1,5 @@
 //! `Mode::OutpostVisit` and `Mode::OutpostPost` — an outpost's own page and
-//! its staff picker. `App::pending_outpost` is set once, from the bump cue
+//! its staff picker. `Run::pending_outpost` is set once, from the bump cue
 //! `after_world_action` drains (`playing.rs`'s `Visit::Outpost` arm), and
 //! every figure on the page comes from `Game::outpost_report`.
 

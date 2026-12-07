@@ -141,7 +141,7 @@ pub(crate) fn build_program_rows(
 }
 
 /// The picker `Mode::BuildProgram` draws: which program pays for the order
-/// `App::pending_build` is holding.
+/// `Run::pending_build` is holding.
 ///
 /// The empty list goes out through `draw_popup`'s refusal argument rather
 /// than as a `Row`, which is what keeps it off the `Row::Item` span

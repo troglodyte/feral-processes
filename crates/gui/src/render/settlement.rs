@@ -13,7 +13,7 @@ pub(super) fn draw_settlement(
     painter: &Painter,
     m: &Metrics,
 ) {
-    // `App::pending_settlement` is set from either door the instant the
+    // `Run::pending_settlement` is set from either door the instant the
     // screen opens — the bump's drain, or `Game::settlement_key` off an
     // examined entity — so `None` here is not a state a player can reach by
     // playing; it is the same "the subject is gone" shape every other

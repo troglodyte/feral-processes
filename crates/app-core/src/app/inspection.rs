@@ -610,7 +610,7 @@ impl App {
     /// Where the map's camera is centred, or `None` when it is on the party.
     ///
     /// **The read is also the release.** Asking `Game::watch_position` every
-    /// frame and dropping `App::watching` the moment it answers `None` is
+    /// frame and dropping `Run::watching` the moment it answers `None` is
     /// what makes "the program was dissolved / dispatched / taken into the
     /// party / the party went underground" one rule instead of a list of
     /// endings that grows a case short. The engine's door already knows all

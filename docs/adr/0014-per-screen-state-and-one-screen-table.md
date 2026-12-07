@@ -29,6 +29,13 @@ What a screen is lives in one exhaustive `fn screen(mode) -> Screen` table: what
 It is the `HubKind` idea applied to screens, and a hub page is a screen whose row names its hub.
 `Mode::ALL` is generated rather than hand-listed.
 
+### Amendment (2026-12-07): where the state lives, and the one door
+
+State is held on `App` in `Place { mode, state }`, not in `Run` ([0013](0013-a-run-struct-on-app.md) is amended to match), because mode and data in two owners could disagree. Both fields are private to `app/screen.rs`, so two methods are the only writers: `App::go(mode)` opens a screen that needs no data and drops whatever the last one held, and `App::enter(state)` opens one that does. `set_mode_for_test` (hidden) is for tests and gui fixtures only; `App::mode()` replaces the public field.
+`Screen` gains `holds_state`: `go` refuses a mode whose row sets it and `enter` refuses one whose row does not (both `debug_assert!`), so a screen migrated into `ScreenState` cannot be opened bare by a stray `go`, and a census test pins the flag against the variants.
+A handler reads its state through `Place` (`self.place.rig_tool()`, `rig_tool_mut()`), not an `&mut self` method, so a borrow of it and one of `self.run` are disjoint fields. A family whose screens share one state derives its `Mode` from that state (`MachineRecipeScreen::mode`) and calls `Place::resync` after an in-place write that moves it between them.
+Phase 2 migrated the structure pages: the tool holder, depot filter, recipe menu with its confirm, Splice Rig and Siphon. The inventory hub's `show_tab` and `open_hub` open a structure page through its opener, never a bare mode.
+
 ## Alternatives considered
 
 - A `ScreenKind` trait object per mode, as `HubKind` is per hub. A hub has behaviour (turning pages, leaving); most screens differ only in data, so a table row is enough.

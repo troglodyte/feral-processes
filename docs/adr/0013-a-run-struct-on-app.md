@@ -21,6 +21,12 @@ Move every field whose meaning is tied to one run into a `Run` struct that owns 
 `App` holds `run: Option<Run>`; `leave_run` sets it to `None` and `install_game` builds a fresh `Run`.
 A field is a run field if a stale value would be wrong in the next run; the `install_game` reset comments are the starting list.
 
+### Amendment (2026-12-07): screen state is not in `Run`
+
+Screen state does not move into `Run`, as the first plan had it. It lives on `App` beside the mode, in `Place` ([0014](0014-per-screen-state-and-one-screen-table.md)): a mode in one owner and its data in another could disagree.
+This record's guarantee holds without it. `install_game` and `leave_run` both write the open screen through `App::go`, which drops what it held, so no screen's data outlives its run.
+Drafts, preferences and memory that outlive a screen (`routine_draft`, `design_draft`, `hub_last`, `site_return`, `last_level_up`, `careful_craft`, `info_tab`) stay in `Run`.
+
 ## Alternatives considered
 
 - Keep the fields and add each to `leave_run` and `install_game`. The current approach; the next run field is forgotten the way `watching` was.

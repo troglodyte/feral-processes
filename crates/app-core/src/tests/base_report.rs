@@ -371,23 +371,23 @@ fn page_keys_inside_the_staffing_popup_do_not_change_page() {
 #[test]
 fn each_popup_child_names_the_hub_screen_it_draws_over() {
     assert_eq!(
-        base_popup_parent(Mode::WorkOrderPick),
+        screen(Mode::WorkOrderPick).popup_parent,
         Some(Mode::WorkOrders)
     );
     assert_eq!(
-        base_popup_parent(Mode::WorkOrderQuantity),
+        screen(Mode::WorkOrderQuantity).popup_parent,
         Some(Mode::WorkOrders)
     );
     assert_eq!(
-        base_popup_parent(Mode::StructureAssign),
+        screen(Mode::StructureAssign).popup_parent,
         Some(Mode::Structures)
     );
     assert_eq!(
-        base_popup_parent(Mode::MachineRecipeConfirm),
+        screen(Mode::MachineRecipeConfirm).popup_parent,
         Some(Mode::MachineRecipe)
     );
-    assert_eq!(base_popup_parent(Mode::WorkOrders), None);
-    assert_eq!(base_popup_parent(Mode::Playing), None);
+    assert_eq!(screen(Mode::WorkOrders).popup_parent, None);
+    assert_eq!(screen(Mode::Playing).popup_parent, None);
 }
 
 /// The old command rows were `Locality::Field`; the screens now open from

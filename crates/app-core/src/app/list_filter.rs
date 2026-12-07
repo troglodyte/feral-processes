@@ -3,7 +3,7 @@
 //!
 //! A screen's handler and the gui both ask the same `*_visible` function which
 //! source rows the filter leaves, so the highlight and the row an action
-//! applies to cannot disagree. Later screens extend `is_filter_home` and
+//! applies to cannot disagree. Later screens set `Screen::filter_home` and
 //! `filter_lives`; nothing else here is per-screen.
 
 use crate::app::crafting::craft_visible;
@@ -15,7 +15,7 @@ use crate::app::stack_market::market_visible;
 use crate::app::tactical::tactical_items_visible;
 use crate::app::trade::trade_visible;
 use crate::run::game_of;
-use crate::{App, GameKey, Mode};
+use crate::{App, GameKey, Mode, screen};
 
 /// One screen's filter. `row` is the highlight to restore when the player
 /// comes back from a sub-screen opened on a filtered row.
@@ -36,22 +36,6 @@ pub fn filter_matches<'a>(names: impl IntoIterator<Item = &'a str>, filter: &str
         .filter(|(_, name)| name.to_lowercase().contains(&needle))
         .map(|(i, _)| i)
         .collect()
-}
-
-/// The screens that take typed filter text.
-fn is_filter_home(mode: Mode) -> bool {
-    matches!(
-        mode,
-        Mode::DevItemPicker
-            | Mode::Inventory
-            | Mode::EquipSwap
-            | Mode::TradeAction
-            | Mode::StackMarket
-            | Mode::Craft
-            | Mode::WeaponBuildPick
-            | Mode::PutDown
-            | Mode::TacticalItem
-    )
 }
 
 /// Whether a filter homed on `home` is still wanted once the mode is `now`:
@@ -111,7 +95,7 @@ impl App {
     /// clears a filter that is applied (with none, Esc is the screen's own).
     /// Capitals stay screen actions.
     pub(crate) fn take_filter_key(&mut self, key: GameKey) -> bool {
-        if !is_filter_home(self.mode) {
+        if !screen(self.mode).filter_home {
             return false;
         }
         match key {
@@ -193,7 +177,7 @@ impl App {
     /// back onto the list so Enter and the sell keys never act on a row
     /// that is not lit.
     pub(crate) fn clamp_filtered_highlight(&mut self) {
-        if !is_filter_home(self.mode) || !self.filter_applied() {
+        if !screen(self.mode).filter_home || !self.filter_applied() {
             return;
         }
         if let Some(len) = self.filtered_len() {

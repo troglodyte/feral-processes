@@ -1,0 +1,112 @@
+//! What each screen is, in one exhaustive table.
+//!
+//! `Mode` is a plain id; the facts about a screen that used to be spread over
+//! five hand lists (`is_battle`'s match, the renderer's status-banner list,
+//! the Shift/Ctrl fold list, `Screen::filter_home`, `popup_parent`) are one
+//! row each here. `screen` has no `_` arm, so a new mode is a compile error
+//! until it has a row; most share one with their kin.
+
+use crate::Mode;
+
+/// What draws beneath a screen, before the screen's own painter runs.
+/// The renderer's outer match names the painter (app-core cannot, ADR 0018);
+/// this is the part of that choice a rule elsewhere also needs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Under {
+    /// The screen paints the whole window itself.
+    Nothing,
+    /// The surface map, drawn first.
+    Map,
+    /// The battle roster.
+    Battle,
+    MainMenu,
+    ArenaBuilder,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Screen {
+    /// A refusal raised on this screen has no popup of its own to land in,
+    /// so the renderer draws it on a strip along the bottom edge. **This
+    /// is the exception rather than the rule**: every mode that draws a popup
+    /// shows a refusal inside it, under the title, where the player is
+    /// already looking. What is left is the surfaces that are not popups: the map, which draws it over its log
+    /// pane, the full-pane maps, the notices drawn over the map with no
+    /// `draw_popup`, the battle roster (a refusal raised in a fight is the
+    /// only one the log never keeps, so the strip is the whole of how it
+    /// reaches the player), and the two Sprite Forge screens.
+    pub banner: bool,
+    /// Part of an intrusion, or a picker over one. `Mode::is_battle` reads
+    /// it, and it gates the reveal.
+    ///
+    /// **The tactical modes are deliberately not battle modes**, though they
+    /// are fights: a tactical fight narrates as it resolves rather than
+    /// holding lines back, so gated in here every line a body's turn logged
+    /// would be paced out at `REVEAL_LINES_PER_SECOND` and would swallow a
+    /// keypress each. It also routes `Fx` to the battle screen's layer, and
+    /// a tactical fight is drawn on the map. `BattleResult` *is* one: the
+    /// closing roster's bars are still settling as the last lines scroll in,
+    /// so wiping the ghost trail would cut the animation off.
+    pub battle: bool,
+    /// Takes Shift/Ctrl+arrow, as the transfer picker, the caravan basket,
+    /// the creation wizard's Points step and `AllocateStats` do (they share
+    /// the basket's key idiom). Every other screen has the four modified
+    /// arrows folded to bare `Left`/`Right` before its handler sees them, so
+    /// the frontend can always send the modified form and Shift+Left still
+    /// walks the player west on the map. **Miss one here and its modified
+    /// arrows silently become plain steps**; nothing fails anywhere.
+    pub modified_arrows: bool,
+    /// Takes typed filter text. See `list_filter`.
+    pub filter_home: bool,
+    /// The row a freshly opened screen highlights, where it is fixed. A
+    /// confirm for something irreversible opens on its "No" row. Screens
+    /// whose row depends on state are answered by `App::opening_row`.
+    pub opens_on: usize,
+    /// The hub screen this popup is a child of: the hub's frame stays up
+    /// behind it, though the nav never sees its keys.
+    pub popup_parent: Option<Mode>,
+    pub under: Under,
+}
+
+/// A screen that paints the whole window and has no special rule.
+const OWN: Screen = Screen {
+    banner: false,
+    battle: false,
+    modified_arrows: false,
+    filter_home: false,
+    opens_on: 0,
+    popup_parent: None,
+    under: Under::Nothing,
+};
+
+/// A popup over the map, with no special rule.
+const MAP: Screen = Screen {
+    under: Under::Map,
+    ..OWN
+};
+
+pub fn screen(mode: Mode) -> Screen {
+    match mode {
+        Mode::MainMenu | Mode::Achievements | Mode::GameplayOptions | Mode::AudioOptions | Mode::GraphicsOptions | Mode::SpriteOptions | Mode::ManualOptions | Mode::QuitRunConfirm | Mode::LoadGame | Mode::SaveAction | Mode::GameOver | Mode::ArenaBuilder | Mode::ArenaLoad | Mode::ArenaPick | Mode::ArenaResult => OWN,
+        Mode::FrameMap | Mode::WorldMap | Mode::FieldRoutineCell | Mode::SpritePicker | Mode::SpriteEditor => Screen { banner: true, ..OWN },
+        Mode::CreateCharacter => Screen { modified_arrows: true, ..OWN },
+        Mode::Battle => Screen { battle: true, banner: true, ..OWN },
+        Mode::BattleResult => Screen { battle: true, banner: true, ..OWN },
+        Mode::BattleTarget | Mode::BattleItem | Mode::BattleSpecial | Mode::BattleAlly | Mode::BattleEmulate => Screen { battle: true, under: Under::Battle, ..OWN },
+        Mode::QuitAppConfirm => Screen { under: Under::MainMenu, ..OWN },
+        Mode::ArenaSave => Screen { under: Under::ArenaBuilder, ..OWN },
+        Mode::TacticalBattle | Mode::TacticalAim | Mode::Notification | Mode::LevelUp | Mode::PerkBought | Mode::Ending => Screen { banner: true, ..MAP },
+        Mode::DevItemPicker | Mode::Inventory | Mode::EquipSwap | Mode::TradeAction | Mode::StackMarket | Mode::Craft | Mode::PutDown | Mode::TacticalItem => Screen { filter_home: true, ..MAP },
+        Mode::WeaponBuildPick => Screen { filter_home: true, popup_parent: Some(Mode::WeaponBuild), ..MAP },
+        Mode::Transfer | Mode::Caravan | Mode::SettlementMarket | Mode::RouteCargo | Mode::AllocateStats => Screen { modified_arrows: true, ..MAP },
+        Mode::CraftQuantity => Screen { modified_arrows: true, popup_parent: Some(Mode::Craft), ..MAP },
+        Mode::TradeProgramConfirm | Mode::RespecPerksConfirm | Mode::RespecTalentsConfirm | Mode::ExtractConfirm => Screen { opens_on: 1, ..MAP },
+        Mode::WorkOrderPick | Mode::WorkOrderQuantity => Screen { popup_parent: Some(Mode::WorkOrders), ..MAP },
+        Mode::StructureAssign => Screen { popup_parent: Some(Mode::Structures), ..MAP },
+        Mode::MachineRecipeConfirm => Screen { popup_parent: Some(Mode::MachineRecipe), ..MAP },
+        Mode::RoutineBuildPick | Mode::RoutineBuildName => Screen { popup_parent: Some(Mode::RoutineBuild), ..MAP },
+        Mode::WeaponBuildName => Screen { popup_parent: Some(Mode::WeaponBuild), ..MAP },
+        Mode::Compiling => Screen { popup_parent: Some(Mode::Craft), ..MAP },
+        Mode::BreedSecond | Mode::BreedConfirm => Screen { popup_parent: Some(Mode::Breed), ..MAP },
+        Mode::Playing | Mode::TacticalRoutine | Mode::TacticalEmulate | Mode::TacticalResult | Mode::DepotFilter | Mode::RigTool | Mode::MachineRecipe | Mode::SpliceRig | Mode::Build | Mode::BuildDirection | Mode::BuildProgram | Mode::PinSubject | Mode::PinPrisoner | Mode::Siphon | Mode::RoutineBuild | Mode::BuiltRoutines | Mode::WeaponBuild | Mode::WeaponSalvage | Mode::DevConsole | Mode::DevZonePicker | Mode::WorkOrders | Mode::BaseStaff | Mode::RemoveConfirm | Mode::RemoveDirection | Mode::TrapDirection | Mode::InspectDirection | Mode::Manifest | Mode::Dossier | Mode::StructureManifest | Mode::CellDescribe | Mode::Settlement | Mode::SettlementBoard | Mode::OutpostVisit | Mode::OutpostPost | Mode::OutpostName | Mode::PhaseKeys | Mode::InventoryItemAction | Mode::ModCopy | Mode::RefitCopy | Mode::ModPickAffix | Mode::ItemDescribe | Mode::EraseQuantity | Mode::DownedPrograms | Mode::Tools | Mode::Companion | Mode::CompanionEquip | Mode::CompanionMemories | Mode::Fuse | Mode::FuseSecond | Mode::FuseName | Mode::Breed | Mode::RenamePet | Mode::RoutineTarget | Mode::Routines | Mode::RoutineInstall | Mode::FieldRoutine | Mode::FieldRoutineAlly | Mode::Excavate | Mode::ExcavateBrush | Mode::FarmRecipe | Mode::Stockpile | Mode::WallBox | Mode::Refactor | Mode::RefactorItem | Mode::Develop | Mode::DevelopProgram | Mode::Extract | Mode::ExtractPick | Mode::Trade | Mode::TradeQuantity | Mode::Dispatch | Mode::SortieSquad | Mode::Perks | Mode::Research | Mode::RoutineResearch | Mode::AffixResearch | Mode::WeaponResearch | Mode::ContractsHeld | Mode::Contracts | Mode::Alerts | Mode::History | Mode::Compass | Mode::Structures | Mode::BaseOutput | Mode::BaseOverview | Mode::PartyPrograms | Mode::PartyRoutines | Mode::PartyMember | Mode::StaffWellbeing | Mode::StaffCoverage | Mode::StaffDiscontent | Mode::BaseMachines | Mode::BasePower | Mode::BaseStock | Mode::SiteStatus | Mode::SiteGoods | Mode::SiteRoutes | Mode::SiteJobs | Mode::SiteLog | Mode::OutpostStatus | Mode::OutpostCrew | Mode::OutpostStock | Mode::CaravanSchedule | Mode::RoutesInFlight | Mode::BuildOrders | Mode::DigOrders | Mode::FloorOrders | Mode::Recipes | Mode::Help | Mode::HelpPage | Mode::BasinExitConfirm | Mode::Escaped | Mode::ManifestIntro => MAP,
+    }
+}

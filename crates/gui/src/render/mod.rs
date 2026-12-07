@@ -10,9 +10,9 @@ use crate::paint::{Color, GRAY, Painter, Rect, TextRun, WHITE};
 use crate::text::{Metrics, map_cell, ui_metrics};
 use feral_processes_app_core::{
     App, ArenaRow, BattlePane, Direction, GearInspect, MENU_SCAN_RADIUS, Mode, PointerHit,
-    Staffing, SwapChoice, SwapRow, TradeChoice, TransferEntry, base_popup_parent,
+    Staffing, SwapChoice, SwapRow, TradeChoice, TransferEntry,
     equip_preview_tag, equip_swap_rows, inventory_item_actions, item_fusion_note, menu_shortcut,
-    qty_column, stat_summary,
+    qty_column, screen, stat_summary,
 };
 use feral_processes_engine::components::{GlyphColor, MachineStatus, Rarity, TaskKind};
 use feral_processes_engine::items::{EquipmentSlot, GearCopy, ItemId, QualityBand, quality_band};
@@ -592,42 +592,6 @@ fn draw_message_text(
     }
 }
 
-/// Whether `mode` needs `App::status_line` on a strip along the bottom
-/// edge, because it draws nothing that can carry the message itself.
-///
-/// **This is now the exception rather than the rule.** Every mode that
-/// draws a popup shows a refusal inside it, under the title, where the
-/// player is already looking — see `draw_popup`. What is left is the
-/// surfaces that are not popups: the map, which draws it over its log pane,
-/// the two full-pane frame maps, and the two dev-only Sprite Forge screens
-/// (`sprite_forge.rs`), none of which draw anything else at all.
-///
-/// `Battle` and `BattleResult` are not here: a refusal raised in a fight is
-/// the only one the log never keeps (`Game::note_refusal`), so the strip is
-/// the whole of how it reaches the player.
-fn needs_status_banner(mode: Mode) -> bool {
-    matches!(
-        mode,
-        // The battle map and its cursor draw straight on the window with no
-        // popup over them, `Mode::FieldRoutineCell`'s reason — so a refusal
-        // has nowhere else to land. The routine picker is a popup and takes
-        // its refusal inside, like every other list.
-        Mode::TacticalBattle
-            | Mode::TacticalAim
-            | Mode::Battle
-            | Mode::BattleResult
-            | Mode::FrameMap
-            | Mode::WorldMap
-            | Mode::FieldRoutineCell
-            | Mode::Notification
-            | Mode::LevelUp
-            | Mode::PerkBought
-            | Mode::Ending
-            | Mode::SpritePicker
-            | Mode::SpriteEditor
-    )
-}
-
 /// Draws `status` in a strip along the bottom edge, below every popup —
 /// `draw_popup` caps a panel at 85% of the window height and centers it, so
 /// the bottom 7.5% is always clear.
@@ -684,7 +648,7 @@ pub fn draw(app: &mut App, fx: &mut Fx, painter: &Painter, reveal: bool, shortcu
         // behind the notice, and it stays in view around the panel.
         // A `None` refusal because this screen is not a `draw_popup`, so it
         // has no status line to put one in
-        // — `needs_status_banner` names it, so a refusal raised underneath
+        // — `Screen::banner` names it, so a refusal raised underneath
         // still reaches the strip along the bottom.
         Mode::Notification => {
             let layout = draw_playing_base(app, fx, None, painter, &m, reveal);
@@ -710,7 +674,7 @@ pub fn draw(app: &mut App, fx: &mut Fx, painter: &Painter, reveal: bool, shortcu
         }
         // `Mode::Notification`'s own arrangement, one vendor over: drawn
         // over the map rather than over black, no `draw_popup` (no scroll,
-        // no refusal of its own), and `needs_status_banner` carries any
+        // no refusal of its own), and `Screen::banner` carries any
         // refusal raised underneath it.
         Mode::LevelUp => {
             draw_playing_base(app, fx, None, painter, &m, reveal);
@@ -738,7 +702,7 @@ pub fn draw(app: &mut App, fx: &mut Fx, painter: &Painter, reveal: bool, shortcu
             }
         }
         // `Mode::PerkBought`'s arrangement: over the map, no popup, and
-        // `needs_status_banner` carries a refusal.
+        // `Screen::banner` carries a refusal.
         Mode::Ending => {
             draw_playing_base(app, fx, None, painter, &m, reveal);
             if let Some(run) = &app.run {
@@ -787,7 +751,7 @@ pub fn draw(app: &mut App, fx: &mut Fx, painter: &Painter, reveal: bool, shortcu
             }
             // Surfacing with the map open, which the engine allows: fall
             // back to the map screen rather than to a blank pane.
-            // `None` on the way down: `needs_status_banner` answers per
+            // `None` on the way down: `Screen::banner` answers per
             // mode, and this mode's other arm draws no popup at all — so the
             // banner is what says it here too, rather than the two arms of
             // one mode disagreeing about where a refusal appears.
@@ -798,7 +762,7 @@ pub fn draw(app: &mut App, fx: &mut Fx, painter: &Painter, reveal: bool, shortcu
         },
         // Full-pane like `Mode::FrameMap`: a chunk-scale map you have to peer
         // around a popup to read is not a map. A refusal (C on a nest) lands
-        // on `needs_status_banner`'s strip.
+        // on `Screen::banner`'s strip.
         Mode::WorldMap => {
             let view = app.world_map();
             let pointing = app
@@ -893,7 +857,7 @@ pub fn draw(app: &mut App, fx: &mut Fx, painter: &Painter, reveal: bool, shortcu
         ),
         Mode::BattleResult => draw_battle(app, fx, painter, &m),
         // Full-pane, like `Mode::FrameMap`, and neither draws a popup box to
-        // put a refusal in, so both take `needs_status_banner`'s door
+        // put a refusal in, so both take `Screen::banner`'s door
         // instead of a `refusal` argument here. Reached from the main menu
         // (`app.game` is `None`) *and*, since the dev keypad grew a row for
         // it, from the map mid-run — so neither arm may read `app.game`,
@@ -919,7 +883,7 @@ pub fn draw(app: &mut App, fx: &mut Fx, painter: &Painter, reveal: bool, shortcu
         shortcuts::draw_shortcuts(&sheet, painter, &m);
     }
     if let Some(status) = &app.status_line
-        && needs_status_banner(app.mode)
+        && screen(app.mode).banner
     {
         draw_status_banner(status, painter, &m);
     }
@@ -1264,7 +1228,7 @@ fn draw_mode_overlay(app: &mut App, refusal: Option<&str>, painter: &Painter, m:
     // The frame the current mode sits in, and the one under a popup child,
     // taken off the `App` for the reason the rows above are.
     let hub_frame = base_report::HubFrame::of(app, app.mode);
-    let popup_parent = base_popup_parent(app.mode).and_then(|p| base_report::HubFrame::of(app, p));
+    let popup_parent = screen(app.mode).popup_parent.and_then(|p| base_report::HubFrame::of(app, p));
     let on_rail = app.hub_on_rail;
     let craft_at_bench = app.craft_at_bench();
     let breeding_bay = app.breeding_bay();

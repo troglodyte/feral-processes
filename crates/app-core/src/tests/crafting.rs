@@ -607,10 +607,10 @@ fn compiling_from_the_bench_page_returns_to_the_page_not_the_map() {
     let row = picks_in_bench_list(&app, "packet_buffer");
     pick_row(&mut app, row);
     assert_eq!(app.mode, Mode::CraftQuantity);
-    assert_eq!(base_popup_parent(Mode::CraftQuantity), Some(Mode::Craft));
+    assert_eq!(screen(Mode::CraftQuantity).popup_parent, Some(Mode::Craft));
     app.handle_key(GameKey::Enter);
     assert_eq!(app.mode, Mode::Compiling);
-    assert_eq!(base_popup_parent(Mode::Compiling), Some(Mode::Craft));
+    assert_eq!(screen(Mode::Compiling).popup_parent, Some(Mode::Craft));
     app.advance_compile(3600.0);
     while app.mode == Mode::Notification {
         app.handle_key(GameKey::Esc);

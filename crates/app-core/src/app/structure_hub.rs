@@ -318,7 +318,7 @@ impl App {
         let Some(held) = self.held_structure() else {
             return;
         };
-        let shown = base_popup_parent(self.mode).unwrap_or(self.mode);
+        let shown = screen(self.mode).popup_parent.unwrap_or(self.mode);
         let Some(game) = self.game() else { return };
         let here = game
             .adjacent_structures()

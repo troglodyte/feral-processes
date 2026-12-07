@@ -1,6 +1,6 @@
 //! The page a perk purchase opens (`Mode::PerkBought`), `level_up.rs`'s
 //! shape: a scrim, a bordered panel over the map, no `draw_popup` and so no
-//! refusal of its own — `needs_status_banner` carries one raised underneath.
+//! refusal of its own — `Screen::banner` carries one raised underneath.
 //!
 //! A perk that moves a fight figure shows the same block the level-up page
 //! and the Points screen do, through `level_up::duel_lines`. One that moves

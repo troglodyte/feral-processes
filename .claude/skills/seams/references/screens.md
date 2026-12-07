@@ -67,7 +67,7 @@
   arm draws two things the underlying one takes `None`. It is **counted by
   `popup_layout` and is not a `Row`**, so the panel grows a line rather than
   covering one and the `Row::Item` span a keypress indexes never moves.
-  `needs_status_banner` names the four screens that draw **no popup** —
+  `Screen::banner` names the four screens that draw **no popup** —
   `Battle`, `BattleResult`, `FrameMap`, `FieldCastCell`. **`note_refusal` is
   silent while a battle is open**: `since_round` slices by position and the
   reveal counts raw lines, so a refusal pushed from a battle submenu draws as

@@ -15,7 +15,7 @@
 //! than left to a comment, the `memory-page-has-no-scroll` precedent.
 //!
 //! **Neither screen draws its own refusal.** Both are full-pane draws with
-//! no popup box to put one in, so both join `render::needs_status_banner`'s
+//! no popup box to put one in, so both join `Screen::banner`'s
 //! list — the same door `Mode::FrameMap` and `Mode::FieldRoutineCell`
 //! already use for the same reason.
 //!

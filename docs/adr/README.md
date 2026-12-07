@@ -37,7 +37,7 @@ Context says what is true now and what it costs.
 Decision gives the shape of the change, not its code.
 Alternatives considered names the options turned down and why.
 Consequences says what it unlocks and what it breaks.
-Evidence cites symbols and paths (`render::ALL_MODES`, `Game::effective_atk`, `crates/gui/src/paint.rs`), never line numbers, which rot within days.
+Evidence cites symbols and paths (`Mode::ALL`, `Game::effective_atk`, `crates/gui/src/paint.rs`), never line numbers, which rot within days.
 
 One decision per record.
 Most records are 20 to 45 lines.

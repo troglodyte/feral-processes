@@ -186,7 +186,7 @@ fn only_the_screens_with_nowhere_else_to_put_it_use_the_banner() {
         Mode::SpriteEditor,
     ] {
         assert!(
-            needs_status_banner(mode),
+            screen(mode).banner,
             "{mode:?} draws no popup, so its refusals need the banner"
         );
     }
@@ -316,7 +316,7 @@ fn modes_that_already_show_the_status_line_dont_double_up() {
         Mode::Trade,
     ] {
         assert!(
-            !needs_status_banner(mode),
+            !screen(mode).banner,
             "{mode:?} already surfaces status_line itself"
         );
     }

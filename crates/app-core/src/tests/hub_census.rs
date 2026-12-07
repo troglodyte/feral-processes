@@ -388,7 +388,7 @@ fn a_popup_over_a_hub_screen_keeps_its_parent_frame() {
     pick_row(&mut app, last);
     assert_eq!(app.mode, Mode::WorkOrderPick);
     assert_eq!(
-        app.hub_for(base_popup_parent(app.mode).unwrap()),
+        app.hub_for(screen(app.mode).popup_parent.unwrap()),
         Some((Hub::Base, 3, 1))
     );
     assert_eq!(app.hub_at(), None);

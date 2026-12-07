@@ -270,7 +270,7 @@ impl App {
     }
 
     /// `hub_at` for another mode, for the popups drawn over a hub screen
-    /// (`base_popup_parent`). Answers from the held page alone: its page,
+    /// (`Screen::popup_parent`). Answers from the held page alone: its page,
     /// found by key on the rail as it stands now, must offer `mode`.
     pub fn hub_for(&self, mode: Mode) -> Option<(Hub, usize, usize)> {
         let place = self.hub_place.as_ref()?;
@@ -367,7 +367,7 @@ impl App {
             self.hub_rail_seen = None;
             return;
         }
-        let shown = base_popup_parent(self.mode).unwrap_or(self.mode);
+        let shown = screen(self.mode).popup_parent.unwrap_or(self.mode);
         if let Some(place) = &self.hub_place {
             let pages = place.hub.kind().pages(self);
             if let Some(held) = pages

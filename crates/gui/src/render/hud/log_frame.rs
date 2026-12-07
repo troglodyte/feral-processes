@@ -79,7 +79,7 @@ pub(in crate::render) struct LogPane<'a> {
     /// module comment for why it is this pane's border and not the map's.
     pub vitals: &'a Vitals<'a>,
     /// The refusal the player's last keypress earned, if any. Stays the first
-    /// line of this pane — `needs_status_banner` names the four screens that
+    /// line of this pane — `Screen::banner` names the four screens that
     /// draw no popup and `Playing` is not one of them.
     pub refusal: Option<&'a str>,
     /// The pane's border, dimmed or lit by the frame effects layer.

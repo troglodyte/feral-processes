@@ -27,6 +27,7 @@ pub use app::caravan::TRADER_ABSENCE_LINES;
 pub use app::crafting::{craft_list, craft_visible};
 pub use app::creation::{CREATION_COLOURS, CREATION_ICONS};
 pub use app::depot_filter::DepotFilterScreen;
+pub use app::screen::{Screen, Under, screen};
 pub use app::dev_console::{DEV_CONSOLE_KEY, DEV_CONSOLE_TICKS, DevAction, DevConsoleRow};
 pub use app::dev_item_picker::dev_item_visible;
 pub use app::dispatch::{RouteCargoBasket, SortieSquadRow};
@@ -1580,7 +1581,7 @@ modes! {
     ///
     /// **One mode with a [`CreationStep`] cursor, not seven modes.**
     /// `Mode::Transfer`'s reason exactly: seven variants would each owe a
-    /// row in the renderer's `ALL_MODES`, in `needs_status_banner` and in
+    /// row in `screen`'s table and in
     /// the refusal census, to describe one linear flow with one back
     /// button. `App::creation_step` names the step, `App::creation_rows`
     /// gives that step's rows, and `handle_creation_key` dispatches on it.
@@ -1651,7 +1652,7 @@ modes! {
     ///
     /// `Mode::FieldRoutineCell`'s shape — arrows move a cursor over the map,
     /// Enter commits, Esc goes back — and, like it, it draws **no popup**,
-    /// so it owes `needs_status_banner` a row or its refusals are silent.
+    /// so it owes `Screen::banner` a `true` or its refusals are silent.
     TacticalAim,
     /// Where a tactical fight ends — won, jacked out of, or survived. A
     /// popup of the fight's results (`Game::battle_outcomes`) over the board
@@ -1833,7 +1834,7 @@ modes! {
     /// held in `Run::pending_trap` until the direction commits it, and Esc
     /// clears it. `Mode::BuildDirection`'s exact shape one verb over — a
     /// popup like every other picker, so it does not join
-    /// `needs_status_banner`.
+    /// `Screen::banner`.
     TrapDirection,
     InspectDirection,
     /// The party's own map of the Stack frame they are standing in — see
@@ -2505,258 +2506,13 @@ impl Mode {
     /// a popup: the GUI's HP ghost bars and pending damage floats are
     /// discarded the moment this reads false.
     ///
-    /// Matched exhaustively on purpose. This began as an inline `matches!`
-    /// in the GUI's frame loop and fell behind three times as battle
-    /// pickers were added, each time silently wiping the ghost bars
-    /// mid-animation. Listing every mode makes a new variant a compile
+    /// Read off `screen`'s table, which is exhaustive on purpose. This
+    /// began as an inline `matches!` in the GUI's frame loop and fell
+    /// behind three times as battle pickers were added, each time silently
+    /// wiping the ghost bars mid-animation. A new variant is a compile
     /// error until it is classified, rather than a quiet `false`.
     pub fn is_battle(self) -> bool {
-        match self {
-            Mode::Battle
-            | Mode::BattleTarget
-            | Mode::BattleItem
-            | Mode::BattleSpecial
-            | Mode::BattleAlly
-            | Mode::BattleEmulate
-            // The results page draws the closing roster and its bars are
-            // still settling as the last lines scroll in, so wiping the
-            // ghost trail here would cut the animation off at the moment
-            // the player is finally looking at it.
-            | Mode::BattleResult => true,
-            // **Deliberately not battle modes**, though they are fights.
-            // `is_battle` gates the reveal, and a tactical fight narrates
-            // as it resolves rather than holding lines back — gated in
-            // here, every line a body's turn logged would be paced out at
-            // `REVEAL_LINES_PER_SECOND` and would swallow a keypress each.
-            // It also routes `Fx` to the battle screen's layer, and a
-            // tactical fight is drawn on the map.
-            Mode::TacticalBattle
-            | Mode::TacticalRoutine
-            | Mode::TacticalItem
-            | Mode::TacticalEmulate
-            | Mode::TacticalAim
-            | Mode::TacticalResult
-            | Mode::MainMenu
-            | Mode::Achievements
-            | Mode::GameplayOptions
-            | Mode::AudioOptions
-            | Mode::GraphicsOptions
-            | Mode::CreateCharacter
-            | Mode::LoadGame
-            | Mode::SaveAction
-            | Mode::Playing
-            // Opened from the map only, so it never layers over a fight.
-            | Mode::DevConsole
-            | Mode::DevItemPicker
-            | Mode::DevZonePicker
-            | Mode::Build
-            | Mode::BuildDirection
-            | Mode::BuildProgram
-            // A Research tab, `BuildProgram`'s own reason — never reachable
-            // mid-battle at all.
-            | Mode::PinSubject
-            // Opened from a Holding Cell's BESIDE YOU entry, `PinSubject`'s own reason.
-            | Mode::PinPrisoner
-            // Opened from the map with `P` beside the machine, `RigTool`'s
-            // reason — never layers over a fight.
-            | Mode::Siphon
-            // The Workbench's pages open from the map, `Siphon`'s reason.
-            | Mode::RoutineBuild
-            | Mode::RoutineBuildPick
-            | Mode::RoutineBuildName
-            | Mode::BuiltRoutines
-            | Mode::WeaponBuild
-            | Mode::WeaponBuildPick
-            | Mode::WeaponBuildName
-            | Mode::WeaponSalvage
-            // Opened from the map with `c`, so it never layers over a
-            // fight — and the engine refuses a transfer mid-battle anyway.
-            | Mode::Transfer
-            // And the filter screen is opened from the picker, so it is
-            // one further step from a fight than the picker is.
-            | Mode::DepotFilter
-            | Mode::RigTool
-            // Opened from the map beside a machine, `RigTool`'s reason.
-            | Mode::MachineRecipe
-            | Mode::MachineRecipeConfirm
-            // Opened from the map beside a rig, `RigTool`'s reason.
-            | Mode::SpliceRig
-            | Mode::Craft
-            | Mode::CraftQuantity
-            // A blocking screen entered from the map, same as `Craft`
-            // above — it never layers over a fight, and a battle starting
-            // mid-batch ends the compile loop itself before this is asked.
-            | Mode::Compiling
-            | Mode::WorkOrders
-            | Mode::WorkOrderPick
-            | Mode::WorkOrderQuantity
-            | Mode::BaseStaff
-            | Mode::RemoveConfirm
-            | Mode::RemoveDirection
-            | Mode::TrapDirection
-            | Mode::InspectDirection
-            | Mode::Manifest
-            | Mode::StructureManifest
-            | Mode::CellDescribe
-            // Opened from the map by a bump or by `x`. `x` never layers over
-            // a fight. A bump can: the settlement arm of the bump ladder
-            // queues the visit and calls `self.tick()` itself, and
-            // `pursuit_tick` inside that tick can start a battle for a
-            // `Pursuing` guardian already adjacent to the player — but
-            // `App::after_world_action` gives the battle the mode in that
-            // case (see its own comment), so this screen is never actually
-            // layered under one.
-            | Mode::Settlement
-            // Reached only by a key press from `Mode::Settlement` itself,
-            // never by a bump — so the battle-preempts-the-bump case above
-            // does not apply here.
-            | Mode::SettlementMarket
-            // `Mode::SettlementMarket`'s reason exactly.
-            | Mode::SettlementBoard
-            // `Mode::Settlement`'s own reason: a bump that lands mid-battle
-            // never reaches here either, `after_world_action`'s same guard.
-            | Mode::OutpostVisit
-            // Reached only by a key press from `Mode::OutpostVisit` itself.
-            | Mode::OutpostPost
-            // Reached only by a key press from the same two screens.
-            | Mode::OutpostName
-            | Mode::Inventory
-            | Mode::PhaseKeys
-            | Mode::EquipSwap
-            | Mode::InventoryItemAction
-            | Mode::ItemDescribe
-            | Mode::EraseQuantity
-            | Mode::DownedPrograms
-            | Mode::Tools
-            | Mode::Companion
-            | Mode::PartyMember
-            | Mode::CompanionEquip
-            | Mode::CompanionMemories
-            | Mode::Dossier
-            | Mode::Fuse
-            | Mode::FuseSecond
-            | Mode::FuseName
-            | Mode::Breed
-            | Mode::BreedSecond
-            | Mode::BreedConfirm
-            | Mode::RenamePet
-            | Mode::RoutineTarget
-            | Mode::Routines
-            | Mode::RoutineInstall
-            | Mode::FieldRoutine
-            | Mode::FieldRoutineAlly
-            | Mode::FieldRoutineCell
-            | Mode::Excavate
-            // Opened from the plan only, the plan's own reason.
-            | Mode::ExcavateBrush
-            // Opened by `[c]` on the map beside a plot, a plan like the above.
-            | Mode::FarmRecipe
-            // Opened from the base map only, so it never layers over a fight.
-            | Mode::Stockpile
-            // Opened from the build menu, `Stockpile`'s reason.
-            | Mode::WallBox
-            // Opened from the base map only, so it never layers over a fight.
-            | Mode::PutDown
-            | Mode::Refactor
-            | Mode::RefactorItem
-            | Mode::Develop
-            | Mode::DevelopProgram
-            | Mode::Extract
-            | Mode::ExtractPick
-            | Mode::ExtractConfirm
-            | Mode::Trade
-            | Mode::TradeAction
-            | Mode::TradeQuantity
-            | Mode::TradeProgramConfirm
-            | Mode::RespecPerksConfirm
-            | Mode::RespecTalentsConfirm
-            | Mode::StackMarket
-            | Mode::Caravan
-            // Opened only by a key press from `Mode::Dispatch` itself,
-            // reached from the Sorties tab — `Mode::SettlementMarket`'s
-            // reason exactly.
-            | Mode::Dispatch
-            | Mode::SortieSquad
-            | Mode::RouteCargo
-            | Mode::Perks
-            | Mode::Research
-            | Mode::RoutineResearch
-            | Mode::AffixResearch
-            | Mode::WeaponResearch
-            | Mode::ModCopy
-            | Mode::RefitCopy
-            | Mode::ModPickAffix
-            | Mode::Contracts
-            | Mode::ContractsHeld
-            // Opened from the map with `N`, so it never layers over a
-            // fight — `Mode::History`'s reason exactly.
-            | Mode::Alerts
-            | Mode::History
-            | Mode::Compass
-            | Mode::WorldMap
-            | Mode::Structures
-            | Mode::StructureAssign
-            | Mode::Recipes
-            | Mode::BaseOutput
-            // Opened from the map with `b`, `BaseOutput`'s reason — never
-            // layers over a fight.
-            | Mode::BaseOverview
-            // Opened from the map with `p`, the base command pages' reason.
-            | Mode::PartyPrograms
-            | Mode::PartyRoutines
-            | Mode::StaffWellbeing
-            | Mode::StaffCoverage
-            | Mode::StaffDiscontent
-            | Mode::BaseMachines
-            | Mode::BasePower
-            | Mode::BaseStock
-            // Opened from `w` or `b`'s site pages, a hub page: never over a fight.
-            | Mode::SiteStatus
-            | Mode::SiteGoods
-            | Mode::SiteRoutes
-            | Mode::SiteJobs
-            | Mode::SiteLog
-            | Mode::OutpostStatus
-            | Mode::OutpostCrew
-            | Mode::OutpostStock
-            | Mode::CaravanSchedule
-            | Mode::RoutesInFlight
-            | Mode::BuildOrders
-            | Mode::DigOrders
-            | Mode::FloorOrders
-            | Mode::Help
-            | Mode::HelpPage
-            | Mode::FrameMap
-            | Mode::GameOver
-            | Mode::QuitRunConfirm
-            | Mode::QuitAppConfirm
-            // Opened from `Mode::Playing` by a step, and nothing in a fight
-            // can step onto a base structure.
-            | Mode::BasinExitConfirm
-            | Mode::Ending
-            | Mode::Escaped
-            // The arena's own screens are not battle screens; the fight it
-            // stages runs in `Mode::Battle` like any other.
-            | Mode::ArenaBuilder
-            | Mode::ArenaLoad
-            | Mode::ArenaSave
-            | Mode::ArenaPick
-            | Mode::ArenaResult
-            // Opened from the game menu, so it never layers over a fight —
-            // and so is the picker's `SpriteEditor`, reachable only from it.
-            | Mode::SpriteOptions
-            | Mode::ManualOptions
-            // A hub page, and hubs never layer over a fight.
-            | Mode::ManifestIntro
-            | Mode::SpritePicker
-            | Mode::SpriteEditor
-            // Only ever entered from `Mode::Playing`, so it never layers
-            // over a fight.
-            | Mode::Notification
-            | Mode::LevelUp
-            | Mode::PerkBought
-            | Mode::AllocateStats => false,
-        }
+        screen(self).battle
     }
 }
 
@@ -2876,22 +2632,6 @@ fn action_from(kind: ActionKind, c: Collected) -> Option<BattleAction> {
         ActionKind::Revert => Some(BattleAction::Revert),
         ActionKind::ChargeHold => Some(BattleAction::ChargeHold),
         ActionKind::ChargeRelease => Some(BattleAction::ChargeRelease),
-    }
-}
-
-/// The hub screen a popup is drawn over, for the popups that are children of
-/// one: they are not in `BASE_REPORT_PAGES`, so the nav never sees their
-/// keys, but the renderer keeps the frame up behind them.
-pub fn base_popup_parent(mode: Mode) -> Option<Mode> {
-    match mode {
-        Mode::WorkOrderPick | Mode::WorkOrderQuantity => Some(Mode::WorkOrders),
-        Mode::StructureAssign => Some(Mode::Structures),
-        Mode::MachineRecipeConfirm => Some(Mode::MachineRecipe),
-        Mode::RoutineBuildPick | Mode::RoutineBuildName => Some(Mode::RoutineBuild),
-        Mode::WeaponBuildPick | Mode::WeaponBuildName => Some(Mode::WeaponBuild),
-        Mode::CraftQuantity | Mode::Compiling => Some(Mode::Craft),
-        Mode::BreedSecond | Mode::BreedConfirm => Some(Mode::Breed),
-        _ => None,
     }
 }
 

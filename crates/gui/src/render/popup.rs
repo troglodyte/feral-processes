@@ -844,7 +844,7 @@ pub(super) fn popup_rect(
 /// `draw_status_banner` paints along the bottom edge, which is what the
 /// message used to have to compete with a centred popup from. That strip
 /// survives only for the modes that draw no popup at all; see
-/// `needs_status_banner`.
+/// `Screen::banner`.
 ///
 /// The refusal sits between the title and the rows as its own lines rather
 /// than as a `Row`, so it never lands in the `Row::Item` span the body

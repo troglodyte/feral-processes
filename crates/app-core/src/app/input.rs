@@ -203,15 +203,9 @@ impl App {
                 .game()
                 .map(|g| g.message_history(MESSAGE_LOG_CAP).len().saturating_sub(1))
                 .unwrap_or(0),
-            // A confirm for something that cannot be taken back opens on its
-            // "No" row, so Enter alone never destroys anything.
-            Mode::TradeProgramConfirm
-            | Mode::RespecPerksConfirm
-            | Mode::RespecTalentsConfirm
-            | Mode::ExtractConfirm => 1,
             Mode::ExcavateBrush => self.excavate_brush_row(),
             Mode::FarmRecipe => self.farm_recipe_row(),
-            _ => 0,
+            _ => screen(self.mode).opens_on,
         }
     }
 
@@ -230,35 +224,12 @@ impl App {
         // through. Restarting the window unconditionally meant that in a
         // battle, where nothing clears a refusal on success and several keys
         // go into planning a round, a refusal never aged out at all.
-        // A modifier reaches exactly one screen. The frontend always sends
-        // the modified form, so folding it away here is what keeps
-        // Shift+Left walking the player west everywhere else — the four
-        // variants are inert outside the picker rather than dead keys. A
-        // second screen wanting a modifier widens this one condition; doing
-        // it in the renderer instead would put "what a modifier means" on
-        // the far side of the seam from the mode that decides it. The
-        // The transfer picker and the caravan basket are those screens — see
-        // `app/basket.rs` and `app/caravan.rs`. The creation wizard's Points
-        // step is the fourth and `Mode::AllocateStats` the fifth: they borrow the
-        // caravan basket's key idiom whole, so they need the same four keys
-        // to reach them unfolded.
-        // **Miss one here and its four modified arrows are folded to bare
-        // `Left`/`Right` before its handler ever sees them**, so Shift and
-        // Ctrl silently become plain steps and nothing fails anywhere.
+        // A modifier reaches only the screens `Screen::modified_arrows` names;
+        // folding it away here, rather than in the renderer, keeps "what a
+        // modifier means" on the near side of the seam from the mode that
+        // decides it.
         let key = match key {
-            _ if matches!(
-                self.mode,
-                Mode::Transfer
-                    | Mode::Caravan
-                    | Mode::SettlementMarket
-                    | Mode::RouteCargo
-                    | Mode::CraftQuantity
-                    | Mode::CreateCharacter
-                    | Mode::AllocateStats
-            ) =>
-            {
-                key
-            }
+            _ if screen(self.mode).modified_arrows => key,
             GameKey::ShiftLeft | GameKey::CtrlLeft => GameKey::Left,
             GameKey::ShiftRight | GameKey::CtrlRight => GameKey::Right,
             _ => key,

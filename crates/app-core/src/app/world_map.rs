@@ -45,10 +45,10 @@ impl App {
                 }
             }
             GameKey::Char('P') => {
-                if let Some(v) = self.game_mut().and_then(|g| g.world_map((0, 0), 0)) {
-                    if let Some(run) = &mut self.run {
-                        run.world_map_center = v.party;
-                    }
+                if let Some(v) = self.game_mut().and_then(|g| g.world_map((0, 0), 0))
+                    && let Some(run) = &mut self.run
+                {
+                    run.world_map_center = v.party;
                 }
             }
             GameKey::Char('C') => {

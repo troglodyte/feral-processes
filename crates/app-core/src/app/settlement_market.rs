@@ -122,10 +122,10 @@ impl App {
         // Resized rather than cleared, `handle_caravan_key`'s reason: a
         // basket survives every keypress that does not tick, which is all
         // of them but Enter, and the two lists cannot move without one.
-        if self.settlement_amounts().len() != total {
-            if let Some(run) = &mut self.run {
-                run.settlement_amounts = vec![0; total];
-            }
+        if self.settlement_amounts().len() != total
+            && let Some(run) = &mut self.run
+        {
+            run.settlement_amounts = vec![0; total];
         }
         self.menu_selected = self.menu_selected.min(total.saturating_sub(1));
 
@@ -214,10 +214,8 @@ impl App {
             Ok(summary) => self.status_line = Some(summary),
             Err(e) => self.refuse(e),
         }
-        if committed {
-            if let Some(run) = &mut self.run {
-                run.settlement_amounts.clear();
-            }
+        if committed && let Some(run) = &mut self.run {
+            run.settlement_amounts.clear();
         }
         self.close_if_settlement_gone(key);
     }

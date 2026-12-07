@@ -491,10 +491,11 @@ impl App {
         // A pick belongs to the drill-down it was made in; kept past a page
         // turn it would reopen as the extraction popup over a store that may
         // have changed meanwhile.
-        if self.mode != mode_before && self.mode != Mode::DownedPrograms {
-            if let Some(run) = &mut self.run {
-                run.pending_downed_program_index = None;
-            }
+        if self.mode != mode_before
+            && self.mode != Mode::DownedPrograms
+            && let Some(run) = &mut self.run
+        {
+            run.pending_downed_program_index = None;
         }
         // The Perks page is reached by a rail turn, `p`, and the return from
         // every sub-screen, none of which can be left to remember the
@@ -513,10 +514,11 @@ impl App {
                 .as_ref()
                 .and_then(|run| run.pending_inspect.as_ref())
                 .is_some_and(|i| i.from == Mode::Caravan);
-        if self.mode != Mode::Caravan && !inspecting_from_caravan {
-            if let Some(run) = &mut self.run {
-                run.caravan_amounts.clear();
-            }
+        if self.mode != Mode::Caravan
+            && !inspecting_from_caravan
+            && let Some(run) = &mut self.run
+        {
+            run.caravan_amounts.clear();
         }
         // A hub that remembers is reopened where the player last was.
         self.settle_hub();
@@ -530,17 +532,19 @@ impl App {
         // The column half of `Mode::BaseStaff`'s cursor, `menu_selected`'s
         // own reset rule — no other screen reads it, so there is no
         // `keeps_highlight` pair to preserve it across.
-        if self.mode != mode_before && self.mode == Mode::BaseStaff {
-            if let Some(run) = &mut self.run {
-                run.work_column = 0;
-            }
+        if self.mode != mode_before
+            && self.mode == Mode::BaseStaff
+            && let Some(run) = &mut self.run
+        {
+            run.work_column = 0;
         }
         // The Deploy tab opens on its list of categories, whichever way it
         // was reached; only its own keys open one.
-        if self.mode != mode_before && self.mode == Mode::Build {
-            if let Some(run) = &mut self.run {
-                run.build_category = None;
-            }
+        if self.mode != mode_before
+            && self.mode == Mode::Build
+            && let Some(run) = &mut self.run
+        {
+            run.build_category = None;
         }
         // A group menu's origin only outlives the screen it opened. Landing
         // on the map means the errand is over — completing an action drops

@@ -191,10 +191,10 @@ impl App {
         // that does not tick — which is all of them but Enter. The two lists
         // cannot move without a tick, so index alignment holds by
         // construction rather than by a check.
-        if self.caravan_amounts().len() != total {
-            if let Some(run) = &mut self.run {
-                run.caravan_amounts = vec![0; total];
-            }
+        if self.caravan_amounts().len() != total
+            && let Some(run) = &mut self.run
+        {
+            run.caravan_amounts = vec![0; total];
         }
         // A cursor past the end must resolve to a row rather than index off
         // it, and it gets there on its own: a committed basket drops bought
@@ -300,10 +300,8 @@ impl App {
         // Cleared only on a commit that landed: a refused basket is what the
         // player has to fix, and clearing it would delete the thing the
         // refusal is about.
-        if committed {
-            if let Some(run) = &mut self.run {
-                run.caravan_amounts.clear();
-            }
+        if committed && let Some(run) = &mut self.run {
+            run.caravan_amounts.clear();
         }
         self.close_if_gone();
     }
@@ -316,10 +314,10 @@ impl App {
         if self.mode == Mode::GameOver {
             return;
         }
-        if self.game_mut().is_some_and(|g| g.caravan_view().is_none()) {
-            if let Some(run) = &mut self.run {
-                run.caravan_amounts.clear();
-            }
+        if self.game_mut().is_some_and(|g| g.caravan_view().is_none())
+            && let Some(run) = &mut self.run
+        {
+            run.caravan_amounts.clear();
         }
     }
 }

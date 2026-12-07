@@ -276,10 +276,10 @@ impl App {
             RouteDestinationId::Settlement(destination) => {
                 let game = self.game()?;
                 let stock = game.base_stock();
-                if self.route_cargo_amounts().len() != stock.len() {
-                    if let Some(run) = &mut self.run {
-                        run.route_cargo_amounts = vec![0; stock.len()];
-                    }
+                if self.route_cargo_amounts().len() != stock.len()
+                    && let Some(run) = &mut self.run
+                {
+                    run.route_cargo_amounts = vec![0; stock.len()];
                 }
                 let cells: Vec<(u32, u32)> = stock
                     .iter()
@@ -362,10 +362,10 @@ impl App {
     fn handle_settlement_cargo_key(&mut self, destination: SettlementKey, key: GameKey) {
         let Some(game) = self.game() else { return };
         let stock = game.base_stock();
-        if self.route_cargo_amounts().len() != stock.len() {
-            if let Some(run) = &mut self.run {
-                run.route_cargo_amounts = vec![0; stock.len()];
-            }
+        if self.route_cargo_amounts().len() != stock.len()
+            && let Some(run) = &mut self.run
+        {
+            run.route_cargo_amounts = vec![0; stock.len()];
         }
         self.menu_selected = self.menu_selected.min(stock.len().saturating_sub(1));
 

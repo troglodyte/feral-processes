@@ -138,10 +138,10 @@ impl App {
             BoxKey::Unhandled(GameKey::Char('P')) => {
                 // Inert with no crop loaded, `[F]`'s rule: a plot with
                 // nothing to grow is a tool that does nothing.
-                if game_of(&self.run).is_some_and(|g| !g.crop_defs().is_empty()) {
-                    if let Some(run) = &mut self.run {
-                        run.excavate_plot = !run.excavate_plot;
-                    }
+                if game_of(&self.run).is_some_and(|g| !g.crop_defs().is_empty())
+                    && let Some(run) = &mut self.run
+                {
+                    run.excavate_plot = !run.excavate_plot;
                 }
             }
             BoxKey::Unhandled(GameKey::Char('F')) => {

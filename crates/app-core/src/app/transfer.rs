@@ -30,17 +30,9 @@ impl App {
             .collect();
         if let Some(run) = &mut self.run {
             run.basket_amounts = vec![0; entries.len()];
-        }
-        if let Some(run) = &mut self.run {
             run.basket_rows = entries;
-        }
-        if let Some(run) = &mut self.run {
             run.basket_room = room;
-        }
-        if let Some(run) = &mut self.run {
             run.basket_rack_room = rack_room;
-        }
-        if let Some(run) = &mut self.run {
             run.transfer_source = source;
         }
         self.menu_selected = 0;

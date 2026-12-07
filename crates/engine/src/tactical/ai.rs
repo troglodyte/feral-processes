@@ -360,7 +360,7 @@ impl Game {
 
     /// Whether `body` is a companion the AI drives rather than the player —
     /// the design's "going mad": a `Temperature` or `Injected` entry takes it
-    /// over for as long as the entry lasts, whether or not `App::tactical_auto`
+    /// over for as long as the entry lasts, whether or not `Run::tactical_auto`
     /// is on.
     ///
     /// Never the player and never `Hostile`, which is already the AI's every

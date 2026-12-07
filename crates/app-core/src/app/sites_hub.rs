@@ -216,10 +216,10 @@ impl App {
     }
 
     fn remember_site_tab(&mut self) {
-        if let Some(key) = self.hub_page().cloned() {
-            if let Some(run) = &mut self.run {
-                run.site_return = Some((key, self.mode));
-            }
+        if let Some(key) = self.hub_page().cloned()
+            && let Some(run) = &mut self.run
+        {
+            run.site_return = Some((key, self.mode));
         }
     }
 
